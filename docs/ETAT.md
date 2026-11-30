@@ -1,5 +1,11 @@
 # État
 
+- **Bascule : où on en est** (1er déc. 2026, Atelier Master) : conditions 1 à 3 remplies (les
+  trois logiciels passent sur une branche à eux) ; condition 4 (retour à l'ancienne version)
+  demandée aux trois Ateliers ; **condition 5 (semaine d'essai du propriétaire) retirée par
+  décision du propriétaire** (`PLAN-REFONTE.md` §6) ; restent les tests de mutation sur
+  `ic-coeur`, puis l'audit indépendant complet (méthode, §4 bis), qui doit dire « à la hauteur ».
+
 - **Refonte, bloc N « Instance unique »** (26 nov. 06:20, branche `refonte-bloc-n-instance`,
   partie de `refonte` à 61c66d4, à intégrer par l'Atelier Master ; rien n'est commité) :
   - **`src/bords/unique.rs`** (nouveau ; ORGANIGRAMME §10.1) : le verrou nommé

@@ -93,7 +93,7 @@ Deux voies, une session par voie. Jours ouvrés ; pause du 24 décembre au 1er j
 | **Bascule** | | | |
 | vérification complète, retour en arrière | 7 – 8 janv. | | |
 | migration des trois logiciels | 11 – 14 janv. | | |
-| essai du propriétaire | semaine du 18 janv. | | |
+| ~~essai du propriétaire~~ (retiré le 1er déc. 2026, §6) | | | |
 
 - **J** commence le 22 décembre par ce qui ne demande pas H (le faux moteur, la boucle de la
   bibliothèque, la supervision) ; la façon 2 (Paramètres dans la boucle du logiciel) attend H,
@@ -204,8 +204,10 @@ remplies, chacune vérifiée et notée dans `docs/ETAT.md` :
 4. **Le retour à l'ancienne version est essayé** : remettre l'ancien `rev` dans un logiciel, le
    compiler, le lancer ; ses fichiers écrits par la nouvelle version se relisent (aucun format
    n'a changé).
-5. **L'essai du propriétaire** : il utilise chaque logiciel une semaine sur la nouvelle version
-   (volet, petit menu, Paramètres, notifications, fermeture de session), et rien ne manque.
+5. ~~**L'essai du propriétaire** : il utilise chaque logiciel une semaine sur la nouvelle version
+   (volet, petit menu, Paramètres, notifications, fermeture de session), et rien ne manque.~~
+   **Retirée par décision du propriétaire du 1er déc. 2026** : pas de semaine d'essai avant la
+   bascule ; les conditions 1 à 4, 6 et l'audit indépendant (méthode, §4 bis) restent.
 6. **L'ancienne version** n'a reçu que des corrections pendant la refonte, chacune reportée sur
    `refonte` ; elle reste installable jusqu'à la version suivante de chaque logiciel.
 
