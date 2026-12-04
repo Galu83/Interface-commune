@@ -8,6 +8,11 @@
 //! l'icône l'ouvre, le petit menu commence par « Ouvrir Exemple » en gras, et relancer
 //! l'exemple déjà ouvert l'ouvre aussi. Elle montre la roue dentée des Paramètres en haut à
 //! droite (Ctrl+virgule) et un interrupteur avec « Activé » ou « Désactivé » écrit à gauche.
+//!
+//! Le PC inventé ne voit pas ses écrans : le volet a un bandeau, et le choix « Bureau »
+//! demande une confirmation (l'alerte du volet) ; « Revoir l'alerte » dans le petit menu
+//! rouvre le volet sur elle (`Poste::ouvrir_volet`). « Fenêtre simple » s'ouvre loin de la
+//! souris (`Ouverture::loin_de`).
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -18,7 +23,8 @@ mod demo {
 
     use interface_commune::apparence::couleur;
     use interface_commune::autres_fenetres::{Cadre, Contenu, Ouverture};
-    use interface_commune::briques::Brique;
+    use interface_commune::bandeau::Bandeau;
+    use interface_commune::briques::{Brique, Case, Confirmation, EtatCase};
     use interface_commune::horloge::{Horloge, Poste, Reveil, instance_unique_avec};
     use interface_commune::parametres::Contexte;
     use interface_commune::textes;
@@ -26,7 +32,7 @@ mod demo {
     use interface_commune::toutes_faites::{self, Bouton, Champ, Lecture, ReponseLecture, Simple, Ton};
     use interface_commune::{
         Communs, Etat, EtatMiseAJour, FenetrePrincipale, GenreEtat, Identite, Logiciel, Page, Reglages,
-        Valeur, dessin, menu, parametres,
+        Valeur, dessin, menu, parametres, systeme,
     };
 
     /// L'icône de l'exemple : un carré arrondi, de la couleur du texte de la barre des tâches.
@@ -130,7 +136,39 @@ mod demo {
                     coche: false,
                     raccourci: Some("Ctrl+Alt+B".into()),
                 },
+                Brique::ChoixIllustre {
+                    cle: "bureau".into(),
+                    texte: "Bureau".into(),
+                    sous_ligne: Some("Écran 2 : pas vu par le Portable".into()),
+                    illustration: vec![
+                        Case::default(),
+                        Case {
+                            etat: EtatCase::PasVue,
+                            ..Default::default()
+                        },
+                    ],
+                    raccourci: None,
+                    actif: false,
+                    etiquette_active: None,
+                    ton_sous_ligne: Some(Ton::Attention),
+                    confirmer: Some(Confirmation {
+                        titre: "Écran 2 restera noir".into(),
+                        phrase:
+                            "Le Portable ne le voit pas. Vérifie qu'il est bien branché à lui, puis réessaie."
+                                .into(),
+                        confirmer: "Afficher quand même".into(),
+                        annuler: "Annuler".into(),
+                    }),
+                },
             ]
+        }
+
+        fn bandeau(&self) -> Option<Bandeau> {
+            Some(Bandeau {
+                ton: Ton::Attention,
+                titre: "Le Portable ne voit pas Écran 2".into(),
+                phrase: "Vérifie qu'il est bien branché au Portable.".into(),
+            })
         }
 
         fn actions_menu(&self) -> Vec<menu::Action> {
@@ -139,6 +177,7 @@ mod demo {
                 menu::Action::new("fenetre", '\u{E737}', "Ouvrir une fenêtre"),
                 menu::Action::new("simple", '\u{E8A5}', "Fenêtre simple"),
                 menu::Action::new("lecture", '\u{E8D6}', "Fenêtre de lecture"),
+                menu::Action::new("alerte", '\u{E7BA}', "Revoir l'alerte"),
             ]
         }
 
@@ -191,6 +230,8 @@ mod demo {
             let Some(p) = p.as_ref() else { return };
             match cle {
                 "bonjour" => p.notifier("Bonjour !", false, None),
+                "bureau" => p.notifier("Bureau affiché quand même.", false, None),
+                "alerte" => p.ouvrir_volet(Some("bureau")),
                 // Une autre fenêtre, dans la boucle de la bibliothèque.
                 "fenetre" => {
                     p.fenetres()
@@ -218,7 +259,7 @@ mod demo {
                     let _ = toutes_faites::ouvrir_simple(
                         &p.fenetres(),
                         "simple",
-                        Ouverture::new("Exemple", [0.0, 0.0]),
+                        Ouverture::new("Exemple", [0.0, 0.0]).loin_de(systeme::position_souris()),
                         self.textes(),
                         simple,
                         |_| {},

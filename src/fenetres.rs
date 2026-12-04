@@ -135,7 +135,11 @@ pub fn envoyer_le_clic(
                     ancre: crate::place::centre_de(icone),
                     clic,
                 },
-                (Surface::Volet, _) => Demande::Volet { icone, clic },
+                (Surface::Volet, _) => {
+                    // Un clic sur l'icône montre le volet tel quel, sans alerte en attente.
+                    liens.poser_alerte(None);
+                    Demande::Volet { icone, clic }
+                }
             };
             if demandes.send(d).is_err() {
                 liens.egui_impossible.store(true, Ordering::Release);
@@ -144,6 +148,32 @@ pub fn envoyer_le_clic(
             Aiguillage::Envoye
         }
     }
+}
+
+/// Ouvre le volet **par le logiciel** (un raccourci clavier, sans clic sur l'icône) contre
+/// l'icône `icone`, et y montre tout de suite l'alerte du choix `alerte` (`crate::alerte`) ;
+/// `None` : le volet seul. Il ne se ferme jamais ainsi : déjà montré, il reste, et montre
+/// l'alerte. Le petit menu montré laisse la place au volet.
+pub fn ouvrir_le_volet(
+    liens: &Liens,
+    demandes: &Demandes,
+    icone: Rect,
+    alerte: Option<String>,
+    clic: Instant,
+) -> Aiguillage {
+    if liens.egui_impossible.load(Ordering::Acquire) {
+        return Aiguillage::Secours;
+    }
+    liens.poser_alerte(alerte);
+    if liens.ouvert() == Ouvert::Surface(Surface::Volet) {
+        liens.redessiner();
+        return Aiguillage::Rien;
+    }
+    if demandes.send(Demande::Volet { icone, clic }).is_err() {
+        liens.egui_impossible.store(true, Ordering::Release);
+        return Aiguillage::Secours;
+    }
+    Aiguillage::Envoye
 }
 
 /// Ce que partagent le fil principal (l'icône), le fil des fenêtres et le logiciel.
@@ -174,6 +204,9 @@ pub struct Liens {
     pub page_voulue: Arc<Mutex<Option<String>>>,
     /// Les Paramètres et les autres fenêtres du logiciel, dans la boucle des fenêtres.
     pub autres: AutresFenetres,
+    /// Le choix dont le volet doit montrer l'alerte dès qu'il est montré
+    /// ([`ouvrir_le_volet`], `crate::alerte`) ; pris par le volet.
+    pub alerte_voulue: Mutex<Option<String>>,
 }
 
 impl Liens {
@@ -192,6 +225,18 @@ impl Liens {
         if let Ok(mut v) = self.ouvert.lock() {
             *v = o;
         }
+    }
+
+    /// L'alerte que le volet montrera (`None` : aucune).
+    pub fn poser_alerte(&self, cle: Option<String>) {
+        if let Ok(mut a) = self.alerte_voulue.lock() {
+            *a = cle;
+        }
+    }
+
+    /// L'alerte que le volet doit montrer (retirée).
+    pub fn prendre_alerte(&self) -> Option<String> {
+        self.alerte_voulue.lock().ok().and_then(|mut a| a.take())
     }
 
     /// Le clic en train d'être ouvert (`None` : montré, ou abandonné).
@@ -1629,5 +1674,39 @@ mod tests {
         assert!(!g.levee());
         assert_eq!(g.filtrer(None::<i32>, GARDE_MAX, true), None);
         assert!(g.levee());
+    }
+
+    /// Le logiciel ouvre le volet (`Poste::ouvrir_volet`) : la demande part, avec l'alerte à
+    /// montrer ; le volet déjà montré reste ouvert et la reçoit ; un clic sur l'icône la retire ;
+    /// sans fenêtres modernes, le secours.
+    #[test]
+    fn ouvrir_le_volet_par_le_logiciel() {
+        let liens = Liens::default();
+        let (demandes, reception) = canal();
+        let icone = [10, 10, 42, 42];
+        let a = ouvrir_le_volet(&liens, &demandes, icone, Some("bureau".into()), Instant::now());
+        assert_eq!(a, Aiguillage::Envoye);
+        assert!(matches!(reception.prendre(), Ok(Some(Demande::Volet { .. }))));
+        assert_eq!(liens.prendre_alerte().as_deref(), Some("bureau"));
+        assert_eq!(liens.prendre_alerte(), None, "prise une seule fois");
+        // Déjà montré : rien n'est demandé (il ne se ferme pas), l'alerte attend le volet.
+        liens.mettre(Ouvert::Surface(Surface::Volet));
+        let a = ouvrir_le_volet(&liens, &demandes, icone, Some("bureau".into()), Instant::now());
+        assert_eq!(a, Aiguillage::Rien);
+        assert!(matches!(reception.prendre(), Ok(None)));
+        assert_eq!(liens.prendre_alerte().as_deref(), Some("bureau"));
+        // Le volet seul : aucune alerte en attente.
+        liens.mettre(Ouvert::Rien);
+        liens.poser_alerte(Some("salon".into()));
+        ouvrir_le_volet(&liens, &demandes, icone, None, Instant::now());
+        assert_eq!(liens.prendre_alerte(), None);
+        // Un clic sur l'icône montre le volet tel quel.
+        liens.poser_alerte(Some("salon".into()));
+        let a = envoyer_le_clic(&liens, &demandes, Surface::Volet, icone, None, Instant::now());
+        assert_eq!(a, Aiguillage::Envoye);
+        assert_eq!(liens.prendre_alerte(), None);
+        liens.egui_impossible.store(true, Ordering::Release);
+        let a = ouvrir_le_volet(&liens, &demandes, icone, Some("bureau".into()), Instant::now());
+        assert_eq!(a, Aiguillage::Secours);
     }
 }

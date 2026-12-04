@@ -25,8 +25,10 @@
 //! - [`Logiciel`] (qui comprend [`Reglages`]) : en plus, l'icône près de l'horloge, le volet
 //!   et le petit menu (`horloge::Horloge`).
 
+pub mod alerte;
 pub mod apparence;
 pub mod autres_fenetres;
+pub mod bandeau;
 pub mod briques;
 pub mod capture;
 pub mod clics;
@@ -371,6 +373,13 @@ pub trait Logiciel: Reglages {
     /// par défaut, elle rend [`Logiciel::briques`]. Un logiciel n'écrit que l'une des deux.
     fn briques_avec_contexte(&self, _ctx: &egui::Context) -> Vec<briques::Brique> {
         self.briques()
+    }
+
+    /// Un bandeau en haut du volet, sous l'état et au-dessus des briques (une bande jaune avec
+    /// `Ton::Attention`) : il reste tant que le logiciel le rend, sans bouton ni fermeture
+    /// ([`bandeau::Bandeau`]). Lu à chaque image du volet ; `None` par défaut : pas de bandeau.
+    fn bandeau(&self) -> Option<bandeau::Bandeau> {
+        None
     }
 
     /// Le pied du volet : des briques **fixes, toujours visibles en bas** (sous un séparateur),

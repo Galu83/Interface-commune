@@ -44,6 +44,17 @@
   un choix illustré (`Case::debranche`) : case pâle (opacité 0,4), bord en tirets, lettre
   gardée ; l'emporte sur la veille (`docs/MIGRATION.md`, C-117). Deux images de référence
   nouvelles, aucune autre changée. À reporter dans `refonte` après le bloc F.
+- **Fait sur `ecrans-pas-vus`** (4 déc., demandé par KVMSoft) : un PC qui ne voit pas ses
+  écrans : bandeau du volet (`Logiciel::bandeau`), badge « attention » d'une pastille, case
+  « pas vue » hachurée (`EtatCase`, `Case::debranche` gardé), sous-ligne colorée
+  (`ton_sous_ligne`), confirmation dans le volet (`confirmer`, `alerte.rs`),
+  `Poste::ouvrir_volet`, `Ouverture::loin_de` (`docs/MIGRATION.md`, C-118 à C-124). Six images de
+  référence nouvelles, aucune autre changée. Travail fait par un sous-agent sur sa branche.
+  **Pas vérifié : en vraies fenêtres** (le volet ouvert par `ouvrir_volet` avec son alerte, le
+  clic dehors qui ferme le volet sur l'alerte, la fenêtre loin de la souris sur un vrai écran ;
+  à essayer avec `cargo run --example demo`). Les essais couvrent l'alerte au clic, au clavier et
+  ouverte par le logiciel dans un contexte egui sans fenêtre, l'aiguillage de `ouvrir_volet` et
+  le calcul de `loin_de`.
 - **Pas vérifié** : l'affichage dans de vraies fenêtres (interdit pendant les essais
   automatiques). À essayer à la main avec l'exemple (`cargo run --example demo`, petit menu :
   « Ouvrir une fenêtre », « Fenêtre simple », « Fenêtre de lecture », Paramètres).

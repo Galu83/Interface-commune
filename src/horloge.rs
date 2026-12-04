@@ -294,6 +294,8 @@ enum Commande {
     },
     Infobulle(String),
     Icone,
+    /// Ouvrir le volet, et y montrer l'alerte de ce choix.
+    OuvrirVolet(Option<String>),
     Quitter,
     /// Du code du logiciel, à faire sur le fil de la fenêtre cachée (son adresse en
     /// paramètre) : `RegisterHotKey`…
@@ -508,6 +510,13 @@ impl Poste {
     /// L'état a changé : le volet ou les Paramètres ouverts se redessinent.
     pub fn redessiner(&self) {
         self.liens.redessiner();
+    }
+
+    /// Ouvre le volet près de l'horloge sans clic sur l'icône (un raccourci clavier), et y
+    /// montre tout de suite l'alerte du choix illustré `cle` (sa `Confirmation`) ; `None` : le
+    /// volet seul. Déjà ouvert, il reste ouvert (jamais refermé ainsi).
+    pub fn ouvrir_volet(&self, cle: Option<&str>) {
+        self.envoyer(Commande::OuvrirVolet(cle.map(str::to_string)));
     }
 
     /// Ouvre les Paramètres à cette page (une notification, une demande du logiciel).
@@ -927,6 +936,7 @@ impl Principal {
                     self.modifier_icone();
                 }
                 Commande::Icone => self.icone_demandee(),
+                Commande::OuvrirVolet(cle) => self.ouvrir_volet(cle),
                 Commande::Executer(f) => f(self.fenetre.0 as isize),
                 Commande::Quitter => {
                     self.fermer();
@@ -1022,6 +1032,20 @@ impl Principal {
 
     fn ouvrir_parametres(&self, page: Option<String>) {
         self.liens().montrer_page(&self.poste.demandes, page);
+    }
+
+    /// Le volet ouvert par le logiciel (`Poste::ouvrir_volet`), sur l'alerte de `cle`.
+    fn ouvrir_volet(&mut self, cle: Option<String>) {
+        let icone = self.rect_icone();
+        match fenetres::ouvrir_le_volet(self.liens(), &self.poste.demandes, icone, cle, Instant::now()) {
+            Aiguillage::Rien => {}
+            Aiguillage::Envoye => reveiller(self.liens().surface_prete.load(Ordering::Acquire)),
+            // Pas de menu de secours pour une demande du logiciel : le journal le dit.
+            Aiguillage::Secours => self.logiciel.noter(
+                "Volet demandé par le logiciel : les fenêtres modernes sont impossibles ; rien n'est ouvert."
+                    .into(),
+            ),
+        }
     }
 
     /// L'icône doit changer : tout de suite, ou à la fin du délai contre le clignotement.
@@ -1619,5 +1643,25 @@ mod essais {
                 AuClic::Action("montrer".into())
             ]
         );
+    }
+
+    /// Le logiciel ouvre le volet, sur une alerte ou seul : la demande attend son tour sur le
+    /// fil de la fenêtre cachée, avec la clé du choix.
+    #[test]
+    fn volet_ouvert_par_le_logiciel() {
+        let p = Horloge::new("essai-volet").poste();
+        p.ouvrir_volet(Some("bureau"));
+        p.ouvrir_volet(None);
+        let cles: Vec<Option<String>> = p
+            .file
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|c| match c {
+                Commande::OuvrirVolet(cle) => Some(cle.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(cles, vec![Some("bureau".into()), None]);
     }
 }

@@ -146,11 +146,15 @@ dessin, les six derniers dans les bords.
 
 #### G. Le volet et le petit menu (dessin)
 - **Rôle** : dessiner le volet (titre = nom du logiciel, version à sa droite, roue en haut à
-  droite, ligne d'état, briques, pied fixe, défilement au-delà de la hauteur maximale) et le petit
-  menu (lignes de 32 + 2, icône, gras pour « Ouvrir <logiciel> »).
+  droite, ligne d'état, bandeau, briques, alerte d'un choix à confirmer à la place des briques,
+  pied fixe, défilement au-delà de la hauteur maximale) et le petit menu (lignes de 32 + 2,
+  icône, gras pour « Ouvrir <logiciel> »).
+- **Dans la refonte** : `Case` ne garde que `etat: EtatCase` (`debranche` disparaît) ; l'alerte
+  montrée, aujourd'hui gardée dans la mémoire egui du volet, passe dans l'état de la fenêtre du
+  volet (§ 7), changée par le cœur d'après les gestes ; `Ton` reste dans le thème (bloc C).
 - **Ne fait pas** : décider de la place ni de l'ordre du menu (bloc D), gérer la fenêtre (bloc J).
-- **Entrées / sorties** : `Etat`, briques, lignes du menu → le choix fait (clé, réglage changé,
-  Paramètres, fermer).
+- **Entrées / sorties** : `Etat`, bandeau, briques, lignes du menu → le choix fait (clé, réglage
+  changé, Paramètres, fermer) ; un choix à confirmer ne rend sa clé qu'après « confirmer ».
 - **Touche le système ?** non.
 - **Test sans matériel** : deux images de suite ne reconstruisent rien ; images de référence ;
   titre coupé par « … » sans passer sous la roue.

@@ -14,6 +14,7 @@
 
 use egui::RichText;
 
+use crate::alerte::{self, Reponse};
 use crate::apparence::couleur;
 use crate::briques::{self, Brique, Geste};
 use crate::dessin::{self, bouton_icone, ligne_menu};
@@ -24,7 +25,7 @@ use crate::mesures::{
 };
 use crate::polices::{semibold, titre};
 use crate::theme::{Palette, Rgb, Surface, TAILLE_PETIT, TAILLE_TEXTE, TAILLE_TITRE_VOLET};
-use crate::{GenreEtat, Logiciel, icones};
+use crate::{GenreEtat, Logiciel, bandeau, icones};
 
 /// Largeur du volet et du petit menu : au moins, au plus (points ; [`crate::mesures`]).
 pub use crate::mesures::{LARGEUR_MAX, MENU_LARGEUR as LARGEUR_MENU, VOLET_LARGEUR as LARGEUR};
@@ -335,19 +336,12 @@ fn volet(
                 );
             }
         });
+    if let Some(b) = l.bandeau() {
+        bandeau::dessiner(ui, p, &b);
+        ui.add_space(4.0);
+    }
     ui.add_space(2.0);
-    let milieu = |ui: &mut egui::Ui| {
-        let mut choisi = None;
-        match briques::dessiner(ui, p, briques) {
-            Some(Geste::Action(cle)) => choisi = Some(Choisi::Rapide(cle)),
-            Some(Geste::Changer(cle, v)) => l.changer(&cle, v),
-            None => {}
-        }
-        if let Some(cle) = l.dessiner_rapides(ui, p) {
-            choisi = Some(Choisi::Rapide(cle));
-        }
-        choisi
-    };
+    let milieu = |ui: &mut egui::Ui| milieu_du_volet(ui, p, l, briques);
     // La place du pied, mesurée à l'image d'avant (il ne change presque jamais de hauteur).
     let id_pied = ui.scope_id().with("hauteur du pied du volet");
     let place_pied = if pied.is_empty() {
@@ -391,6 +385,53 @@ fn volet(
         let hauteur = ui.min_rect().bottom() - avant;
         ui.ctx().data_mut(|d| d.insert_temp(id_pied, hauteur));
     }
+    choisi
+}
+
+/// Le milieu du volet : ses briques et ses réglages rapides ; ou, quand un choix à confirmer
+/// a été cliqué, l'alerte à leur place ([`crate::alerte`]).
+pub(crate) fn milieu_du_volet(
+    ui: &mut egui::Ui,
+    p: &Palette,
+    l: &dyn Logiciel,
+    briques: &[Brique],
+) -> Option<Choisi> {
+    let ctx = ui.ctx().clone();
+    if let Some(m) = alerte::montree(&ctx) {
+        match alerte::confirmation_de(briques, &m.cle) {
+            Some(c) => {
+                return match alerte::dessiner(ui, p, c, &m) {
+                    Some(Reponse::Confirmer(cle)) => {
+                        alerte::retirer(&ctx);
+                        Some(Choisi::Rapide(cle))
+                    }
+                    Some(Reponse::Annuler) => {
+                        alerte::retirer(&ctx);
+                        ctx.request_repaint();
+                        None
+                    }
+                    None => None,
+                };
+            }
+            // Le choix ne demande plus de confirmation (ou n'est plus là) : les briques.
+            None => alerte::retirer(&ctx),
+        }
+    }
+    let haut = ui.cursor().top();
+    let mut choisi = None;
+    match briques::dessiner(ui, p, briques) {
+        Some(Geste::Action(cle)) if alerte::confirmation_de(briques, &cle).is_some() => {
+            let souris = ui.input(|i| i.pointer.interact_pos()).map(|s| s.y);
+            alerte::ouvrir(&ctx, &cle, souris);
+        }
+        Some(Geste::Action(cle)) => choisi = Some(Choisi::Rapide(cle)),
+        Some(Geste::Changer(cle, v)) => l.changer(&cle, v),
+        None => {}
+    }
+    if let Some(cle) = l.dessiner_rapides(ui, p) {
+        choisi = Some(Choisi::Rapide(cle));
+    }
+    alerte::retenir_hauteur(&ctx, ui.cursor().top() - haut);
     choisi
 }
 

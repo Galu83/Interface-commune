@@ -94,7 +94,14 @@ propriétaire pendant les essais) ; ils tournent sur GitHub.
 | C-38 | La brique « appareil » montre une image et un bouton. | auto : `briques::appareil_avec_image_et_bouton` |
 | C-39 | Les pastilles (plan des écrans) gardent les proportions des écrans, centrées dans leur zone, limitées par la largeur, quelle que soit l'origine des coordonnées ; refus d'un plan vide ; rangée quand il le faut ; petite case en couleur seule. | auto : `pastilles::plan_*` (10 tests) |
 | C-40 | Le texte d'une pastille reste au même endroit, et sa lettre est lisible sur son fond. | auto : `pastilles::texte_au_meme_endroit`, `pastilles::plan_ne_deplace_pas_le_texte`, `pastilles::lettre_selon_le_fond` |
-| C-117 | Un écran débranché garde sa place dans le choix illustré (rangée ou plan), en pâle (opacité 0,4) avec un bord en tirets, lettre gardée ; débranché l'emporte sur la veille. | auto : `pastilles::debranche_l_emporte_sur_la_veille`, `tests/references` (`cases-debranchees-*`) |
+| C-117 | Un écran débranché garde sa place dans le choix illustré (rangée ou plan), en pâle (opacité 0,4) avec un bord en tirets, lettre gardée ; débranché l'emporte sur la veille. | auto : `pastilles::cases::debranche_l_emporte_sur_la_veille`, `tests/references` (`cases-debranchees-*`) |
+| C-118 | Le bandeau du volet (`Logiciel::bandeau`) : pleine largeur entre l'état et les briques, fond et glyphe selon le ton, texte lisible en clair et en sombre, phrase qui passe à la ligne. | auto : `bandeau::tons_lisibles_en_clair_et_en_sombre`, `bandeau::pleine_largeur_et_phrase_a_la_ligne`, `tests/references` (`volet-ecrans-pas-vus-*`, `bandeaux-*`) |
+| C-119 | Le badge « attention » d'une pastille : un triangle jaune sur le coin haut droit du carré, sans changer la hauteur ni le texte. | auto : `pastilles::badge_sur_le_coin_du_carre`, `pastilles::badge_dessine_sans_changer_la_hauteur`, `tests/references` (`volet-ecrans-pas-vus-*`) |
+| C-120 | Une case « pas vue » (`EtatCase::PasVue`) : grise hachurée avec le logo « débranché », lisible en clair et en sombre, distincte de la case débranchée ; l'ancien `debranche: true` vaut `EtatCase::Debranche` ; les deux l'emportent sur la veille. | auto : `pastilles::cases::ancien_debranche_et_etat`, `pastilles::cases::pas_vue_se_distingue_et_l_emporte_sur_la_veille`, `pastilles::cases::pas_vue_lisible_en_clair_et_en_sombre`, `tests/references` (`volet-ecrans-pas-vus-*`) |
+| C-121 | La sous-ligne d'un choix illustré prend la couleur de son ton (`ton_sous_ligne`), avec un glyphe pour « attention » et « problème » ; la largeur du choix compte le glyphe. | auto : `pastilles::ton_de_la_sous_ligne`, `tests/references` (`volet-ecrans-pas-vus-*`) |
+| C-122 | Un choix à confirmer (`confirmer`) ouvre l'alerte du volet à la place des briques ; seul « confirmer » rend la clé ; Annuler (principal), Entrée et Échap la retirent sans rien rendre, volet ouvert ; ses boutons ne sont jamais sous la souris du clic qui l'ouvre et ne répondent pas pendant 0,5 s. | auto : `alerte::seul_confirmer_rend_la_cle`, `alerte::annuler_entree_et_echap`, `alerte::ouverte_par_le_logiciel_puis_choix_change`, `alerte::confirmation_par_la_cle`, `alerte::boutons_loin_de_la_souris`, `alerte::boutons_jamais_sous_la_souris`, `tests/references` (`volet-alerte-*`) |
+| C-123 | `Poste::ouvrir_volet(cle)` ouvre le volet sans clic, sur l'alerte du choix `cle` ; déjà ouvert, il reste ouvert ; un clic sur l'icône montre le volet sans alerte. | auto : `horloge::volet_ouvert_par_le_logiciel`, `fenetres::ouvrir_le_volet_par_le_logiciel` ; manuel : en vraies fenêtres (pas encore fait) |
+| C-124 | Une fenêtre ouverte « loin de » un point (`Ouverture::loin_de`) ne le couvre jamais (24 pixels de marge) et reste dans la zone de travail ; loin du point, la place d'avant. | auto : `place::fenetre_loin_d_un_point`, `place::fenetre_loin_d_un_point_trop_grande`, `place::loin_de_ne_couvre_jamais_le_point` |
 | C-41 | Les briques reçoivent le contexte du logiciel (`briques_avec_contexte`) et un pied (`briques_du_pied`). | auto : `tests/sans_fenetre::volet_borne_et_briques_avec_contexte` |
 
 ## 6. Le petit menu
@@ -219,13 +226,13 @@ propriétaire pendant les essais) ; ils tournent sur GitHub.
 | N° | Comportement | Essai |
 |---|---|---|
 | C-114 | Un logiciel compile en changeant seulement le `rev` de la bibliothèque dans son `Cargo.toml` (tant qu'aucun changement n'est annoncé dans `MIGRATION.md`). | auto : `tests/compatibilite` (un module par logiciel : ses imports, ses méthodes de traits, ses signatures) |
-| C-115 | Le rendu ne change pas sans être annoncé : volet, petit menu, Paramètres gardent leurs mesures (`mesures`). | auto : `tests/references` (34 images comparées, à 6 près par couleur et 1 pixel sur 5 000 ; sautées si les polices du PC diffèrent de celles des références) |
+| C-115 | Le rendu ne change pas sans être annoncé : volet, petit menu, Paramètres gardent leurs mesures (`mesures`). | auto : `tests/references` (40 images comparées, à 6 près par couleur et 1 pixel sur 5 000 ; sautées si les polices du PC diffèrent de celles des références) |
 | C-116 | Les licences des dépendances sont à jour dans l'avis MIT. | auto : `tests/licences::avis_mit_a_jour` |
 
 ## Bilan
 
-- **117 comportements** relevés.
-- **111 vérifiés par un test automatique** qui tourne sur le PC (C-64 en partie à la main ;
+- **124 comportements** relevés.
+- **118 vérifiés par un test automatique** qui tourne sur le PC (C-64 en partie à la main ;
   C-17 et C-79 en partie, le reste sur GitHub).
 - **4 vérifiés seulement sur GitHub** (vraies fenêtres ou faux clics).
 - **2 vérifiés seulement à la main** (C-06, C-84).

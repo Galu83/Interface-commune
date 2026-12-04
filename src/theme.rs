@@ -170,6 +170,62 @@ impl Palette {
     }
 }
 
+/// Le ton d'un texte ou d'un bandeau : ce qu'il dit, par sa couleur (le statut d'une fenêtre
+/// simple, la sous-ligne d'un choix illustré, le bandeau du volet).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Ton {
+    #[default]
+    Normal,
+    /// Bien fini (vert).
+    Bon,
+    /// En cours, en attente (orange).
+    EnCours,
+    /// À regarder : jaune foncé en clair, jaune en sombre (la couleur « attention » de
+    /// Windows 11, la même que l'orange d'état).
+    Attention,
+    /// Un problème (rouge).
+    Probleme,
+}
+
+impl Ton {
+    /// La couleur d'un texte de ce ton, lisible sur le fond du thème.
+    pub fn couleur(self, p: &Palette) -> Rgb {
+        match self {
+            Ton::Normal => p.texte,
+            Ton::Bon => p.vert,
+            Ton::EnCours | Ton::Attention => p.orange,
+            Ton::Probleme => p.rouge,
+        }
+    }
+
+    /// Le glyphe qui dit ce ton (le même que l'état du volet) : information, coche, flèches en
+    /// cercle, triangle, croix.
+    pub fn glyphe(self) -> char {
+        match self {
+            Ton::Normal => crate::icones::A_PROPOS,
+            Ton::Bon => crate::icones::COCHE,
+            Ton::EnCours => crate::icones::MISE_A_JOUR,
+            Ton::Attention => crate::icones::ATTENTION,
+            Ton::Probleme => crate::icones::PROBLEME,
+        }
+    }
+
+    /// Le fond d'un bandeau de ce ton (les « InfoBar » de Windows 11 : information, succès,
+    /// attention, erreur), en clair ou en sombre.
+    pub fn fond_bandeau(self, sombre: bool) -> Rgb {
+        match (self, sombre) {
+            (Ton::Normal | Ton::EnCours, false) => Rgb::hex(0xF6F6F6),
+            (Ton::Normal | Ton::EnCours, true) => Rgb::hex(0x2E2E2E),
+            (Ton::Bon, false) => Rgb::hex(0xDFF6DD),
+            (Ton::Bon, true) => Rgb::hex(0x393D1B),
+            (Ton::Attention, false) => Rgb::hex(0xFFF4CE),
+            (Ton::Attention, true) => Rgb::hex(0x433519),
+            (Ton::Probleme, false) => Rgb::hex(0xFDE7E9),
+            (Ton::Probleme, true) => Rgb::hex(0x442726),
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------
 // Le texte et les arrondis (règles : interface Windows 11, points 3, 5 et 8)
 

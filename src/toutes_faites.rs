@@ -116,27 +116,9 @@ fn nouvelle<T>(autres: &AutresFenetres, cle: &str, donnees: T) -> Poignee<T> {
 // La fenêtre simple
 // ======================================================================================
 
-/// La couleur d'un texte d'état.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Ton {
-    #[default]
-    Normal,
-    /// Bien fini (vert).
-    Bon,
-    /// En cours, en attente (orange).
-    EnCours,
-    /// Un problème (rouge).
-    Probleme,
-}
-
-fn couleur_ton(t: Ton, p: &Palette) -> Rgb {
-    match t {
-        Ton::Normal => p.texte,
-        Ton::Bon => p.vert,
-        Ton::EnCours => p.orange,
-        Ton::Probleme => p.rouge,
-    }
-}
+/// La couleur d'un texte d'état : le ton commun ([`crate::theme::Ton`]), gardé ici sous
+/// son ancien chemin.
+pub use crate::theme::Ton;
 
 /// Un bouton du bas d'une fenêtre simple.
 #[derive(Debug, Clone, PartialEq)]
@@ -445,8 +427,7 @@ pub fn dessiner_simple(ui: &mut Ui, p: &Palette, t: &Textes, s: &Simple, e: &mut
                     if !s.statut.is_empty() {
                         texte_long(
                             ui,
-                            RichText::new(dessin::insecables(&s.statut))
-                                .color(couleur(couleur_ton(s.ton, p))),
+                            RichText::new(dessin::insecables(&s.statut)).color(couleur(s.ton.couleur(p))),
                         );
                     }
                     if let Some(b) = s.barre {

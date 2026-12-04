@@ -66,6 +66,9 @@ pub struct Ouverture {
     /// Sans `place`, la bibliothèque centre la fenêtre sur l'écran de la souris à chaque
     /// image cachée ; `false` : le contenu la pose lui-même (près d'une zone, par exemple).
     pub centree: bool,
+    /// Centrée, mais jamais sur ce point (pixels de l'écran) : décalée au-dessus ou en
+    /// dessous s'il tombe dedans ([`crate::place::loin_de`]), sur l'écran de ce point.
+    pub loin_de: Option<[i32; 2]>,
 }
 
 impl Ouverture {
@@ -84,6 +87,7 @@ impl Ouverture {
             cadre: true,
             focus: true,
             centree: true,
+            loin_de: None,
         }
     }
 
@@ -131,6 +135,16 @@ impl Ouverture {
         self
     }
 
+    /// Centrée sur l'écran comme d'habitude, mais jamais sur `point` (la souris au moment du
+    /// clic qui l'ouvre, par exemple `systeme::position_souris()`) : décalée au-dessus ou en
+    /// dessous si le point tombe dedans. La taille de la fenêtre peut changer (une fenêtre
+    /// simple suit son contenu) : la place est recalculée à chaque image cachée. `None` :
+    /// centrée comme avant.
+    pub fn loin_de(mut self, point: Option<[i32; 2]>) -> Ouverture {
+        self.loin_de = point;
+        self
+    }
+
     /// Le contenu pose lui-même la fenêtre (`systeme::poser` sur le `hwnd` du `Cadre`) : la
     /// bibliothèque ne la centre pas avant de la montrer.
     pub fn pose_par_le_contenu(mut self) -> Ouverture {
@@ -158,6 +172,19 @@ impl Ouverture {
             b = b.with_always_on_top();
         }
         b
+    }
+}
+
+/// Le coin d'une fenêtre de `taille` (pixels) centrée sur l'écran de la souris, ou, loin
+/// de `point`, sur l'écran de ce point sans le couvrir.
+#[cfg(windows)]
+fn centree_loin_de(taille: [i32; 2], point: Option<[i32; 2]>) -> Option<[i32; 2]> {
+    match point {
+        None => crate::systeme::centree(taille),
+        Some([x, y]) => {
+            let (_, travail) = crate::systeme::ecran_autour(x, y)?;
+            Some(crate::place::loin_de(taille, travail, [x, y]))
+        }
     }
 }
 
@@ -548,7 +575,7 @@ impl Fenetre {
                 Some(p) => systeme::poser(h, p),
                 None if self.ouverture.centree => {
                     if let Some(t) = systeme::taille_fenetre(h)
-                        && let Some(p) = systeme::centree(t)
+                        && let Some(p) = centree_loin_de(t, self.ouverture.loin_de)
                     {
                         systeme::deplacer(h, p[0], p[1], false);
                     }

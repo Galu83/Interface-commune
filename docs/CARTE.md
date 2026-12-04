@@ -4,14 +4,17 @@
 |---|---|
 | `src/lib.rs` | les traits `Reglages` (les Paramètres) et `Logiciel` (l'icône, le volet, le menu), `Identite`, `Etat`, `Communs`, les clés communes |
 | `src/textes.rs` | les mots écrits par la bibliothèque, en français et en anglais |
-| `src/theme.rs`, `apparence.rs`, `polices.rs` | couleurs Windows 11, clair/sombre, accent, durées d'animation, polices Segoe |
-| `src/horloge.rs` | l'icône près de l'horloge, une seule copie, `Horloge::lancer`, `Poste` |
+| `src/theme.rs`, `apparence.rs`, `polices.rs` | couleurs Windows 11, clair/sombre, accent, `Ton` (normal, bon, en cours, attention, problème : couleur, glyphe, fond de bandeau), durées d'animation, polices Segoe |
+| `src/horloge.rs` | l'icône près de l'horloge, une seule copie, `Horloge::lancer`, `Poste` (dont `ouvrir_volet`, sur une alerte ou seul) |
 | `src/zone.rs` | plusieurs icônes à la fois pour un logiciel qui garde sa boucle de messages : `Zone` (poser, retirer, notifier sur une icône, clic avec l'icône et sa place, menu gris de Windows avec cases et sous-menus) ; `FenetresCommunes` et `Aiguilleur` : le volet, le petit menu et les Paramètres communs pour ces icônes |
 | `src/sonde.rs` | la sonde des fils : clics de l'icône, boucles imbriquées, chien de garde (un compteur de battements et une « dernière étape » par fil), tout au journal du logiciel |
 | `src/fenetres.rs`, `volet.rs`, `surface.rs` | le fil des fenêtres, l'aiguillage d'un clic d'icône (`envoyer_le_clic`), la fenêtre unique du volet et du petit menu (la fenêtre principale de la boucle), leur contenu (hauteur bornée : `dessiner_borne`) ; la supervision d'une boucle de fenêtres tenue par le logiciel (`superviser_les_fenetres`) |
 | `src/autres_fenetres.rs` | les autres fenêtres de la boucle (Paramètres, fenêtres du logiciel) |
 | `src/reprise.rs` | le dessin des fenêtres attend la fin d'un réveil de Windows (veille, écran éteint, 2 s après la reprise) ; lu avant toute image OpenGL |
 | `src/briques.rs`, `mesures.rs` | les briques du volet ; les mesures communes du volet, du menu et des Paramètres |
+| `src/pastilles.rs`, `pastilles/cases.rs` | les pastilles (avec leur badge « attention ») et les choix illustrés (sous-ligne colorée par son ton) ; les cases d'écran : plan des écrans, veille, débranchée, « pas vue » (hachurée, logo « débranché ») |
+| `src/bandeau.rs` | le bandeau du volet (`Logiciel::bandeau`) : une bande pleine largeur selon son ton, titre et phrase |
+| `src/alerte.rs` | l'alerte du volet : un choix illustré à confirmer montre titre, phrase et deux boutons à la place des briques ; seul « confirmer » rend la clé ; boutons jamais sous la souris |
 | `src/toutes_faites.rs` | la fenêtre simple et la fenêtre de lecture |
 | `src/menu.rs` | l'ordre du petit menu |
 | `src/parametres/` | les Paramètres : modèle (pages, Annuler, « Conserver ces modifications ? »), dessin, fenêtre |
@@ -19,14 +22,14 @@
 | `src/couleurs.rs` | les couleurs dans les Paramètres, aux couleurs du volet : `pastille_de_carte` (la pastille d'un appareil dans une carte), `choisir_couleur` (rangée de pastilles rondes : flèches, Entrée ou Espace, contour de focus ; sur des lignes égales si elle ne tient pas, `colonnes`), `carte_couleur` (la carte, avec « Annuler » en option), `palette()` = `apparence::couleurs_pastilles()` (10 couleurs, les 6 premiers rangs inchangés) |
 | `src/seuils.rs` | la barre à seuils : une barre de 0 à 100 coupée en zones colorées, dont on règle les limites en glissant les poignées (ou au clavier) |
 | `src/dessin.rs`, `icones.rs` | cartes, interrupteurs, bandeau, boutons, champ de raccourci ; les icônes communes |
-| `src/place.rs`, `clics.rs`, `systeme.rs` | placement près de la barre des tâches, clics de l'icône, appels à Windows (dont le sélecteur de dossier et les fenêtres sans fantôme) |
-| `src/capture.rs` | captures PNG du volet, du petit menu et des Paramètres pour la documentation, sans fenêtre |
+| `src/place.rs`, `clics.rs`, `systeme.rs` | placement près de la barre des tâches, fenêtre loin d'un point (`loin_de`), clics de l'icône, appels à Windows (dont le sélecteur de dossier et les fenêtres sans fantôme) |
+| `src/capture.rs` | captures PNG du volet (ouvert sur une alerte compris : `volet_alerte`), du petit menu et des Paramètres pour la documentation, sans fenêtre |
 | `src/menu_choix.rs` | le menu flottant de choix (logique pure : touches, placement, nom pour le lecteur d'écran ; puis le dessin dans une `Area`) |
 | `src/verification.rs` | contrôles des polices, pour les tests des logiciels |
 | `tests/` | volet, menu et Paramètres sans fenêtre ; polices ; avis de licence à jour ; `palette_pastilles.rs` : les couleurs des pastilles (ΔE2000 d'au moins 12, lisibles, rangs gardés) |
 | `docs/LICENCES.md` | avis MIT des crates publiées sans fichier de licence (egui…) |
 | `docs/MIGRATION.md`, `ETAT.md` | ce que chaque projet change ; où en est la bibliothèque |
-| `examples/demo.rs` | un logiciel d'exemple, avec une fenêtre principale (double-clic, « Ouvrir Exemple » en gras, roue dentée, interrupteur écrit) |
+| `examples/demo.rs` | un logiciel d'exemple, avec une fenêtre principale (double-clic, « Ouvrir Exemple » en gras, roue dentée, interrupteur écrit), un bandeau, un choix à confirmer, « Revoir l'alerte » (`ouvrir_volet`) et une fenêtre ouverte loin de la souris |
 | `examples/conserver.rs` | « Conserver ces modifications ? » : un réglage à confirmer, deux captures sans fenêtre |
 | `examples/couleurs.rs` | la pastille et le choix de couleur dans une carte, « Annuler » compris : quatre captures sans fenêtre (clair, sombre, avant et après un choix) |
 | `examples/menu_choix.rs` | le menu flottant de choix et les logos des pastilles : cinq captures sans fenêtre (clair, sombre, 150 %, menu au-dessus) |

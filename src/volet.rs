@@ -495,6 +495,8 @@ impl Volet<'_> {
     /// Cache la fenêtre (invisible pour la prochaine fois) ; plus rien n'est montré.
     fn cacher(&mut self, ctx: &egui::Context, surface: Surface) {
         self.veilleur.desactiver();
+        // L'alerte d'un choix à confirmer ne survit pas au volet : rien n'a été confirmé.
+        crate::alerte::retirer(ctx);
         if let Some(h) = self.hwnd {
             if self.transparente {
                 systeme::transparente(h, 0);
@@ -1010,6 +1012,13 @@ impl eframe::App for Volet<'_> {
         };
         let p = self.apparence.palette.clone();
         let logiciel = self.logiciel.clone();
+        if surface == Surface::Volet
+            && matches!(self.etape, Etape::MiseEnPlace { .. } | Etape::Montree { .. })
+            && let Some(cle) = self.liens.prendre_alerte()
+        {
+            // Le logiciel a ouvert le volet sur l'alerte d'un choix (`Poste::ouvrir_volet`).
+            crate::alerte::montrer(&ctx, &cle);
+        }
         self.borner(&ctx);
         let (action, taille) = surface::dessiner_borne(ui, &p, surface, &*logiciel, self.borne);
         self.tailles[rang(surface)] = taille;

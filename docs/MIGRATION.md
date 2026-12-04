@@ -672,6 +672,94 @@ Exemple et captures sans fenêtre : `cargo run --example mise_a_jour -- <dossier
   par défaut), deux lignes de 5 un peu plus étroite, trois lignes (4, 4, 2) à la plus petite taille.
   Flèches gauche et droite : d'une couleur à la suivante, d'une ligne à l'autre. Rien à changer.
 
+## Un PC qui ne voit pas ses écrans (branche `ecrans-pas-vus`, demandé par KVMSoft, pour tous)
+
+Sept pièces pour dire au volet qu'un PC ne voit pas des écrans qui devraient lui être branchés.
+L'exemple `volet_pastilles` les montre toutes (`cargo run --example volet_pastilles -- <dossier>` :
+images `volet-pastilles-pas-vus-*` et `volet-pastilles-alerte-*`) ; l'exemple `demo` aussi, en
+vraies fenêtres. Images de référence nouvelles : `volet-ecrans-pas-vus-*`, `volet-alerte-*`,
+`bandeaux-*` ; aucune autre n'a changé.
+
+**À faire dans chaque logiciel, même sans utiliser ces pièces** (sinon il ne compile plus) :
+
+- chaque `Pastille { … }` reçoit `badge: None` ;
+- chaque `Brique::ChoixIllustre { … }` reçoit `ton_sous_ligne: None, confirmer: None` ;
+- chaque `Case { … }` sans `..Default::default()` reçoit `etat: EtatCase::Normal` (ou passe à
+  `..Default::default()`) ;
+- un `match` complet sur `toutes_faites::Ton` reçoit `Ton::Attention`.
+
+Chez KVMSoft (relevé le 4 déc.) : `Pastille` dans `interface/logiciel/volet.rs` et
+`interface/editeur.rs`, trois `Case` complètes dans `interface/logiciel/volet.rs` ; aucun `match`
+sur `Ton`. Les filtres `Brique::ChoixIllustre { …, .. }` n'ont rien à changer.
+
+Les pièces :
+
+1. **Le bandeau du volet** : `Logiciel::bandeau(&self) -> Option<bandeau::Bandeau>` (par défaut
+   `None`). `Bandeau { ton, titre, phrase }` : une bande pleine largeur entre l'état et les
+   briques, fond et glyphe selon le ton (jaune et triangle pour `Ton::Attention`), titre en gras,
+   phrase dessous qui passe à la ligne. Elle reste tant que le logiciel la rend, et ne défile pas
+   avec les briques.
+2. **Le badge d'une pastille** : `Pastille::badge: Option<Badge>` ; `Badge::Attention` pose un petit
+   triangle jaune sur le coin haut droit du carré (détouré du fond, pour se lire sur toute
+   couleur). L'infobulle de la pastille ne change pas ; la hauteur non plus.
+3. **La case « pas vue »** : `Case::etat: EtatCase` (`Normal`, `Debranche`, `PasVue`). `PasVue` :
+   la case grise hachurée, sans la couleur du PC, avec le logo « débranché » (une prise barrée)
+   au milieu ; lisible en clair et en sombre. `Debranche` : la case pâle d'aujourd'hui.
+   **`Case::debranche` marche toujours** : `debranche: true` vaut `etat: EtatCase::Debranche`
+   (`Case::etat_montre()` dit ce qui est montré : `etat` s'il n'est pas `Normal`, sinon
+   `debranche`). Les deux l'emportent sur la veille. Passer à `etat` quand on veut : la refonte
+   ne gardera que `etat`.
+4. **La sous-ligne colorée** : `Brique::ChoixIllustre::ton_sous_ligne: Option<Ton>` ; avec
+   `Ton::Attention`, la sous-ligne est écrite dans l'orange (le jaune foncé de Windows en clair,
+   le jaune en sombre), précédée du petit triangle ; `Ton::Probleme` : en rouge avec son glyphe.
+   `Bon` et `EnCours` colorent sans glyphe ; `None` ou `Normal` : comme avant.
+5. **La confirmation dans le volet** : `Brique::ChoixIllustre::confirmer: Option<Confirmation>`
+   (`Confirmation { titre, phrase, confirmer, annuler }`). Le clic sur ce choix ne rend rien : le
+   volet montre l'alerte **à la place de ses briques** (triangle, titre, phrase, puis
+   [confirmer] [annuler]). « Annuler » est le principal (en accent) ; Entrée, Échap et le bouton
+   annuler retirent l'alerte, les briques reviennent, le volet reste ouvert ; un clic hors du volet
+   le ferme. **Seul le bouton « confirmer » rend la clé du choix** (`Reglages::action`, volet
+   fermé, comme un choix ordinaire). Les boutons ne sont jamais sous la souris du clic qui ouvre
+   l'alerte (l'alerte garde la hauteur des briques, les boutons vont en bas, ou sous le texte, ou
+   plus bas que le point) et ne répondent pas pendant 0,5 s (le second clic d'un double-clic ne
+   confirme jamais).
+6. **Ouvrir le volet depuis le logiciel** : `Poste::ouvrir_volet(Some(cle))` ouvre le volet près
+   de l'horloge et y montre l'alerte du choix `cle` ; `None` : le volet seul. Déjà ouvert, il
+   reste ouvert (jamais refermé ainsi). Sans fenêtres modernes : rien ne s'ouvre, le journal du
+   logiciel le dit.
+7. **Une fenêtre loin de la souris** : `Ouverture::new(..).loin_de(systeme::position_souris())`.
+   La fenêtre s'ouvre centrée comme avant si le point n'est pas dessous ; sinon juste au-dessus du
+   point (même abscisse), ou en dessous, ou à côté, toujours dans la zone de travail de l'écran du
+   point, à 24 pixels au moins de lui (`place::loin_de`).
+
+**Écarts avec l'API demandée** (et pourquoi) :
+
+- Le bandeau est une **méthode du trait** (`Logiciel::bandeau`) et non un champ de `Etat` :
+  `Etat` n'a pas de valeur par défaut, un champ de plus aurait cassé chaque `Etat { … }` de chaque
+  logiciel ; la méthode ne casse rien.
+- `Ton` vit désormais dans `theme::Ton` (le même type, repris par `toutes_faites::Ton` et
+  `briques::Ton`) et gagne `Attention` (jaune et triangle) à côté de `EnCours`.
+- `Case` garde `debranche: bool` à côté du nouveau `etat` (pour que KVMSoft compile sans changer ses
+  `debranche: true`) ; ajouter un champ casse quand même les `Case { … }` complètes (voir plus haut).
+- `loin_de` prend un `Option<[i32; 2]>` (ce que rend `systeme::position_souris()`) : `None` laisse
+  la place d'aujourd'hui.
+- `ouvrir_volet` n'existe que sur `Poste` (l'icône unique, `horloge`), pas pour les icônes d'une
+  `zone` : KVMSoft n'en a pas besoin.
+
+**Passer du repli de KVMSoft aux pièces** (le repli : l'état du volet en `GenreEtat::Attention`
+qui dit « … ne voit pas … », la `mention` de la pastille, `debranche: true` sur les cases) :
+
+- la phrase de l'état passe dans `Logiciel::bandeau()` (`Ton::Attention`, titre et phrase) ;
+  l'état peut redevenir l'état ordinaire ;
+- la pastille du PC reçoit `badge: Some(Badge::Attention)` (et peut garder sa `mention`) ;
+- les cases des écrans pas vus passent de `debranche: true` à `etat: EtatCase::PasVue` (garder
+  `Debranche` pour un écran vraiment débranché) ;
+- le choix qui les utilise reçoit `ton_sous_ligne: Some(Ton::Attention)` et
+  `confirmer: Some(Confirmation { … })` ; son action ne change pas (elle n'arrive qu'après
+  « confirmer ») ;
+- le raccourci clavier d'un tel choix peut appeler `poste.ouvrir_volet(Some(cle))` au lieu d'agir
+  aussitôt ; une fenêtre ouverte à cause d'un clic prend `.loin_de(systeme::position_souris())`.
+
 ## Pour tous
 
 - `deny.toml` : `allow-git` pour ce dépôt seul.
