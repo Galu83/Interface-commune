@@ -23,7 +23,9 @@ use interface_commune::fenetres::{Demande, Liens, canal};
 use interface_commune::parametres::CLE_FENETRE;
 use interface_commune::systeme;
 use interface_commune::theme::Surface;
-use interface_commune::volet::{ImageVue, images_au_repos, images_dessinees, observer, veiller};
+use interface_commune::volet::{
+    ImageVue, ImagesAuRepos, images_au_repos, images_dessinees, observer, veiller,
+};
 use interface_commune::{Communs, Etat, GenreEtat, Identite, Logiciel, Reglages, Valeur, polices};
 
 fn icone(t: u32, _: bool) -> Vec<u8> {
@@ -142,8 +144,15 @@ fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
         }
         let clic = Instant::now();
         let d = match s {
-            Surface::Volet => Demande::Volet { icone: icone_px, clic },
-            Surface::Menu => Demande::Menu { icone: icone_px, ancre, clic },
+            Surface::Volet => Demande::Volet {
+                icone: icone_px,
+                clic,
+            },
+            Surface::Menu => Demande::Menu {
+                icone: icone_px,
+                ancre,
+                clic,
+            },
         };
         demandes.send(d).expect("demande envoyée");
         // Comme l'icône : la fenêtre prête est montrée tout de suite, encore invisible.
@@ -175,6 +184,26 @@ fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
     bilan.push(("après les Paramètres", images_pendant_le_repos(&liens)));
 
     let au_repos = images_au_repos();
+
+    // 4. Les vraies images au repos sont toujours comptées, même nombreuses et rapprochées : dix
+    //    fois, toutes les 200 ms, la marque retirée de l'extérieur, le réveil suivant dessine la
+    //    fenêtre cachée (eframe décide avant `logic`) et le diagnostic la compte « marque
+    //    perdue » (le calme ne compte que depuis la dernière ouverture ou fermeture, pas depuis
+    //    la dernière image). Puis la marque est reposée et le repos revient.
+    let fenetre = liens.surface_prete.load(Ordering::Acquire);
+    let (images_avant, perdues_avant) = (images_dessinees(), images_au_repos().marque_perdue);
+    for _ in 0..10 {
+        systeme::demarquer_reduite(fenetre);
+        liens.redessiner();
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    std::thread::sleep(Duration::from_millis(400));
+    let vraie = (
+        images_dessinees() - images_avant,
+        images_au_repos().marque_perdue - perdues_avant,
+    );
+    let apres_la_vraie = images_pendant_le_repos(&liens);
+
     let lignes = journal.lock().expect("journal").clone();
     let _ = demandes.send(Demande::Quitter);
     let _ = fin.recv_timeout(Duration::from_secs(5));
@@ -186,11 +215,20 @@ fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
         assert!(finie, "{s:?} ne s'est pas ouvert jusqu'au bout : {lignes:#?}");
     }
     assert!(parametres, "les Paramètres ne se sont pas ouverts : {lignes:#?}");
-    // Le diagnostic : jamais d'image au repos avec la marque posée, ni hors de l'étape « cachée »
-    // (une image « marque perdue » par fermeture est attendue : winit retire la marque en
-    // cachant la fenêtre).
-    assert_eq!(au_repos.malgre_la_marque, 0, "{au_repos:?} : {lignes:#?}");
-    assert_eq!(au_repos.autre_etape, 0, "{au_repos:?} : {lignes:#?}");
+    // Le diagnostic : aucune image au repos, quelle qu'en soit la cause (l'image de chaque
+    // fermeture, où la fenêtre est encore visible, n'est pas du repos et n'est pas comptée).
+    assert_eq!(au_repos, ImagesAuRepos::default(), "{lignes:#?}");
+    // Mais chaque vraie image au repos l'est, une par réveil sans marque.
+    assert!(
+        vraie.0 >= 8 && vraie.1 == vraie.0,
+        "images au repos mal comptées : {} image(s), {} « marque perdue » : {lignes:#?}",
+        vraie.0,
+        vraie.1
+    );
+    assert_eq!(
+        apres_la_vraie, 0,
+        "le repos n'est pas revenu après la vraie image"
+    );
     for (quand, n) in &bilan {
         assert!(
             *n == 0,

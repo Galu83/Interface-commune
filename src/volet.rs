@@ -165,10 +165,9 @@ pub fn images_dessinees() -> u64 {
 }
 
 /// Les images complètes faites par la fenêtre du volet alors que rien n'est ouvert (ni volet,
-/// ni petit menu, ni autre fenêtre), par cause. Diagnostic : au repos, tout doit rester à 0,
-/// sauf une image après chaque fermeture (`marque_perdue` : winit retire la marque en cachant
-/// la fenêtre) et une par clic ignoré. Chaque cause est notée au journal la 1re, la 10e, la
-/// 100e… fois, avec l'état de la fenêtre.
+/// ni petit menu, ni autre fenêtre) depuis au moins [`CALME`], par cause. Diagnostic : au
+/// repos, tout doit rester à 0 ; les images des ouvertures et des fermetures n'en sont pas.
+/// Chaque cause est notée au journal la 1re, la 10e, la 100e… fois, avec l'état de la fenêtre.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ImagesAuRepos {
     /// La marque « réduite » n'y était plus au réveil : quelque chose l'a retirée.
@@ -188,6 +187,31 @@ pub fn images_au_repos() -> ImagesAuRepos {
         marque_perdue: AU_REPOS[0].load(Ordering::Acquire),
         malgre_la_marque: AU_REPOS[1].load(Ordering::Acquire),
         autre_etape: AU_REPOS[2].load(Ordering::Acquire),
+    }
+}
+
+/// Le repos commence quand rien n'est ouvert ni n'a bougé (ouverture, fermeture, autre fenêtre)
+/// depuis ce temps : les images des transitions (celle qui cache la fenêtre, celle d'après où
+/// winit a retiré la marque en appliquant la fermeture, les réveils des autres fenêtres qui se
+/// ferment) n'en sont pas.
+const CALME: Duration = Duration::from_secs(1);
+
+/// La cause d'une image complète faite alors que rien n'est ouvert : (rang dans [`AU_REPOS`],
+/// nom pour le journal). `None` si ce n'est pas du repos : la fenêtre encore visible à l'étape
+/// « cachée » (c'est cette image qui la cache), ou moins de [`CALME`] depuis la dernière
+/// activité.
+fn cause_au_repos(
+    cachee: bool,
+    marquee_au_reveil: Option<bool>,
+    visible: bool,
+    calme: Duration,
+) -> Option<(usize, &'static str)> {
+    match (cachee, marquee_au_reveil, visible) {
+        (true, _, true) => None,
+        _ if calme < CALME => None,
+        (true, Some(true), false) => Some((1, "malgré la marque")),
+        (true, _, false) => Some((0, "marque perdue")),
+        (false, _, _) => Some((2, "autre étape")),
     }
 }
 
@@ -447,6 +471,9 @@ struct Volet<'a> {
     /// Au début du dernier réveil, avant de reposer la marque : la fenêtre était-elle vue
     /// réduite (diagnostic des images au repos, [`ImagesAuRepos`]).
     marquee_au_reveil: Option<bool>,
+    /// La dernière activité (ouverture, fermeture, autre fenêtre) : le repos commence
+    /// [`CALME`] après (diagnostic des images au repos).
+    activite_a: Instant,
 }
 
 impl Volet<'_> {
@@ -569,6 +596,8 @@ impl Volet<'_> {
             systeme::cacher(h);
         }
         ctx.send_viewport_cmd(ViewportCommand::Visible(false));
+        // La fermeture est une activité : ses images ne sont pas du repos ([`CALME`]).
+        self.activite_a = Instant::now();
         ctx.memory_mut(|m| {
             if let Some(id) = m.focused() {
                 m.surrender_focus(id);
@@ -602,17 +631,24 @@ impl Volet<'_> {
 
     /// Une image complète alors que rien n'est ouvert : comptée par cause ([`ImagesAuRepos`])
     /// et notée au journal la 1re, la 10e, la 100e… fois, avec l'état de la fenêtre.
-    fn diagnostiquer_le_repos(&self) {
+    fn diagnostiquer_le_repos(&mut self) {
         if matches!(self.etape, Etape::Preparation(_))
             || self.liens.ouvert() != Ouvert::Rien
             || !self.liens.autres.cles().is_empty()
+            || self.liens.autres.a_faire()
         {
+            self.activite_a = Instant::now();
             return;
         }
-        let (rang, cause) = match (&self.etape, self.marquee_au_reveil) {
-            (Etape::Cachee, Some(true)) => (1, "malgré la marque"),
-            (Etape::Cachee, _) => (0, "marque perdue"),
-            _ => (2, "autre étape"),
+        let visible = self.hwnd.is_some_and(|h| systeme::visible_et_style(h).0);
+        let cachee = matches!(self.etape, Etape::Cachee);
+        let calme = self.activite_a.elapsed();
+        if cachee && visible {
+            // L'image qui cache la fenêtre : la fermeture se finit.
+            self.activite_a = Instant::now();
+        }
+        let Some((rang, cause)) = cause_au_repos(cachee, self.marquee_au_reveil, visible, calme) else {
+            return;
         };
         let Some(compte) = AU_REPOS.get(rang) else { return };
         let n = compte.fetch_add(1, Ordering::AcqRel).saturating_add(1);
@@ -1257,6 +1293,7 @@ pub fn veiller(
                 vue: 0,
                 veilleur,
                 marquee_au_reveil: None,
+                activite_a: Instant::now(),
             }))
         }),
     );
@@ -1390,11 +1427,38 @@ mod essais {
         assert!((5..=6).contains(&images), "{images}");
     }
 
-    /// Prête avant d'être montrée : le voile se lève à la fin de la dernière image de mise en
-    /// place, quand la fenêtre est déjà à sa taille, à sa place et à l'opacité de la première
-    /// image de l'ouverture. Cette image-là est déjà bien visible (l'ancienne ouverture
-    /// montrait d'abord une fenêtre transparente, puis la faisait monter et apparaître en
-    /// 250 ms : une attente ressentie à chaque clic).
+    /// Les images de la fermeture (cachée encore visible, puis tout ce qui suit de près une
+    /// activité) ne sont pas du repos ; passé le calme, toute image d'une fenêtre cachée et
+    /// invisible l'est, marquée ou non, comme toute image hors de l'étape « cachée ».
+    #[test]
+    fn images_de_fermeture_hors_du_repos() {
+        let tot = CALME - Duration::from_millis(1);
+        for calme in [Duration::ZERO, tot, CALME, Duration::from_secs(60)] {
+            for marquee in [None, Some(false), Some(true)] {
+                assert_eq!(cause_au_repos(true, marquee, true, calme), None, "{marquee:?}");
+            }
+        }
+        for calme in [Duration::ZERO, tot] {
+            for marquee in [None, Some(false), Some(true)] {
+                for (cachee, visible) in [(true, false), (false, false), (false, true)] {
+                    let cause = cause_au_repos(cachee, marquee, visible, calme);
+                    assert_eq!(cause, None, "{cachee} {marquee:?} {visible} {calme:?}");
+                }
+            }
+        }
+        for calme in [CALME, Duration::from_secs(60)] {
+            let rang =
+                |cachee, marquee, visible| cause_au_repos(cachee, marquee, visible, calme).map(|c| c.0);
+            assert_eq!(rang(true, Some(true), false), Some(1));
+            assert_eq!(rang(true, Some(false), false), Some(0));
+            assert_eq!(rang(true, None, false), Some(0));
+            for marquee in [None, Some(false), Some(true)] {
+                assert_eq!(rang(false, marquee, false), Some(2));
+                assert_eq!(rang(false, marquee, true), Some(2));
+            }
+        }
+    }
+
     #[test]
     fn images_au_repos_notees_aux_puissances_de_dix() {
         for n in [1, 10, 100, 1_000, 1_000_000] {
@@ -1405,6 +1469,11 @@ mod essais {
         }
     }
 
+    /// Prête avant d'être montrée : le voile se lève à la fin de la dernière image de mise en
+    /// place, quand la fenêtre est déjà à sa taille, à sa place et à l'opacité de la première
+    /// image de l'ouverture. Cette image-là est déjà bien visible (l'ancienne ouverture
+    /// montrait d'abord une fenêtre transparente, puis la faisait monter et apparaître en
+    /// 250 ms : une attente ressentie à chaque clic).
     #[test]
     fn premiere_image_montree_deja_visible() {
         let premiere = theme::ouverture(0, true);
