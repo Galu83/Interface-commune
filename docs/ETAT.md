@@ -6,6 +6,16 @@
   décision du propriétaire** (`PLAN-REFONTE.md` §6) ; restent les tests de mutation sur
   `ic-coeur`, puis l'audit indépendant complet (méthode, §4 bis), qui doit dire « à la hauteur ».
 
+- **Reporté de `main` dans la refonte** (6 déc., critique, branche `refonte-repos-sans-dessin`,
+  partie de `refonte` à 8517604, à intégrer par l'Atelier) : au repos, la fenêtre cachée du volet
+  ne fait plus aucune image (marquée réduite, `systeme::marquer_reduite`, écrit dans
+  `src/bords/systeme/fenetre.rs`) : plus de fuite de mémoire du pilote OpenGL (C-125). Le
+  diagnostic par cause (`volet::images_au_repos`) est repris ; « noter la 1re, la 10e, la
+  100e… fois » vit dans le cœur (`ic_coeur::gestes::sonde::fois_a_noter`). L'essai
+  `tests/repos_sans_dessin` échouait sur 8517604 (27 images par repos de 3 s, 90 en 10 s
+  d'endurance) et passe (0 partout) ; il écrit la mémoire privée au début et à la fin de chaque
+  repos, sans seuil (aucune hausse nette mesurée sur ce PC, avant comme après).
+
 - **Refonte, bloc N « Instance unique »** (26 nov. 06:20, branche `refonte-bloc-n-instance`,
   partie de `refonte` à 61c66d4, à intégrer par l'Atelier Master ; rien n'est commité) :
   - **`src/bords/unique.rs`** (nouveau ; ORGANIGRAMME §10.1) : le verrou nommé

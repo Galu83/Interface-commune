@@ -84,6 +84,7 @@ propriétaire pendant les essais) ; ils tournent sur GitHub.
 | C-33 | Dans le volet, les flèches du clavier se comportent comme Tab (d'une brique à l'autre). | auto : `dessin::volet::clavier::essais::les_fleches_deviennent_tab`, `ic_coeur::gestes::clavier::essais::fleches_comme_tab` |
 | C-34 | Le logiciel peut observer l'ouverture et la fermeture du volet sans fenêtre (veilleur public). | auto : `bords::fenetres::volet::essais::veilleur_public_sans_fenetre` |
 | C-35 | Le temps d'ouverture du volet est écrit au journal. | auto : `ic_coeur::gestes::ouverture::temps_d_ouverture_au_journal` (bloc D : dans le cœur) |
+| C-125 | Au repos (volet et petit menu cachés, aucune autre fenêtre), la fenêtre du volet ne fait aucune image complète (ni dessin, ni OpenGL, ni échange des tampons), même réveillée sans cesse par le logiciel, la sonde ou l'apparence : elle est marquée réduite (`systeme::marquer_reduite`) ; le volet, le petit menu et les Paramètres s'ouvrent encore ensuite. Compteurs : `volet::images_dessinees`, `volet::images_au_repos` (par cause, notée au journal la 1re, la 10e, la 100e… fois). | auto : `tests/repos_sans_dessin` (0 image en 3 s de repos réveillé toutes les 50 ms, après la préparation, le volet, le petit menu et les Paramètres, puis en 10 s réveillé toutes les 10 ms ; mémoire privée écrite dans la sortie ; sans la marque : 27, 27, 27, 27 et 90), `ic_coeur::gestes::sonde::essais::fois_a_noter_aux_puissances_de_dix` |
 
 ## 5. Les briques du volet
 
@@ -228,8 +229,8 @@ C-75, C-76 et C-115, bloc Transversal de la refonte (défauts trouvés par l'ess
 
 ## Bilan
 
-- **117 comportements** relevés.
-- **111 vérifiés par un test automatique** qui tourne sur le PC (C-64 en partie à la main ;
+- **118 comportements** relevés (C-125 reporté de `main` le 6 déc. 2026).
+- **112 vérifiés par un test automatique** qui tourne sur le PC (C-64 en partie à la main ;
   C-17 et C-79 en partie, le reste sur GitHub).
 - **4 vérifiés seulement sur GitHub** (vraies fenêtres ou faux clics).
 - **2 vérifiés seulement à la main** (C-06, C-84).
