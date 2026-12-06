@@ -103,6 +103,7 @@ propriétaire pendant les essais) ; ils tournent sur GitHub.
 | C-123 | `Poste::ouvrir_volet(cle)` ouvre le volet sans clic, sur l'alerte du choix `cle` ; déjà ouvert, il reste ouvert ; un clic sur l'icône montre le volet sans alerte. | auto : `horloge::volet_ouvert_par_le_logiciel`, `fenetres::ouvrir_le_volet_par_le_logiciel` ; manuel : en vraies fenêtres (pas encore fait) |
 | C-124 | Une fenêtre ouverte « loin de » un point (`Ouverture::loin_de`) ne le couvre jamais (24 pixels de marge) et reste dans la zone de travail ; loin du point, la place d'avant. | auto : `place::fenetre_loin_d_un_point`, `place::fenetre_loin_d_un_point_trop_grande`, `place::loin_de_ne_couvre_jamais_le_point` |
 | C-125 | Au repos (volet et petit menu cachés, aucune autre fenêtre), la fenêtre du volet ne fait aucune image complète (ni dessin, ni OpenGL, ni échange des tampons), même réveillée sans cesse par le logiciel, la sonde ou l'apparence : elle est marquée réduite (`systeme::marquer_reduite`) ; le volet, le petit menu et les Paramètres s'ouvrent encore ensuite. Compteur : `volet::images_dessinees`. | auto : `tests/repos_sans_dessin` (0 image en 3 s de repos réveillé toutes les 50 ms, après la préparation, le volet, le petit menu et les Paramètres ; sans la marque : 24, 20, 20, 13) |
+| C-128 | Au repos, la logique de la fenêtre du volet n'est plus réveillée du tout, ni par la sonde (C-126) ni par le thème (C-127) : seuls un geste, une demande du logiciel ou un vrai changement du thème de Windows la réveillent. Compteur : `volet::reveils_de_la_logique`. | auto : `tests/repos_sans_reveil` (0 réveil de la logique et 0 image en 30 s réelles de repos, après une ouverture et une fermeture du volet, la sonde passant toutes les 100 ms ; sans le repos de la sonde : 270 réveils) |
 | C-41 | Les briques reçoivent le contexte du logiciel (`briques_avec_contexte`) et un pied (`briques_du_pied`). | auto : `tests/sans_fenetre::volet_borne_et_briques_avec_contexte` |
 
 ## 6. Le petit menu
@@ -182,7 +183,7 @@ propriétaire pendant les essais) ; ils tournent sur GitHub.
 
 | N° | Comportement | Essai |
 |---|---|---|
-| C-90 | Clair ou sombre comme Windows, et l'accent de Windows, relus toutes les 2 s et appliqués dès qu'ils changent. | auto : `theme::la_palette_de_windows_est_suivie`, `tests/comportements::c90_le_theme_de_windows_est_relu` |
+| C-90 | Clair ou sombre comme Windows, et l'accent de Windows, appliqués dès qu'ils changent : relus sur un message de Windows quand une fenêtre l'écoute (C-127), sinon toutes les 2 s. | auto : `theme::la_palette_de_windows_est_suivie`, `tests/comportements::c90_le_theme_de_windows_est_relu` |
 | C-91 | Les contrastes des couleurs du thème sont suffisants. | auto : `theme::contrastes_suffisants` |
 | C-92 | Segoe UI Variable (repli Segoe UI / Semibold) et Segoe Fluent Icons (repli Segoe MDL2 Assets), lues sur le PC une seule fois, jamais livrées. | auto : `tests/polices::chaque_icone_existe`, `tests/polices::chaque_caractere_existe`, `verification::*`, `tests/polices_windows10::c92_repli_des_polices_de_windows_10` |
 | C-93 | Chaque icône commune existe dans les deux polices d'icônes ; un glyphe absent redonne la lettre. | auto : `tests/polices::chaque_icone_existe`, `verification::glyphe_absent_redonne_la_lettre` |
@@ -190,6 +191,7 @@ propriétaire pendant les essais) ; ils tournent sur GitHub.
 | C-95 | Le choix de couleur (carte) : même palette que les pastilles, clic, clavier, colonnes selon la place, « Annuler » remet l'ancienne. | auto : `tests/couleurs::*` (10 tests) |
 | C-96 | Le nuancier : cases de 32 points, un clic donne la couleur, nom lu par les lecteurs d'écran. | auto : `nuancier::*` (4 tests) |
 | C-97 | Tout ce qu'écrit la bibliothèque existe en français et en anglais, rempli dans l'ordre ; la langue change en direct. | auto : `textes::deux_langues_completes`, `textes::remplir_dans_l_ordre`, `tests/sans_fenetre::la_langue_change_en_direct` |
+| C-127 | Le thème est relu quand Windows prévient d'un changement de réglage (`WM_SETTINGCHANGE`, `WM_THEMECHANGED`, `WM_SYSCOLORCHANGE`, `WM_DWMCOLORIZATIONCOLORCHANGED`), reçu par la fenêtre cachée de l'icône ou d'une `Zone` (de premier niveau, pas « message-only ») : jamais à heure fixe, aucune image demandée pour cela ; s'il a changé, chaque fenêtre qui le suit est réveillée et l'applique ; un réglage qui ne change pas le thème ne réveille rien. Sans fenêtre qui écoute (ni `Horloge` ni `Zone`), l'ancienne relecture toutes les 2 s reste. | auto : `tests/theme_sur_message`, `apparence::messages_du_theme`, `apparence::l_inscription_est_rendue` ; manuel : un vrai changement du thème dans Windows (pas fait : on ne touche pas aux réglages du propriétaire) |
 | C-98 | Les nombres ont une espace insécable avant leur unité. | auto (avec écarts connus) : `seuils::les_nombres_ont_une_espace_insecable`, `tests/comportements::c98_espace_insecable_avant_l_unite` ; **écarts connus**, à corriger par la refonte : `conserver_retour` (« {} s », français et anglais) et le pourcentage des appareils du volet (`briques`, « {} % ») |
 
 ## 12. Les contrôles communs
@@ -209,10 +211,11 @@ propriétaire pendant les essais) ; ils tournent sur GitHub.
 |---|---|---|
 | C-105 | Capture sans fenêtre : le rendu logiciel d'egui en PNG, découpe respectée, sans superposition. | auto : `capture::*` (3 tests) |
 | C-106 | Les captures de la documentation se refont par un test. | auto : `tests/sans_fenetre::captures_pour_la_documentation` (images refaites, jamais comparées à une référence) |
-| C-107 | La sonde écrit une ligne quand un fil est bloqué, puis une ligne de reprise ; un fil qui avance n'écrit rien ; la veille du PC n'est pas un blocage. | auto : `sonde::*` (16 tests) |
+| C-107 | La sonde écrit une ligne quand un fil est bloqué, puis une ligne de reprise ; un fil qui avance n'écrit rien ; la veille du PC n'est pas un blocage. | auto : `sonde::*` (19 tests), `tests/repos_sans_reveil` (le vrai fil des fenêtres pris dans une image : dit bloqué, puis reparti) |
 | C-108 | Une création de fenêtre longue donne une ligne au journal. | auto : `sonde::creation_longue_donne_une_ligne`, `sonde::le_chien_ecrit_la_creation_qui_dure` |
 | C-109 | Le lieu d'une panique est noté sans le chemin du PC. | auto : `sonde::lieu_de_panique_sans_le_chemin_du_pc` |
 | C-110 | Le journal du logiciel est branché sur celui de la bibliothèque (`brancher_le_journal`). | auto : `tests/comportements::c110_le_journal_est_branche` |
+| C-126 | La sonde ne réveille pas un fil au repos : la boucle de l'icône (avant `GetMessageW`) et la fenêtre du volet au repos le disent (`sonde::au_repos`) ; un fil au repos n'est ni réveillé ni dit bloqué ; dès qu'il repart puis reste pris, il est réveillé à chaque tour et dit bloqué après le délai ; un message envoyé par un autre fil et traité pendant l'attente est surveillé ; un fil qui ne dit jamais son repos est réveillé comme avant. | auto : `sonde::un_fil_au_repos_n_est_ni_reveille_ni_dit_bloque`, `sonde::le_repos_apres_un_blocage_et_les_fils_d_avant`, `sonde::un_message_traite_pendant_l_attente_est_surveille`, `tests/repos_sans_reveil` ; la boucle de l'icône en vrai : manuel (pas fait : `Horloge` pose une icône visible) |
 
 ## 14. Le système
 

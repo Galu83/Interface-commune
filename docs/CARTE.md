@@ -4,10 +4,10 @@
 |---|---|
 | `src/lib.rs` | les traits `Reglages` (les Paramètres) et `Logiciel` (l'icône, le volet, le menu), `Identite`, `Etat`, `Communs`, les clés communes |
 | `src/textes.rs` | les mots écrits par la bibliothèque, en français et en anglais |
-| `src/theme.rs`, `apparence.rs`, `polices.rs` | couleurs Windows 11, clair/sombre, accent, `Ton` (normal, bon, en cours, attention, problème : couleur, glyphe, fond de bandeau), durées d'animation, polices Segoe |
+| `src/theme.rs`, `apparence.rs`, `polices.rs` | couleurs Windows 11, clair/sombre, accent (relus sur les messages de Windows : `apparence::message_de_windows`), `Ton` (normal, bon, en cours, attention, problème : couleur, glyphe, fond de bandeau), durées d'animation, polices Segoe |
 | `src/horloge.rs` | l'icône près de l'horloge, une seule copie, `Horloge::lancer`, `Poste` (dont `ouvrir_volet`, sur une alerte ou seul) |
 | `src/zone.rs` | plusieurs icônes à la fois pour un logiciel qui garde sa boucle de messages : `Zone` (poser, retirer, notifier sur une icône, clic avec l'icône et sa place, menu gris de Windows avec cases et sous-menus) ; `FenetresCommunes` et `Aiguilleur` : le volet, le petit menu et les Paramètres communs pour ces icônes |
-| `src/sonde.rs` | la sonde des fils : clics de l'icône, boucles imbriquées, chien de garde (un compteur de battements et une « dernière étape » par fil), tout au journal du logiciel |
+| `src/sonde.rs` | la sonde des fils : clics de l'icône, boucles imbriquées, chien de garde (un compteur de battements et une « dernière étape » par fil ; un fil au repos n'est ni réveillé ni dit bloqué), tout au journal du logiciel |
 | `src/fenetres.rs`, `volet.rs`, `surface.rs` | le fil des fenêtres, l'aiguillage d'un clic d'icône (`envoyer_le_clic`), la fenêtre unique du volet et du petit menu (la fenêtre principale de la boucle), leur contenu (hauteur bornée : `dessiner_borne`) ; la supervision d'une boucle de fenêtres tenue par le logiciel (`superviser_les_fenetres`) |
 | `src/autres_fenetres.rs` | les autres fenêtres de la boucle (Paramètres, fenêtres du logiciel) |
 | `src/reprise.rs` | le dessin des fenêtres attend la fin d'un réveil de Windows (veille, écran éteint, 2 s après la reprise) ; lu avant toute image OpenGL |

@@ -340,6 +340,37 @@ donne les gestes de sa `Zone` à `FenetresCommunes::geste` et appelle
 `FenetresCommunes::redessiner` quand un appareil change. L'animation du volet devient celle de
 la bibliothèque (fondu de 83 ms, sans glissement).
 
+## Plus aucun réveil au repos : le thème et la sonde (branche `theme-sonde-sans-reveil`, pour tous)
+
+Au repos (volet et petit menu cachés, aucune autre fenêtre), la logique de la fenêtre du volet
+n'est plus réveillée du tout (C-128) : `volet::reveils_de_la_logique()` compte ses réveils et ne
+bouge plus au repos. Rien à changer dans un logiciel qui utilise `Horloge` ou `Zone` : il suffit
+d'épingler la nouvelle version. Aucune signature ne change ; `Apparence` reste sans `Drop` (un
+champ peut toujours en être pris : `Apparence::de(…).palette`).
+
+- **La sonde** (C-126) : le fil de l'icône et celui des fenêtres disent quand ils attendent leur
+  prochain message (`sonde::au_repos()`) ; un fil au repos n'est plus réveillé toutes les 5 s
+  (avant : un message vide à l'icône, une image demandée au volet) ni dit bloqué. Un blocage
+  pendant un travail est toujours dit, après le même délai. Un fil d'un projet inscrit par
+  `sonde::inscrire` est réveillé comme avant, sauf s'il appelle `sonde::au_repos()` **juste avant**
+  d'attendre ses messages (jamais avant un travail : un blocage n'y serait pas vu).
+  `sonde::fil_au_repos(nom)` dit si un fil est au repos (diagnostic, essais).
+  `fenetres::inscrire_le_fil_des_fenetres(&liens)` inscrit le fil des fenêtres comme le fait
+  `Horloge` : pour un logiciel qui fait tourner `boucle_des_fenetres` ou `volet::veiller` sur un
+  fil à lui.
+- **Le thème** (C-127) : `Apparence::suivre` ne relit plus le thème toutes les 2 s quand une
+  fenêtre écoute Windows (`apparence::windows_ecoute()`) : la fenêtre cachée de `Horloge` et celle
+  d'une `Zone` le font d'elles-mêmes. Le thème est relu sur `WM_SETTINGCHANGE`,
+  `WM_THEMECHANGED`, `WM_SYSCOLORCHANGE` et `WM_DWMCOLORIZATIONCOLORCHANGED` ; s'il a changé,
+  chaque fenêtre dont l'image appelle `suivre` est réveillée et l'applique. Aucune image n'est
+  plus demandée pour relire. **Un logiciel sans `Horloge` ni `Zone`** (les Paramètres seuls,
+  par exemple) garde l'ancienne relecture toutes les 2 s : il ne perd pas le suivi du thème. S'il a
+  sa propre fenêtre cachée de premier niveau (pas une fenêtre « message-only » `HWND_MESSAGE`,
+  qui ne reçoit aucune diffusion de Windows), il peut écouter lui-même :
+  `let _ecoute = apparence::ecouter_windows();` gardé autant que la fenêtre, et
+  `apparence::message_de_windows(msg);` au début de sa procédure de fenêtre.
+  `Apparence::relire` (relire tout de suite) ne change pas.
+
 ## La sonde des fils (branche `kvmsoft-sonde`, pour tous)
 
 Une icône qui ne réagit plus alors que la fenêtre cachée répond encore, c'est un fil pris. La
