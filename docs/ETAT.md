@@ -47,10 +47,13 @@
   en vrai (essais unitaires de la sonde seulement). **À reporter dans `refonte`**, avec ce point :
   l'état global neuf (5 `static` d'`apparence`, `REVEILS_DE_LA_LOGIQUE` du volet) et les anciens
   compteurs du volet, à faire entrer dans les 4 familles d'`IDEAL.md` § 7 ou à justifier.
-- **Fait sur `volet-cache-au-repos`** (6 déc., accordé par l'Atelier Master ; b329ebe) : la fenêtre
+- **Volet caché au repos** (6 déc., accordé par l'Atelier Master ; b329ebe) : la fenêtre
   préparée est cachée pour Windows dès la fin de la préparation (C-129, `tests/volet_cache_au_repos`) ;
-  temps d'ouverture inchangé. Projets pas encore prévenus (le Master attend l'enquête de PowerPeek).
-  À reporter dans `refonte`.
+  temps d'ouverture inchangé. Intégré dans `main` ; le Master prévient les projets d'épingler
+  b329ebe (sans urgence). À reporter dans `refonte`. La fenêtre vue par PowerPeek n'était pas le
+  volet : `MainWindowHandle` désigne « Winit Thread Event Target », la fenêtre de messages de winit
+  (16×16, WS_VISIBLE, en couches, transparente : invisible, traversée par les clics). Un relevé
+  énumère les fenêtres et teste visibilité, taille, opacité et voile. Second correctif abandonné.
 - **Pas vérifié** : l'affichage dans de vraies fenêtres (interdit pendant les essais
   automatiques). À essayer à la main avec l'exemple (`cargo run --example demo`, petit menu :
   « Ouvrir une fenêtre », « Fenêtre simple », « Fenêtre de lecture », Paramètres).
