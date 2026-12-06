@@ -8,11 +8,12 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Key, ViewportCommand};
+use ic_coeur::gestes::sonde::fois_a_noter;
 use ic_coeur::theme::avancer;
 
 use super::{
-    DEJA_OUVERTE, DEJA_PREPAREE, Etape, IMAGE_DE_FONDU, Montrer, Sortie, Veilleur, centre, discret, faire,
-    noter, ouvrir_parametres, rang,
+    AU_REPOS, DEJA_OUVERTE, DEJA_PREPAREE, Etape, IMAGE_DE_FONDU, Montrer, Sortie, Veilleur, centre, discret,
+    faire, nom_etape, noter, ouvrir_parametres, rang,
 };
 use crate::Logiciel;
 use crate::apparence::Apparence;
@@ -58,6 +59,9 @@ pub(super) struct Volet<'a> {
     pub(super) vue: u8,
     /// Le filet « clic en dehors » (indépendant du focus).
     pub(super) veilleur: Veilleur,
+    /// Au début du dernier réveil, avant de reposer la marque : la fenêtre était-elle vue
+    /// réduite (diagnostic des images au repos, [`ImagesAuRepos`](super::ImagesAuRepos)).
+    pub(super) marquee_au_reveil: Option<bool>,
 }
 
 impl Volet<'_> {
@@ -119,6 +123,10 @@ impl Volet<'_> {
                     systeme::transparente(h, 0);
                 }
                 self.vue = 0;
+                if let Some(h) = self.hwnd {
+                    // Plus marquée réduite : montrée, elle le serait en icône.
+                    systeme::demarquer_reduite(h);
+                }
                 match (discret(), self.hwnd) {
                     (true, Some(h)) => systeme::montrer_sans_activer(h),
                     _ => ctx.send_viewport_cmd(ViewportCommand::Visible(true)),
@@ -185,6 +193,54 @@ impl Volet<'_> {
         self.sortie.borrow_mut().en_cours = None;
         liens.poser_en_cours(None);
         self.etape = Etape::Cachee;
+    }
+
+    /// Au repos (cachée, aucune autre fenêtre ouverte ni à faire), la fenêtre est marquée
+    /// réduite : eframe ne fait plus que sa logique à chaque réveil (demandes lues, aucun
+    /// dessin ni échange des tampons ; voir `systeme::marquer_reduite`). Reposée à chaque
+    /// réveil : winit retire la marque quand il change un réglage de la fenêtre. Retirée avant
+    /// de la montrer ([`Volet::recevoir`]) ; une autre fenêtre à ouvrir garde ses images
+    /// (`RequestPaintWhileHidden`).
+    pub(super) fn sans_dessin_au_repos(&self) {
+        if let (Etape::Cachee, Some(h)) = (&self.etape, self.hwnd)
+            && self.sortie_voulue.is_none()
+            && self.liens.autres.cles().is_empty()
+            && !self.liens.autres.a_faire()
+        {
+            systeme::marquer_reduite(h);
+        }
+    }
+
+    /// Une image complète alors que rien n'est ouvert : comptée par cause
+    /// ([`ImagesAuRepos`](super::ImagesAuRepos)) et notée au journal la 1re, la 10e, la
+    /// 100e… fois, avec l'état de la fenêtre.
+    pub(super) fn diagnostiquer_le_repos(&self) {
+        if matches!(self.etape, Etape::Preparation(_))
+            || self.liens.ouvert() != Ouvert::Rien
+            || !self.liens.autres.cles().is_empty()
+        {
+            return;
+        }
+        let (rang, cause) = match (&self.etape, self.marquee_au_reveil) {
+            (Etape::Cachee, Some(true)) => (1, "malgré la marque"),
+            (Etape::Cachee, _) => (0, "marque perdue"),
+            _ => (2, "autre étape"),
+        };
+        let Some(compte) = AU_REPOS.get(rang) else { return };
+        let n = compte.fetch_add(1, Ordering::AcqRel).saturating_add(1);
+        if fois_a_noter(n) {
+            let (visible, style) = self.hwnd.map(systeme::visible_et_style).unwrap_or((false, 0));
+            noter(
+                &self.logiciel,
+                format!(
+                    "Volet au repos : image complète n° {n} ({cause}) ; étape {}, visible {visible}, \
+                     style 0x{style:08x}, marquée au réveil {:?}, autres fenêtres à faire {}.",
+                    nom_etape(&self.etape),
+                    self.marquee_au_reveil,
+                    self.liens.autres.a_faire()
+                ),
+            );
+        }
     }
 
     /// Rend la main au fil des fenêtres (la fenêtre est déjà cachée) : fin du programme, les

@@ -147,10 +147,39 @@ static IMAGES_DESSINEES: AtomicU64 = AtomicU64::new(0);
 
 /// Le nombre d'images complètes (dessin egui, OpenGL, échange des tampons) faites par la
 /// fenêtre du volet depuis le lancement. Au repos (rien d'ouvert), il ne bouge plus, même
-/// réveillée : chaque image d'une fenêtre cachée peut coûter de la mémoire au pilote OpenGL.
-/// Pour les essais d'un logiciel et son journal.
+/// réveillée : chaque image d'une fenêtre cachée peut coûter de la mémoire au pilote OpenGL
+/// (voir `systeme::marquer_reduite`). Pour les essais d'un logiciel et son journal.
 pub fn images_dessinees() -> u64 {
     IMAGES_DESSINEES.load(Ordering::Acquire)
+}
+
+/// Les images complètes faites par la fenêtre du volet alors que rien n'est ouvert (ni volet,
+/// ni petit menu, ni autre fenêtre), par cause. Diagnostic : au repos, tout doit rester à 0,
+/// sauf une image après chaque fermeture (`marque_perdue` : winit retire la marque en cachant
+/// la fenêtre) et une par clic ignoré. Chaque cause est notée au journal la 1re, la 10e, la
+/// 100e… fois, avec l'état de la fenêtre.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ImagesAuRepos {
+    /// La marque « réduite » n'y était plus au réveil : quelque chose l'a retirée.
+    pub marque_perdue: u64,
+    /// La fenêtre était marquée et a quand même été dessinée (une image demandée exprès, une
+    /// autre fenêtre vue par eframe).
+    pub malgre_la_marque: u64,
+    /// La fenêtre n'était pas à l'étape « cachée » (fermeture inachevée…).
+    pub autre_etape: u64,
+}
+
+/// Les compteurs de [`ImagesAuRepos`], dans l'ordre de ses champs.
+// ÉTAT GLOBAL : même raison que `IMAGES_DESSINEES` (lu par `images_au_repos()`).
+static AU_REPOS: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
+
+/// Les images faites au repos depuis le lancement, par cause : voir [`ImagesAuRepos`].
+pub fn images_au_repos() -> ImagesAuRepos {
+    ImagesAuRepos {
+        marque_perdue: AU_REPOS[0].load(Ordering::Acquire),
+        malgre_la_marque: AU_REPOS[1].load(Ordering::Acquire),
+        autre_etape: AU_REPOS[2].load(Ordering::Acquire),
+    }
 }
 
 /// Une demande d'ouverture, reçue par la fenêtre.
@@ -189,6 +218,17 @@ impl Montrer {
 
 fn centre(r: Rect) -> [i32; 2] {
     [r[0] / 2 + r[2] / 2, r[1] / 2 + r[3] / 2]
+}
+
+/// Le nom de l'étape, pour le journal.
+fn nom_etape(e: &Etape) -> &'static str {
+    match e {
+        Etape::Preparation(_) => "préparation",
+        Etape::Cachee => "cachée",
+        Etape::MiseEnPlace { .. } => "mise en place",
+        Etape::Montree { .. } => "montrée",
+        Etape::Fermeture { .. } => "fermeture",
+    }
 }
 
 /// Où en est la fenêtre.
@@ -321,6 +361,7 @@ pub fn veiller(
                 premiere,
                 vue: 0,
                 veilleur,
+                marquee_au_reveil: None,
             }))
         }),
     );

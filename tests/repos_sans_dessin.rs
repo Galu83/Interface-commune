@@ -31,7 +31,7 @@ use interface_commune::fenetres::{Demande, Liens, canal};
 use interface_commune::parametres::CLE_FENETRE;
 use interface_commune::systeme;
 use interface_commune::theme::Surface;
-use interface_commune::volet::{ImageVue, images_dessinees, observer, veiller};
+use interface_commune::volet::{ImageVue, images_au_repos, images_dessinees, observer, veiller};
 use interface_commune::{Communs, Etat, GenreEtat, Identite, Logiciel, Reglages, Valeur, polices};
 
 use windows::Win32::System::ProcessStatus::{
@@ -260,6 +260,8 @@ fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
         Duration::from_millis(10),
     ));
 
+    let au_repos = images_au_repos();
+    println!("images au repos par cause : {au_repos:?}");
     let lignes = journal.lock().expect("journal").clone();
     let _ = demandes.send(Demande::Quitter);
     let _ = fin.recv_timeout(Duration::from_secs(5));
@@ -271,6 +273,11 @@ fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
         assert!(finie, "{s:?} ne s'est pas ouvert jusqu'au bout : {lignes:#?}");
     }
     assert!(parametres, "les Paramètres ne se sont pas ouverts : {lignes:#?}");
+    // Le diagnostic : jamais d'image au repos avec la marque posée, ni hors de l'étape « cachée »
+    // (une image « marque perdue » par fermeture est attendue : winit retire la marque en
+    // cachant la fenêtre).
+    assert_eq!(au_repos.malgre_la_marque, 0, "{au_repos:?} : {lignes:#?}");
+    assert_eq!(au_repos.autre_etape, 0, "{au_repos:?} : {lignes:#?}");
     let fautes: Vec<String> = bilan
         .iter()
         .filter(|r| r.images > 0)

@@ -302,6 +302,21 @@ pub fn fin_de_creation<T: Horodatage>(c: &EnCreation<T>, maintenant: T) -> Optio
 // ---------------------------------------------------------------------------------------
 // Les autres lignes du journal
 
+/// Un fait qui se répète est noté au journal la 1re, la 10e, la 100e… fois (`n` compte
+/// depuis 1) : assez pour le voir et savoir combien de fois, sans remplir le journal. Sert aux
+/// images faites au repos par la fenêtre du volet (`volet::images_au_repos`, C-125).
+pub fn fois_a_noter(n: u64) -> bool {
+    let mut p = 1u64;
+    while p < n {
+        match p.checked_mul(10) {
+            Some(suivante) => p = suivante,
+            // Au-delà de 10^19 : plus aucune puissance de dix dans un u64.
+            None => return false,
+        }
+    }
+    p == n
+}
+
 /// L'heure UTC du jour, `14:03:22`, de secondes UTC depuis le 1er janvier 1970.
 pub fn heure_du_jour(secondes_utc: u64) -> String {
     let s = secondes_utc % 86_400;

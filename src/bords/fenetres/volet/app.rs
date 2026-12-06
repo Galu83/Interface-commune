@@ -21,10 +21,12 @@ impl eframe::App for Volet<'_> {
         couleur(self.apparence.palette.fond_menu).to_normalized_gamma_f32()
     }
 
-    /// Appelé avant chaque image, et seul quand la fenêtre est cachée : lit les demandes.
+    /// Appelé avant chaque image, et seul quand la fenêtre est vue réduite (cachée au repos,
+    /// [`Volet::sans_dessin_au_repos`]) : lit les demandes.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         crate::sonde::battement();
         crate::sonde::etape("volet : début de l'image");
+        self.marquee_au_reveil = self.hwnd.map(systeme::vue_reduite);
         if self.liens.quitter.load(Ordering::Acquire) {
             self.cacher_tout_de_suite(ctx);
             self.sortie_voulue = None;
@@ -64,6 +66,7 @@ impl eframe::App for Volet<'_> {
                 self.liens.autres.reveiller_dans(dans);
             }
         }
+        self.sans_dessin_au_repos();
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
@@ -86,6 +89,7 @@ impl eframe::App for Volet<'_> {
         {
             systeme::habiller(h, self.apparence.palette.sombre);
         }
+        self.diagnostiquer_le_repos();
         let surface = self.dessinee();
         let observee = match &self.etape {
             Etape::MiseEnPlace { m, .. } => Some((m.clic, true)),
@@ -104,6 +108,7 @@ impl eframe::App for Volet<'_> {
                 if let Some(h) = self.hwnd {
                     systeme::cacher(h);
                 }
+                self.sans_dessin_au_repos();
             }
             Etape::MiseEnPlace { m, images } => self.mettre_en_place(&ctx, m, images),
             Etape::Montree { .. } => self.montree_image(ui, action),

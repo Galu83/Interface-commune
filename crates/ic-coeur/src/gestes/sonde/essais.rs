@@ -273,6 +273,17 @@ fn les_autres_lignes() {
     );
 }
 
+/// C-125 : une image au repos est notée la 1re, la 10e, la 100e… fois, jamais entre.
+#[test]
+fn fois_a_noter_aux_puissances_de_dix() {
+    for n in [1, 10, 100, 1_000, 1_000_000, 10_000_000_000_000_000_000] {
+        assert!(fois_a_noter(n), "{n}");
+    }
+    for n in [0, 2, 9, 11, 99, 101, 999, 1_001, u64::MAX] {
+        assert!(!fois_a_noter(n), "{n}");
+    }
+}
+
 /// C-109 : le lieu d'une panique, sans le chemin du PC, quel que soit le séparateur.
 #[test]
 fn lieu_de_panique_sans_le_chemin_du_pc() {

@@ -13,9 +13,9 @@ pub use crate::bords::systeme::ecran::{
     zone_de_travail_pres_de,
 };
 pub use crate::bords::systeme::fenetre::{
-    cacher, deplacer, fenetre_du_fil, fenetre_existe, habiller, hwnd_de, montrer_sans_activer, poser,
-    premier_plan, rect_fenetre, reveiller, sans_cadre, sans_fantome, sans_focus, taille_fenetre,
-    transparente, voiler,
+    cacher, demarquer_reduite, deplacer, fenetre_du_fil, fenetre_existe, habiller, hwnd_de, marquer_reduite,
+    montrer_sans_activer, poser, premier_plan, rect_fenetre, reveiller, sans_cadre, sans_fantome, sans_focus,
+    taille_fenetre, transparente, visible_et_style, voiler, vue_reduite,
 };
 pub use crate::bords::systeme::registre::choix_windows;
 pub use crate::bords::systeme::reveil::Reveil;
