@@ -153,6 +153,17 @@ fn discret() -> bool {
 static DEJA_OUVERTE: [AtomicBool; 2] = [AtomicBool::new(false), AtomicBool::new(false)];
 static DEJA_PREPAREE: AtomicBool = AtomicBool::new(false);
 
+/// Les images complètes de la fenêtre du volet depuis le lancement.
+static IMAGES_DESSINEES: AtomicU64 = AtomicU64::new(0);
+
+/// Le nombre d'images complètes (dessin egui, OpenGL, échange des tampons) faites par la
+/// fenêtre du volet depuis le lancement. Au repos (rien d'ouvert), il ne bouge plus, même
+/// réveillée : chaque image d'une fenêtre cachée peut coûter de la mémoire au pilote OpenGL
+/// (voir `systeme::marquer_reduite`). Pour les essais d'un logiciel et son journal.
+pub fn images_dessinees() -> u64 {
+    IMAGES_DESSINEES.load(Ordering::Acquire)
+}
+
 /// Une demande d'ouverture, reçue par la fenêtre.
 #[derive(Debug, Clone, Copy)]
 struct Montrer {
@@ -447,6 +458,10 @@ impl Volet<'_> {
                     systeme::transparente(h, 0);
                 }
                 self.vue = 0;
+                if let Some(h) = self.hwnd {
+                    // Plus marquée réduite : montrée, elle le serait en icône.
+                    systeme::demarquer_reduite(h);
+                }
                 match (discret(), self.hwnd) {
                     (true, Some(h)) => systeme::montrer_sans_activer(h),
                     _ => ctx.send_viewport_cmd(ViewportCommand::Visible(true)),
@@ -517,6 +532,22 @@ impl Volet<'_> {
         self.sortie.borrow_mut().en_cours = None;
         liens.poser_en_cours(None);
         self.etape = Etape::Cachee;
+    }
+
+    /// Au repos (cachée, aucune autre fenêtre ouverte ni à faire), la fenêtre est marquée
+    /// réduite : eframe ne fait plus que sa logique à chaque réveil (demandes lues, aucun
+    /// dessin ni échange des tampons ; voir `systeme::marquer_reduite`). Reposée à chaque
+    /// réveil : winit retire la marque quand il change un réglage de la fenêtre. Retirée avant
+    /// de la montrer ([`Volet::recevoir`]) ; une autre fenêtre à ouvrir garde ses images
+    /// (`RequestPaintWhileHidden`).
+    fn sans_dessin_au_repos(&self) {
+        if let (Etape::Cachee, Some(h)) = (&self.etape, self.hwnd)
+            && self.sortie_voulue.is_none()
+            && self.liens.autres.cles().is_empty()
+            && !self.liens.autres.a_faire()
+        {
+            systeme::marquer_reduite(h);
+        }
     }
 
     /// Rend la main au fil des fenêtres (la fenêtre est déjà cachée) : fin du programme, les
@@ -940,7 +971,8 @@ impl eframe::App for Volet<'_> {
         couleur(self.apparence.palette.fond_menu).to_normalized_gamma_f32()
     }
 
-    /// Appelé avant chaque image, et seul quand la fenêtre est cachée : lit les demandes.
+    /// Appelé avant chaque image, et seul quand la fenêtre est vue réduite (cachée au repos,
+    /// [`Volet::sans_dessin_au_repos`]) : lit les demandes.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         crate::sonde::battement();
         crate::sonde::etape("volet : début de l'image");
@@ -983,9 +1015,11 @@ impl eframe::App for Volet<'_> {
                 self.liens.autres.reveiller_dans(dans);
             }
         }
+        self.sans_dessin_au_repos();
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        IMAGES_DESSINEES.fetch_add(1, Ordering::AcqRel);
         crate::sonde::etape("volet : dessin de l'image");
         let ctx = ui.ctx().clone();
         if self.hwnd.is_none() {
@@ -1029,6 +1063,7 @@ impl eframe::App for Volet<'_> {
                 if let Some(h) = self.hwnd {
                     systeme::cacher(h);
                 }
+                self.sans_dessin_au_repos();
             }
             Etape::MiseEnPlace { m, images } => self.mettre_en_place(&ctx, m, images),
             Etape::Montree { .. } => self.montree_image(ui, action),

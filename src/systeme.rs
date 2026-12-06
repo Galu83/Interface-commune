@@ -24,13 +24,13 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumThreadWindows, GWL_EXSTYLE, GWL_STYLE, GetClassNameW, GetCursorPos, GetWindowLongPtrW, GetWindowRect,
-    GetWindowTextW, GetWindowThreadProcessId, HWND_TOPMOST, IsWindow, LWA_ALPHA, MSG,
+    GetWindowTextW, GetWindowThreadProcessId, HWND_TOPMOST, IsIconic, IsWindow, IsWindowVisible, LWA_ALPHA, MSG,
     MsgWaitForMultipleObjects, PM_NOREMOVE, PM_QS_SENDMESSAGE, PeekMessageW, QS_SENDMESSAGE,
     SPI_GETCLIENTAREAANIMATION, SW_HIDE, SW_SHOWNOACTIVATE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
     SWP_NOSIZE, SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SetForegroundWindow,
     SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow, ShowWindowAsync,
     SystemParametersInfoW, WS_CAPTION, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_MAXIMIZEBOX,
-    WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
+    WS_MINIMIZE, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR, w};
 
@@ -248,11 +248,67 @@ pub fn montrer_sans_activer(h: isize) {
     let _ = unsafe { ShowWindow(hwnd(h), SW_SHOWNOACTIVATE) };
 }
 
-/// Cache la fenêtre tout de suite (sans attendre l'image suivante d'egui) : une fenêtre
-/// cachée n'est plus dessinée.
+/// Cache la fenêtre tout de suite (sans attendre l'image suivante d'egui). Cachée, eframe la
+/// dessine encore à chaque réveil tant qu'elle n'est pas marquée réduite
+/// ([`marquer_reduite`]).
 pub fn cacher(h: isize) {
     // SAFETY: fenêtre d'egui vivante, sur son propre fil ; ShowWindow ne fait que la cacher.
     let _ = unsafe { ShowWindow(hwnd(h), SW_HIDE) };
+}
+
+/// Marque la fenêtre **cachée** comme réduite (le style `WS_MINIMIZE`, posé seul : elle n'est
+/// pas réduite pour de vrai et reste cachée, à sa place et à sa taille). Sans rien faire si
+/// elle est visible. Vrai si elle est marquée.
+///
+/// Pourquoi : sous Windows, winit ne dit jamais qu'une fenêtre est cachée ou recouverte ; egui
+/// la croit donc visible, et eframe la dessine en entier à chaque réveil (egui, OpenGL,
+/// échange des tampons), même cachée. Le pilote OpenGL peut garder un peu de mémoire à chaque
+/// échange : une fenêtre cachée réveillée sans fin fuit alors sans fin. Marquée réduite,
+/// eframe la voit réduite (`IsIconic`, relu à chaque réveil) et ne fait plus que sa logique,
+/// sans dessin.
+///
+/// winit réécrit le style à chaque changement de ses réglages (visibilité…), ce qui retire la
+/// marque : elle est reposée à chaque réveil de la fenêtre cachée. À retirer
+/// ([`demarquer_reduite`]) avant de montrer la fenêtre : montrée marquée, elle le serait en
+/// icône. Par le fil de la fenêtre seulement (aucune attente d'un autre fil).
+pub fn marquer_reduite(h: isize) -> bool {
+    let f = hwnd(h);
+    // SAFETY: lectures d'état ; une poignée périmée renvoie faux, sans effet.
+    if unsafe { IsWindowVisible(f) }.as_bool() {
+        return false;
+    }
+    // SAFETY: même lecture que ci-dessus.
+    if unsafe { IsIconic(f) }.as_bool() {
+        return true;
+    }
+    // SAFETY: lecture puis écriture d'un style sur une fenêtre de ce fil ; rien n'est
+    // déplacé ni redessiné.
+    unsafe {
+        let style = GetWindowLongPtrW(f, GWL_STYLE);
+        SetWindowLongPtrW(f, GWL_STYLE, style | WS_MINIMIZE.0 as isize);
+        IsIconic(f).as_bool()
+    }
+}
+
+/// Retire la marque de [`marquer_reduite`] (sans effet si elle n'y est pas) : avant de montrer
+/// la fenêtre, par le fil de la fenêtre.
+pub fn demarquer_reduite(h: isize) {
+    let f = hwnd(h);
+    // SAFETY: lecture puis écriture d'un style sur une fenêtre de ce fil ; une poignée
+    // périmée renvoie 0, sans effet.
+    unsafe {
+        let style = GetWindowLongPtrW(f, GWL_STYLE);
+        let marque = WS_MINIMIZE.0 as isize;
+        if style & marque != 0 {
+            SetWindowLongPtrW(f, GWL_STYLE, style & !marque);
+        }
+    }
+}
+
+/// La fenêtre est-elle vue réduite (`IsIconic`, ce que lit eframe) ?
+pub fn vue_reduite(h: isize) -> bool {
+    // SAFETY: simple lecture ; une poignée périmée renvoie faux.
+    unsafe { IsIconic(hwnd(h)) }.as_bool()
 }
 
 /// Le rectangle de la fenêtre, en pixels (gauche, haut, droite, bas).
