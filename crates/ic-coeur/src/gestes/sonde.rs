@@ -317,6 +317,66 @@ pub fn fois_a_noter(n: u64) -> bool {
     p == n
 }
 
+/// Le repos de la fenêtre du volet commence quand rien n'est ouvert ni n'a bougé (ouverture,
+/// fermeture, autre fenêtre) depuis ce temps : les images des transitions (celle qui cache la
+/// fenêtre, celle d'après où winit a retiré la marque en appliquant la fermeture, les réveils
+/// des autres fenêtres qui se ferment) n'en sont pas (C-125).
+pub const CALME: Duration = Duration::from_secs(1);
+
+/// La cause d'une image complète faite par la fenêtre du volet au repos
+/// (`volet::images_au_repos`, C-125).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CauseAuRepos {
+    /// Cachée, et la marque « réduite » n'y était plus au réveil : quelque chose l'a retirée.
+    MarquePerdue,
+    /// Cachée et marquée au réveil, et dessinée quand même.
+    MalgreLaMarque,
+    /// Rien d'ouvert, mais la fenêtre n'est pas à l'étape « cachée ».
+    AutreEtape,
+}
+
+impl CauseAuRepos {
+    /// Son rang parmi les compteurs, dans l'ordre des champs de `volet::ImagesAuRepos`.
+    pub const fn rang(self) -> usize {
+        match self {
+            CauseAuRepos::MarquePerdue => 0,
+            CauseAuRepos::MalgreLaMarque => 1,
+            CauseAuRepos::AutreEtape => 2,
+        }
+    }
+
+    /// Son nom, pour le journal.
+    pub const fn nom(self) -> &'static str {
+        match self {
+            CauseAuRepos::MarquePerdue => "marque perdue",
+            CauseAuRepos::MalgreLaMarque => "malgré la marque",
+            CauseAuRepos::AutreEtape => "autre étape",
+        }
+    }
+}
+
+/// La cause d'une image complète faite alors que rien n'est ouvert : `cachee`, la fenêtre est à
+/// l'étape « cachée » ; `marquee_au_reveil`, elle était vue réduite au début du réveil (`None` :
+/// pas encore de fenêtre) ; `visible`, Windows la dit visible ; `calme`, le temps écoulé depuis
+/// la dernière activité (ouverture, fermeture, autre fenêtre ; jamais depuis la dernière image :
+/// des réveils fréquents restent comptés). `None` si ce n'est pas du repos : la fenêtre encore
+/// visible à l'étape « cachée » (c'est cette image qui la cache), ou moins de [`CALME`] depuis
+/// la dernière activité.
+pub fn cause_au_repos(
+    cachee: bool,
+    marquee_au_reveil: Option<bool>,
+    visible: bool,
+    calme: Duration,
+) -> Option<CauseAuRepos> {
+    match (cachee, marquee_au_reveil, visible) {
+        (true, _, true) => None,
+        _ if calme < CALME => None,
+        (true, Some(true), false) => Some(CauseAuRepos::MalgreLaMarque),
+        (true, _, false) => Some(CauseAuRepos::MarquePerdue),
+        (false, _, _) => Some(CauseAuRepos::AutreEtape),
+    }
+}
+
 /// L'heure UTC du jour, `14:03:22`, de secondes UTC depuis le 1er janvier 1970.
 pub fn heure_du_jour(secondes_utc: u64) -> String {
     let s = secondes_utc % 86_400;

@@ -284,6 +284,53 @@ fn fois_a_noter_aux_puissances_de_dix() {
     }
 }
 
+/// C-125 : les images de la fermeture (cachée encore visible, puis tout ce qui suit de près une
+/// activité) ne sont pas du repos ; passé le calme, toute image d'une fenêtre cachée et
+/// invisible l'est, marquée ou non, comme toute image hors de l'étape « cachée ».
+#[test]
+fn images_de_fermeture_hors_du_repos() {
+    let tot = CALME - Duration::from_millis(1);
+    for calme in [Duration::ZERO, tot, CALME, s(60)] {
+        for marquee in [None, Some(false), Some(true)] {
+            assert_eq!(cause_au_repos(true, marquee, true, calme), None, "{marquee:?}");
+        }
+    }
+    for calme in [Duration::ZERO, tot] {
+        for marquee in [None, Some(false), Some(true)] {
+            for (cachee, visible) in [(true, false), (false, false), (false, true)] {
+                let cause = cause_au_repos(cachee, marquee, visible, calme);
+                assert_eq!(cause, None, "{cachee} {marquee:?} {visible} {calme:?}");
+            }
+        }
+    }
+    for calme in [CALME, s(60)] {
+        let cause = |cachee, marquee, visible| cause_au_repos(cachee, marquee, visible, calme);
+        assert_eq!(cause(true, Some(true), false), Some(CauseAuRepos::MalgreLaMarque));
+        assert_eq!(cause(true, Some(false), false), Some(CauseAuRepos::MarquePerdue));
+        assert_eq!(cause(true, None, false), Some(CauseAuRepos::MarquePerdue));
+        for marquee in [None, Some(false), Some(true)] {
+            assert_eq!(cause(false, marquee, false), Some(CauseAuRepos::AutreEtape));
+            assert_eq!(cause(false, marquee, true), Some(CauseAuRepos::AutreEtape));
+        }
+    }
+}
+
+/// C-125 : chaque cause a son compteur (l'ordre des champs de `volet::ImagesAuRepos`) et son
+/// nom au journal.
+#[test]
+fn causes_au_repos_rangees_et_nommees() {
+    let causes = [
+        CauseAuRepos::MarquePerdue,
+        CauseAuRepos::MalgreLaMarque,
+        CauseAuRepos::AutreEtape,
+    ];
+    assert_eq!(causes.map(CauseAuRepos::rang), [0, 1, 2]);
+    assert_eq!(
+        causes.map(CauseAuRepos::nom),
+        ["marque perdue", "malgré la marque", "autre étape"]
+    );
+}
+
 /// C-109 : le lieu d'une panique, sans le chemin du PC, quel que soit le séparateur.
 #[test]
 fn lieu_de_panique_sans_le_chemin_du_pc() {

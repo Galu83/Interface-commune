@@ -6,7 +6,10 @@
 //!
 //! L'essai vérifie aussi que la fenêtre se montre encore : le volet, le petit menu et les
 //! Paramètres s'ouvrent, puis le repos revient sans image. Un dernier repos, plus long et
-//! réveillé plus souvent, sert d'essai d'endurance.
+//! réveillé plus souvent, sert d'essai d'endurance. Le diagnostic par cause
+//! (`volet::images_au_repos`) reste à zéro (les images des ouvertures et des fermetures n'en
+//! sont pas), mais compte chaque vraie image au repos, provoquée à la fin en retirant la marque
+//! de l'extérieur.
 //!
 //! Le critère est le nombre d'images. La mémoire privée du processus (`PrivateUsage`) au début
 //! et à la fin de chaque repos est écrite dans la sortie de l'essai, sans seuil : elle dépend
@@ -31,7 +34,9 @@ use interface_commune::fenetres::{Demande, Liens, canal};
 use interface_commune::parametres::CLE_FENETRE;
 use interface_commune::systeme;
 use interface_commune::theme::Surface;
-use interface_commune::volet::{ImageVue, images_au_repos, images_dessinees, observer, veiller};
+use interface_commune::volet::{
+    ImageVue, ImagesAuRepos, images_au_repos, images_dessinees, observer, veiller,
+};
 use interface_commune::{Communs, Etat, GenreEtat, Identite, Logiciel, Reglages, Valeur, polices};
 
 use windows::Win32::System::ProcessStatus::{
@@ -153,6 +158,32 @@ fn repos_court(liens: &Liens, quand: &'static str) -> Repos {
     repos(liens, quand, Duration::from_secs(3), Duration::from_millis(50))
 }
 
+/// Les vraies images au repos sont toujours comptées, même nombreuses et rapprochées : dix
+/// fois, toutes les 200 ms, la marque retirée de l'extérieur, le réveil suivant dessine la
+/// fenêtre cachée (eframe décide avant `logic`) et le diagnostic la compte « marque perdue »
+/// (le calme ne compte que depuis la dernière ouverture ou fermeture, pas depuis la dernière
+/// image). Rend (images complètes, images comptées « marque perdue ») ; la marque est reposée
+/// au réveil suivant.
+fn vraies_images_au_repos(liens: &Liens) -> (u64, u64) {
+    let fenetre = liens.surface_prete.load(Ordering::Acquire);
+    let (images_avant, perdues_avant) = (images_dessinees(), images_au_repos().marque_perdue);
+    for _ in 0..10 {
+        systeme::demarquer_reduite(fenetre);
+        liens.redessiner();
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    std::thread::sleep(Duration::from_millis(400));
+    let vraie = (
+        images_dessinees() - images_avant,
+        images_au_repos().marque_perdue - perdues_avant,
+    );
+    println!(
+        "vraies images au repos : {} image(s), {} « marque perdue »",
+        vraie.0, vraie.1
+    );
+    vraie
+}
+
 #[test]
 fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
     let vues: Arc<Mutex<Vec<ImageVue>>> = Arc::default();
@@ -262,6 +293,10 @@ fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
 
     let au_repos = images_au_repos();
     println!("images au repos par cause : {au_repos:?}");
+
+    // 5. Les vraies images au repos sont comptées, puis le repos revient.
+    let vraie = vraies_images_au_repos(&liens);
+    bilan.push(repos_court(&liens, "repos après les vraies images"));
     let lignes = journal.lock().expect("journal").clone();
     let _ = demandes.send(Demande::Quitter);
     let _ = fin.recv_timeout(Duration::from_secs(5));
@@ -273,11 +308,16 @@ fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
         assert!(finie, "{s:?} ne s'est pas ouvert jusqu'au bout : {lignes:#?}");
     }
     assert!(parametres, "les Paramètres ne se sont pas ouverts : {lignes:#?}");
-    // Le diagnostic : jamais d'image au repos avec la marque posée, ni hors de l'étape « cachée »
-    // (une image « marque perdue » par fermeture est attendue : winit retire la marque en
-    // cachant la fenêtre).
-    assert_eq!(au_repos.malgre_la_marque, 0, "{au_repos:?} : {lignes:#?}");
-    assert_eq!(au_repos.autre_etape, 0, "{au_repos:?} : {lignes:#?}");
+    // Le diagnostic : aucune image au repos, quelle qu'en soit la cause (l'image de chaque
+    // fermeture, où la fenêtre est encore visible, n'est pas du repos et n'est pas comptée).
+    assert_eq!(au_repos, ImagesAuRepos::default(), "{lignes:#?}");
+    // Mais chaque vraie image au repos l'est, une par réveil sans marque.
+    assert!(
+        vraie.0 >= 8 && vraie.1 == vraie.0,
+        "images au repos mal comptées : {} image(s), {} « marque perdue » : {lignes:#?}",
+        vraie.0,
+        vraie.1
+    );
     let fautes: Vec<String> = bilan
         .iter()
         .filter(|r| r.images > 0)

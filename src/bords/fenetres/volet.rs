@@ -154,10 +154,11 @@ pub fn images_dessinees() -> u64 {
 }
 
 /// Les images complètes faites par la fenêtre du volet alors que rien n'est ouvert (ni volet,
-/// ni petit menu, ni autre fenêtre), par cause. Diagnostic : au repos, tout doit rester à 0,
-/// sauf une image après chaque fermeture (`marque_perdue` : winit retire la marque en cachant
-/// la fenêtre) et une par clic ignoré. Chaque cause est notée au journal la 1re, la 10e, la
-/// 100e… fois, avec l'état de la fenêtre.
+/// ni petit menu, ni autre fenêtre) depuis au moins
+/// [`CALME`](ic_coeur::gestes::sonde::CALME), par cause
+/// ([`cause_au_repos`](ic_coeur::gestes::sonde::cause_au_repos)). Diagnostic : au repos, tout
+/// doit rester à 0 ; les images des ouvertures et des fermetures n'en sont pas. Chaque cause
+/// est notée au journal la 1re, la 10e, la 100e… fois, avec l'état de la fenêtre.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ImagesAuRepos {
     /// La marque « réduite » n'y était plus au réveil : quelque chose l'a retirée.
@@ -169,7 +170,8 @@ pub struct ImagesAuRepos {
     pub autre_etape: u64,
 }
 
-/// Les compteurs de [`ImagesAuRepos`], dans l'ordre de ses champs.
+/// Les compteurs de [`ImagesAuRepos`], dans l'ordre de ses champs
+/// ([`CauseAuRepos::rang`](ic_coeur::gestes::sonde::CauseAuRepos::rang)).
 // ÉTAT GLOBAL : même raison que `IMAGES_DESSINEES` (lu par `images_au_repos()`).
 static AU_REPOS: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
 
@@ -362,6 +364,7 @@ pub fn veiller(
                 vue: 0,
                 veilleur,
                 marquee_au_reveil: None,
+                activite_a: Instant::now(),
             }))
         }),
     );

@@ -8,7 +8,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Key, ViewportCommand};
-use ic_coeur::gestes::sonde::fois_a_noter;
+use ic_coeur::gestes::sonde::{cause_au_repos, fois_a_noter};
 use ic_coeur::theme::avancer;
 
 use super::{
@@ -62,6 +62,9 @@ pub(super) struct Volet<'a> {
     /// Au début du dernier réveil, avant de reposer la marque : la fenêtre était-elle vue
     /// réduite (diagnostic des images au repos, [`ImagesAuRepos`](super::ImagesAuRepos)).
     pub(super) marquee_au_reveil: Option<bool>,
+    /// La dernière activité (ouverture, fermeture, autre fenêtre) : le repos commence
+    /// [`CALME`](ic_coeur::gestes::sonde::CALME) après (diagnostic des images au repos).
+    pub(super) activite_a: Instant,
 }
 
 impl Volet<'_> {
@@ -182,6 +185,9 @@ impl Volet<'_> {
             systeme::cacher(h);
         }
         ctx.send_viewport_cmd(ViewportCommand::Visible(false));
+        // La fermeture est une activité : ses images ne sont pas du repos
+        // ([`CALME`](ic_coeur::gestes::sonde::CALME)).
+        self.activite_a = Instant::now();
         ctx.memory_mut(|m| {
             if let Some(id) = m.focused() {
                 m.surrender_focus(id);
@@ -213,23 +219,35 @@ impl Volet<'_> {
 
     /// Une image complète alors que rien n'est ouvert : comptée par cause
     /// ([`ImagesAuRepos`](super::ImagesAuRepos)) et notée au journal la 1re, la 10e, la
-    /// 100e… fois, avec l'état de la fenêtre.
-    pub(super) fn diagnostiquer_le_repos(&self) {
+    /// 100e… fois, avec l'état de la fenêtre. Une image faite pendant une activité (préparation,
+    /// surface ou autre fenêtre ouverte ou à faire), ou moins de
+    /// [`CALME`](ic_coeur::gestes::sonde::CALME) après, n'est pas du repos
+    /// ([`cause_au_repos`]).
+    pub(super) fn diagnostiquer_le_repos(&mut self) {
         if matches!(self.etape, Etape::Preparation(_))
             || self.liens.ouvert() != Ouvert::Rien
             || !self.liens.autres.cles().is_empty()
+            || self.liens.autres.a_faire()
         {
+            self.activite_a = Instant::now();
             return;
         }
-        let (rang, cause) = match (&self.etape, self.marquee_au_reveil) {
-            (Etape::Cachee, Some(true)) => (1, "malgré la marque"),
-            (Etape::Cachee, _) => (0, "marque perdue"),
-            _ => (2, "autre étape"),
+        let (visible, style) = self.hwnd.map(systeme::visible_et_style).unwrap_or((false, 0));
+        let cachee = matches!(self.etape, Etape::Cachee);
+        let calme = self.activite_a.elapsed();
+        if cachee && visible {
+            // L'image qui cache la fenêtre : la fermeture se finit.
+            self.activite_a = Instant::now();
+        }
+        let Some(cause) = cause_au_repos(cachee, self.marquee_au_reveil, visible, calme) else {
+            return;
         };
-        let Some(compte) = AU_REPOS.get(rang) else { return };
+        let Some(compte) = AU_REPOS.get(cause.rang()) else {
+            return;
+        };
         let n = compte.fetch_add(1, Ordering::AcqRel).saturating_add(1);
         if fois_a_noter(n) {
-            let (visible, style) = self.hwnd.map(systeme::visible_et_style).unwrap_or((false, 0));
+            let cause = cause.nom();
             noter(
                 &self.logiciel,
                 format!(
