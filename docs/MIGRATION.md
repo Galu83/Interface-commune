@@ -126,6 +126,10 @@ mémoire : un logiciel qui redessine souvent grossit sans fin au repos. Corrigé
 bibliothèque, rien à changer dans le logiciel : il suffit d'épingler la nouvelle version.
 `volet::images_dessinees()` compte les images complètes de la fenêtre du volet (pour un essai
 d'endurance ou le journal) : au repos, il ne bouge plus (C-125).
+`volet::images_au_repos()` classe les images faites quand même alors que rien n'est ouvert
+(`marque_perdue`, `malgre_la_marque`, `autre_etape`) et le journal du logiciel note chaque cause
+la 1re, la 10e, la 100e… fois, avec l'état de la fenêtre : de quoi trouver ce qui réveille encore
+le dessin. Une image `marque_perdue` après chaque fermeture est normale.
 
 ## Fenêtre principale, roue dentée, interrupteur écrit (branche `claude/ic-double-clic`)
 

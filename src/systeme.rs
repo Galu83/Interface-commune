@@ -311,6 +311,13 @@ pub fn vue_reduite(h: isize) -> bool {
     unsafe { IsIconic(hwnd(h)) }.as_bool()
 }
 
+/// Pour le diagnostic : la fenêtre est-elle visible pour Windows, et son style (`GWL_STYLE`).
+pub fn visible_et_style(h: isize) -> (bool, isize) {
+    let f = hwnd(h);
+    // SAFETY: simples lectures ; une poignée périmée renvoie faux et 0.
+    unsafe { (IsWindowVisible(f).as_bool(), GetWindowLongPtrW(f, GWL_STYLE)) }
+}
+
 /// Le rectangle de la fenêtre, en pixels (gauche, haut, droite, bas).
 pub fn rect_fenetre(h: isize) -> Option<Rect> {
     let mut r = RECT::default();

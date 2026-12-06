@@ -23,7 +23,7 @@ use interface_commune::fenetres::{Demande, Liens, canal};
 use interface_commune::parametres::CLE_FENETRE;
 use interface_commune::systeme;
 use interface_commune::theme::Surface;
-use interface_commune::volet::{ImageVue, images_dessinees, observer, veiller};
+use interface_commune::volet::{ImageVue, images_au_repos, images_dessinees, observer, veiller};
 use interface_commune::{Communs, Etat, GenreEtat, Identite, Logiciel, Reglages, Valeur, polices};
 
 fn icone(t: u32, _: bool) -> Vec<u8> {
@@ -66,7 +66,7 @@ impl Logiciel for Essai {
 
 /// Les images complètes faites pendant 3 s de repos, la fenêtre réveillée toutes les 50 ms
 /// comme par un logiciel qui redessine sans cesse (avant la correction : une trentaine).
-fn images_au_repos(liens: &Liens) -> u64 {
+fn images_pendant_le_repos(liens: &Liens) -> u64 {
     // Le premier réveil après une fermeture peut encore être une image (la marque est posée
     // pendant celle-ci) : on laisse le repos s'installer.
     for _ in 0..4 {
@@ -128,7 +128,7 @@ fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
     let mut bilan = Vec::new();
 
     // 1. Au repos après la préparation.
-    bilan.push(("après la préparation", images_au_repos(&liens)));
+    bilan.push(("après la préparation", images_pendant_le_repos(&liens)));
 
     // 2. Le volet puis le petit menu s'ouvrent encore (la marque est retirée avant de montrer),
     //    puis le repos revient.
@@ -162,7 +162,7 @@ fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
                 Surface::Volet => "après le volet",
                 Surface::Menu => "après le petit menu",
             },
-            images_au_repos(&liens),
+            images_pendant_le_repos(&liens),
         ));
     }
 
@@ -172,8 +172,9 @@ fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
     let parametres = liens.autres.ouverte(CLE_FENETRE);
     liens.autres.tout_fermer();
     std::thread::sleep(Duration::from_millis(600));
-    bilan.push(("après les Paramètres", images_au_repos(&liens)));
+    bilan.push(("après les Paramètres", images_pendant_le_repos(&liens)));
 
+    let au_repos = images_au_repos();
     let lignes = journal.lock().expect("journal").clone();
     let _ = demandes.send(Demande::Quitter);
     let _ = fin.recv_timeout(Duration::from_secs(5));
@@ -185,6 +186,11 @@ fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
         assert!(finie, "{s:?} ne s'est pas ouvert jusqu'au bout : {lignes:#?}");
     }
     assert!(parametres, "les Paramètres ne se sont pas ouverts : {lignes:#?}");
+    // Le diagnostic : jamais d'image au repos avec la marque posée, ni hors de l'étape « cachée »
+    // (une image « marque perdue » par fermeture est attendue : winit retire la marque en
+    // cachant la fenêtre).
+    assert_eq!(au_repos.malgre_la_marque, 0, "{au_repos:?} : {lignes:#?}");
+    assert_eq!(au_repos.autre_etape, 0, "{au_repos:?} : {lignes:#?}");
     for (quand, n) in &bilan {
         assert!(
             *n == 0,

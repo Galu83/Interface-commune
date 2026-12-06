@@ -164,6 +164,42 @@ pub fn images_dessinees() -> u64 {
     IMAGES_DESSINEES.load(Ordering::Acquire)
 }
 
+/// Les images complètes faites par la fenêtre du volet alors que rien n'est ouvert (ni volet,
+/// ni petit menu, ni autre fenêtre), par cause. Diagnostic : au repos, tout doit rester à 0,
+/// sauf une image après chaque fermeture (`marque_perdue` : winit retire la marque en cachant
+/// la fenêtre) et une par clic ignoré. Chaque cause est notée au journal la 1re, la 10e, la
+/// 100e… fois, avec l'état de la fenêtre.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ImagesAuRepos {
+    /// La marque « réduite » n'y était plus au réveil : quelque chose l'a retirée.
+    pub marque_perdue: u64,
+    /// La fenêtre était marquée et a quand même été dessinée (une image demandée exprès, une
+    /// autre fenêtre vue par eframe).
+    pub malgre_la_marque: u64,
+    /// La fenêtre n'était pas à l'étape « cachée » (fermeture inachevée…).
+    pub autre_etape: u64,
+}
+
+static AU_REPOS: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
+
+/// Voir [`ImagesAuRepos`].
+pub fn images_au_repos() -> ImagesAuRepos {
+    ImagesAuRepos {
+        marque_perdue: AU_REPOS[0].load(Ordering::Acquire),
+        malgre_la_marque: AU_REPOS[1].load(Ordering::Acquire),
+        autre_etape: AU_REPOS[2].load(Ordering::Acquire),
+    }
+}
+
+/// Noter la n-ième image au repos d'une cause : la 1re, la 10e, la 100e…
+fn a_noter(n: u64) -> bool {
+    let mut p = 1u64;
+    while p < n {
+        p = p.saturating_mul(10);
+    }
+    p == n
+}
+
 /// Une demande d'ouverture, reçue par la fenêtre.
 #[derive(Debug, Clone, Copy)]
 struct Montrer {
@@ -200,6 +236,17 @@ impl Montrer {
 
 fn centre(r: Rect) -> [i32; 2] {
     [r[0] / 2 + r[2] / 2, r[1] / 2 + r[3] / 2]
+}
+
+/// Le nom de l'étape, pour le journal.
+fn nom_etape(e: &Etape) -> &'static str {
+    match e {
+        Etape::Preparation(_) => "préparation",
+        Etape::Cachee => "cachée",
+        Etape::MiseEnPlace { .. } => "mise en place",
+        Etape::Montree { .. } => "montrée",
+        Etape::Fermeture { .. } => "fermeture",
+    }
 }
 
 /// Où en est la fenêtre.
@@ -397,6 +444,9 @@ struct Volet<'a> {
     vue: u8,
     /// Le filet « clic en dehors » (indépendant du focus).
     veilleur: Veilleur,
+    /// Au début du dernier réveil, avant de reposer la marque : la fenêtre était-elle vue
+    /// réduite (diagnostic des images au repos, [`ImagesAuRepos`]).
+    marquee_au_reveil: Option<bool>,
 }
 
 impl Volet<'_> {
@@ -547,6 +597,37 @@ impl Volet<'_> {
             && !self.liens.autres.a_faire()
         {
             systeme::marquer_reduite(h);
+        }
+    }
+
+    /// Une image complète alors que rien n'est ouvert : comptée par cause ([`ImagesAuRepos`])
+    /// et notée au journal la 1re, la 10e, la 100e… fois, avec l'état de la fenêtre.
+    fn diagnostiquer_le_repos(&self) {
+        if matches!(self.etape, Etape::Preparation(_))
+            || self.liens.ouvert() != Ouvert::Rien
+            || !self.liens.autres.cles().is_empty()
+        {
+            return;
+        }
+        let (rang, cause) = match (&self.etape, self.marquee_au_reveil) {
+            (Etape::Cachee, Some(true)) => (1, "malgré la marque"),
+            (Etape::Cachee, _) => (0, "marque perdue"),
+            _ => (2, "autre étape"),
+        };
+        let Some(compte) = AU_REPOS.get(rang) else { return };
+        let n = compte.fetch_add(1, Ordering::AcqRel).saturating_add(1);
+        if a_noter(n) {
+            let (visible, style) = self.hwnd.map(systeme::visible_et_style).unwrap_or((false, 0));
+            noter(
+                &self.logiciel,
+                format!(
+                    "Volet au repos : image complète n° {n} ({cause}) ; étape {}, visible {visible}, \
+                     style 0x{style:08x}, marquée au réveil {:?}, autres fenêtres à faire {}.",
+                    nom_etape(&self.etape),
+                    self.marquee_au_reveil,
+                    self.liens.autres.a_faire()
+                ),
+            );
         }
     }
 
@@ -976,6 +1057,7 @@ impl eframe::App for Volet<'_> {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         crate::sonde::battement();
         crate::sonde::etape("volet : début de l'image");
+        self.marquee_au_reveil = self.hwnd.map(systeme::vue_reduite);
         if self.liens.quitter.load(Ordering::Acquire) {
             self.cacher_tout_de_suite(ctx);
             self.sortie_voulue = None;
@@ -1038,6 +1120,7 @@ impl eframe::App for Volet<'_> {
         {
             systeme::habiller(h, self.apparence.palette.sombre);
         }
+        self.diagnostiquer_le_repos();
         let surface = self.dessinee();
         let observee = match &self.etape {
             Etape::MiseEnPlace { m, .. } => Some((m.clic, true)),
@@ -1173,6 +1256,7 @@ pub fn veiller(
                 premiere,
                 vue: 0,
                 veilleur,
+                marquee_au_reveil: None,
             }))
         }),
     );
@@ -1311,6 +1395,16 @@ mod essais {
     /// image de l'ouverture. Cette image-là est déjà bien visible (l'ancienne ouverture
     /// montrait d'abord une fenêtre transparente, puis la faisait monter et apparaître en
     /// 250 ms : une attente ressentie à chaque clic).
+    #[test]
+    fn images_au_repos_notees_aux_puissances_de_dix() {
+        for n in [1, 10, 100, 1_000, 1_000_000] {
+            assert!(a_noter(n), "{n}");
+        }
+        for n in [0, 2, 9, 11, 99, 101, 999] {
+            assert!(!a_noter(n), "{n}");
+        }
+    }
+
     #[test]
     fn premiere_image_montree_deja_visible() {
         let premiere = theme::ouverture(0, true);
