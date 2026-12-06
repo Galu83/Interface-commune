@@ -164,6 +164,17 @@ pub fn images_dessinees() -> u64 {
     IMAGES_DESSINEES.load(Ordering::Acquire)
 }
 
+/// Les passages dans la logique de la fenêtre du volet depuis le lancement.
+static REVEILS_DE_LA_LOGIQUE: AtomicU64 = AtomicU64::new(0);
+
+/// Le nombre de fois que la logique de la fenêtre du volet a tourné depuis le lancement (un par
+/// réveil de sa boucle, avec ou sans image). Au repos, il ne bouge plus : ni la sonde ni le
+/// thème ne la réveillent (seuls un geste, une demande du logiciel ou un vrai changement du
+/// thème de Windows le font). Pour les essais d'un logiciel et son journal.
+pub fn reveils_de_la_logique() -> u64 {
+    REVEILS_DE_LA_LOGIQUE.load(Ordering::Acquire)
+}
+
 /// La mémoire tenue par egui dans le contexte du volet, partagé par le volet, le petit menu,
 /// les Paramètres, les autres fenêtres et les briques du logiciel. Diagnostic d'une fuite :
 /// si la mémoire privée du logiciel monte et pas ces nombres, la mémoire se perd hors d'egui
@@ -692,15 +703,17 @@ impl Volet<'_> {
     /// dessin ni échange des tampons ; voir `systeme::marquer_reduite`). Reposée à chaque
     /// réveil : winit retire la marque quand il change un réglage de la fenêtre. Retirée avant
     /// de la montrer ([`Volet::recevoir`]) ; une autre fenêtre à ouvrir garde ses images
-    /// (`RequestPaintWhileHidden`).
-    fn sans_dessin_au_repos(&self) {
+    /// (`RequestPaintWhileHidden`). Rend `true` si la fenêtre est au repos.
+    fn sans_dessin_au_repos(&self) -> bool {
         if let (Etape::Cachee, Some(h)) = (&self.etape, self.hwnd)
             && self.sortie_voulue.is_none()
             && self.liens.autres.cles().is_empty()
             && !self.liens.autres.a_faire()
         {
             systeme::marquer_reduite(h);
+            return true;
         }
+        false
     }
 
     /// Une image complète alors que rien n'est ouvert : comptée par cause ([`ImagesAuRepos`])
@@ -1165,6 +1178,7 @@ impl eframe::App for Volet<'_> {
     /// Appelé avant chaque image, et seul quand la fenêtre est vue réduite (cachée au repos,
     /// [`Volet::sans_dessin_au_repos`]) : lit les demandes.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        REVEILS_DE_LA_LOGIQUE.fetch_add(1, Ordering::AcqRel);
         crate::sonde::battement();
         crate::sonde::etape("volet : début de l'image");
         self.marquee_au_reveil = self.hwnd.map(systeme::vue_reduite);
@@ -1207,7 +1221,12 @@ impl eframe::App for Volet<'_> {
                 self.liens.autres.reveiller_dans(dans);
             }
         }
-        self.sans_dessin_au_repos();
+        if self.sans_dessin_au_repos() {
+            // Plus rien à faire jusqu'au prochain réveil (eframe ne fait aucune image d'une
+            // fenêtre marquée réduite ; s'il en fait une quand même, `ui` rebat) : la sonde ne
+            // dit pas ce fil bloqué et ne le réveille plus.
+            crate::sonde::au_repos();
+        }
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
@@ -1215,6 +1234,9 @@ impl eframe::App for Volet<'_> {
         if image.is_multiple_of(MESURE_EGUI_TOUTES_LES) {
             mesurer_egui(ui.ctx());
         }
+        // Une image complète suit la logique (qui a pu dire le fil au repos) : le dessin,
+        // OpenGL et l'échange des tampons restent surveillés.
+        crate::sonde::battement();
         crate::sonde::etape("volet : dessin de l'image");
         let ctx = ui.ctx().clone();
         if self.hwnd.is_none() {
@@ -1259,7 +1281,7 @@ impl eframe::App for Volet<'_> {
                 if let Some(h) = self.hwnd {
                     systeme::cacher(h);
                 }
-                self.sans_dessin_au_repos();
+                let _ = self.sans_dessin_au_repos();
             }
             Etape::MiseEnPlace { m, images } => self.mettre_en_place(&ctx, m, images),
             Etape::Montree { .. } => self.montree_image(ui, action),

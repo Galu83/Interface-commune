@@ -445,6 +445,25 @@ impl Reception {
     }
 }
 
+/// Inscrit le fil appelant, celui des fenêtres, à la sonde (`crate::sonde`), sous le nom
+/// « fenêtres ». Quand il n'est pas au repos et ne bat plus, la sonde le réveille par une image
+/// demandée à la fenêtre du volet (sa boucle ne tourne qu'à la demande). Au repos (volet et
+/// petit menu cachés, aucune autre fenêtre), la fenêtre le dit à chaque réveil
+/// (`sonde::au_repos`) : la sonde ne le réveille plus. Gardée tant que le fil vit.
+pub fn inscrire_le_fil_des_fenetres(liens: &Arc<Liens>) -> crate::sonde::Inscription {
+    let pour_reveiller = liens.clone();
+    crate::sonde::inscrire(
+        "fenêtres",
+        Some(Box::new(move || {
+            if let Ok(c) = pour_reveiller.contexte.try_lock()
+                && let Some(c) = c.as_ref()
+            {
+                c.request_repaint();
+            }
+        })),
+    )
+}
+
 /// Le canal des demandes vers le fil des fenêtres.
 pub fn canal() -> (Demandes, Reception) {
     let (envoi, reception) = std::sync::mpsc::channel();

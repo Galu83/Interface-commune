@@ -458,6 +458,9 @@ pub struct Zone {
     programme: String,
     icones: BTreeMap<String, Posee>,
     partage: Box<RefCell<Partage>>,
+    /// Sa fenêtre de premier niveau reçoit les changements de réglage diffusés par Windows :
+    /// le thème est relu sur ces messages (`apparence::message_de_windows`), plus à heure fixe.
+    _ecoute: crate::apparence::EcouteDeWindows,
 }
 
 impl Zone {
@@ -520,6 +523,7 @@ impl Zone {
             programme,
             icones: BTreeMap::new(),
             partage,
+            _ecoute: crate::apparence::ecouter_windows(),
         })
     }
 
@@ -868,6 +872,9 @@ fn signaler_fin_de_session(partage: Option<&RefCell<Partage>>, fin: FinDeSession
 }
 
 extern "system" fn procedure(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    // Un changement de réglage de Windows : le thème est relu s'il a changé (`apparence`) ;
+    // traitement par défaut ensuite (le logiciel garde ses propres messages).
+    crate::apparence::message_de_windows(msg);
     if msg == WM_DISPLAYCHANGE {
         // Windows refait l'affichage (écran retiré, rendu, autre résolution) : les fenêtres pas
         // encore créées du logiciel attendent la fin de la reprise (1 s). Un logiciel qui n'a

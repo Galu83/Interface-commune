@@ -760,18 +760,9 @@ fn fil_des_fenetres(logiciel: Arc<dyn Logiciel>, liens: Arc<Liens>, reception: R
     crate::sonde::retenir_les_paniques();
     let pour_la_garde = logiciel.clone();
     let _garde = fenetres::GardeDuFil::new(liens.clone(), move |t| pour_la_garde.noter(t));
-    // Surveillé : une image demandée le réveille s'il dort (le volet caché ne tourne qu'à la demande).
-    let pour_reveiller = liens.clone();
-    let _surveille = crate::sonde::inscrire(
-        "fenêtres",
-        Some(Box::new(move || {
-            if let Ok(c) = pour_reveiller.contexte.try_lock()
-                && let Some(c) = c.as_ref()
-            {
-                c.request_repaint();
-            }
-        })),
-    );
+    // Surveillé : une image demandée le réveille s'il dort sans être au repos (le volet caché ne
+    // tourne qu'à la demande).
+    let _surveille = fenetres::inscrire_le_fil_des_fenetres(&liens);
     match crate::polices::polices() {
         Ok(polices) => {
             let mut f = Fenetres {
@@ -1165,6 +1156,11 @@ impl Principal {
 }
 
 extern "system" fn procedure(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    // Un message envoyé par un autre fil est traité ici pendant l'attente de la boucle (au
+    // repos pour la sonde) : surveillé le temps du traitement.
+    let _traitement = crate::sonde::traitement();
+    // Un changement de réglage de Windows : le thème est relu s'il a changé (`apparence`).
+    crate::apparence::message_de_windows(msg);
     // L'état est rangé dans la fenêtre ; pendant sa création, il n'y est pas encore (ou
     // encore vide) : traitement par défaut.
     // SAFETY: la valeur rangée est 0 ou l'adresse de l'état de `boucle`, qui vit jusqu'à ce
@@ -1352,8 +1348,9 @@ fn boucle(
             DEVICE_NOTIFY_WINDOW_HANDLE,
         )
     };
-    // Surveillé : sa boucle de messages bat à chaque message ; un message vide (WM_NULL) posté par
-    // la surveillance le tire de son attente.
+    // Surveillé : sa boucle de messages bat à chaque message et se dit au repos avant d'attendre
+    // le suivant (la surveillance ne la réveille pas pour rien) ; prise ailleurs (une boucle
+    // imbriquée…), un message vide (WM_NULL) posté par la surveillance la tire de son attente.
     let h_reveil = fenetre.0 as isize;
     let _surveille = crate::sonde::inscrire(
         "icône",
@@ -1362,6 +1359,9 @@ fn boucle(
             let _ = unsafe { PostMessageW(Some(hwnd(h_reveil)), WM_NULL, WPARAM(0), LPARAM(0)) };
         })),
     );
+    // Cette fenêtre de premier niveau (pas « message-only ») reçoit les changements de réglage
+    // diffusés par Windows : le thème est relu sur ces messages, plus à heure fixe.
+    let _ecoute = crate::apparence::ecouter_windows();
     // SAFETY: nom constant ; « TaskbarCreated » est diffusé quand l'Explorateur redémarre.
     let taskbar_created = unsafe { RegisterWindowMessageW(windows::core::w!("TaskbarCreated")) };
     let mut p = Principal {
@@ -1389,12 +1389,14 @@ fn boucle(
     // SAFETY: boucle des messages classique de ce fil, sur un MSG local.
     unsafe {
         crate::sonde::etape("attente d'un message");
+        crate::sonde::au_repos();
         while GetMessageW(&mut m, None, 0, 0).as_bool() {
             crate::sonde::battement();
             crate::sonde::etape("traitement d'un message");
             let _ = TranslateMessage(&m);
             DispatchMessageW(&m);
             crate::sonde::etape("attente d'un message");
+            crate::sonde::au_repos();
         }
     }
     // SAFETY: plus aucun message ne lira l'état (fenêtre détruite, ou sans état désormais).

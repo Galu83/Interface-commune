@@ -267,8 +267,10 @@ fn c80_la_navigation_s_elargit() {
     assert!(enorme >= long && enorme < 600.0, "{long} puis {enorme}");
 }
 
-/// C-90 : clair ou sombre et l'accent de Windows, relus toutes les 2 s et appliqués dès
-/// qu'ils changent ; un thème imposé (captures, essais) le reste.
+/// C-90 : clair ou sombre et l'accent de Windows, appliqués dès qu'ils changent ; sans fenêtre
+/// qui écoute Windows (le cas de cet essai : ni `Horloge` ni `Zone`), relus toutes les 2 s ;
+/// avec une, sur ses messages (C-127, `tests/theme_sur_message`). Un thème imposé (captures,
+/// essais) le reste.
 #[test]
 fn c90_le_theme_de_windows_est_relu() {
     assert_eq!(apparence::RELECTURE, std::time::Duration::from_secs(2));

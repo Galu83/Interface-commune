@@ -12,6 +12,11 @@
 //!   depuis 15 s donne une ligne (une seule par blocage), puis une ligne quand le fil repart,
 //!   avec la durée totale. La ligne dit la **dernière étape** du fil ([`etape`]) et, s'il est
 //!   dans une boucle imbriquée, laquelle et depuis combien de temps.
+//! - **le repos** : un fil qui n'a plus rien à faire jusqu'au prochain message le dit
+//!   ([`au_repos`]) juste avant d'attendre. Un fil au repos n'est pas bloqué : la surveillance
+//!   ne le compte pas et **ne le réveille pas** (ni message, ni image demandée) ; son prochain
+//!   [`battement`] le remet sous surveillance. Un fil qui ne dit jamais son repos est réveillé
+//!   à chaque tour, comme avant, pour qu'il batte.
 //!
 //! Les lignes ne contiennent jamais rien de l'utilisateur (frappes, textes, chemins) : seulement
 //! des noms écrits dans le code (`&'static str`).
@@ -31,11 +36,13 @@
 //!
 //! Un fil du projet qui a sa propre boucle s'inscrit pareil : `let _fil = sonde::inscrire(
 //! "mon fil", None);` puis `sonde::battement()` à chaque tour, `sonde::etape("…")` avant un
-//! appel à risque et `let _g = sonde::imbriquee("…");` autour d'un appel à boucle propre.
+//! appel à risque et `let _g = sonde::imbriquee("…");` autour d'un appel à boucle propre ; et,
+//! s'il attend ses messages, `sonde::au_repos()` juste avant d'attendre (il n'est alors plus
+//! réveillé par la surveillance).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -125,6 +132,9 @@ struct EtatDuFil {
 pub struct Fil {
     nom: &'static str,
     battements: AtomicU64,
+    /// Le fil attend son prochain message ([`au_repos`]) : ni surveillé ni réveillé jusqu'à
+    /// son prochain battement.
+    au_repos: AtomicBool,
     etat: Mutex<EtatDuFil>,
     /// Le signal qui réveille le fil s'il dort (un fil à l'arrêt entre deux messages ne bat pas
     /// tout seul). Le réveil lui-même tourne sur un petit fil à part : la surveillance envoie
@@ -150,13 +160,27 @@ impl Fil {
         Arc::new(Fil {
             nom,
             battements: AtomicU64::new(0),
+            au_repos: AtomicBool::new(false),
             etat: Mutex::new(EtatDuFil::default()),
             reveil,
         })
     }
 
+    /// Un tour de la boucle : le fil travaille (il n'est plus au repos).
     fn battre(&self) {
+        self.au_repos.store(false, Ordering::Release);
         self.battements.fetch_add(1, Ordering::Release);
+    }
+
+    /// Le fil va attendre son prochain message : c'est aussi un signe de vie (il compte comme
+    /// un battement).
+    fn reposer(&self) {
+        self.battements.fetch_add(1, Ordering::Release);
+        self.au_repos.store(true, Ordering::Release);
+    }
+
+    fn est_au_repos(&self) -> bool {
+        self.au_repos.load(Ordering::Acquire)
     }
 
     fn poser(&self, etape: &'static str) {
@@ -220,6 +244,58 @@ pub fn battement() {
             f.battre();
         }
     });
+}
+
+/// Le fil appelant va attendre son prochain message (`GetMessageW`, la boucle d'eframe au
+/// repos…) et n'a rien d'autre à faire : jusqu'à son prochain [`battement`], la surveillance ne
+/// le dit pas bloqué et ne le réveille pas. À appeler **juste avant** l'attente, jamais avant un
+/// travail : un blocage pendant ce travail ne serait pas vu. Sans effet pour un fil non inscrit.
+pub fn au_repos() {
+    COURANT.with(|c| {
+        if let Some(f) = c.borrow().as_ref() {
+            f.reposer();
+        }
+    });
+}
+
+/// Garde de [`traitement`] : remet le fil au repos quand elle est lâchée, s'il y était.
+#[must_use = "le fil retourne au repos quand cette valeur est lâchée"]
+pub(crate) struct Traitement {
+    fil: Option<Arc<Fil>>,
+}
+
+/// Un message traité **pendant l'attente** du fil (un message envoyé par un autre fil, que
+/// Windows fait traiter au fond de `GetMessageW`, sans passer par la boucle) : le fil quitte le
+/// repos le temps du traitement (un blocage y est vu), puis y retourne. Sans effet si le fil
+/// n'est pas au repos (message tiré par sa boucle, boucle imbriquée…).
+pub(crate) fn traitement() -> Traitement {
+    let fil = COURANT
+        .try_with(|c| c.borrow().clone())
+        .ok()
+        .flatten()
+        .filter(|f| f.est_au_repos());
+    if let Some(f) = &fil {
+        f.battre();
+    }
+    Traitement { fil }
+}
+
+impl Drop for Traitement {
+    fn drop(&mut self) {
+        if let Some(f) = self.fil.take() {
+            f.reposer();
+        }
+    }
+}
+
+/// Le fil inscrit sous ce nom est-il au repos ([`au_repos`]) ? `None` : aucun fil de ce nom.
+/// Pour les essais et le diagnostic.
+pub fn fil_au_repos(nom: &str) -> Option<bool> {
+    FILS.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .find(|f| f.nom == nom)
+        .map(|f| f.est_au_repos())
 }
 
 /// Pose la dernière étape du fil appelant, **avant** un appel à risque (changement de
@@ -388,13 +464,18 @@ impl Surveillance {
         let cles: Vec<usize> = fils.iter().map(|f| Arc::as_ptr(f) as usize).collect();
         self.suivis.retain(|k, _| cles.contains(k));
         for (f, k) in fils.iter().zip(cles) {
+            // Le repos d'abord, puis le compteur : un fil qui repart entre les deux lectures a
+            // déjà fait avancer son compteur.
+            let repos = f.est_au_repos();
             let c = f.battements.load(Ordering::Acquire);
             let s = self.suivis.entry(k).or_insert(Suivi {
                 dernier: c,
                 depuis: maintenant,
                 signale: false,
             });
-            if c != s.dernier {
+            if c != s.dernier || repos {
+                // Il a battu, ou il attend son prochain message : il n'est pas bloqué ; la
+                // mesure repart d'ici.
                 if s.signale {
                     ecrire(format!(
                         "Le fil « {} » repart après {} s de blocage.",
@@ -431,15 +512,28 @@ impl Surveillance {
 }
 
 impl Surveillance {
-    /// Un tour, puis le signal de réveil de chaque fil (il a un pas entier pour battre avant le
-    /// tour suivant). Le signal n'attend jamais : un réveil bloqué n'arrête que lui.
-    fn tour_et_reveils(&mut self, maintenant: Instant, fils: &[Arc<Fil>], ecrire: &mut dyn FnMut(String)) {
+    /// Un tour, puis le signal de réveil de chaque fil qui n'est pas au repos (il a un pas
+    /// entier pour battre avant le tour suivant). Un fil au repos ([`au_repos`]) n'est jamais
+    /// réveillé : il attend un message, il n'est pas bloqué. Rend le nombre de signaux envoyés.
+    /// Le signal n'attend jamais : un réveil bloqué n'arrête que lui.
+    fn tour_et_reveils(
+        &mut self,
+        maintenant: Instant,
+        fils: &[Arc<Fil>],
+        ecrire: &mut dyn FnMut(String),
+    ) -> usize {
         self.tour(maintenant, fils, ecrire);
+        let mut signaux = 0;
         for f in fils {
+            if f.est_au_repos() {
+                continue;
+            }
             if let Some(r) = &f.reveil {
                 let _ = r.try_send(());
+                signaux += 1;
             }
         }
+        signaux
     }
 }
 
@@ -461,7 +555,7 @@ fn demarrer_la_surveillance() {
                 }
                 avant = maintenant;
                 let fils: Vec<Arc<Fil>> = FILS.lock().unwrap_or_else(PoisonError::into_inner).clone();
-                s.tour_et_reveils(maintenant, &fils, &mut noter);
+                let _ = s.tour_et_reveils(maintenant, &fils, &mut noter);
             }
         });
     });
@@ -751,6 +845,97 @@ mod essais {
         drop(inscription);
         assert!(!FILS.lock().unwrap().iter().any(|f| Arc::ptr_eq(f, &fil)));
         *SORTIE.write().unwrap() = None;
+    }
+
+    /// C-126 : un fil au repos (il attend son prochain message) n'est jamais réveillé ni dit
+    /// bloqué, même des heures durant ; dès qu'il repart (un battement) puis reste pris, il est
+    /// de nouveau réveillé à chaque tour et dit bloqué après le délai, comme avant.
+    #[test]
+    fn un_fil_au_repos_n_est_ni_reveille_ni_dit_bloque() {
+        let t0 = Instant::now();
+        let sec = Duration::from_secs;
+        let f = Fil::nouveau("fenêtres", Some(Box::new(|| {})));
+        f.battre();
+        f.reposer();
+        let fils = [f.clone()];
+        let mut s = Surveillance::avec_pas(sec(15), sec(5));
+        let mut lignes = Vec::new();
+        let mut signaux = 0;
+        // Une heure de repos, un tour toutes les 5 s.
+        for i in 0..720u64 {
+            signaux += s.tour_et_reveils(t0 + sec(5 * i), &fils, &mut |l| lignes.push(l));
+        }
+        assert_eq!(signaux, 0, "un fil au repos a été réveillé");
+        assert!(lignes.is_empty(), "{lignes:?}");
+        // Un message arrive : il repart, puis reste pris dans son travail.
+        f.battre();
+        f.poser("volet : après le dessin, OpenGL et SwapBuffers");
+        let t = t0 + sec(3_600);
+        let mut signaux = 0;
+        for i in 0..4u64 {
+            signaux += s.tour_et_reveils(t + sec(5 * i), &fils, &mut |l| lignes.push(l));
+        }
+        assert_eq!(signaux, 4, "un fil qui travaille est réveillé à chaque tour");
+        assert_eq!(lignes.len(), 1, "{lignes:?}");
+        assert!(
+            lignes[0].contains("« fenêtres » ne répond plus depuis 15 s")
+                && lignes[0].contains("SwapBuffers"),
+            "{lignes:?}"
+        );
+    }
+
+    /// C-126 : un fil dit bloqué qui finit par se reposer est dit reparti ; un fil qui ne dit
+    /// jamais son repos (un fil d'un projet, inscrit comme avant) est réveillé à chaque tour.
+    #[test]
+    fn le_repos_apres_un_blocage_et_les_fils_d_avant() {
+        let t0 = Instant::now();
+        let sec = Duration::from_secs;
+        let f = Fil::nouveau("icône", None);
+        f.battre();
+        let ancien = Fil::nouveau("fil d'un projet", Some(Box::new(|| {})));
+        let fils = [f.clone(), ancien.clone()];
+        let mut s = Surveillance::new(sec(15));
+        let mut lignes = Vec::new();
+        let mut signaux = 0;
+        for i in 0..4u64 {
+            ancien.battre();
+            signaux += s.tour_et_reveils(t0 + sec(5 * i), &fils, &mut |l| lignes.push(l));
+        }
+        assert_eq!(signaux, 4, "le fil d'avant n'est plus réveillé");
+        assert_eq!(lignes.len(), 1, "{lignes:?}");
+        assert!(lignes[0].contains("« icône » ne répond plus"), "{lignes:?}");
+        f.reposer();
+        let l = tour(&mut s, t0 + sec(25), &fils);
+        assert_eq!(l.len(), 1, "{l:?}");
+        assert!(l[0].contains("« icône » repart"), "{l:?}");
+    }
+
+    /// C-126 : un message traité pendant l'attente sort le fil du repos le temps du traitement,
+    /// puis l'y remet ; hors du repos (sa boucle, une boucle imbriquée), il n'y touche pas.
+    #[test]
+    fn un_message_traite_pendant_l_attente_est_surveille() {
+        let _g = GLOBAL.lock().unwrap_or_else(PoisonError::into_inner);
+        std::thread::spawn(|| {
+            let i = inscrire("fil du traitement", None);
+            au_repos();
+            assert_eq!(fil_au_repos("fil du traitement"), Some(true));
+            let avant = i.fil.battements.load(Ordering::Acquire);
+            {
+                let _t = traitement();
+                assert_eq!(fil_au_repos("fil du traitement"), Some(false));
+                assert!(i.fil.battements.load(Ordering::Acquire) > avant);
+            }
+            assert_eq!(fil_au_repos("fil du traitement"), Some(true));
+            battement();
+            {
+                let _t = traitement();
+            }
+            assert_eq!(fil_au_repos("fil du traitement"), Some(false));
+            drop(i);
+            assert_eq!(fil_au_repos("fil du traitement"), None);
+        })
+        .join()
+        .unwrap();
     }
 
     /// Un réveil qui reste pris pour toujours (un verrou jamais rendu) n'empêche pas la
