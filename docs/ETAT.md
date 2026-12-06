@@ -6,9 +6,22 @@
   décision du propriétaire** (`PLAN-REFONTE.md` §6) ; restent les tests de mutation sur
   `ic-coeur`, puis l'audit indépendant complet (méthode, §4 bis), qui doit dire « à la hauteur ».
 
+## Points ouverts
+
+- **Seuils dépassés, à régler au découpage de la refonte** (6 déc., accord de l'Atelier Master
+  à cette condition : le découpage n'est fini que quand l'essai est sous 80 lignes et
+  `fenetre.rs` sous 600) :
+  - `tests/repos_sans_dessin.rs`, la fonction `au_repos_la_fenetre_cachee_ne_dessine_rien` :
+    **150 lignes** pour un seuil de 80 (131 avant le report du compteur) ;
+  - `src/bords/fenetres/volet/fenetre.rs` : **685 lignes** pour 600 visés (plafond 800) ;
+  - `src/bords/fenetres/volet/app.rs`, la fonction `ui` : **79 lignes**, juste sous 80 (à ne
+    plus allonger).
+
+## Journal des travaux
+
 - **Reporté de `main` dans la refonte : le compteur des images au repos sans les transitions,
-  et `memoire_egui`** (6 déc., branche `refonte-repos-transitions`, partie de `refonte` à
-  e78c036, travail d'un sous-agent, à intégrer par l'Atelier ; reprend acc0646 et 840d398) :
+  et `memoire_egui`** (6 déc., travail d'un sous-agent, intégré par l'Atelier : 6fe2ba3 ;
+  reprend acc0646 et 840d398) :
   `volet::images_au_repos` ne compte plus que les images faites après 1 s de calme depuis la
   dernière ouverture ou fermeture (C-125) ; la décision vit dans le cœur
   (`ic_coeur::gestes::sonde::{CALME, CauseAuRepos, cause_au_repos}`, deux essais), la
@@ -19,8 +32,7 @@
   « marque perdue », puis le repos revient) ; il passe ; avec `CALME` à 60 s, il échoue
   (0 « marque perdue »).
 
-- **Reporté de `main` dans la refonte** (6 déc., critique, branche `refonte-repos-sans-dessin`,
-  partie de `refonte` à 8517604, à intégrer par l'Atelier) : au repos, la fenêtre cachée du volet
+- **Reporté de `main` dans la refonte** (6 déc., critique, intégré par l'Atelier : d6e7385) : au repos, la fenêtre cachée du volet
   ne fait plus aucune image (marquée réduite, `systeme::marquer_reduite`, écrit dans
   `src/bords/systeme/fenetre.rs`) : plus de fuite de mémoire du pilote OpenGL (C-125). Le
   diagnostic par cause (`volet::images_au_repos`) est repris ; « noter la 1re, la 10e, la
