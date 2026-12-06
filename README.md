@@ -44,6 +44,13 @@ Paramètres) et `Logiciel` (tout le reste).
 1. Dans le `Cargo.toml` du projet, épinglée sur un commit (jamais une branche : une mise à jour
    de l'interface est un choix, fait en changeant ce numéro) :
 
+   **Plancher : 4ff5e52.** Aucun projet n'épingle les 15 versions après 119c500 et avant 4ff5e52
+   (décision de l'Atelier Master du 6 déc.) ; `verifier-branche` refuse une branche qui le fait.
+   De 77bad2b à 4c654e7, elles font fuir la mémoire au repos avec certains pilotes OpenGL (la
+   fenêtre cachée du volet y est dessinée à chaque réveil) ; la dernière, 040f4e8, a déjà la
+   correction sans sa documentation. 119c500 et les versions plus anciennes restent permises ;
+   une mise à jour se fait vers 4ff5e52 ou plus récent.
+
    ```toml
    [dependencies]
    interface-commune = { git = "https://github.com/Galu83/Interface-commune", rev = "<numéro du commit>" }
