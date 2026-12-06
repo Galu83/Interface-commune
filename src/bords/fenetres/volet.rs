@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, FontDefinitions};
@@ -139,6 +139,19 @@ fn discret() -> bool {
 static DEJA_OUVERTE: [AtomicBool; 2] = [AtomicBool::new(false), AtomicBool::new(false)];
 // ÉTAT GLOBAL : même raison que `DEJA_OUVERTE`.
 static DEJA_PREPAREE: AtomicBool = AtomicBool::new(false);
+
+/// Les images complètes de la fenêtre du volet depuis le lancement.
+// ÉTAT GLOBAL : même raison que `DEJA_OUVERTE`, et lu par `images_dessinees()`, fonction
+// publique sans poignée vers la boucle.
+static IMAGES_DESSINEES: AtomicU64 = AtomicU64::new(0);
+
+/// Le nombre d'images complètes (dessin egui, OpenGL, échange des tampons) faites par la
+/// fenêtre du volet depuis le lancement. Au repos (rien d'ouvert), il ne bouge plus, même
+/// réveillée : chaque image d'une fenêtre cachée peut coûter de la mémoire au pilote OpenGL.
+/// Pour les essais d'un logiciel et son journal.
+pub fn images_dessinees() -> u64 {
+    IMAGES_DESSINEES.load(Ordering::Acquire)
+}
 
 /// Une demande d'ouverture, reçue par la fenêtre.
 #[derive(Debug, Clone, Copy)]

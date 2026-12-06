@@ -61,6 +61,10 @@ windows = { version = "0.62", features = [
 [dev-dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }
 
+# Les essais seuls : la mémoire privée du processus (`tests/repos_sans_dessin.rs`).
+[target.'cfg(windows)'.dev-dependencies]
+windows = { version = "0.62", features = ["Win32_System_ProcessStatus"] }
+
 [lints.rust]
 # Pas d'`unsafe` hors des trois modules qui appellent Windows (`systeme`, `horloge`, `zone`).
 unsafe_code = "deny"

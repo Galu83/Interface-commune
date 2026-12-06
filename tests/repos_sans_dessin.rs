@@ -1,0 +1,283 @@
+//! Au repos (rien d'ouvert), la fenêtre cachée du volet ne fait **aucune image complète**
+//! (dessin egui, OpenGL, échange des tampons), même réveillée sans cesse : sous Windows, chaque
+//! image d'une fenêtre cachée peut coûter de la mémoire au pilote OpenGL, qui ne la rend
+//! jamais (une fuite sans fin au repos). Les réveils du logiciel (`Liens::redessiner`), de la
+//! sonde et de l'apparence ne font que la logique de la fenêtre (C-125).
+//!
+//! L'essai vérifie aussi que la fenêtre se montre encore : le volet, le petit menu et les
+//! Paramètres s'ouvrent, puis le repos revient sans image. Un dernier repos, plus long et
+//! réveillé plus souvent, sert d'essai d'endurance.
+//!
+//! Le critère est le nombre d'images. La mémoire privée du processus (`PrivateUsage`) au début
+//! et à la fin de chaque repos est écrite dans la sortie de l'essai, sans seuil : elle dépend
+//! du pilote OpenGL et de ce que font les autres fils.
+//!
+//! Rien n'est vu : la fenêtre principale est voilée (`volet::observer`) et les autres fenêtres
+//! sont créées et dessinées mais jamais montrées (`autres_fenetres::garder_cachees`). Un seul
+//! essai dans ce fichier : winit n'accepte qu'une boucle de fenêtres par programme.
+
+#![cfg(windows)]
+// Dans un essai, un échec doit arrêter l'essai : `expect` y est voulu. Pourquoi `unsafe` est
+// sûr : le seul appel à Windows de ce fichier (GetProcessMemoryInfo) reçoit une structure
+// locale avec sa taille exacte et la poignée du processus courant.
+#![allow(clippy::expect_used, unsafe_code)]
+
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::{Duration, Instant};
+
+use interface_commune::autres_fenetres::garder_cachees;
+use interface_commune::fenetres::{Demande, Liens, canal};
+use interface_commune::parametres::CLE_FENETRE;
+use interface_commune::systeme;
+use interface_commune::theme::Surface;
+use interface_commune::volet::{ImageVue, images_dessinees, observer, veiller};
+use interface_commune::{Communs, Etat, GenreEtat, Identite, Logiciel, Reglages, Valeur, polices};
+
+use windows::Win32::System::ProcessStatus::{
+    GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
+};
+use windows::Win32::System::Threading::GetCurrentProcess;
+
+fn icone(t: u32, _: bool) -> Vec<u8> {
+    vec![255; (t * t * 4) as usize]
+}
+
+struct Essai {
+    identite: Identite,
+    journal: Arc<Mutex<Vec<String>>>,
+}
+
+impl Reglages for Essai {
+    fn identite(&self) -> &Identite {
+        &self.identite
+    }
+    fn action(&self, _: &str) {}
+    fn rechercher_mise_a_jour(&self) {}
+    fn communs(&self) -> Communs {
+        Communs::default()
+    }
+    fn changer(&self, _: &str, _: Valeur) {}
+}
+
+impl Logiciel for Essai {
+    fn etat(&self) -> Etat {
+        Etat {
+            genre: GenreEtat::Pret,
+            titre: "Essai".into(),
+            ligne: "Prêt".into(),
+            detail: None,
+        }
+    }
+    fn quitter(&self) {}
+    fn noter(&self, ligne: String) {
+        if let Ok(mut j) = self.journal.lock() {
+            j.push(ligne);
+        }
+    }
+}
+
+/// La mémoire privée du processus (`PrivateUsage`), en octets ; 0 si Windows ne la donne pas.
+fn memoire_privee() -> usize {
+    let mut c = PROCESS_MEMORY_COUNTERS_EX {
+        cb: size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `c` est local et sa taille exacte est passée ; la poignée est celle du processus
+    // courant (une pseudo-poignée, jamais fermée). La structure étendue commence comme la
+    // simple, que la signature demande.
+    let lue = unsafe {
+        GetProcessMemoryInfo(
+            GetCurrentProcess(),
+            (&raw mut c).cast::<PROCESS_MEMORY_COUNTERS>(),
+            c.cb,
+        )
+    };
+    if lue.is_ok() { c.PrivateUsage } else { 0 }
+}
+
+/// Un repos : les images complètes faites pendant `duree`, la fenêtre réveillée tous les
+/// `pas` comme par un logiciel qui redessine sans cesse, et la mémoire privée au début et à la
+/// fin.
+struct Repos {
+    quand: &'static str,
+    images: u64,
+    memoire_debut: usize,
+    memoire_fin: usize,
+}
+
+impl std::fmt::Display for Repos {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let kio = |o: usize| o / 1024;
+        let ecart = self.memoire_fin as i64 - self.memoire_debut as i64;
+        write!(
+            f,
+            "{} : {} image(s) complète(s) ; mémoire privée {} Kio au début, {} Kio à la fin ({:+} Kio)",
+            self.quand,
+            self.images,
+            kio(self.memoire_debut),
+            kio(self.memoire_fin),
+            ecart / 1024
+        )
+    }
+}
+
+fn repos(liens: &Liens, quand: &'static str, duree: Duration, pas: Duration) -> Repos {
+    // Le premier réveil après une fermeture peut encore être une image (la marque est posée
+    // pendant celle-ci) : on laisse le repos s'installer.
+    for _ in 0..4 {
+        liens.redessiner();
+        std::thread::sleep(Duration::from_millis(150));
+    }
+    let memoire_debut = memoire_privee();
+    let avant = images_dessinees();
+    let debut = Instant::now();
+    while debut.elapsed() < duree {
+        liens.redessiner();
+        std::thread::sleep(pas);
+    }
+    let images = images_dessinees() - avant;
+    let memoire_fin = memoire_privee();
+    let r = Repos {
+        quand,
+        images,
+        memoire_debut,
+        memoire_fin,
+    };
+    println!("{r}");
+    r
+}
+
+/// 3 s de repos réveillé toutes les 50 ms (avant la correction : une vingtaine d'images).
+fn repos_court(liens: &Liens, quand: &'static str) -> Repos {
+    repos(liens, quand, Duration::from_secs(3), Duration::from_millis(50))
+}
+
+#[test]
+fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
+    let vues: Arc<Mutex<Vec<ImageVue>>> = Arc::default();
+    let v2 = vues.clone();
+    // Mode d'essai : rien n'est montré, le clavier reste où il est.
+    observer(Some(Box::new(move |i| {
+        if let Ok(mut v) = v2.lock() {
+            v.push(i);
+        }
+    })));
+    garder_cachees(true);
+    let journal = Arc::new(Mutex::new(Vec::<String>::new()));
+    let liens = Arc::new(Liens::default());
+    let (demandes, reception) = canal();
+    let logiciel: Arc<dyn Logiciel> = Arc::new(Essai {
+        identite: Identite {
+            nom: "Essai".into(),
+            version: "0.0.0".into(),
+            licence: "MIT".into(),
+            description: "Repos sans dessin.".into(),
+            icone,
+            logo: None,
+        },
+        journal: journal.clone(),
+    });
+    let polices = polices::polices().expect("polices");
+    let (fini, fin) = mpsc::channel();
+    let (l2, li2) = (logiciel.clone(), liens.clone());
+    let fil = std::thread::spawn(move || {
+        let r = veiller(l2, li2, polices, &reception, None);
+        let _ = fini.send(());
+        r.map(|_| ()).map_err(|e| e.0)
+    });
+    let debut = Instant::now();
+    while liens.surface_prete.load(Ordering::Acquire) == 0 {
+        assert!(
+            debut.elapsed() < Duration::from_secs(10) && fin.try_recv().is_err(),
+            "la fenêtre principale n'a pas été préparée : {:#?}",
+            journal.lock().expect("journal")
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    std::thread::sleep(Duration::from_millis(300));
+    let mut bilan = Vec::new();
+
+    // 1. Au repos après la préparation.
+    bilan.push(repos_court(&liens, "repos après la préparation"));
+
+    // 2. Le volet puis le petit menu s'ouvrent encore (la marque est retirée avant de montrer),
+    //    puis le repos revient.
+    let e = systeme::ecran_autour(0, 0).expect("un écran").0;
+    let icone_px = [e[2] - 80, e[3] - 40, e[2] - 56, e[3] - 16];
+    let ancre = [e[2] - 68, e[3] - 28];
+    let mut ouvertures = Vec::new();
+    for s in [Surface::Volet, Surface::Menu] {
+        if let Ok(mut v) = vues.lock() {
+            v.clear();
+        }
+        let clic = Instant::now();
+        let d = match s {
+            Surface::Volet => Demande::Volet {
+                icone: icone_px,
+                clic,
+            },
+            Surface::Menu => Demande::Menu {
+                icone: icone_px,
+                ancre,
+                clic,
+            },
+        };
+        demandes.send(d).expect("demande envoyée");
+        // Comme l'icône : la fenêtre prête est montrée tout de suite, encore invisible.
+        systeme::reveiller(liens.surface_prete.load(Ordering::Acquire));
+        std::thread::sleep(Duration::from_millis(900));
+        let finie = vues
+            .lock()
+            .map(|v| v.iter().any(|i| i.surface == s && i.finie))
+            .unwrap_or(false);
+        ouvertures.push((s, finie));
+        liens.fermer.store(true, Ordering::Release);
+        liens.redessiner();
+        std::thread::sleep(Duration::from_millis(600));
+        bilan.push(repos_court(
+            &liens,
+            match s {
+                Surface::Volet => "repos après le volet",
+                Surface::Menu => "repos après le petit menu",
+            },
+        ));
+    }
+
+    // 3. Les Paramètres s'ouvrent depuis le repos, se ferment, puis le repos revient.
+    demandes.send(Demande::Parametres(None)).expect("demande envoyée");
+    std::thread::sleep(Duration::from_millis(1_800));
+    let parametres = liens.autres.ouverte(CLE_FENETRE);
+    liens.autres.tout_fermer();
+    std::thread::sleep(Duration::from_millis(600));
+    bilan.push(repos_court(&liens, "repos après les Paramètres"));
+
+    // 4. Endurance : 10 s de repos, réveillée toutes les 10 ms.
+    bilan.push(repos(
+        &liens,
+        "endurance (10 s, réveil toutes les 10 ms)",
+        Duration::from_secs(10),
+        Duration::from_millis(10),
+    ));
+
+    let lignes = journal.lock().expect("journal").clone();
+    let _ = demandes.send(Demande::Quitter);
+    let _ = fin.recv_timeout(Duration::from_secs(5));
+    garder_cachees(false);
+    observer(None);
+    drop(fil);
+
+    for (s, finie) in &ouvertures {
+        assert!(finie, "{s:?} ne s'est pas ouvert jusqu'au bout : {lignes:#?}");
+    }
+    assert!(parametres, "les Paramètres ne se sont pas ouverts : {lignes:#?}");
+    let fautes: Vec<String> = bilan
+        .iter()
+        .filter(|r| r.images > 0)
+        .map(ToString::to_string)
+        .collect();
+    assert!(
+        fautes.is_empty(),
+        "des images complètes au repos (attendu : aucune) : {fautes:#?}"
+    );
+}
