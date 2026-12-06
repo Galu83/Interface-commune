@@ -5,6 +5,8 @@
   l'Atelier de le choisir).
 - **Fait sur `main`** : thème Windows 11, icône près de l'horloge, volet préparé au repos,
   petit menu, squelette des Paramètres, contrôles des polices, exemple.
+- Plus ancien (`manques-kvmsoft`, `kvmsoft-sonde`, `claude/ic-double-clic`,
+  `correctif/case-debranchee`) : `docs/HISTORIQUE.md`.
 - **Fait sur `manques-projets`** :
   - plusieurs fenêtres dans la seule boucle de la bibliothèque (`autres_fenetres`), les
     Paramètres compris ;
@@ -22,28 +24,6 @@
     démarrage grisé, recherches coupées, « Automatique », licences, « Annuler » en groupe),
     fenêtre « est prête » toute faite.
   - tests, clippy, cargo deny verts sur le PC, sans aucune fenêtre ouverte.
-- **Fait sur `manques-kvmsoft`** (les manques vus par KVMSoft, `docs/MIGRATION.md`) : instance
-  unique qui transmet ses arguments (`Reveil`, `recevoir_arguments`), fermeture des Paramètres
-  refusable (`peut_fermer`), brouillon entier avec « Annuler » (`instantane`, `remettre`,
-  `brouillon_modifie`) et pied de page (`dessiner_pied`), sélecteur de dossier au-dessus des
-  Paramètres, `sans_fantome`, fermeture bornée à 5 s, captures PNG pour la documentation
-  (`capture`). **Pas vérifié** : le refus de fermeture d'une fenêtre réduite et la
-  transmission des arguments entre deux vrais processus (interdit sans fenêtre visible) ; les
-  essais couvrent le crochet (faux moteur de fenêtres), le codage des arguments et la lecture
-  d'un `WM_COPYDATA`.
-- **Fait sur `kvmsoft-sonde`** : la sonde des fils (`src/sonde.rs`, `docs/MIGRATION.md`) pour
-  trouver une icône muette. **Pas vérifié** : un vrai blocage de l'icône ou du volet (la logique
-  est essayée avec des fils simulés ; les points d'appel ne l'ont pas été en fenêtres réelles).
-- **Fait sur `claude/ic-double-clic`** (23 nov.) : fenêtre principale facultative
-  (double-clic, « Ouvrir <logiciel> » en gras en tête du petit menu, relance, `clic_gauche`),
-  roue dentée des Paramètres avec Ctrl+virgule, interrupteur écrit, explications des cartes en
-  14 px, redite du dossier retirée (`docs/MIGRATION.md`). **Pas vérifié** : en vraies fenêtres
-  (la relance entre deux vrais processus, le gras du menu à l'écran) ; les essais couvrent le
-  calcul des gestes, le menu, l'aiguillage d'une icône, la roue et l'interrupteur sans fenêtre.
-- **Fait sur `correctif/case-debranchee`** (25 nov., pour KVMSoft) : un écran débranché dans
-  un choix illustré (`Case::debranche`) : case pâle (opacité 0,4), bord en tirets, lettre
-  gardée ; l'emporte sur la veille (`docs/MIGRATION.md`, C-117). Deux images de référence
-  nouvelles, aucune autre changée. À reporter dans `refonte` après le bloc F.
 - **Fait sur `ecrans-pas-vus`** (4 déc., demandé par KVMSoft) : un PC qui ne voit pas ses
   écrans : bandeau du volet (`Logiciel::bandeau`), badge « attention » d'une pastille, case
   « pas vue » hachurée (`EtatCase`, `Case::debranche` gardé), sous-ligne colorée
@@ -67,6 +47,10 @@
   en vrai (essais unitaires de la sonde seulement). **À reporter dans `refonte`**, avec ce point :
   l'état global neuf (5 `static` d'`apparence`, `REVEILS_DE_LA_LOGIQUE` du volet) et les anciens
   compteurs du volet, à faire entrer dans les 4 familles d'`IDEAL.md` § 7 ou à justifier.
+- **Fait sur `volet-cache-au-repos`** (6 déc., accordé par l'Atelier Master ; b329ebe) : la fenêtre
+  préparée est cachée pour Windows dès la fin de la préparation (C-129, `tests/volet_cache_au_repos`) ;
+  temps d'ouverture inchangé. Projets pas encore prévenus (le Master attend l'enquête de PowerPeek).
+  À reporter dans `refonte`.
 - **Pas vérifié** : l'affichage dans de vraies fenêtres (interdit pendant les essais
   automatiques). À essayer à la main avec l'exemple (`cargo run --example demo`, petit menu :
   « Ouvrir une fenêtre », « Fenêtre simple », « Fenêtre de lecture », Paramètres).
