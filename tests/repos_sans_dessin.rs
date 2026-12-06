@@ -9,7 +9,7 @@
 //! réveillé plus souvent, sert d'essai d'endurance. Le diagnostic par cause
 //! (`volet::images_au_repos`) reste à zéro (les images des ouvertures et des fermetures n'en
 //! sont pas), mais compte chaque vraie image au repos, provoquée à la fin en retirant la marque
-//! de l'extérieur.
+//! de l'extérieur. La mémoire tenue par egui (`volet::memoire_egui`) est mesurée.
 //!
 //! Le critère est le nombre d'images. La mémoire privée du processus (`PrivateUsage`) au début
 //! et à la fin de chaque repos est écrite dans la sortie de l'essai, sans seuil : elle dépend
@@ -35,7 +35,7 @@ use interface_commune::parametres::CLE_FENETRE;
 use interface_commune::systeme;
 use interface_commune::theme::Surface;
 use interface_commune::volet::{
-    ImageVue, ImagesAuRepos, images_au_repos, images_dessinees, observer, veiller,
+    ImageVue, ImagesAuRepos, images_au_repos, images_dessinees, memoire_egui, observer, veiller,
 };
 use interface_commune::{Communs, Etat, GenreEtat, Identite, Logiciel, Reglages, Valeur, polices};
 
@@ -293,6 +293,8 @@ fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
 
     let au_repos = images_au_repos();
     println!("images au repos par cause : {au_repos:?}");
+    let egui = memoire_egui();
+    println!("mémoire tenue par egui : {egui:?}");
 
     // 5. Les vraies images au repos sont comptées, puis le repos revient.
     let vraie = vraies_images_au_repos(&liens);
@@ -311,6 +313,11 @@ fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
     // Le diagnostic : aucune image au repos, quelle qu'en soit la cause (l'image de chaque
     // fermeture, où la fenêtre est encore visible, n'est pas du repos et n'est pas comptée).
     assert_eq!(au_repos, ImagesAuRepos::default(), "{lignes:#?}");
+    // La mémoire d'egui est mesurée (au moins l'atlas des polices).
+    assert!(
+        egui.image >= 1 && egui.textures >= 1 && egui.octets_textures > 0,
+        "mémoire d'egui non mesurée : {egui:?}"
+    );
     // Mais chaque vraie image au repos l'est, une par réveil sans marque.
     assert!(
         vraie.0 >= 8 && vraie.1 == vraie.0,

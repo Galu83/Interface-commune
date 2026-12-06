@@ -6,6 +6,7 @@ use std::sync::atomic::Ordering;
 use eframe::egui::{self, ViewportCommand};
 
 use super::fenetre::Volet;
+use super::memoire::{MESURE_EGUI_TOUTES_LES, mesurer_egui};
 use super::{Etape, IMAGES_DESSINEES, ImageVue, OBSERVATEUR, discret, fleches_en_tab, rang, voilee};
 use crate::apparence::couleur;
 use crate::bords::verrou::verrou;
@@ -70,7 +71,10 @@ impl eframe::App for Volet<'_> {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        IMAGES_DESSINEES.fetch_add(1, Ordering::AcqRel);
+        let image = IMAGES_DESSINEES.fetch_add(1, Ordering::AcqRel);
+        if image.is_multiple_of(MESURE_EGUI_TOUTES_LES) {
+            mesurer_egui(ui.ctx(), image.saturating_add(1));
+        }
         crate::sonde::etape("volet : dessin de l'image");
         let ctx = ui.ctx().clone();
         if self.hwnd.is_none() {

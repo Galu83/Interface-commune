@@ -285,8 +285,10 @@ fn ouvrir_parametres(liens: &Arc<Liens>, logiciel: &Arc<dyn Logiciel>, page: Opt
 
 mod app;
 mod fenetre;
+mod memoire;
 mod veille;
 
+pub use memoire::{MemoireEgui, memoire_egui};
 pub use veille::{PAS_DE_VEILLE, Veilleur};
 
 use fenetre::Volet;

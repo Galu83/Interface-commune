@@ -6,6 +6,19 @@
   décision du propriétaire** (`PLAN-REFONTE.md` §6) ; restent les tests de mutation sur
   `ic-coeur`, puis l'audit indépendant complet (méthode, §4 bis), qui doit dire « à la hauteur ».
 
+- **Reporté de `main` dans la refonte : le compteur des images au repos sans les transitions,
+  et `memoire_egui`** (6 déc., branche `refonte-repos-transitions`, partie de `refonte` à
+  e78c036, travail d'un sous-agent, à intégrer par l'Atelier ; reprend acc0646 et 840d398) :
+  `volet::images_au_repos` ne compte plus que les images faites après 1 s de calme depuis la
+  dernière ouverture ou fermeture (C-125) ; la décision vit dans le cœur
+  (`ic_coeur::gestes::sonde::{CALME, CauseAuRepos, cause_au_repos}`, deux essais), la
+  fenêtre garde `activite_a` (`src/bords/fenetres/volet/fenetre.rs`). `volet::memoire_egui`
+  (textures et chargeurs d'egui, mesurés toutes les 60 images) vit dans
+  `src/bords/fenetres/volet/memoire.rs`. `tests/repos_sans_dessin` : `images_au_repos` à zéro
+  après les ouvertures, puis une étape 5 (10 vraies images au repos, toutes comptées
+  « marque perdue », puis le repos revient) ; il passe ; avec `CALME` à 60 s, il échoue
+  (0 « marque perdue »).
+
 - **Reporté de `main` dans la refonte** (6 déc., critique, branche `refonte-repos-sans-dessin`,
   partie de `refonte` à 8517604, à intégrer par l'Atelier) : au repos, la fenêtre cachée du volet
   ne fait plus aucune image (marquée réduite, `systeme::marquer_reduite`, écrit dans
