@@ -363,8 +363,9 @@ fn nom_etape(e: &Etape) -> &'static str {
 /// Où en est la fenêtre.
 #[derive(Clone)]
 enum Etape {
-    /// Préparation au repos, fenêtre cachée : le volet, puis le petit menu, sont dessinés une
-    /// fois (polices et images prêtes).
+    /// Préparation au repos, fenêtre voilée et à opacité 0 : le volet, puis le petit menu, sont
+    /// dessinés une fois (polices et images prêtes) ; puis elle est cachée
+    /// ([`Volet::cacher_apres_preparation`]).
     Preparation(u8),
     /// Prête et cachée.
     Cachee,
@@ -821,6 +822,35 @@ impl Volet<'_> {
             self.recevoir(ctx, d);
         }
         self.lire(ctx);
+        if let Etape::Cachee = self.etape {
+            self.cacher_apres_preparation();
+        }
+    }
+
+    /// La préparation finie sans rien à montrer : la fenêtre est cachée pour Windows dans cette
+    /// image même. eframe la montre d'office après sa première image
+    /// (`window.set_visible(true)`), et la préparation ne la gardait que voilée et à opacité 0 :
+    /// elle restait visible pour Windows (`IsWindowVisible` ; `Process.MainWindowHandle` d'un
+    /// autre programme la trouvait) jusqu'à ce qu'une image suivante, si elle venait, la cache
+    /// (branche « cachée » du dessin) ; une image retenue (un logiciel lent à rendre son état)
+    /// la laissait visible tout ce temps.
+    ///
+    /// Repris de [`Volet::cacher`] : le masquage tout de suite (`SW_HIDE`), puis la marque
+    /// « réduite » ([`Volet::sans_dessin_au_repos`]) ; voile et opacité 0 restent. Laissé de
+    /// côté : la demande `Visible(false)` à winit, essayée et mesurée
+    /// (`examples/mesure_ouverture.rs`) : winit réécrit alors le style de la fenêtre cachée à sa
+    /// place de création, et, en mode discret, chaque ouverture suivante y revenait (une image
+    /// de mise en place de plus, environ 3 ms) ; sans elle, winit garde, jusqu'à la première
+    /// fermeture, l'état d'avant la correction (il la croit visible), et la branche « cachée »
+    /// du dessin la recache si un changement de style lui rendait `WS_VISIBLE`. Laissé aussi,
+    /// sans objet avant toute ouverture : le veilleur (jamais activé), l'alerte (jamais
+    /// montrée), le focus, `ferme_a` (il ferait prendre le premier clic pour un second clic qui
+    /// referme) et la demande en cours (rien n'a été montré).
+    fn cacher_apres_preparation(&mut self) {
+        if let Some(h) = self.hwnd {
+            systeme::cacher(h);
+        }
+        let _ = self.sans_dessin_au_repos();
     }
 
     /// L'opacité de la fenêtre pour cette image de l'animation (elle ne bouge pas : posée
