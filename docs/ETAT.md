@@ -55,6 +55,10 @@
   à essayer avec `cargo run --example demo`). Les essais couvrent l'alerte au clic, au clavier et
   ouverte par le logiciel dans un contexte egui sans fenêtre, l'aiguillage de `ouvrir_volet` et
   le calcul de `loin_de`.
+- **Fait sur `fuite-fenetre-cachee`** (6 déc., critique, signalé par KVMSoft) : au repos, la
+  fenêtre cachée du volet ne fait plus aucune image (marquée réduite, `systeme::marquer_reduite`) :
+  plus de fuite de mémoire du pilote OpenGL (C-125, `tests/repos_sans_dessin`). La mémoire
+  elle-même est mesurée dans KVMSoft (essai d'endurance de son côté).
 - **Pas vérifié** : l'affichage dans de vraies fenêtres (interdit pendant les essais
   automatiques). À essayer à la main avec l'exemple (`cargo run --example demo`, petit menu :
   « Ouvrir une fenêtre », « Fenêtre simple », « Fenêtre de lecture », Paramètres).

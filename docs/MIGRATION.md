@@ -118,6 +118,15 @@ de travail par projet, sur sa branche.
 - **Licences** : copier `docs/LICENCES.md` (avis MIT d'egui et des crates sans fichier de
   licence) dans l'avis de licence livré avec le logiciel.
 
+## Plus aucune image au repos : la fuite de mémoire du pilote OpenGL (branche `fuite-fenetre-cachee`, pour tous)
+
+Sous Windows, la fenêtre cachée du volet était dessinée en entier à chaque réveil (winit ne dit
+jamais qu'une fenêtre est cachée) ; avec certains pilotes OpenGL, chaque image garde de la
+mémoire : un logiciel qui redessine souvent grossit sans fin au repos. Corrigé dans la
+bibliothèque, rien à changer dans le logiciel : il suffit d'épingler la nouvelle version.
+`volet::images_dessinees()` compte les images complètes de la fenêtre du volet (pour un essai
+d'endurance ou le journal) : au repos, il ne bouge plus (C-125).
+
 ## Fenêtre principale, roue dentée, interrupteur écrit (branche `claude/ic-double-clic`)
 
 Rien ne change pour un logiciel qui n'en veut pas : tout est facultatif.
