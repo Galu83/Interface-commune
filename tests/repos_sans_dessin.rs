@@ -24,7 +24,7 @@ use interface_commune::parametres::CLE_FENETRE;
 use interface_commune::systeme;
 use interface_commune::theme::Surface;
 use interface_commune::volet::{
-    ImageVue, ImagesAuRepos, images_au_repos, images_dessinees, observer, veiller,
+    ImageVue, ImagesAuRepos, images_au_repos, images_dessinees, memoire_egui, observer, veiller,
 };
 use interface_commune::{Communs, Etat, GenreEtat, Identite, Logiciel, Reglages, Valeur, polices};
 
@@ -184,6 +184,7 @@ fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
     bilan.push(("après les Paramètres", images_pendant_le_repos(&liens)));
 
     let au_repos = images_au_repos();
+    let egui = memoire_egui();
 
     // 4. Les vraies images au repos sont toujours comptées, même nombreuses et rapprochées : dix
     //    fois, toutes les 200 ms, la marque retirée de l'extérieur, le réveil suivant dessine la
@@ -218,6 +219,11 @@ fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
     // Le diagnostic : aucune image au repos, quelle qu'en soit la cause (l'image de chaque
     // fermeture, où la fenêtre est encore visible, n'est pas du repos et n'est pas comptée).
     assert_eq!(au_repos, ImagesAuRepos::default(), "{lignes:#?}");
+    // La mémoire d'egui est mesurée (au moins l'atlas des polices).
+    assert!(
+        egui.image >= 1 && egui.textures >= 1 && egui.octets_textures > 0,
+        "mémoire d'egui non mesurée : {egui:?}"
+    );
     // Mais chaque vraie image au repos l'est, une par réveil sans marque.
     assert!(
         vraie.0 >= 8 && vraie.1 == vraie.0,

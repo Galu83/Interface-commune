@@ -164,6 +164,80 @@ pub fn images_dessinees() -> u64 {
     IMAGES_DESSINEES.load(Ordering::Acquire)
 }
 
+/// La mémoire tenue par egui dans le contexte du volet, partagé par le volet, le petit menu,
+/// les Paramètres, les autres fenêtres et les briques du logiciel. Diagnostic d'une fuite :
+/// si la mémoire privée du logiciel monte et pas ces nombres, la mémoire se perd hors d'egui
+/// (pilote OpenGL, Windows, le code du logiciel).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MemoireEgui {
+    /// Le nombre d'images où la mesure a été prise (0 : jamais encore).
+    pub image: u64,
+    /// Les textures allouées (l'atlas des polices, les images, les captures…).
+    pub textures: u64,
+    /// Leurs octets (largeur × hauteur × octets par pixel).
+    pub octets_textures: u64,
+    /// Les octets gardés par les chargeurs d'images d'egui (`ctx.loaders()`), une adresse
+    /// d'image qui change à chaque image y fait monter.
+    pub octets_chargeurs: u64,
+}
+
+/// La mesure de [`MemoireEgui`] est reprise toutes les tant d'images (la première comprise).
+const MESURE_EGUI_TOUTES_LES: u64 = 60;
+
+static MEMOIRE_EGUI: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
+
+/// Voir [`MemoireEgui`] : la dernière mesure, prise dans le dessin du volet toutes les 60
+/// images. Sans image (fenêtre au repos), elle ne bouge plus.
+pub fn memoire_egui() -> MemoireEgui {
+    MemoireEgui {
+        image: MEMOIRE_EGUI[0].load(Ordering::Acquire),
+        textures: MEMOIRE_EGUI[1].load(Ordering::Acquire),
+        octets_textures: MEMOIRE_EGUI[2].load(Ordering::Acquire),
+        octets_chargeurs: MEMOIRE_EGUI[3].load(Ordering::Acquire),
+    }
+}
+
+/// Prend la mesure de [`MemoireEgui`] sur ce contexte.
+fn mesurer_egui(ctx: &egui::Context) {
+    let (textures, octets_textures) = {
+        let gestion = ctx.tex_manager();
+        let gestion = gestion.read();
+        let octets = gestion
+            .allocated()
+            .map(|(_, meta)| meta.bytes_used() as u64)
+            .sum::<u64>();
+        (gestion.num_allocated() as u64, octets)
+    };
+    let chargeurs = ctx.loaders();
+    let mut octets_chargeurs = 0u64;
+    octets_chargeurs += chargeurs
+        .bytes
+        .lock()
+        .iter()
+        .map(|c| c.byte_size() as u64)
+        .sum::<u64>();
+    octets_chargeurs += chargeurs
+        .image
+        .lock()
+        .iter()
+        .map(|c| c.byte_size() as u64)
+        .sum::<u64>();
+    octets_chargeurs += chargeurs
+        .texture
+        .lock()
+        .iter()
+        .map(|c| c.byte_size() as u64)
+        .sum::<u64>();
+    for (case, valeur) in MEMOIRE_EGUI.iter().zip([
+        IMAGES_DESSINEES.load(Ordering::Acquire),
+        textures,
+        octets_textures,
+        octets_chargeurs,
+    ]) {
+        case.store(valeur, Ordering::Release);
+    }
+}
+
 /// Les images complètes faites par la fenêtre du volet alors que rien n'est ouvert (ni volet,
 /// ni petit menu, ni autre fenêtre) depuis au moins [`CALME`], par cause. Diagnostic : au
 /// repos, tout doit rester à 0 ; les images des ouvertures et des fermetures n'en sont pas.
@@ -1137,7 +1211,10 @@ impl eframe::App for Volet<'_> {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        IMAGES_DESSINEES.fetch_add(1, Ordering::AcqRel);
+        let image = IMAGES_DESSINEES.fetch_add(1, Ordering::AcqRel);
+        if image.is_multiple_of(MESURE_EGUI_TOUTES_LES) {
+            mesurer_egui(ui.ctx());
+        }
         crate::sonde::etape("volet : dessin de l'image");
         let ctx = ui.ctx().clone();
         if self.hwnd.is_none() {
