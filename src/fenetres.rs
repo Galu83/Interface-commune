@@ -450,6 +450,7 @@ impl Reception {
 /// demandée à la fenêtre du volet (sa boucle ne tourne qu'à la demande). Au repos (volet et
 /// petit menu cachés, aucune autre fenêtre), la fenêtre le dit à chaque réveil
 /// (`sonde::au_repos`) : la sonde ne le réveille plus. Gardée tant que le fil vit.
+/// Pour les essais et le diagnostic : pas une promesse pour les projets (elle peut changer ou disparaître).
 pub fn inscrire_le_fil_des_fenetres(liens: &Arc<Liens>) -> crate::sonde::Inscription {
     let pour_reveiller = liens.clone();
     crate::sonde::inscrire(

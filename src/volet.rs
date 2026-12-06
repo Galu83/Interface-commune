@@ -164,13 +164,15 @@ pub fn images_dessinees() -> u64 {
     IMAGES_DESSINEES.load(Ordering::Acquire)
 }
 
+// ÉTAT GLOBAL : la logique du volet tourne sur le fil des fenêtres, et le compteur est lu par
+// les essais et le journal d'un logiciel, depuis un autre fil.
 /// Les passages dans la logique de la fenêtre du volet depuis le lancement.
 static REVEILS_DE_LA_LOGIQUE: AtomicU64 = AtomicU64::new(0);
 
 /// Le nombre de fois que la logique de la fenêtre du volet a tourné depuis le lancement (un par
 /// réveil de sa boucle, avec ou sans image). Au repos, il ne bouge plus : ni la sonde ni le
 /// thème ne la réveillent (seuls un geste, une demande du logiciel ou un vrai changement du
-/// thème de Windows le font). Pour les essais d'un logiciel et son journal.
+/// thème de Windows le font). Pour les essais et le diagnostic : pas une promesse pour les projets (elle peut changer ou disparaître).
 pub fn reveils_de_la_logique() -> u64 {
     REVEILS_DE_LA_LOGIQUE.load(Ordering::Acquire)
 }

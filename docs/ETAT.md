@@ -59,6 +59,14 @@
   fenêtre cachée du volet ne fait plus aucune image (marquée réduite, `systeme::marquer_reduite`) :
   plus de fuite de mémoire du pilote OpenGL (C-125, `tests/repos_sans_dessin`). La mémoire
   elle-même est mesurée dans KVMSoft (essai d'endurance de son côté).
+- **Fait sur `theme-sonde-sans-reveil`** (6 déc., demandé par l'Atelier Master) : au repos, ni la
+  sonde ni le thème ne réveillent plus la logique (0 réveil en 30 s réelles, 270 avant ;
+  `tests/repos_sans_reveil`) ; thème relu sur les messages de Windows (C-126 à C-128,
+  `docs/MIGRATION.md`). **Pas vérifié** : un vrai changement de thème dans Windows (à voir chez le
+  propriétaire avec la première version de KVMSoft qui épingle ce commit) ; la boucle de l'icône
+  en vrai (essais unitaires de la sonde seulement). **À reporter dans `refonte`**, avec ce point :
+  l'état global neuf (5 `static` d'`apparence`, `REVEILS_DE_LA_LOGIQUE` du volet) et les anciens
+  compteurs du volet, à faire entrer dans les 4 familles d'`IDEAL.md` § 7 ou à justifier.
 - **Pas vérifié** : l'affichage dans de vraies fenêtres (interdit pendant les essais
   automatiques). À essayer à la main avec l'exemple (`cargo run --example demo`, petit menu :
   « Ouvrir une fenêtre », « Fenêtre simple », « Fenêtre de lecture », Paramètres).

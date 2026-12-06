@@ -65,6 +65,7 @@ const WM_DWMCOLORIZATIONCOLORCHANGED: u32 = 0x0320;
 
 /// Les messages de Windows qui peuvent annoncer un changement du thème (clair ou sombre,
 /// accent, couleurs du système). Pur.
+/// Pour les essais et le diagnostic : pas une promesse pour les projets (elle peut changer ou disparaître).
 pub const fn est_un_message_du_theme(message: u32) -> bool {
     matches!(
         message,
@@ -104,6 +105,7 @@ pub fn ecouter_windows() -> EcouteDeWindows {
 }
 
 /// Une fenêtre écoute-t-elle les messages de Windows ([`ecouter_windows`]) ?
+/// Pour les essais et le diagnostic : pas une promesse pour les projets (elle peut changer ou disparaître).
 pub fn windows_ecoute() -> bool {
     ECOUTES.load(Ordering::Acquire) > 0
 }

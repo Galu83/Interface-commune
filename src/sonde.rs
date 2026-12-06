@@ -289,7 +289,7 @@ impl Drop for Traitement {
 }
 
 /// Le fil inscrit sous ce nom est-il au repos ([`au_repos`]) ? `None` : aucun fil de ce nom.
-/// Pour les essais et le diagnostic.
+/// Pour les essais et le diagnostic : pas une promesse pour les projets (elle peut changer ou disparaître).
 pub fn fil_au_repos(nom: &str) -> Option<bool> {
     FILS.lock()
         .unwrap_or_else(PoisonError::into_inner)

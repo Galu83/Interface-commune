@@ -355,9 +355,8 @@ champ peut toujours en être pris : `Apparence::de(…).palette`).
   `sonde::inscrire` est réveillé comme avant, sauf s'il appelle `sonde::au_repos()` **juste avant**
   d'attendre ses messages (jamais avant un travail : un blocage n'y serait pas vu).
   `sonde::fil_au_repos(nom)` dit si un fil est au repos (diagnostic, essais).
-  `fenetres::inscrire_le_fil_des_fenetres(&liens)` inscrit le fil des fenêtres comme le fait
-  `Horloge` : pour un logiciel qui fait tourner `boucle_des_fenetres` ou `volet::veiller` sur un
-  fil à lui.
+  `fenetres::inscrire_le_fil_des_fenetres(&liens)` inscrit le fil des fenêtres (appelée par
+  `Horloge` et par les essais).
 - **Le thème** (C-127) : `Apparence::suivre` ne relit plus le thème toutes les 2 s quand une
   fenêtre écoute Windows (`apparence::windows_ecoute()`) : la fenêtre cachée de `Horloge` et celle
   d'une `Zone` le font d'elles-mêmes. Le thème est relu sur `WM_SETTINGCHANGE`,
@@ -370,6 +369,10 @@ champ peut toujours en être pris : `Apparence::de(…).palette`).
   `let _ecoute = apparence::ecouter_windows();` gardé autant que la fenêtre, et
   `apparence::message_de_windows(msg);` au début de sa procédure de fenêtre.
   `Apparence::relire` (relire tout de suite) ne change pas.
+- **Pour les essais et le diagnostic seulement** : `sonde::fil_au_repos`,
+  `fenetres::inscrire_le_fil_des_fenetres`, `volet::reveils_de_la_logique`,
+  `apparence::windows_ecoute` et `apparence::est_un_message_du_theme` ne sont pas une promesse
+  pour les projets (elles peuvent changer ou disparaître).
 
 ## La sonde des fils (branche `kvmsoft-sonde`, pour tous)
 
