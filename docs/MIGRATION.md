@@ -374,6 +374,34 @@ champ peut toujours en être pris : `Apparence::de(…).palette`).
   `apparence::windows_ecoute` et `apparence::est_un_message_du_theme` ne sont pas une promesse
   pour les projets (elles peuvent changer ou disparaître).
 
+## Un clic qui n'ouvre rien laisse une trace (branche `correctif/volet-apres-parametres`, pour tous)
+
+Signalé par KVMSoft : après des heures de marche, les Paramètres ouverts puis fermés, plus aucun
+clic sur l'icône n'ouvrait le volet ni le petit menu, et le journal ne disait plus rien. La
+cause n'a pas pu être reproduite sans vraie fenêtre ; chaque chemin où une demande d'ouverture
+se perdait en silence dit maintenant pourquoi, et deux d'entre eux se rattrapent (C-130). Rien
+à changer dans un logiciel qui utilise `Horloge` ou `Zone` : il suffit d'épingler la nouvelle
+version et de garder son journal branché (`Logiciel::noter`, `sonde::brancher_le_journal`).
+
+- **Une demande pas lue** : le clic suivant, si la plus ancienne demande attend depuis plus de
+  `fenetres::DEMANDE_OUBLIEE` (3 s), note une fois « Fenêtres : N demande(s) d'ouverture pas
+  lue(s) par la fenêtre du volet, la plus ancienne depuis … ms (fil des fenêtres au repos ou au
+  travail, dernière étape « … ») ; elle est réveillée de nouveau. » Une demande lue en retard
+  le dit aussi (« Volet : demande d'ouverture lue … ms après son envoi … »).
+- **La sonde** : une demande envoyée au fil des fenêtres le sort du repos (C-126) aux yeux de
+  la surveillance ; s'il ne la lit pas, il est dit « ne répond plus » avec sa dernière étape,
+  après le délai habituel (15 s). Avant, un fil au repos qui ne se réveillait plus restait
+  muet.
+- **Une demande pour la surface déjà montrée** n'est plus ignorée en silence : encore en mise
+  en place, la mise en place est relancée ; dite montrée mais cachée pour Windows, la surface
+  est rouverte ; montrée et visible, la ligne dit qu'elle est en double.
+- **Une ouverture annulée avant d'apparaître** (un clic sur l'icône ou en dehors pendant la
+  mise en place) est notée : « Volet : ouverture annulée avant d'apparaître (…) : un clic l'a
+  refermé. »
+- **Pour les essais et le diagnostic seulement** : `fenetres::NonLues`,
+  `fenetres::DejaMontree`, `fenetres::deja_montree`, `Reception::attente` et les fonctions
+  `fenetres::phrase_…` ne sont pas une promesse pour les projets.
+
 ## La sonde des fils (branche `kvmsoft-sonde`, pour tous)
 
 Une icône qui ne réagit plus alors que la fenêtre cachée répond encore, c'est un fil pris. La

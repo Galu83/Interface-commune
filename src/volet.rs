@@ -26,8 +26,9 @@ use eframe::egui::{self, FontDefinitions, Key, ViewportCommand};
 use crate::Logiciel;
 use crate::apparence::{Apparence, couleur};
 use crate::fenetres::{
-    Appuis, Demande, GARDE, GARDE_MAX, Garde, LENTE, Liens, Mesure, Ouvert, Reception, Suite,
-    fermer_sur_appui, suite,
+    Appuis, DEMANDE_OUBLIEE, DejaMontree, Demande, GARDE, GARDE_MAX, Garde, LENTE, Liens, Mesure, Ouvert,
+    Reception, Suite, deja_montree, fermer_sur_appui, phrase_deja_montree, phrase_lue_en_retard,
+    phrase_ouverture_annulee, phrase_pas_lues_a_la_sortie, suite,
 };
 use crate::menu::Choix;
 use crate::place::{Rect, placer_au_point};
@@ -562,6 +563,8 @@ struct Volet<'a> {
     /// La dernière activité (ouverture, fermeture, autre fenêtre) : le repos commence
     /// [`CALME`] après (diagnostic des images au repos).
     activite_a: Instant,
+    /// Les demandes laissées sans être lues à la fermeture de la fenêtre ont été notées.
+    pas_lues_notees: bool,
 }
 
 impl Volet<'_> {
@@ -581,8 +584,21 @@ impl Volet<'_> {
         }
     }
 
-    /// Lit les demandes arrivées, sans attendre.
+    /// Lit les demandes arrivées, sans attendre. Une demande lue en retard, ou laissée sans
+    /// être lue parce que la fenêtre se ferme, est notée au journal (C-130).
     fn lire(&mut self, ctx: &egui::Context) {
+        if let Some(attente) = self.demandes.attente() {
+            if self.sortie_voulue.is_some() {
+                if !self.pas_lues_notees {
+                    self.pas_lues_notees = true;
+                    noter(&self.logiciel, phrase_pas_lues_a_la_sortie(attente));
+                }
+                return;
+            }
+            if attente >= DEMANDE_OUBLIEE {
+                noter(&self.logiciel, phrase_lue_en_retard(attente));
+            }
+        }
         while self.sortie_voulue.is_none() {
             match self.demandes.prendre() {
                 Ok(Some(d)) => self.recevoir(ctx, d),
@@ -597,7 +613,11 @@ impl Volet<'_> {
     }
 
     fn recevoir(&mut self, ctx: &egui::Context, d: Demande) {
-        match suite(&d, self.montree()) {
+        let mut suite = suite(&d, self.montree());
+        if suite == Suite::Ignorer {
+            suite = self.deja_montree(ctx);
+        }
+        match suite {
             Suite::Ignorer => {}
             Suite::Montrer(s) => {
                 let Some(m) = Montrer::de(&d) else { return };
@@ -655,6 +675,43 @@ impl Volet<'_> {
                     self.cacher_tout_de_suite(ctx);
                     self.sortir(ctx);
                 }
+            }
+        }
+    }
+
+    /// Une demande pour la surface déjà montrée ([`Suite::Ignorer`]) : jamais ignorée en
+    /// silence (C-130). Encore en mise en place, elle est relancée : la fenêtre est montrée de
+    /// nouveau et une image demandée (une ouverture restée en route, faute d'image, repart au
+    /// clic suivant au lieu de l'attendre pour toujours). Dite montrée mais cachée pour Windows,
+    /// elle est rouverte (rend [`Suite::Montrer`]). Montrée et visible, la demande est en double.
+    /// Chaque cas est noté au journal.
+    fn deja_montree(&mut self, ctx: &egui::Context) -> Suite {
+        let (surface, mise_en_place, depuis) = match &self.etape {
+            Etape::MiseEnPlace { m, .. } => (m.surface, true, m.recue.elapsed()),
+            Etape::Montree { m, .. } => (m.surface, false, m.recue.elapsed()),
+            _ => return Suite::Ignorer,
+        };
+        let visible = self.hwnd.is_some_and(|h| systeme::visible_et_style(h).0);
+        let que_faire = deja_montree(mise_en_place, visible);
+        noter(&self.logiciel, phrase_deja_montree(surface, que_faire, depuis));
+        match que_faire {
+            DejaMontree::Rien => Suite::Ignorer,
+            DejaMontree::Relancer => {
+                if let Some(h) = self.hwnd {
+                    systeme::demarquer_reduite(h);
+                    if discret() {
+                        systeme::montrer_sans_activer(h);
+                    } else {
+                        ctx.send_viewport_cmd(ViewportCommand::Visible(true));
+                    }
+                }
+                ctx.request_repaint();
+                Suite::Ignorer
+            }
+            DejaMontree::Rouvrir => {
+                // Cachée sans fondu ; la demande l'ouvre de nouveau, en entier.
+                self.cacher_tout_de_suite(ctx);
+                Suite::Montrer(surface)
             }
         }
     }
@@ -908,7 +965,12 @@ impl Volet<'_> {
     fn mettre_en_place(&mut self, ctx: &egui::Context, m: Montrer, images: u8) {
         let images = images.saturating_add(1);
         if self.liens.fermer.swap(false, Ordering::AcqRel) {
-            // Un nouveau clic sur l'icône avant même l'apparition : on n'ouvre pas.
+            // Un nouveau clic sur l'icône avant même l'apparition : on n'ouvre pas. Noté au
+            // journal (C-130) : sans cela, un clic « perdu » ne laissait aucune trace.
+            noter(
+                &self.logiciel,
+                phrase_ouverture_annulee(m.surface, images - 1, m.recue.elapsed()),
+            );
             self.cacher(ctx, m.surface);
             return;
         }
@@ -1425,6 +1487,7 @@ pub fn veiller(
                 veilleur,
                 marquee_au_reveil: None,
                 activite_a: Instant::now(),
+                pas_lues_notees: false,
             }))
         }),
     );

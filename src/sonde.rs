@@ -179,6 +179,12 @@ impl Fil {
         self.au_repos.store(true, Ordering::Release);
     }
 
+    /// Du travail l'attend (une demande lui est envoyée) : il n'est plus au repos, sans battre
+    /// pour autant (ce n'est pas un signe de vie) ; il y retourne à sa prochaine attente.
+    fn attendu(&self) {
+        self.au_repos.store(false, Ordering::Release);
+    }
+
     fn est_au_repos(&self) -> bool {
         self.au_repos.load(Ordering::Acquire)
     }
@@ -296,6 +302,33 @@ pub fn fil_au_repos(nom: &str) -> Option<bool> {
         .iter()
         .find(|f| f.nom == nom)
         .map(|f| f.est_au_repos())
+}
+
+/// Du travail attend le fil inscrit sous ce nom (une demande vient de lui être envoyée) : la
+/// surveillance ne le tient plus pour au repos ; elle le réveille à chaque tour et le dit bloqué
+/// (avec sa dernière étape) s'il ne bat pas dans le délai, comme un fil au travail. Sans cela,
+/// un fil au repos qui ne reprenait pas (pris dans une attente, ou jamais réveillé) restait
+/// invisible : rien au journal. Il retourne au repos de lui-même à sa prochaine attente
+/// ([`au_repos`]). Sans effet si aucun fil n'a ce nom.
+pub(crate) fn attendre_le_fil(nom: &str) {
+    if let Some(f) = FILS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .find(|f| f.nom == nom)
+    {
+        f.attendu();
+    }
+}
+
+/// Le fil inscrit sous ce nom : au repos ou non, et sa dernière étape (`None` : aucun fil de
+/// ce nom). Pour le journal.
+pub(crate) fn etat_du_fil_nomme(nom: &str) -> Option<(bool, &'static str)> {
+    FILS.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .find(|f| f.nom == nom)
+        .map(|f| (f.est_au_repos(), f.etat().etape))
 }
 
 /// Pose la dernière étape du fil appelant, **avant** un appel à risque (changement de
@@ -882,6 +915,47 @@ mod essais {
                 && lignes[0].contains("SwapBuffers"),
             "{lignes:?}"
         );
+    }
+
+    /// C-130 : un fil au repos à qui une demande est envoyée (`attendu`) est de nouveau
+    /// surveillé : réveillé à chaque tour, et dit bloqué avec sa dernière étape s'il ne bat pas
+    /// dans le délai. Avant, il restait « au repos » tant qu'il ne battait pas : un fil des
+    /// fenêtres qui ne lisait plus ses demandes ne laissait aucune ligne au journal.
+    #[test]
+    fn un_fil_au_repos_attendu_est_de_nouveau_surveille() {
+        let t0 = Instant::now();
+        let sec = Duration::from_secs;
+        let f = Fil::nouveau("fenêtres", Some(Box::new(|| {})));
+        f.poser("volet : début de l'image");
+        f.battre();
+        f.reposer();
+        let fils = [f.clone()];
+        let mut s = Surveillance::avec_pas(sec(15), sec(5));
+        let mut lignes = Vec::new();
+        let mut signaux = 0;
+        for i in 0..12u64 {
+            signaux += s.tour_et_reveils(t0 + sec(5 * i), &fils, &mut |l| lignes.push(l));
+        }
+        assert_eq!((signaux, lignes.len()), (0, 0), "{lignes:?}");
+        // Une demande lui est envoyée ; il ne bat plus.
+        f.attendu();
+        assert!(!f.est_au_repos());
+        let t = t0 + sec(60);
+        for i in 0..4u64 {
+            signaux += s.tour_et_reveils(t + sec(5 * i), &fils, &mut |l| lignes.push(l));
+        }
+        assert_eq!(signaux, 4, "le fil attendu n'est pas réveillé");
+        assert_eq!(lignes.len(), 1, "{lignes:?}");
+        assert!(
+            lignes[0].contains("« fenêtres » ne répond plus depuis 15 s")
+                && lignes[0].contains("volet : début de l'image"),
+            "{lignes:?}"
+        );
+        // Il lit sa demande et retourne au repos : dit reparti.
+        f.battre();
+        f.reposer();
+        let l = tour(&mut s, t + sec(25), &fils);
+        assert!(l.len() == 1 && l[0].contains("« fenêtres » repart"), "{l:?}");
     }
 
     /// C-126 : un fil dit bloqué qui finit par se reposer est dit reparti ; un fil qui ne dit

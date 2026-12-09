@@ -54,6 +54,14 @@
   volet : `MainWindowHandle` désigne « Winit Thread Event Target », la fenêtre de messages de winit
   (16×16, WS_VISIBLE, en couches, transparente : invisible, traversée par les clics). Un relevé
   énumère les fenêtres et teste visibilité, taille, opacité et voile. Second correctif abandonné.
+- **Fait sur `correctif/volet-apres-parametres`** (9 déc., signalé par KVMSoft ; sous-agent) :
+  après les Paramètres ouverts puis fermés, plus aucun clic n'ouvrait rien, sans un mot au
+  journal. Cause **non reproduite** sans vraie fenêtre (la même suite en fenêtre voilée ouvre
+  à chaque clic) ; chaque perte silencieuse d'une demande est maintenant notée, et deux se
+  rattrapent (C-130, `tests/demande_pas_lue`, `tests/volet_apres_parametres`). b329ebe (C-129)
+  ne change rien à ce chemin. **Pas vérifié en vraie fenêtre** : le défaut lui-même, la
+  relance d'une mise en place restée en route, la réouverture d'une surface cachée pour
+  Windows ; à revoir avec le journal de KVMSoft quand il aura épinglé ce commit.
 - **Pas vérifié** : l'affichage dans de vraies fenêtres (interdit pendant les essais
   automatiques). À essayer à la main avec l'exemple (`cargo run --example demo`, petit menu :
   « Ouvrir une fenêtre », « Fenêtre simple », « Fenêtre de lecture », Paramètres).
