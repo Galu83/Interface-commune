@@ -33,6 +33,13 @@
 //! fenêtre vide ni un éclair blanc. Elle suit le thème de Windows (barre de titre sombre,
 //! coins arrondis). Elle se ferme par sa croix, Alt+F4, [`Cadre::fermer`] ou
 //! [`AutresFenetres::fermer`] ; [`Contenu::fermee`] reçoit alors sa place, à retenir.
+//!
+//! **Fenêtre gardée** (C-131) : fermée, la fenêtre de Windows n'est pas détruite mais cachée et
+//! gardée ([`GARAGE_MAX`] au plus) ; la prochaine ouverture de la même clé, de la même forme
+//! ([`Ouverture::meme_forme`]), la reprend. Créer puis détruire une fenêtre OpenGL d'eframe
+//! laissait à chaque fois environ 85 à 190 Ko au pilote OpenGL, jamais rendus (mémoire privée
+//! hors des tas de Windows et de Rust) ; une fenêtre gardée ne coûte rien de plus à chaque
+//! ouverture. Le contenu, lui, est toujours neuf : seul le cadre de Windows est repris.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -173,6 +180,22 @@ impl Ouverture {
         }
         b
     }
+
+    /// La fenêtre de Windows faite pour `autre` peut-elle servir telle quelle à celle-ci ? Oui
+    /// si tout ce qui la façonne une fois pour toutes est pareil : le cadre, le focus, la barre
+    /// des tâches, « toujours devant », le redimensionnement, la taille minimale et l'icône
+    /// (egui recréerait la fenêtre pour certains, et la bibliothèque en pose d'autres à la
+    /// main : `systeme::sans_cadre`, `systeme::sans_focus`). Le titre, la taille et la place
+    /// peuvent changer : ils sont reposés à chaque ouverture.
+    pub fn meme_forme(&self, autre: &Ouverture) -> bool {
+        self.cadre == autre.cadre
+            && self.focus == autre.focus
+            && self.barre_des_taches == autre.barre_des_taches
+            && self.toujours_devant == autre.toujours_devant
+            && self.redimensionnable == autre.redimensionnable
+            && self.taille_min == autre.taille_min
+            && self.icone == autre.icone
+    }
 }
 
 /// Le coin d'une fenêtre de `taille` (pixels) centrée sur l'écran de la souris, ou, loin
@@ -288,10 +311,29 @@ struct Fenetre {
     ratees: u32,
     /// Pas de nouvel essai de création avant cet instant (après une création ratée).
     pas_avant: Option<std::time::Instant>,
+    /// La fenêtre de Windows est une fenêtre gardée, reprise (C-131) : elle existe déjà, rien
+    /// n'est créé, et elle doit être dessinée à chaque image (egui la détruirait sinon).
+    reprise: bool,
 }
 
 /// Les créations ratées de suite après lesquelles une fenêtre est abandonnée (fermée).
 pub const CREATIONS_MAX: u32 = 3;
+
+/// Les fenêtres fermées gardées cachées au plus (C-131) ; au-delà, la plus ancienne est
+/// détruite. Chaque fenêtre gardée est redessinée, vide et cachée, à chaque image de la fenêtre
+/// principale (egui détruit une fenêtre qu'on ne lui montre pas) ; au repos, il n'y a aucune
+/// image, donc aucun coût.
+pub const GARAGE_MAX: usize = 4;
+
+/// Une fenêtre fermée, gardée cachée pour la prochaine ouverture de la même clé (C-131).
+struct Garee {
+    cle: String,
+    hwnd: isize,
+    /// L'ouverture qui l'a façonnée (sa forme, et ce qu'egui reçoit pour la garder).
+    ouverture: Ouverture,
+    /// Le titre qu'elle porte (le dernier demandé par son contenu).
+    titre: String,
+}
 
 /// L'attente avant un nouvel essai de création.
 const NOUVEL_ESSAI: std::time::Duration = std::time::Duration::from_millis(500);
@@ -450,7 +492,7 @@ impl Fenetre {
         maintenant: std::time::Instant,
         destruction: Option<std::time::Duration>,
     ) -> Option<std::time::Duration> {
-        if self.images > 0 || self.montree {
+        if self.images > 0 || self.montree || self.reprise {
             return None;
         }
         let essai = self.pas_avant.and_then(|t| t.checked_duration_since(maintenant));
@@ -471,6 +513,24 @@ impl Fenetre {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
         }
         self.images = self.images.saturating_add(1);
+        if self.reprise && self.images == 1 {
+            // Gardée, elle était marquée réduite (`montrer_vide`) : la marque est retirée avant
+            // tout (montrée marquée, elle le serait en icône).
+            #[cfg(windows)]
+            if let Some(h) = self.hwnd {
+                crate::systeme::demarquer_reduite(h);
+            }
+            // Une fenêtre gardée porte encore le titre et la taille de sa dernière ouverture
+            // (agrandie à la main, retitrée par son contenu) : elle reprend ceux demandés (une
+            // place donnée la repose, taille comprise).
+            if self.titre != self.ouverture.titre {
+                self.titre = self.ouverture.titre.clone();
+                ctx.send_viewport_cmd(ViewportCommand::Title(self.titre.clone()));
+            }
+            if self.ouverture.place.is_none() {
+                ctx.send_viewport_cmd(ViewportCommand::InnerSize(self.ouverture.taille.into()));
+            }
+        }
         let reelle = !matches!(classe, ViewportClass::EmbeddedWindow);
         #[cfg(windows)]
         if reelle {
@@ -632,6 +692,8 @@ pub struct AutresFenetres {
     racine: Arc<std::sync::atomic::AtomicIsize>,
     /// Les fenêtres retirées qui n'ont pas encore disparu (les créations attendent).
     destructions: Arc<Mutex<Destructions>>,
+    /// Les fenêtres fermées gardées cachées (C-131), la plus ancienne en tête.
+    garage: Arc<Mutex<Vec<Garee>>>,
     /// L'heure du réveil déjà programmé de la fenêtre principale ([`AutresFenetres::reveiller_dans`]).
     reveil_a: Arc<Mutex<Option<std::time::Instant>>>,
     /// Les réveils programmés qui ont sonné (essais).
@@ -642,6 +704,38 @@ pub struct AutresFenetres {
 fn verrou<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     // Un verrou empoisonné (un dessin a paniqué) ne bloque pas les autres fenêtres.
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Montre à egui la fenêtre de cette clé, vide (une fenêtre gardée, C-131) ; `false` si eframe
+/// n'a pas pu la dessiner (la panique d'egui est rattrapée).
+///
+/// `hwnd` : sa fenêtre de Windows, cachée, est marquée réduite (`systeme::marquer_reduite`), comme
+/// le volet au repos. Sans la marque, egui ne sait pas qu'elle est cachée (winit ne le dit pas) :
+/// eframe la croirait visible et dessinerait la fenêtre principale à chaque réveil, même au repos
+/// (C-125). winit retire la marque quand il change un réglage de la fenêtre : elle est reposée à
+/// chaque image, et tant qu'eframe ne l'a pas encore vue, une image de plus de la fenêtre
+/// principale est demandée (juste après la fermeture, pas plus tard au repos).
+fn montrer_vide(ctx: &egui::Context, cle: &str, builder: ViewportBuilder, hwnd: Option<isize>) -> bool {
+    let dessinee = std::cell::Cell::new(false);
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        ctx.show_viewport_immediate(id_de(cle), builder, |ui, _| {
+            dessinee.set(true);
+            #[cfg(windows)]
+            if let Some(h) = hwnd
+                && crate::systeme::marquer_reduite(h)
+                && ui.input(|i| i.viewport().minimized) != Some(true)
+            {
+                ui.ctx().request_repaint_of(ViewportId::ROOT);
+            }
+            #[cfg(not(windows))]
+            let _ = (ui, hwnd);
+        });
+    }));
+    if r.is_err() {
+        // Son lieu ne doit pas être pris, plus tard, pour celui d'une autre panique.
+        let _ = crate::sonde::lieu_de_la_derniere_panique();
+    }
+    r.is_ok() && dessinee.get()
 }
 
 /// L'identifiant egui de la fenêtre de cette clé.
@@ -700,7 +794,13 @@ impl AutresFenetres {
                 f.devant = true;
                 false
             } else {
-                let titre = ouverture.titre.clone();
+                // Une fenêtre gardée de la même clé et de la même forme est reprise ; d'une
+                // autre forme, elle est détruite (la nouvelle attend sa disparition).
+                let gardee = self.reprendre(cle, &ouverture);
+                let (titre, hwnd, voilee, reprise) = match gardee {
+                    Some((h, titre)) => (titre, Some(h), Some(true), true),
+                    None => (ouverture.titre.clone(), None, None, false),
+                };
                 r.fenetres.insert(
                     cle.into(),
                     Arc::new(Mutex::new(Fenetre {
@@ -709,14 +809,15 @@ impl AutresFenetres {
                         titre,
                         images: 0,
                         montree: false,
-                        hwnd: None,
+                        hwnd,
                         sombre: None,
-                        voilee: None,
+                        voilee,
                         devant: false,
                         fermer: false,
                         consulte: false,
                         ratees: 0,
                         pas_avant: None,
+                        reprise,
                     })),
                 );
                 true
@@ -861,15 +962,23 @@ impl AutresFenetres {
         if let Some(d) = destruction {
             self.reveiller_dans(d);
         }
-        let liste: Vec<(String, Partagee)> = verrou(&self.registre)
-            .fenetres
-            .iter()
-            .map(|(c, f)| (c.clone(), f.clone()))
-            .collect();
+        // Les fenêtres ouvertes et les fenêtres gardées, relevées ensemble : une ouverture venue
+        // d'un autre fil est dans l'une ou dans l'autre (C-131).
+        let (liste, garees) = {
+            let r = verrou(&self.registre);
+            let liste: Vec<(String, Partagee)> =
+                r.fenetres.iter().map(|(c, f)| (c.clone(), f.clone())).collect();
+            let garees: Vec<(String, ViewportBuilder, isize)> = verrou(&self.garage)
+                .iter()
+                .map(|g| (g.cle.clone(), g.ouverture.constructeur(), g.hwnd))
+                .collect();
+            (liste, garees)
+        };
         for (cle, f) in liste {
             let builder = verrou(&f).ouverture.constructeur();
-            let apres = if verrou(&f).fermer {
-                Apres::Fermer
+            // `vue` : la fenêtre a été montrée à egui dans cette image.
+            let (apres, vue) = if verrou(&f).fermer {
+                (Apres::Fermer, false)
             } else if let Some(d) = verrou(&f).attente(std::time::Instant::now(), destruction) {
                 // Création différée (nouvel essai, destruction en cours, changement
                 // d'affichage) : `show_viewport_immediate` n'est PAS appelée pour cette
@@ -906,15 +1015,16 @@ impl AutresFenetres {
                         ));
                     }
                 }
-                apres
+                (apres, true)
             };
             if apres == Apres::Fermer {
-                self.retirer(&cle, &f);
-                // La fenêtre principale refait une image : la fenêtre fermée n'y est plus,
-                // egui la détruit.
+                self.retirer(ctx, &cle, &f, vue);
+                // La fenêtre principale refait une image : la fenêtre fermée y est gardée
+                // cachée (C-131), ou n'y est plus et egui la détruit.
                 ctx.request_repaint_of(ViewportId::ROOT);
             }
         }
+        self.garder(ctx, garees);
     }
 
     /// Une image de la fenêtre ; si eframe n'a pas pu la créer, un nouvel essai plus tard.
@@ -976,7 +1086,42 @@ impl AutresFenetres {
         }
     }
 
-    fn retirer(&self, cle: &str, f: &Partagee) {
+    /// Montre à egui, vide et cachée, chaque fenêtre gardée relevée au début de l'image
+    /// (`garees`), pour qu'il ne la détruise pas. Une fenêtre sortie du garage entre-temps est
+    /// encore montrée si elle est reprise par une fenêtre pas encore dessinée (une ouverture
+    /// venue d'un autre fil pendant l'image) ; détruite ou remplacée, elle ne l'est plus. Une
+    /// fenêtre qu'eframe n'a pas pu dessiner est lâchée.
+    fn garder(&self, ctx: &egui::Context, garees: Vec<(String, ViewportBuilder, isize)>) {
+        for (cle, builder, h) in garees {
+            let au_garage = verrou(&self.garage).iter().any(|g| g.cle == cle);
+            let reprise = || {
+                verrou(&self.registre).fenetres.get(&cle).is_some_and(|f| {
+                    let f = verrou(f);
+                    f.reprise && f.images == 0
+                })
+            };
+            if !au_garage && !reprise() {
+                continue;
+            }
+            // Reprise : la fenêtre qui la reprend retire la marque à sa première image.
+            let marque = au_garage.then_some(h);
+            if !montrer_vide(ctx, &cle, builder, marque) && au_garage {
+                let h = {
+                    let mut garage = verrou(&self.garage);
+                    let i = garage.iter().position(|g| g.cle == cle);
+                    i.map(|i| garage.remove(i).hwnd)
+                };
+                if let Some(h) = h {
+                    self.detruite(h);
+                }
+            }
+        }
+    }
+
+    /// Retire la fenêtre de la liste des ouvertes ; sa fenêtre de Windows est gardée cachée
+    /// (C-131) ou laissée à egui, qui la détruit. `vue` : elle a été montrée à egui dans cette
+    /// image.
+    fn retirer(&self, ctx: &egui::Context, cle: &str, f: &Partagee, vue: bool) {
         {
             let mut r = verrou(&self.registre);
             if r.fenetres.get(cle).is_some_and(|g| Arc::ptr_eq(g, f)) {
@@ -988,13 +1133,89 @@ impl AutresFenetres {
             // Fermée par le logiciel ou par son contenu : le refus ne compte pas.
             let _ = f.contenu.peut_fermer(true);
         }
-        if let Some(h) = f.hwnd {
-            verrou(&PRISES).retain(|x| *x != h);
-            // egui détruit la fenêtre à la fin de l'image : les créations suivantes attendent.
-            verrou(&self.destructions).retiree(h, std::time::Instant::now());
-        }
         let place = f.place();
+        if let Some(h) = f.hwnd {
+            let garee = Garee {
+                cle: cle.into(),
+                hwnd: h,
+                ouverture: f.ouverture.clone(),
+                titre: f.titre.clone(),
+            };
+            if !self.garer(ctx, garee, vue) {
+                self.detruite(h);
+            }
+        }
         f.contenu.fermee(place);
+    }
+
+    /// La fenêtre de Windows `h` n'est plus montrée à egui : il la détruit à la fin de l'image,
+    /// et les créations suivantes attendent sa disparition.
+    fn detruite(&self, h: isize) {
+        verrou(&PRISES).retain(|x| *x != h);
+        verrou(&self.destructions).retiree(h, std::time::Instant::now());
+    }
+
+    /// Garde cachée la fenêtre de Windows d'une fenêtre qui se ferme (C-131). Rend `false` si
+    /// elle ne peut pas l'être (réduite ou agrandie : la montrer de nouveau à sa taille d'avant
+    /// la ferait apparaître trop tôt ; déjà détruite) : egui la détruit alors.
+    fn garer(&self, ctx: &egui::Context, g: Garee, vue: bool) -> bool {
+        #[cfg(windows)]
+        {
+            use windows::Win32::UI::WindowsAndMessaging::{WS_MAXIMIZE, WS_MINIMIZE};
+            let (_, style) = crate::systeme::visible_et_style(g.hwnd);
+            let style = style as u32;
+            if !crate::systeme::fenetre_existe(g.hwnd) || style & (WS_MINIMIZE.0 | WS_MAXIMIZE.0) != 0 {
+                return false;
+            }
+            // Voilée puis cachée tout de suite pour Windows ; winit l'apprend par l'ordre
+            // (sinon il la remontrerait au prochain changement de ses réglages).
+            crate::systeme::voiler(g.hwnd, true);
+            crate::systeme::cacher(g.hwnd);
+            crate::systeme::marquer_reduite(g.hwnd);
+            ctx.send_viewport_cmd_to(id_de(&g.cle), ViewportCommand::Visible(false));
+            if !vue && !montrer_vide(ctx, &g.cle, g.ouverture.constructeur(), Some(g.hwnd)) {
+                // Pas montrée à egui dans cette image (fermée sans être dessinée) : montrée
+                // maintenant, sinon il la détruirait à la fin de l'image.
+                return false;
+            }
+            let trop = {
+                let mut garage = verrou(&self.garage);
+                garage.retain(|x| x.cle != g.cle);
+                garage.push(g);
+                let n = garage.len().saturating_sub(GARAGE_MAX);
+                garage.drain(..n).map(|x| x.hwnd).collect::<Vec<_>>()
+            };
+            for h in trop {
+                self.detruite(h);
+            }
+            true
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = (ctx, g, vue);
+            false
+        }
+    }
+
+    /// La fenêtre gardée de cette clé, si elle a la même forme : sortie du garage, avec son titre
+    /// (C-131). D'une autre forme, elle est détruite.
+    fn reprendre(&self, cle: &str, ouverture: &Ouverture) -> Option<(isize, String)> {
+        let g = {
+            let mut garage = verrou(&self.garage);
+            let i = garage.iter().position(|g| g.cle == cle)?;
+            garage.remove(i)
+        };
+        if g.ouverture.meme_forme(ouverture) {
+            Some((g.hwnd, g.titre))
+        } else {
+            self.detruite(g.hwnd);
+            None
+        }
+    }
+
+    /// Le nombre de fenêtres fermées gardées cachées (C-131). Pour les essais et le diagnostic.
+    pub fn gardees(&self) -> usize {
+        verrou(&self.garage).len()
     }
 }
 
@@ -1505,6 +1726,49 @@ mod tests {
         f.tout_fermer();
         let (_, g) = image(&ctx, &f);
         assert!(g.is_empty());
+    }
+
+    /// Une fenêtre gardée n'est reprise que par une ouverture de la même forme (C-131) : le
+    /// titre, la taille et la place peuvent changer ; le cadre, le focus, la barre des tâches,
+    /// « toujours devant », le redimensionnement, la taille minimale et l'icône, non.
+    #[test]
+    fn fenetre_gardee_reprise_seulement_de_la_meme_forme() {
+        let base = Ouverture::new("Lecture", [300.0, 200.0]);
+        let pareilles = [
+            Ouverture::new("Autre titre", [640.0, 480.0]),
+            base.clone().place(Some([10, 20, 300, 200])),
+            base.clone().loin_de(Some([5, 5])),
+            base.clone().pose_par_le_contenu(),
+        ];
+        for o in &pareilles {
+            assert!(base.meme_forme(o), "{o:?}");
+        }
+        let icone = egui::IconData {
+            rgba: vec![255; 16 * 16 * 4],
+            width: 16,
+            height: 16,
+        };
+        let autres = [
+            base.clone().sans_cadre(),
+            base.clone().sans_focus(),
+            base.clone().hors_barre_des_taches(),
+            base.clone().toujours_devant(),
+            base.clone().fixe(),
+            base.clone().taille_min([100.0, 100.0]),
+            base.clone().icone(icone),
+        ];
+        for o in &autres {
+            assert!(!base.meme_forme(o), "{o:?}");
+        }
+        // Sans fenêtre de Windows (faux moteur), rien n'est gardé : egui détruit.
+        let ctx = contexte();
+        let f = AutresFenetres::default();
+        f.ouvrir("g", base.clone(), Vide);
+        let _ = image(&ctx, &f);
+        f.fermer("g");
+        let (_, g) = image(&ctx, &f);
+        assert!(g.is_empty(), "{g:?}");
+        assert_eq!(f.gardees(), 0);
     }
 
     /// Un contenu peut ouvrir une autre fenêtre pendant son dessin (aucun verrou tenu).

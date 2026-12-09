@@ -1,0 +1,91 @@
+//! C-131 : une autre fenêtre ouverte puis fermée sans cesse (une fenêtre vide, puis les
+//! Paramètres) ne crée plus une fenêtre de Windows à chaque fois : la fenêtre fermée est gardée
+//! cachée et reprise.
+//!
+//! Le défaut (vu par KVMSoft, 100 à 150 ouvertures de chaque sorte) : environ 85 Ko de mémoire
+//! privée perdus à chaque ouverture-fermeture, jamais rendus. Mesuré ici avant la correction,
+//! sur 150 ouvertures : +187 Ko par ouverture sans fin pour la fenêtre vide (150 fenêtres de
+//! Windows créées), +185 Ko sur 100 ouvertures des Paramètres ; hors des tas de Windows et de Rust (le
+//! tas de Rust ne bouge pas, les objets USER et GDI non plus) : c'est le pilote OpenGL qui garde
+//! de la mémoire à chaque fenêtre d'eframe créée puis détruite.
+//!
+//! La mesure gardée ici est la plus directe et la plus stable : **une seule fenêtre de Windows**
+//! pour 50 ouvertures de la fenêtre vide après 10 de mise en route, et une seule pour 20
+//! ouvertures des Paramètres (avant : une nouvelle à chaque ouverture) ; d'une autre forme, une
+//! fenêtre neuve, l'ancienne détruite ; jamais plus de `GARAGE_MAX` fenêtres gardées. La mémoire
+//! privée est écrite pour information (`--nocapture`) : elle monte encore pendant une mise en
+//! route du pilote (quelques dizaines d'ouvertures), puis reste plate. La pente après cette mise
+//! en route, sous 20 Ko par ouverture (le seuil de l'essai d'endurance de KVMSoft), est vérifiée
+//! par l'essai long `tests/fuite_autres_fenetres_endurance.rs`.
+//!
+//! Un seul essai dans ce fichier : winit n'accepte qu'une boucle de fenêtres par programme.
+
+#![cfg(windows)]
+#![allow(clippy::expect_used, clippy::panic)]
+
+mod fuite;
+
+use fuite::{Boucle, GARDEES_MAX, ouverture_vide};
+use interface_commune::autres_fenetres::Ouverture;
+use interface_commune::systeme;
+
+#[test]
+fn une_fenetre_rouverte_reprend_sa_fenetre_de_windows() {
+    let boucle = Boucle::lancer();
+
+    // 1. La fenêtre vide, ouverte et fermée sans cesse : une seule fenêtre de Windows.
+    let vide = boucle.serie_vide(10, 50);
+    vide.ecrire("fenêtre vide", 50);
+    let gardees = boucle.autres().gardees();
+
+    // 2. Les Paramètres, par le même chemin : une seule aussi.
+    let parametres = boucle.serie_parametres(0, 20);
+    parametres.ecrire("Paramètres", 20);
+
+    // 3. D'une autre forme (avec le focus), la fenêtre gardée de la même clé n'est pas reprise :
+    //    elle est détruite, et une neuve la remplace.
+    let ancienne = vide.fenetres.first().copied().unwrap_or_default();
+    let neuve = boucle.ouvrir_vide(
+        "vide",
+        Ouverture::new("Fenêtre vide", [320.0, 160.0]).hors_barre_des_taches(),
+    );
+    let ancienne_detruite = fuite::attendre(|| !systeme::fenetre_existe(ancienne));
+    boucle.fermer("vide");
+
+    // 4. Jamais plus de `GARAGE_MAX` fenêtres gardées : la plus ancienne est détruite.
+    let mut premieres = Vec::new();
+    for i in 0..=GARDEES_MAX {
+        let cle = format!("autre-{i}");
+        premieres.push(boucle.ouvrir_vide(&cle, ouverture_vide()));
+        boucle.fermer(&cle);
+    }
+    let au_plus = boucle.autres().gardees();
+    let plus_ancienne_detruite = fuite::attendre(|| !systeme::fenetre_existe(premieres[0]));
+    let la_derniere_reste = premieres.last().is_some_and(|h| systeme::fenetre_existe(*h));
+
+    let journal = boucle.journal();
+    boucle.quitter();
+
+    assert_eq!(
+        vide.fenetres.len(),
+        1,
+        "une fenêtre de Windows créée à chaque ouverture : {:?}",
+        vide.fenetres
+    );
+    assert!(gardees >= 1, "la fenêtre fermée n'est pas gardée ({gardees})");
+    assert_eq!(
+        parametres.fenetres.len(),
+        1,
+        "une fenêtre des Paramètres créée à chaque ouverture : {:?}",
+        parametres.fenetres
+    );
+    assert_ne!(neuve, ancienne, "une autre forme a repris la fenêtre gardée");
+    assert!(ancienne_detruite, "la fenêtre gardée d'une autre forme reste");
+    assert_eq!(au_plus, GARDEES_MAX, "fenêtres gardées");
+    assert!(plus_ancienne_detruite, "la plus ancienne fenêtre gardée reste");
+    assert!(la_derniere_reste, "la dernière fenêtre fermée n'est pas gardée");
+    assert!(
+        journal.iter().all(|l| !l.contains("pas pu la créer")),
+        "{journal:?}"
+    );
+}

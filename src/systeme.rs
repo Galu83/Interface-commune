@@ -702,6 +702,57 @@ pub fn sans_fantome() {
     unsafe { DisableProcessWindowsGhosting() };
 }
 
+// ---------------------------------------------------------------------------------------
+// Ce que le processus tient (diagnostic des fuites)
+
+/// Ce que le processus tient en ce moment, pour chercher une fuite : la mémoire privée (celle
+/// que le Gestionnaire des tâches montre), les objets USER (fenêtres, menus…) et GDI, les
+/// poignées. Chaque nombre vaut 0 si Windows ne l'a pas donné.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Ressources {
+    /// La mémoire privée (octets) : `PROCESS_MEMORY_COUNTERS_EX::PrivateUsage`.
+    pub memoire_privee: u64,
+    pub objets_user: u32,
+    pub objets_gdi: u32,
+    pub poignees: u32,
+}
+
+/// Voir [`Ressources`] : une mesure, maintenant, sans attente.
+pub fn ressources() -> Ressources {
+    use windows::Win32::System::ProcessStatus::{
+        GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
+    };
+    use windows::Win32::System::Threading::{
+        GR_GDIOBJECTS, GR_USEROBJECTS, GetCurrentProcess, GetGuiResources, GetProcessHandleCount,
+    };
+    // SAFETY: pseudo-poignée du processus courant : rien à fermer, toujours valable.
+    let moi = unsafe { GetCurrentProcess() };
+    let mut m = PROCESS_MEMORY_COUNTERS_EX {
+        cb: std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: `m` est une structure locale de la taille annoncée dans `cb` ; Windows accepte la
+    // forme étendue sous le pointeur de la forme simple (son début est le même).
+    let memoire = unsafe { GetProcessMemoryInfo(moi, (&raw mut m).cast::<PROCESS_MEMORY_COUNTERS>(), m.cb) }
+        .map_or(0, |()| m.PrivateUsage as u64);
+    let mut poignees = 0u32;
+    // SAFETY: un entier local ; pseudo-poignée du processus courant.
+    let _ = unsafe { GetProcessHandleCount(moi, &mut poignees) };
+    // SAFETY: simples questions sur le processus courant (pseudo-poignée).
+    let (objets_user, objets_gdi) = unsafe {
+        (
+            GetGuiResources(moi, GR_USEROBJECTS),
+            GetGuiResources(moi, GR_GDIOBJECTS),
+        )
+    };
+    Ressources {
+        memoire_privee: memoire,
+        objets_user,
+        objets_gdi,
+        poignees,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
