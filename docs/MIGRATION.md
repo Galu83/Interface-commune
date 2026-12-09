@@ -118,6 +118,33 @@ de travail par projet, sur sa branche.
 - **Licences** : copier `docs/LICENCES.md` (avis MIT d'egui et des crates sans fichier de
   licence) dans l'avis de licence livré avec le logiciel.
 
+## Les autres fenêtres gardées cachées : plus de fuite à chaque ouverture (branche `correctif/fuite-autres-fenetres`, signalé par KVMSoft, pour tous)
+
+Chaque autre fenêtre (une fenêtre du logiciel ouverte par `autres_fenetres`, les Paramètres, une
+fenêtre toute faite) était une fenêtre OpenGL d'eframe créée à l'ouverture et détruite à la
+fermeture ; le pilote OpenGL en gardait chaque fois de 85 à 190 Ko de mémoire privée, jamais
+rendus. Maintenant, une fenêtre fermée est cachée et gardée (`autres_fenetres::GARAGE_MAX`, 4 au
+plus), puis reprise à l'ouverture suivante de **la même clé** et de **la même forme**
+(`Ouverture::meme_forme` : cadre, focus, barre des tâches, « toujours devant »,
+redimensionnement, taille minimale, icône). Le contenu est toujours neuf ; le titre, la taille et
+la place sont reposés à chaque ouverture (C-131).
+
+Rien à changer dans le logiciel : il suffit d'épingler la nouvelle version. À savoir :
+- **Une clé stable** pour une fenêtre rouverte souvent (`"parametres"`, `"journal"`…) : une clé
+  neuve à chaque ouverture (un compteur dedans) ne reprend jamais rien, et au-delà de 4 fenêtres
+  gardées la plus ancienne est détruite (la fuite revient pour elles).
+- Une fenêtre fermée **réduite ou agrandie** n'est pas gardée (la remontrer à sa taille d'avant la
+  ferait apparaître trop tôt) : elle est détruite, comme avant.
+- Une fenêtre gardée existe encore pour Windows : cachée et voilée, sans bouton dans la barre des
+  tâches ni place dans Alt+Tab. Un logiciel (ou un essai) qui cherche une fenêtre par son titre
+  (`FindWindow`) peut la trouver cachée.
+- Chaque fenêtre gardée est redessinée, vide et cachée, avec chaque image de la fenêtre
+  principale (sinon egui la détruirait) ; au repos il n'y a aucune image (C-125), donc aucun coût.
+- Un essai d'endurance verra encore la mémoire monter pendant une mise en route du pilote (quelques
+  dizaines d'ouvertures, quelques Mo), puis rester plate : mesurer la pente après elle.
+- Pour le diagnostic : `AutresFenetres::gardees()` (le nombre de fenêtres gardées) et
+  `systeme::ressources()` (mémoire privée, objets USER et GDI, poignées du processus).
+
 ## Plus aucune image au repos : la fuite de mémoire du pilote OpenGL (branche `fuite-fenetre-cachee`, pour tous)
 
 Sous Windows, la fenêtre cachée du volet était dessinée en entier à chaque réveil (winit ne dit

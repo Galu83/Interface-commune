@@ -65,6 +65,27 @@
   À reporter dans `refonte`, avec la remarque du Master : à l'envoi, `attendre_le_fil` est
   appelé même si le récepteur n'existe plus ; un fil des fenêtres resté inscrit après sa
   sortie serait dit « ne répond plus » à tort (ne pas l'appeler sur échec, ou désinscrire).
+- **Fait sur `correctif/fuite-autres-fenetres`** (9 déc., signalé par KVMSoft ; sous-agent) :
+  chaque ouverture-fermeture d'une autre fenêtre (fenêtre vide, Paramètres) laissait de 85 à
+  190 Ko de mémoire privée au pilote OpenGL, jamais rendus (hors des tas de Windows et de Rust ;
+  le tas de Rust, egui, les objets USER et GDI ne bougent pas) : chaque fenêtre d'eframe créée
+  puis détruite. Une fenêtre WGL nue créée puis détruite ne fuit pas : le déclencheur exact dans
+  eframe, glutin ou winit n'est pas trouvé. Corrigé par conception : la fenêtre fermée est gardée
+  cachée et reprise (même clé, même forme ; 4 au plus) (C-131, `tests/fuite_autres_fenetres` ;
+  long : `tests/fuite_autres_fenetres_endurance`, 1 min 30, `--ignored`). Fenêtre vide : avant,
+  +187 Ko par ouverture sans fin (150 ouvertures, 150 fenêtres de Windows) ; après, 1 seule
+  fenêtre, plat après une mise en route du pilote (environ 9 Mo sur les 65 premières), puis
+  -1 Ko par ouverture sur 80. Paramètres : avant, +185 Ko par ouverture sans fin (100
+  ouvertures) ; après, 1 seule fenêtre, -2 Ko par ouverture sur 60 après 40. Les deux essais
+  échouent sans le garage (`GARAGE_MAX` à 0, vérifié). Une fenêtre gardée est marquée réduite
+  comme le volet au repos (sans quoi la fenêtre principale redessinait au repos, C-125).
+  Nouveau : `systeme::ressources`, `AutresFenetres::gardees`, `Ouverture::meme_forme`,
+  `GARAGE_MAX` ; dans `Cargo.toml`, la fonctionnalité `Win32_System_ProcessStatus` de `windows`
+  (aucune dépendance ni version nouvelle, `Cargo.lock` inchangé) (`docs/MIGRATION.md`).
+  **Pas vérifié en vraie fenêtre** : les essais gardent les fenêtres cachées (jamais montrées) ;
+  à voir dans KVMSoft (son essai d'endurance) : la fenêtre reprise se remontre à sa place et à sa
+  taille, sans éclair, avec son titre, son thème et le focus attendus, et la mémoire reste plate.
+  À reporter dans `refonte`.
 - **Pas vérifié** : l'affichage dans de vraies fenêtres (interdit pendant les essais
   automatiques). À essayer à la main avec l'exemple (`cargo run --example demo`, petit menu :
   « Ouvrir une fenêtre », « Fenêtre simple », « Fenêtre de lecture », Paramètres).

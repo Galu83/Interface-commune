@@ -145,6 +145,7 @@ propriétaire pendant les essais) ; ils tournent sur GitHub.
 | C-62 | Une panique dans le contenu d'une fenêtre ne tue pas les autres. | auto : `autres_fenetres::panique_du_contenu_suit_son_cours` |
 | C-63 | Une fenêtre peut en ouvrir une autre ; une fenêtre peut être ouverte et fermée dans la même image ; recréée après destruction. | auto : `autres_fenetres::un_contenu_ouvre_une_autre_fenetre`, `autres_fenetres::deuxieme_fenetre_ouverte_puis_fermee_dans_la_meme_boucle`, `autres_fenetres::creation_apres_destruction` |
 | C-64 | Une fenêtre glissée d'un écran à l'autre d'échelle différente (125 %, 150 %) suit la souris sans sauter ni revenir. | auto (calcul) : `place::glisser_vers_l_ecran_du_haut`, `place::glisser_vers_le_portable`, `place::changement_d_echelle_*` ; manuel pour le vrai glisser (`echelle`) |
+| C-131 | Une autre fenêtre (fenêtre du logiciel, Paramètres) ouverte puis fermée sans cesse ne fait plus monter la mémoire : fermée, sa fenêtre de Windows est cachée et gardée (4 au plus, la plus ancienne détruite), puis reprise à l'ouverture suivante de la même clé et de la même forme (cadre, focus, barre des tâches, « toujours devant », redimensionnement, taille minimale, icône) ; d'une autre forme, réduite ou agrandie, elle est détruite comme avant. Avant : chaque fenêtre d'eframe créée puis détruite laissait au pilote OpenGL de 85 à 190 Ko de mémoire privée, jamais rendus (hors des tas de Windows et de Rust). Compteurs : `AutresFenetres::gardees`, `systeme::ressources`. | auto : `tests/fuite_autres_fenetres` (une seule fenêtre de Windows pour 50 ouvertures de la fenêtre vide et pour 20 des Paramètres ; avant : une par ouverture ; une autre forme en crée une neuve et détruit l'ancienne ; 4 gardées au plus), `autres_fenetres::fenetre_gardee_reprise_seulement_de_la_meme_forme` ; long, hors de la suite : `tests/fuite_autres_fenetres_endurance` (après la mise en route, pente de la mémoire privée sous 20 Ko par ouverture ; mesuré sur 150 ouvertures : +187 Ko avant, plat après) ; manuel : en vraies fenêtres montrées (pas fait) |
 
 ## 9. Les Paramètres
 
@@ -237,8 +238,8 @@ propriétaire pendant les essais) ; ils tournent sur GitHub.
 
 ## Bilan
 
-- **124 comportements** relevés.
-- **118 vérifiés par un test automatique** qui tourne sur le PC (C-64 en partie à la main ;
+- **125 comportements** relevés.
+- **119 vérifiés par un test automatique** qui tourne sur le PC (C-64 en partie à la main ;
   C-17 et C-79 en partie, le reste sur GitHub).
 - **4 vérifiés seulement sur GitHub** (vraies fenêtres ou faux clics).
 - **2 vérifiés seulement à la main** (C-06, C-84).
