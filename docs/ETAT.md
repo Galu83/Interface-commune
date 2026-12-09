@@ -65,7 +65,7 @@
   À reporter dans `refonte`, avec la remarque du Master : à l'envoi, `attendre_le_fil` est
   appelé même si le récepteur n'existe plus ; un fil des fenêtres resté inscrit après sa
   sortie serait dit « ne répond plus » à tort (ne pas l'appeler sur échec, ou désinscrire).
-- **Fait sur `correctif/fuite-autres-fenetres`** (9 déc., signalé par KVMSoft ; sous-agent) :
+- **C-131, intégré dans `main` (e157648)** (9 déc., signalé par KVMSoft, accordé par le Master ; sous-agent) :
   chaque ouverture-fermeture d'une autre fenêtre (fenêtre vide, Paramètres) laissait de 85 à
   190 Ko de mémoire privée au pilote OpenGL, jamais rendus (hors des tas de Windows et de Rust ;
   le tas de Rust, egui, les objets USER et GDI ne bougent pas) : chaque fenêtre d'eframe créée
@@ -85,7 +85,8 @@
   **Pas vérifié en vraie fenêtre** : les essais gardent les fenêtres cachées (jamais montrées) ;
   à voir dans KVMSoft (son essai d'endurance) : la fenêtre reprise se remontre à sa place et à sa
   taille, sans éclair, avec son titre, son thème et le focus attendus, et la mémoire reste plate.
-  À reporter dans `refonte`.
+  À reporter dans `refonte` ; au report, corriger le commentaire de l’étape 3 de
+  `tests/fuite_autres_fenetres.rs` (« avec le focus » : le code prend `hors_barre_des_taches`).
 - **Pas vérifié** : l'affichage dans de vraies fenêtres (interdit pendant les essais
   automatiques). À essayer à la main avec l'exemple (`cargo run --example demo`, petit menu :
   « Ouvrir une fenêtre », « Fenêtre simple », « Fenêtre de lecture », Paramètres).
