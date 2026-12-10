@@ -58,6 +58,15 @@ impl Nettoye {
         Nettoye(couper(&format!("répété {fois} fois : {}", self.0), MESSAGE_MAX))
     }
 
+    /// La ligne qui dit combien de plantages ont été passés sous silence.
+    pub(crate) fn plantages(combien: u64) -> Nettoye {
+        Nettoye(if combien > 1 {
+            format!("{combien} autres plantages, non notés")
+        } else {
+            "1 autre plantage, non noté".to_string()
+        })
+    }
+
     /// La ligne qui dit combien de lignes n'ont pas pu être écrites.
     pub(crate) fn perdues(lignes: u64) -> Nettoye {
         Nettoye(if lignes > 1 {

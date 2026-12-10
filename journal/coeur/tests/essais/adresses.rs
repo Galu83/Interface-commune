@@ -14,6 +14,14 @@ fn une_adresse_web_disparait() {
         ("\"ws://[2001:db8::1]:80/x\"", "\"<adresse>\""),
         ("www.example.com:443/x et poste-x.local", "<adresse> et <adresse>"),
         ("proxy=example.net", "proxy=<adresse>"),
+        (
+            "x.example.pt x.example.be x.example.it x.example.lu x.example.ch",
+            "<adresse> <adresse> <adresse> <adresse> <adresse>",
+        ),
+        (
+            "poste-x.home poste-x.corp, poste-x.intra poste-x.box",
+            "<adresse> <adresse>, <adresse> <adresse>",
+        ),
         ("<https://example.com>", "<<adresse>>"),
         (
             "unprotocolebeaucouptroplongpourenetreun://example.com/secret",

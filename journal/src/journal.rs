@@ -165,7 +165,7 @@ impl Journal {
             version: partage.reglages.version,
             windows: partage.bord().windows(),
             description: borner(description),
-            lignes: &partage.dernieres(),
+            lignes: Some(&partage.dernieres()),
         };
         rapport.texte(&caches, &sel)
     }

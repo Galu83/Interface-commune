@@ -3,6 +3,8 @@
 
 use crate::nettoyage::marques;
 
+pub(crate) mod mal_lu;
+
 /// La lettre à `i`, ou `'\0'` au-delà de la fin.
 pub(crate) fn a(c: &[char], i: usize) -> char {
     c.get(i).copied().unwrap_or('\0')
@@ -134,11 +136,11 @@ pub(crate) fn plier(x: char) -> impl Iterator<Item = char> {
 
 /// Dans un modèle plié : un ou plusieurs séparateurs de dossiers.
 pub(crate) const SEPARATEUR: char = '\\';
-/// Dans un modèle plié : un blanc, un tiret, un point ou un souligné.
+/// Dans un modèle plié : un blanc, un tiret, un point, un souligné (ou le `+` d'une adresse Web).
 pub(crate) const JOINTURE: char = ' ';
 
 fn jointure(x: char) -> bool {
-    x.is_whitespace() || matches!(x, '_' | '-' | '.')
+    x.is_whitespace() || matches!(x, '_' | '-' | '.' | '+')
 }
 
 /// Le modèle plié d'un dossier : les séparateurs, seuls ou doublés, deviennent [`SEPARATEUR`].
@@ -166,26 +168,37 @@ pub(crate) fn modele_de_nom(nom: &str) -> Vec<char> {
         .collect()
 }
 
-/// Où finit ce qui est écrit comme `modele` (plié) à partir de `i` ; `None` s'il n'y est pas.
+/// Où finit ce qui est écrit comme `modele` (plié) à partir de `i`, accents mal lus compris ;
+/// `None` s'il n'y est pas.
 pub(crate) fn suit(c: &[char], i: usize, modele: &[char]) -> Option<usize> {
+    match tel_quel(c, i, modele) {
+        Ok(fin) => Some(fin),
+        // Là où il cesse de ressembler, ou juste avant, une lettre est peut-être mal lue.
+        Err(j) if mal_lu::ici(c, j) || (j > i && mal_lu::ici(c, j - 1)) => mal_lu::suit(c, i, modele),
+        Err(_) => None,
+    }
+}
+
+/// Où finit ce qui est écrit comme `modele` à partir de `i`, ou bien où il cesse d'y ressembler.
+fn tel_quel(c: &[char], i: usize, modele: &[char]) -> Result<usize, usize> {
     let mut j = i;
     let mut m = modele.iter().peekable();
     while let Some(&&attendu) = m.peek() {
-        let x = *c.get(j)?;
+        let x = *c.get(j).ok_or(j)?;
         if separe(x) && attendu == SEPARATEUR {
             m.next();
             j = tant_que(c, j, separe);
             continue;
         }
         for p in plier(x) {
-            let voulu = *m.next()?;
+            let voulu = *m.next().ok_or(j)?;
             if p != voulu && !(voulu == JOINTURE && jointure(p)) {
-                return None;
+                return Err(j);
             }
         }
         j += 1;
     }
-    Some(tant_que(c, j, accent_a_part))
+    Ok(tant_que(c, j, accent_a_part))
 }
 
 /// [`suit`] pour un mot du code, en minuscules et sans accent.

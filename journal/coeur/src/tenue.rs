@@ -81,18 +81,63 @@ pub enum Contenu {
     ANous,
     /// Autre chose : jamais déclaré ni repris.
     Inconnu,
+    /// On n'a pas pu le lire (un autre programme le tient) : on n'en fait rien, et on réessaiera.
+    Illisible,
 }
 
 /// Ce que contient ce texte, lu en entier. Une seule ligne inconnue suffit : elle peut venir
-/// d'une ancienne version du logiciel, qui ne nettoyait rien.
+/// d'une ancienne version du logiciel, qui ne nettoyait rien. Une dernière ligne sans fin ne
+/// compte pas : une coupure de courant laisse ainsi une ligne coupée, ou des zéros.
 pub fn reconnaitre(texte: &str, logiciel: &'static str) -> Contenu {
-    let mut lignes = texte.lines();
+    let (entieres, reste) = lignes_entieres(texte);
+    let mut lignes = entieres.lines();
     match lignes.next() {
-        None => Contenu::Rien,
+        None if en_tete(logiciel).starts_with(reste.trim_end_matches('\0')) => Contenu::Rien,
+        None => Contenu::Inconnu,
         Some(premiere) if premiere == en_tete(logiciel) && lignes.all(|l| relire(l).is_some()) => {
             Contenu::ANous
         }
         Some(_) => Contenu::Inconnu,
+    }
+}
+
+/// Les lignes entières de ce texte, et ce qui les suit.
+fn lignes_entieres(texte: &str) -> (&str, &str) {
+    let fin = texte.rfind('\n').map_or(0, |n| n + 1);
+    texte.split_at_checked(fin).unwrap_or((texte, ""))
+}
+
+/// Comment reprendre un fichier dont la dernière ligne n'a pas de fin, avant d'y ajouter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reprise {
+    /// Rien à reprendre.
+    Continuer,
+    /// Retirer ce qui dépasse de cette longueur, en octets.
+    Couper(u64),
+    /// Ajouter une fin de ligne : ce fichier n'est pas à nous, on n'en retire rien.
+    Finir,
+}
+
+/// Comment reprendre ce fichier, lu en entier.
+pub fn reprendre(octets: &[u8], logiciel: &'static str) -> Reprise {
+    let entieres = octets.iter().rposition(|o| *o == b'\n').map_or(0, |n| n + 1);
+    if entieres == octets.len() {
+        return Reprise::Continuer;
+    }
+    let debut = en_tete(logiciel);
+    let a_nous = if entieres > 0 {
+        let premiere = octets.split(|o| *o == b'\n').next().unwrap_or_default();
+        premiere.strip_suffix(b"\r").unwrap_or(premiere) == debut.as_bytes()
+    } else {
+        let sans_zeros = octets.iter().rposition(|o| *o != 0).map_or(0, |n| n + 1);
+        octets
+            .get(..sans_zeros)
+            .is_some_and(|o| debut.as_bytes().starts_with(o))
+    };
+    if a_nous {
+        Reprise::Couper(u64::try_from(entieres).unwrap_or(u64::MAX))
+    } else {
+        Reprise::Finir
     }
 }
 
@@ -103,7 +148,7 @@ pub struct Ouverture {
     pub principal: bool,
     /// Ce que contient le journal.
     pub journal: Contenu,
-    /// La pièce n'a encore jamais servi à ce logiciel : ses copies sont d'avant.
+    /// Aucun lancement principal n'a encore effacé les copies d'avant l'adoption.
     pub premiere: bool,
     /// Depuis quand un journal est de côté, s'il y en a un.
     pub ancien: Option<Duration>,
@@ -117,7 +162,7 @@ pub fn ouvrir(noms: &Noms, etat: Ouverture) -> Vec<Geste> {
     if etat.principal {
         let inconnu = etat.journal == Contenu::Inconnu;
         // Les copies d'un journal qui n'est pas à nous n'ont pas été nettoyées non plus.
-        if inconnu || etat.premiere {
+        if inconnu || (etat.premiere && etat.journal != Contenu::Illisible) {
             gestes.extend(noms.copies.iter().cloned().map(Geste::Effacer));
         }
         if inconnu {
@@ -134,7 +179,7 @@ pub fn ouvrir(noms: &Noms, etat: Ouverture) -> Vec<Geste> {
     }
     let neuf = match etat.journal {
         Contenu::Rien => true,
-        Contenu::ANous => false,
+        Contenu::ANous | Contenu::Illisible => false,
         Contenu::Inconnu => etat.principal,
     };
     if neuf {

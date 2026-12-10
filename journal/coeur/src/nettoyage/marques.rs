@@ -8,6 +8,8 @@ use crate::texte::{a, avant, ecrit, lettre, separe};
 pub(super) const ADRESSE: &str = "<adresse>";
 /// À la place d'un chemin réseau.
 pub(super) const RESEAU: &str = "<réseau>";
+/// À la place d'un chemin sans lecteur.
+pub(super) const CHEMIN: &str = "<chemin>";
 /// À la place d'une heure (dans le rapport seulement).
 pub(crate) const HEURE: &str = "<heure>";
 /// À la place d'une date (dans le rapport seulement).
@@ -29,7 +31,7 @@ pub(super) fn nom(empreinte: &str) -> String {
 pub(crate) fn longueur(c: &[char], i: usize) -> Option<usize> {
     let l = |t: &str| t.chars().count();
     match a(c, i) {
-        '<' => [ADRESSE, RESEAU, HEURE, DATE]
+        '<' => [ADRESSE, RESEAU, CHEMIN, HEURE, DATE]
             .into_iter()
             .find(|m| ecrit(c, i, m))
             .map(l)

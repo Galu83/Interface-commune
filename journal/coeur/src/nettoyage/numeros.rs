@@ -17,6 +17,9 @@ const VALEUR_MIN: usize = 4;
 /// Ce qui peut suivre « série » sans éloigner son numéro.
 const SUITES: [&str; 8] = ["number", "numero", "num", "no", "n", "id", "key", "nr"];
 
+/// Ce que Rust écrit autour d'une valeur.
+const ENVELOPPES: [&str; 3] = ["some(", "ok(", "err("];
+
 pub(super) fn ici(c: &[char], i: usize, sel: &Sel) -> Option<(usize, String)> {
     let (debut, fin) = serie(c, i).or_else(|| Some((i, compte(c, i).or_else(|| hexadecimal(c, i))?)))?;
     let devant: String = entre(c, i, debut).iter().collect();
@@ -50,7 +53,7 @@ fn compte(c: &[char], i: usize) -> Option<usize> {
 fn serie(c: &[char], i: usize) -> Option<(usize, usize)> {
     let cle = apres_la_cle(c, i)?;
     let (debut, proche) = match signe(c, cle) {
-        Some((signe, proche)) => (tant_que(c, signe, |x| " \t\"'\\=:>".contains(x)), proche),
+        Some((signe, proche)) => (valeur(c, signe), proche),
         None => {
             // « série ABC123 », « S/N 12345 », « série n° 12345 ».
             let blancs = |i| tant_que(c, i, |x| x.is_whitespace() || x == '°' || x == '.');
@@ -62,7 +65,7 @@ fn serie(c: &[char], i: usize) -> Option<(usize, usize)> {
                 .iter()
                 .find_map(|s| suit_mot(c, mot, s))
                 .filter(|fin| !lettre(a(c, *fin)));
-            (suite.map_or(mot, blancs), false)
+            (valeur(c, suite.map_or(mot, blancs)), false)
         }
     };
     let guillemet = avant(c, debut);
@@ -87,6 +90,19 @@ fn serie(c: &[char], i: usize) -> Option<(usize, usize)> {
     Some((debut, fin))
 }
 
+/// Où commence vraiment la valeur annoncée à `i` : derrière ses signes, ses guillemets et ses
+/// enveloppes.
+fn valeur(c: &[char], i: usize) -> usize {
+    let mut debut = i;
+    loop {
+        debut = tant_que(c, debut, |x| " \t\"'\\=:>→[(«“`".contains(x));
+        match ENVELOPPES.iter().find_map(|e| suit_mot(c, debut, e)) {
+            Some(fin) => debut = fin,
+            None => return debut,
+        }
+    }
+}
+
 /// Juste après « série », « serial », « SN » ou « S/N » écrit à `i`.
 fn apres_la_cle(c: &[char], i: usize) -> Option<usize> {
     let mot = |cle: &str| suit_mot(c, i, cle);
@@ -98,11 +114,12 @@ fn apres_la_cle(c: &[char], i: usize) -> Option<usize> {
     (!lettre(avant(c, i)) && !lettre(a(c, fin))).then_some(fin)
 }
 
-/// Le `:` ou le `=` qui annonce la valeur, quelques mots plus loin au plus ; et si rien d'autre
+/// Le `:`, le `=`, le `#` ou la flèche qui annonce la valeur, quelques mots plus loin au plus ; et si rien d'autre
 /// que « numéro », « number »… ne l'en sépare.
 fn signe(c: &[char], i: usize) -> Option<(usize, bool)> {
     let signe = (i..i + LIAISON_MAX).find(|j| !lettre(a(c, *j)) && !" \t_-'\"\\°’".contains(a(c, *j)))?;
-    if !matches!(a(c, signe), ':' | '=') {
+    let fleche = a(c, signe) == '>' && avant(c, signe) == '-';
+    if !fleche && !matches!(a(c, signe), ':' | '=' | '#' | '→') {
         return None;
     }
     let proche = entre(c, i, signe)

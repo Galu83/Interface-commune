@@ -35,6 +35,54 @@ fn un_nom_cache_en_mot_entier() {
     ]);
 }
 
+/// Un accent mal lu ou écrit autrement ne fait pas passer le nom.
+#[test]
+fn un_nom_accentue_mal_lu_est_cache() {
+    verifier(&[
+        (r"H\u00e9l\u00e8ne Invent\u00e9e vue", "<nom#*> vue"),
+        (r"H\\u00E9l\\u00E8ne Invent\\u00E9e vue", "<nom#*> vue"),
+        (r"H\u{e9}l\u{e8}ne Invent\u{e9}e", "<nom#*>"),
+        (r"He\u{301}le\u{300}ne Invente\u{301}e", "<nom#*>"),
+        ("H%C3%A9l%c3%a8ne%20Invent%C3%A9e", "<nom#*>"),
+        ("H%E9l%E8ne+Invent%E9e", "<nom#*>"),
+        ("H%E9l%E8ne Invent%E9e", "<nom#*>"),
+        (r"H\xc3\xa9l\xc3\xa8ne Invent\xc3\xa9e", "<nom#*>"),
+        // De l'UTF-8 lu en 1252.
+        ("HÃ©lÃ¨ne InventÃ©e", "<nom#*>"),
+        ("HÃ‰LÃˆNE INVENTÃ‰E", "<nom#*>"),
+        // Des lettres que personne n'a su lire.
+        ("H�l�ne Invent�e", "<nom#*>"),
+        ("H��l��ne Invent��e", "<nom#*>"),
+        ("casque de zo�", "<nom#*>"),
+        ("casque de zo�� vu", "<nom#*> vu"),
+    ]);
+    // Le nom commence par la lettre mal lue.
+    let mut c = Caches::default();
+    c.nom("Élise").unwrap();
+    c.nom("àbc").unwrap();
+    let n = |t: &str| sans_codes(journal_commun_coeur::nettoyer(t, &c, &sel()).texte());
+    for ecrit in [
+        "Ã‰lise",
+        "�lise",
+        r"\u00c9lise",
+        "%C3%89lise",
+        "%c9lise",
+        "Ãbc",
+        "Ã\u{A0}bc",
+    ] {
+        assert_eq!(n(&format!("vu {ecrit}, vu")), "vu <nom#*>, vu", "{ecrit}");
+    }
+    // Ce qui n'en est pas.
+    for autre in ["���", "��� ���", "100 %, a%zz", r"\u \u{} \uzz", "Ã, Â", "�b�"] {
+        assert_eq!(n(autre), autre);
+    }
+    // Jamais long à chercher.
+    let depart = std::time::Instant::now();
+    n(&"�".repeat(30_000));
+    n(&"�Ã%C3\\u00e9".repeat(5_000));
+    assert!(depart.elapsed() < std::time::Duration::from_secs(20));
+}
+
 #[test]
 fn un_nom_coupe_par_une_lettre_invisible_est_cache() {
     rien_ne_reste(
@@ -71,7 +119,15 @@ fn les_noms_trop_courts_ou_trop_courants_ne_sont_pas_caches() {
     for court in ["", "ab", "  a ", "1234", "_-_"] {
         assert_eq!(c.nom(court), Err(NomRefuse::TropCourt), "{court}");
     }
-    for courant in ["user", "Admin", "UTILISATEUR", "invité", "Système"] {
+    for courant in [
+        "WORKGROUP",
+        "lan",
+        "user",
+        "Admin",
+        "UTILISATEUR",
+        "invité",
+        "Système",
+    ] {
         assert_eq!(c.nom(courant), Err(NomRefuse::TropCourant), "{courant}");
     }
     assert_eq!(c.nom("zoé"), Ok(()));
@@ -86,6 +142,17 @@ fn la_liste_des_noms_est_bornee() {
     }
     assert_eq!(c.nom("un de trop"), Err(NomRefuse::TropNombreux));
     assert_eq!(c.nom("appareil-7"), Ok(()), "déjà là");
+    // Ceux du PC ont leur place.
+    assert_eq!(c.nom_du_pc("poste-invente"), Ok(()));
+    assert_eq!(c.nom_du_pc("ab"), Err(NomRefuse::TropCourt));
+    let lu = journal_commun_coeur::nettoyer("sur POSTE-INVENTE", &c, &sel());
+    assert_eq!(sans_codes(lu.texte()), "sur <nom#*>");
+    // Donnés d'abord, ils ne prennent pas celle du logiciel.
+    let mut c = Caches::default();
+    c.nom_du_pc("poste-invente").unwrap();
+    for n in 0..256 {
+        assert_eq!(c.nom(&format!("appareil-{n}")), Ok(()));
+    }
 }
 
 #[test]

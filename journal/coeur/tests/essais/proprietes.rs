@@ -207,7 +207,7 @@ proptest! {
             version: "1.0.0",
             windows: Windows::Autre,
             description: &autre,
-            lignes: &lignes,
+            lignes: Some(&lignes),
         };
         let _ = rapport.texte(&caches(), &sel());
     }

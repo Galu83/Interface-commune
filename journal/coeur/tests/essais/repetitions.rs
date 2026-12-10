@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use journal_commun_coeur::repetitions::{BILAN_LE_PLUS_ESPACE, Bilan, PREMIER_BILAN, SUIVIES_MAX};
+use journal_commun_coeur::repetitions::{BILAN_LE_PLUS_ESPACE, Bilan, PREMIER_BILAN, Rafale, SUIVIES_MAX};
 use journal_commun_coeur::{Nettoye, Niveau, Repetitions, nettoyer};
 
 use super::{caches, sel};
@@ -163,4 +163,27 @@ fn une_heure_qui_recule_ne_trouble_rien() {
     // Ni l'heure la plus lointaine.
     assert!(!erreur(&mut r, "panne", Duration::MAX));
     let _ = r.bilans(Duration::MAX);
+}
+
+/// Un logiciel qui plante sans cesse : dix plantages notés par minute, les autres comptés.
+#[test]
+fn les_plantages_en_rafale_se_comptent() {
+    let (s, mut r) = (Duration::from_secs, Rafale::default());
+    let dit = |n: Option<Nettoye>| n.map(|n| n.texte().to_string());
+    assert!((0..10).all(|n| r.admettre(s(n))));
+    assert_eq!(dit(r.a_dire(s(70))), None);
+    let mut r = Rafale::default();
+    let notes = (0..47).filter(|_| r.admettre(s(5))).count();
+    assert_eq!(notes, 10);
+    assert_eq!(dit(r.a_dire(s(64))), None, "pas avant une minute");
+    assert_eq!(
+        dit(r.a_dire(s(65))).as_deref(),
+        Some("37 autres plantages, non notés")
+    );
+    assert_eq!(dit(r.a_dire(s(66))), None, "une seule fois");
+    // La minute passée, on note de nouveau.
+    assert_eq!((0..11).filter(|_| r.admettre(s(70))).count(), 10);
+    assert_eq!(dit(r.arreter()).as_deref(), Some("1 autre plantage, non noté"));
+    // Le temps qui recule ne fait rien de mal.
+    assert!(!r.admettre(s(1)));
 }

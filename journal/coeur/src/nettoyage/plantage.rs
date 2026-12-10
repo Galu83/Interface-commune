@@ -35,6 +35,28 @@ pub(super) fn lieu(fichier: &str, ligne: u32) -> String {
 /// Le texte, chaque citation vidée (`…`, "…", '…', « … », “…”) ; une citation sans fin coupe le
 /// texte. L'apostrophe n'en ouvre une qu'au début d'un mot (« l'icône » n'en est pas une).
 pub fn sans_citations(texte: &str) -> String {
+    match avant_la_tranche(texte) {
+        Some(debut) => vider_les_citations(debut) + "…",
+        None => vider_les_citations(texte),
+    }
+}
+
+/// Ce qui précède le texte que Rust cite quand une tranche tombe mal (« byte index 4 is… of
+/// `texte` ») : ce texte peut contenir le signe qui le ferme.
+fn avant_la_tranche(texte: &str) -> Option<&str> {
+    const TRANCHE: &str = "when slicing ";
+    if let Some(n) = texte.find("when slicing `") {
+        return texte.get(..n + TRANCHE.len());
+    }
+    let indice = texte.find("byte index")?;
+    let suite = texte.get(indice..)?;
+    let (de, _) = suite
+        .match_indices(" of ")
+        .find(|(n, _)| !suite.get(..*n).is_some_and(|s| s.ends_with(" out")))?;
+    texte.get(..indice + de + " of ".len())
+}
+
+fn vider_les_citations(texte: &str) -> String {
     let c: Vec<char> = texte.chars().collect();
     let mut sortie = String::with_capacity(texte.len());
     let mut i = 0;

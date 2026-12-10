@@ -30,6 +30,17 @@ fn un_identifiant_d_appareil_perd_son_exemplaire() {
             r#"(#*) et "1B1C:0A51#*""#,
         ),
         (r"\\.\pipe\canal-inventé ouvert", "#*"),
+        (r"écran DISPLAY\INV40A1\5&1ab2&0&UID4353 vu", "écran #* vu"),
+        (
+            r"écran MONITOR\INV40A1\{4d36e96e-e325-11ce-bfc1-08002be10318}\0001, vu",
+            "écran #*, vu",
+        ),
+        (r"ACPI\PNP0A08\INVENTE-0 et ROOT\INVENTE\0000", "#* et #*"),
+        // Le nom d'un écran, le même sur tous les PC.
+        (r"écran \\.\DISPLAY1 branché", r"écran \\.\DISPLAY1 branché"),
+        (r#""\\\\.\\DISPLAY12" vu"#, r#""\\\\.\\DISPLAY12" vu"#),
+        (r"\\.\DISPLAY2\Monitor0 : vu", r"\\.\DISPLAY2\Monitor0 : vu"),
+        (r"\\.\DISPLAYsecret", "#*"),
         (r"\\?\Volume{1234}\Dossier privé\x : lu", "#* : lu"),
     ]);
     // Le même appareil garde son code, cité ou non ; un autre en a un autre.
@@ -161,6 +172,28 @@ fn tout_autre_chemin_ne_garde_que_son_lecteur() {
     ]);
     // Une marque imitée ne protège pas ce qui la suit.
     rien_ne_reste(r"C:\…\secret.txt %USERPROFILE%\…secret\x", &["secret"]);
+}
+
+#[test]
+fn un_chemin_sans_lecteur_disparait_aussi() {
+    verifier(&[
+        (r"lu Documents\Privé\lettre.pdf, vide", "lu <chemin>, vide"),
+        (r"..\Privé\lettre.pdf : absent", "<chemin> : absent"),
+        (r#""Documents\\Privé\\lettre.pdf""#, r#""<chemin>""#),
+        (r"(Documents\Impôts privés\x\y z.txt)", "(<chemin>"),
+        (r"lu=a\b\c;", "lu=<chemin>;"),
+        (r"~\Privé", "<chemin>"),
+        ("lu ~/privé/lettre.pdf : vide", "lu <chemin> : vide"),
+        ("/mnt/c/privé/x : lu", "<chemin> : lu"),
+        ("lu (/mnt/d)", "lu (<chemin>"),
+        // Un seul séparateur, rien d'un chemin, une marque.
+        (r"oui\non, a\b", r"oui\non, a\b"),
+        (r#"{\"x\":\"y\"}"#, r#"{\"x\":\"y\"}"#),
+        (r"lu \Device\…", r"lu \Device\…"),
+        (r"lu %X%\…", r"lu %X%\…"),
+        (r"lu \u00e9t\u00e9 \xe9t\xe9", r"lu \u00e9t\u00e9 \xe9t\xe9"),
+        ("~ 3 s, ~3 s, a ~ b, /mnt", "~ 3 s, ~3 s, a ~ b, /mnt"),
+    ]);
 }
 
 #[test]

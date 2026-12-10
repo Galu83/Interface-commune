@@ -5,7 +5,7 @@ use super::{Sel, chemins};
 use crate::texte::{a, avant, debut_de_mot, entre, fin_de_valeur, lettre, separe, suit_mot, tant_que};
 
 /// Les familles d'appareils, telles qu'elles commencent un identifiant.
-const FAMILLES: [&str; 14] = [
+const FAMILLES: [&str; 20] = [
     "hid",
     "usb",
     "usbstor",
@@ -20,6 +20,12 @@ const FAMILLES: [&str; 14] = [
     "swd",
     "hdaudio",
     "pci",
+    "display",
+    "monitor",
+    "acpi",
+    "root",
+    "scsi",
+    "storage",
 ];
 
 /// Le plus long nom de famille.
@@ -33,13 +39,15 @@ pub(super) fn ici(c: &[char], i: usize, sel: &Sel) -> Option<(usize, String)> {
     Some((fin, etiquette(entre(c, i, fin), sel)))
 }
 
-/// `\\?\…` ou `\\.\…`, sauf un chemin de fichier, qui n'est pas du matériel.
+/// `\\?\…` ou `\\.\…`, sauf un chemin de fichier, qui n'est pas du matériel, et `\\.\DISPLAY1`,
+/// le même sur tous les PC.
 fn apres_le_prefixe(c: &[char], i: usize) -> Option<usize> {
     let long = chemins::prefixe(c, i);
     let debut = i + long;
     let dans_un_chemin = avant(c, i) == ':' && i >= 2 && chemins::lecteur(c, i - 2);
     let reseau = suit_mot(c, debut, "unc").is_some_and(|f| separe(a(c, f)));
-    if long == 0 || dans_un_chemin || reseau || chemins::lecteur(c, debut) || a(c, debut) == '%' {
+    let fichier = dans_un_chemin || reseau || chemins::lecteur(c, debut) || a(c, debut) == '%';
+    if long == 0 || fichier || ecran(c, debut) {
         return None;
     }
     let fin = if famille(c, debut).is_some()
@@ -53,6 +61,14 @@ fn apres_le_prefixe(c: &[char], i: usize) -> Option<usize> {
         chemins::fin(c, debut)
     };
     (fin > debut).then_some(fin)
+}
+
+/// `DISPLAY1`, sans rien de plus que son numéro.
+fn ecran(c: &[char], i: usize) -> bool {
+    suit_mot(c, i, "display").is_some_and(|numero| {
+        let fin = tant_que(c, numero, |x| x.is_ascii_digit());
+        fin > numero && !lettre(a(c, fin))
+    })
 }
 
 /// `HID\VID_…`, `usb#vid_…`.

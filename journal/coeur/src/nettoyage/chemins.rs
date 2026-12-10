@@ -3,8 +3,11 @@
 
 use super::Caches;
 use super::DossierDuProfil;
-use super::marques::SUITE;
-use crate::texte::{a, avant, debut_de_mot, ecrit, entre, lettre, separe, suit, suit_mot, tant_que};
+use super::marques::{CHEMIN, SUITE};
+use crate::texte::{a, avant, debut_de_mot, ecrit, entre, lettre, mal_lu, separe, suit, suit_mot, tant_que};
+
+/// Les dossiers d'Unix sous lesquels sont les fichiers de quelqu'un, à la racine.
+const RACINES: [&str; 4] = ["mnt", "media", "volumes", "root"];
 
 /// Le nom le plus long d'une variable (`%NOM%`) cherché devant un chemin.
 const VARIABLE_MAX: usize = 64;
@@ -101,6 +104,7 @@ pub(super) fn ici(c: &[char], i: usize) -> Option<(usize, String)> {
         x if separe(x) => sans_lecteur(c, i),
         _ => None,
     }
+    .or_else(|| Some((relatif(c, i)?, CHEMIN.to_string())))
 }
 
 /// `X:\…`.
@@ -146,6 +150,49 @@ fn sans_lecteur(c: &[char], i: usize) -> Option<(usize, String)> {
     }
     let apres = suit_mot(c, nom, "device").filter(|fin| separe(a(c, *fin)))?;
     Some(remplace(c, apres, r"\Device")).filter(|(fin, _)| *fin > apres)
+}
+
+/// Ce qui peut faire un nom de dossier ou de fichier, sans blanc.
+fn de_chemin(x: char) -> bool {
+    lettre(x) || "._-~$&+@!#{}')".contains(x)
+}
+
+/// Un chemin qui ne part pas d'un lecteur : `~\…`, `/mnt/…`, ou un mot à deux `\` ou plus.
+fn relatif(c: &[char], i: usize) -> Option<usize> {
+    let x = avant(c, i);
+    if de_chemin(x) || separe(x) {
+        return None;
+    }
+    let nom = |i| lettre(a(c, i)) || matches!(a(c, i), '.' | '_' | '~' | '-' | '$' | '{');
+    match a(c, i) {
+        '~' if separe(a(c, i + 1)) && nom(tant_que(c, i, |x| x == '~' || separe(x))) => {
+            return Some(fin(c, i));
+        }
+        '/' => {
+            let racine = tant_que(c, i, separe);
+            let apres = RACINES.iter().find_map(|r| suit_mot(c, racine, r))?;
+            return (separe(a(c, apres)) && nom(apres + 1)).then(|| fin(c, i));
+        }
+        x if lettre(x) || x == '.' => {}
+        _ => return None,
+    }
+    let separateurs = |debut, fin| {
+        let seul = |j: usize| a(c, j) == '\\' && avant(c, j) != '\\' && !mal_lu::echappee_ici(c, j);
+        let un = |j: &usize| seul(*j) && nom(tant_que(c, *j, separe));
+        (debut..fin).filter(un).count()
+    };
+    let mot = tant_que(c, i, |x| de_chemin(x) || separe(x));
+    let dans_le_mot = separateurs(i, mot);
+    if dans_le_mot == 0 {
+        return None;
+    }
+    let phrase = tant_que(c, mot, |x| de_chemin(x) || separe(x) || x == ' ');
+    match (dans_le_mot, separateurs(mot, phrase)) {
+        (1, 0) => None,
+        (_, 0) => Some(mot),
+        // Un nom de dossier avec des blancs : dans le doute, la phrase qui suit part avec.
+        _ => Some(fin(c, i)),
+    }
 }
 
 /// Où finit `%NOM%` à `i`.

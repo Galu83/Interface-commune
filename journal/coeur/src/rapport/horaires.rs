@@ -78,6 +78,28 @@ const REGIONS: [&str; 11] = [
     "pacific",
 ];
 
+/// Les noms courts de fuseaux (en capitales seulement).
+const FUSEAUX: [&str; 40] = [
+    "ACDT", "ACST", "ADT", "AEDT", "AEST", "AKDT", "AKST", "AST", "AWST", "BRT", "BST", "CDT", "CEST", "CET",
+    "CST", "EDT", "EEST", "EET", "EST", "HKT", "HST", "ICT", "IST", "JST", "KST", "MDT", "MEST", "MET",
+    "MSK", "MST", "NDT", "NST", "NZDT", "NZST", "PDT", "PKT", "PST", "SAST", "WEST", "WET",
+];
+/// Ce qui finit le nom d'un fuseau de Windows.
+const FUSEAUX_DE_WINDOWS: [&str; 3] = ["standard time", "daylight time", "summer time"];
+/// Ce qui suit « heure » dans un fuseau en français.
+const HEURES_LEGALES: [&str; 7] = [
+    "d'ete",
+    "d’ete",
+    "d'hiver",
+    "d’hiver",
+    "normale",
+    "legale",
+    "standard",
+];
+/// Les mots qui le relient à sa région, et ceux qui la précisent.
+const LIENS: [&str; 5] = ["d'", "d’", "de ", "du ", "des "];
+const PRECISIONS: [&str; 4] = ["centrale", "orientale", "occidentale", "centre"];
+
 /// Le texte, ses dates et ses heures masquées.
 pub(super) fn masquer(texte: &str) -> String {
     remplacer(texte, |c, i| {
@@ -89,6 +111,8 @@ pub(super) fn masquer(texte: &str) -> String {
         }
         let heure = heure(c, i)
             .or_else(|| fuseau(c, i))
+            .or_else(|| fuseau_de_windows(c, i))
+            .or_else(|| heure_legale(c, i))
             .or_else(|| depuis_1970(c, i))?;
         Some((heure, HEURE.to_string()))
     })
@@ -110,7 +134,7 @@ fn heure(c: &[char], i: usize) -> Option<usize> {
     let devant = avant(c, i);
     // `2026-12-10T11:35` : le T d'une heure de machine.
     let colle = lettre(devant) && !(devant == 'T' && i >= 2 && chiffre(avant(c, i - 1)));
-    if colle || matches!(devant, ':' | '.') {
+    if colle || devant == '.' || dans_un_fichier(c, i) {
         return None;
     }
     let (fin, taille, valeur) = nombre(c, i)?;
@@ -125,7 +149,17 @@ fn heure(c: &[char], i: usize) -> Option<usize> {
     (taille == 2 && minutes < 60 && !colle).then(|| decalage(c, secondes(c, fin)))
 }
 
-/// `h35`, ` h 35` ou ` h` derrière les heures.
+/// `fichier.rs:12:35` : une ligne et une colonne, pas une heure.
+fn dans_un_fichier(c: &[char], i: usize) -> bool {
+    let debut = (i.saturating_sub(64)..i)
+        .rev()
+        .take_while(|j| lettre(a(c, *j)) || matches!(a(c, *j), '.' | '_' | '-' | ':'))
+        .last();
+    let mot = entre(c, debut.unwrap_or(i), i);
+    avant(c, i) == ':' && mot.contains(&'.') && mot.iter().any(|x| x.is_alphabetic())
+}
+
+/// `h35`, ` h 35`, `h35min` ou ` h` derrière les heures.
 fn heure_en_h(c: &[char], fin: usize) -> Option<usize> {
     let h = fin + usize::from(a(c, fin).is_whitespace());
     if !matches!(a(c, h), 'h' | 'H') {
@@ -133,8 +167,24 @@ fn heure_en_h(c: &[char], fin: usize) -> Option<usize> {
     }
     let minutes = h + 1 + usize::from(a(c, h + 1).is_whitespace());
     match nombre(c, minutes) {
-        Some((fin, 2, _)) if !lettre(a(c, fin)) => Some(decalage(c, fin)),
+        Some((fin, 2, _)) if !lettre(a(c, minutes_dites(c, fin))) => Some(decalage(c, minutes_dites(c, fin))),
         Some(_) | None => (!lettre(a(c, h + 1))).then_some(h + 1),
+    }
+}
+
+/// `min`, `mn` ou `m`, puis `20 s`, derrière les minutes.
+fn minutes_dites(c: &[char], fin: usize) -> usize {
+    let blanc = |i| i + usize::from(a(c, i) == ' ');
+    let unite = |i: usize, mots: &[&str]| {
+        let mot = |m: &&str| suit_mot(c, blanc(i), m).filter(|f| !a(c, *f).is_alphabetic());
+        mots.iter().find_map(mot)
+    };
+    let Some(fin) = unite(fin, &["min", "mn", "m"]) else {
+        return fin;
+    };
+    match nombre(c, blanc(fin)) {
+        Some((f, 1 | 2, _)) => unite(f, &["sec", "s"]).unwrap_or(fin),
+        Some(_) | None => fin,
     }
 }
 
@@ -189,16 +239,94 @@ fn fuseau(c: &[char], i: usize) -> Option<usize> {
     (a(c, region) == '/' && ville > region + 1).then_some(ville)
 }
 
+/// `Région Standard Time`, quelle que soit la région ; et les noms courts.
+fn fuseau_de_windows(c: &[char], i: usize) -> Option<usize> {
+    if lettre(avant(c, i)) || !lettre(a(c, i)) {
+        return None;
+    }
+    let court = FUSEAUX.iter().find(|f| ecrit(c, i, f)).map(|f| i + f.len());
+    if let Some(fin) = court.filter(|fin| !lettre(a(c, *fin))) {
+        return Some(fin);
+    }
+    let mots = if a(c, i).is_uppercase() { 4 } else { 1 };
+    let mut fin = i;
+    for _ in 0..mots {
+        fin = tant_que(c, fin, |x| lettre(x) || x == '.') + 1;
+        if a(c, fin - 1) != ' ' {
+            return None;
+        }
+        if let Some(f) = FUSEAUX_DE_WINDOWS.iter().find_map(|s| suit_mot(c, fin, s)) {
+            return Some(f);
+        }
+    }
+    None
+}
+
+/// `heure d'été de Région centrale`.
+fn heure_legale(c: &[char], i: usize) -> Option<usize> {
+    if lettre(avant(c, i)) {
+        return None;
+    }
+    let heure = suit_mot(c, i, "heure ")?;
+    let fin = HEURES_LEGALES.iter().find_map(|h| suit_mot(c, heure, h))?;
+    if lettre(a(c, fin)) {
+        return None;
+    }
+    let mut region = fin + 1;
+    for lien in LIENS {
+        region = suit_mot(c, region, lien).unwrap_or(region);
+    }
+    if a(c, fin) != ' ' || region == fin + 1 {
+        return Some(fin);
+    }
+    let fin = tant_que(c, region, |x| lettre(x) || x == '-');
+    let precision = PRECISIONS.iter().find_map(|p| suit_mot(c, fin + 1, p));
+    Some(
+        precision
+            .filter(|f| a(c, fin) == ' ' && !lettre(a(c, *f)))
+            .unwrap_or(fin),
+    )
+}
+
 /// Un nombre de secondes depuis 1970 (dix chiffres ; les plus longs sont déjà des numéros).
 fn depuis_1970(c: &[char], i: usize) -> Option<usize> {
     let fin = tant_que(c, i, chiffre);
     (a(c, i) == '1' && (10..=11).contains(&(fin - i)) && !chiffre(avant(c, i))).then_some(fin)
 }
 
-/// `2026-12-10`, `10/12/2026`, `10/12/26`, `10.12.2026`.
-fn date(c: &[char], i: usize) -> Option<usize> {
-    if lettre(avant(c, i)) || avant(c, i) == '.' {
+/// `20261210`, puis `-113520`, `T113520Z` ou ` 1135`.
+fn date_collee(c: &[char], i: usize) -> Option<usize> {
+    let lire = |debut, fin| nombre(entre(c, 0, fin), debut).map(|(_, _, n)| n);
+    let entre_deux = |debut, fin, bornes: std::ops::RangeInclusive<u32>| {
+        lire(debut, fin).is_some_and(|n| bornes.contains(&n))
+    };
+    let (jour, taille, _) = nombre(c, i)?;
+    let possible = taille == 8
+        && entre_deux(i, i + 4, 1970..=2099)
+        && entre_deux(i + 4, i + 6, 1..=12)
+        && entre_deux(i + 6, i + 8, 1..=31);
+    if !possible || lettre(a(c, jour)) && !matches!(a(c, jour), 'T' | 't') {
         return None;
+    }
+    let debut = jour + usize::from(matches!(a(c, jour), '-' | '_' | 'T' | 't' | ' '));
+    let heure = nombre(c, debut).filter(|(fin, taille, _)| {
+        matches!(taille, 4 | 6)
+            && entre_deux(debut, debut + 2, 0..=24)
+            && entre_deux(debut + 2, debut + 4, 0..=59)
+            && (!lettre(a(c, *fin)) || matches!(a(c, *fin), 'Z' | 'z'))
+    });
+    Some(heure.map_or(jour, |(fin, _, _)| decalage(c, fin)))
+}
+
+/// `2026-12-10`, `10/12/2026`, `10/12/26`, `10.12.2026` ; et `11-35-20` derrière le `T` d'une
+/// heure de machine.
+fn date(c: &[char], i: usize) -> Option<usize> {
+    let de_machine = avant(c, i) == 'T' && i >= 2 && !avant(c, i - 1).is_alphabetic();
+    if (lettre(avant(c, i)) && !de_machine) || avant(c, i) == '.' {
+        return None;
+    }
+    if let Some(fin) = date_collee(c, i) {
+        return Some(fin);
     }
     let (fin, un, _) = nombre(c, i)?;
     let signe = a(c, fin);

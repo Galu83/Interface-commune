@@ -46,8 +46,9 @@ pub struct Rapport<'a> {
     pub windows: Windows,
     /// Ce que l'utilisateur a décrit.
     pub description: &'a str,
-    /// Les dernières lignes ordinaires du journal, de la plus vieille à la plus récente.
-    pub lignes: &'a [String],
+    /// Les dernières lignes ordinaires du journal, de la plus vieille à la plus récente ; `None` :
+    /// il n'a pas pu être relu, et le rapport le dit.
+    pub lignes: Option<&'a [String]>,
 }
 
 impl Rapport<'_> {
@@ -65,15 +66,21 @@ impl Rapport<'_> {
             self.version,
             self.windows.nom(),
         );
-        let lignes: Vec<Ligne<'_>> = self.lignes.iter().filter_map(|l| relire(l)).collect();
-        if lignes.is_empty() {
+        let lignes = self.lignes.unwrap_or_default();
+        let lignes: Vec<Ligne<'_>> = lignes.iter().filter_map(|l| relire(l)).collect();
+        if self.lignes.is_none() {
+            texte.push_str("(le journal n'a pas pu être relu)\n");
+        } else if lignes.is_empty() {
             texte.push_str("(aucune)\n");
         }
         let mut ecoule = Ecoule::default();
         for l in lignes.iter().skip(lignes.len().saturating_sub(LIGNES_MAX)) {
             // L'auteur vient du fichier, comme le reste : il repasse aussi.
             let dit = propre(&format!("{} : {}", l.auteur, l.message));
-            let ligne = format!("{} [{}] {dit}", ecoule.jusqu_a(l.heure), l.niveau.nom());
+            if ecoule.avancer(l.heure) {
+                texte.push_str("(plus tard)\n");
+            }
+            let ligne = format!("{} [{}] {dit}", ecoule.dit(), l.niveau.nom());
             texte.push_str(&couper(&ligne, LARGEUR_MAX));
             texte.push('\n');
         }
@@ -81,19 +88,33 @@ impl Rapport<'_> {
     }
 }
 
-/// Le temps écoulé depuis la première ligne.
+/// Un silence plus long que cela ne se chiffre pas, en secondes : une nuit, une absence, diraient
+/// l'emploi du temps de l'utilisateur.
+const SILENCE_MAX: i64 = 3600;
+
+/// Le temps écoulé depuis la première ligne, ou depuis le dernier silence.
 #[derive(Default)]
 struct Ecoule {
-    premiere: Option<i64>,
+    derniere: Option<i64>,
     secondes: i64,
 }
 
 impl Ecoule {
-    /// `+HH:MM:SS` : jamais moins que la ligne d'avant, même si l'heure du PC a reculé.
-    fn jusqu_a(&mut self, heure: Heure) -> String {
+    /// Passe à une ligne de cette heure ; `true` : après un long silence ou une heure qui recule,
+    /// le compte repart de zéro.
+    fn avancer(&mut self, heure: Heure) -> bool {
+        if heure == Heure::INCONNUE {
+            return false;
+        }
         let ici = heure.secondes();
-        let premiere = *self.premiere.get_or_insert(ici);
-        self.secondes = self.secondes.max(ici - premiere);
+        let ecart = ici - self.derniere.replace(ici).unwrap_or(ici);
+        let coupe = !(0..=SILENCE_MAX).contains(&ecart);
+        self.secondes = if coupe { 0 } else { self.secondes + ecart };
+        coupe
+    }
+
+    /// `+HH:MM:SS`.
+    fn dit(&self) -> String {
         let s = self.secondes;
         format!("+{:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
     }

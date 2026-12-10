@@ -9,9 +9,44 @@ const PROTOCOLE_MAX: usize = 32;
 
 /// La fin d'un nom de site écrit sans `https://`. Dans le doute, un mot à points passe pour un
 /// site ; un nom de fichier (`.rs`, `.txt`, `.log`…), jamais.
-const DOMAINES: [&str; 17] = [
-    "com", "net", "org", "eu", "fr", "de", "ch", "es", "nl", "uk", "ca", "io", "dev", "local", "lan",
-    "internal", "arpa",
+const DOMAINES: [&str; 37] = [
+    "com",
+    "net",
+    "org",
+    "info",
+    "biz",
+    "eu",
+    "fr",
+    "pt",
+    "be",
+    "it",
+    "lu",
+    "de",
+    "ch",
+    "es",
+    "nl",
+    "uk",
+    "pl",
+    "se",
+    "dk",
+    "fi",
+    "ca",
+    "br",
+    "us",
+    "io",
+    "dev",
+    "cloud",
+    "local",
+    "localdomain",
+    "lan",
+    "home",
+    "corp",
+    "intra",
+    "intranet",
+    "box",
+    "internal",
+    "private",
+    "arpa",
 ];
 
 /// Octets d'une adresse matérielle.

@@ -11,9 +11,26 @@ fn rapport(description: &str, lignes: &[&str]) -> String {
         version: "1.2.3.4",
         windows: Windows::Onze,
         description,
-        lignes: &lignes,
+        lignes: Some(&lignes),
     };
     rapport.texte(&caches(), &sel())
+}
+
+/// Le journal n'a pas pu être relu : le rapport le dit, et ne prétend pas qu'il est vide.
+#[test]
+fn un_rapport_sans_journal_le_dit() {
+    let rapport = Rapport {
+        logiciel: "Invente",
+        version: "1.2.3.4",
+        windows: Windows::Dix,
+        description: "",
+        lignes: None,
+    };
+    let texte = rapport.texte(&caches(), &sel());
+    assert!(
+        texte.ends_with("journal :\n(le journal n'a pas pu être relu)\n"),
+        "{texte}"
+    );
 }
 
 /// Une ligne du journal qui dit `message`, sans nettoyage : le rapport doit tout rattraper.
@@ -42,9 +59,14 @@ fn un_rapport_entier() {
             "2031-02-28 23:59:58,900 [INFO] essai.un : démarre",
             "une ligne d'une autre version, avec un nom privé",
             "2031-03-01 00:00:08,100 [ERREUR] essai.deux : raté",
-            // L'heure du PC a reculé : jamais moins que la ligne d'avant.
+            "1970-01-01 00:00:00,000 [INFO] essai.deux : sans heure",
+            "2031-03-01 01:00:08,000 [ERREUR] essai.deux : une heure après",
+            // L'heure du PC a reculé, puis la nuit est passée : rien ne le chiffre.
             "2031-02-28 23:00:00,000 [ATTENTION] essai.deux : reculé",
-            "2031-03-05 12:30:00,000 [INFO] essai.deux : fin",
+            "2031-02-28 23:00:07,000 [INFO] essai.deux : suite",
+            "2031-03-05 12:30:00,000 [INFO] essai.deux : lendemain",
+            "2031-03-05 13:30:00,000 [INFO] essai.deux : fin",
+            "2031-03-05 14:30:01,000 [INFO] essai.deux : vraie fin",
         ],
     );
     assert_eq!(
@@ -53,8 +75,16 @@ fn un_rapport_entier() {
          Les dernières lignes du journal :\n\
          +00:00:00 [INFO] essai.un : démarre\n\
          +00:00:10 [ERREUR] essai.deux : raté\n\
-         +00:00:10 [ATTENTION] essai.deux : reculé\n\
-         +108:30:02 [INFO] essai.deux : fin\n"
+         +00:00:10 [INFO] essai.deux : sans heure\n\
+         +01:00:10 [ERREUR] essai.deux : une heure après\n\
+         (plus tard)\n\
+         +00:00:00 [ATTENTION] essai.deux : reculé\n\
+         +00:00:07 [INFO] essai.deux : suite\n\
+         (plus tard)\n\
+         +00:00:00 [INFO] essai.deux : lendemain\n\
+         +01:00:00 [INFO] essai.deux : fin\n\
+         (plus tard)\n\
+         +00:00:00 [INFO] essai.deux : vraie fin\n"
     );
 }
 
@@ -114,6 +144,28 @@ fn les_dates_et_les_heures_sont_masquees() {
             "<heure>, <heure>, <heure>, <heure>",
         ),
         ("depuis 1900000000", "depuis <heure>"),
+        ("à:11:35, vu:11:35:20", "à:<heure>, vu:<heure>"),
+        ("le 03/02/2031:11:35:20", "le <date>:<heure>"),
+        (
+            "20310203, 20310203-113520 20310203_1135 20310203T113520Z",
+            "<date>, <date> <date> <date>",
+        ),
+        ("2031-02-03T11-35-20 et x…T11-35-20", "<date>T<date> et x…T<date>"),
+        ("1T11-35-20", "1T<date>"),
+        (
+            "11h35min, 11h35mn 11h35m20s 11 h 35 min 20 s",
+            "<heure>, <heure> <heure> <heure>",
+        ),
+        ("CET, CEST ou WET", "<heure>, <heure> ou <heure>"),
+        (
+            "Invente Standard Time, W. Invente Daylight Time",
+            "<heure>, <heure>",
+        ),
+        ("fuseau invente standard time", "fuseau <heure>"),
+        (
+            "Heure d'été d'Invente centrale, heure normale d’Invente",
+            "<heure>, <heure>",
+        ),
         // Ce qui n'en est pas.
         ("fichier.rs:12:05 : raté", "fichier.rs:12:05 : raté"),
         (
@@ -130,13 +182,22 @@ fn les_dates_et_les_heures_sont_masquees() {
         ),
         ("2 hommes, 3 haut", "2 hommes, 3 haut"),
         ("erreur 0x8000FFFF", "erreur 0x8000FFFF"),
+        (
+            "20319999, 12345678, 203102031, x20310203",
+            "20319999, 12345678, 203102031, x20310203",
+        ),
+        (
+            "src/a.rs:12:35, heure de début, cet essai",
+            "src/a.rs:12:35, heure de début, cet essai",
+        ),
+        ("11 hommes, 3 hm", "11 hommes, 3 hm"),
     ] {
         assert_eq!(dit(avant), apres, "{avant}");
     }
 }
 
 /// Ce qui ne doit jamais sortir du PC : toutes ces données sont inventées.
-const SECRETS: [(&str, &[&str]); 18] = [
+const SECRETS: [(&str, &[&str]); 20] = [
     (
         r"ouvert C:\Users\exemple\Documents\Impôts privés\2030.txt",
         &["exemple", "Documents", "Impôts", "2030"],
@@ -185,6 +246,14 @@ const SECRETS: [(&str, &[&str]); 18] = [
     ),
     ("11:35 UTC+7 ou 11:35:20+07:30", &["UTC", "11:35", "+07"]),
     ("ex\u{200B}emple et e\u{300}xemple", &["emple"]),
+    (
+        "vu:23:47:11 le 20310203T234711Z, Invente Standard Time, 23h47min",
+        &["23:47", "2347", "2031", "Invente S", "23h47"],
+    ),
+    (
+        r"Docs\Privé\x.txt, H\u00e9l\u00e8ne Invent\u00e9e, HÃ©lÃ¨ne InventÃ©e",
+        &["Docs", "Privé", r"l\u00e8", "lÃ¨ne"],
+    ),
 ];
 
 /// Aucune de ces données ne sort, ni d'une ligne du journal, ni de la description.

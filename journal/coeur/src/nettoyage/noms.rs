@@ -2,10 +2,11 @@
 
 use super::caches::Nom;
 use super::{Caches, Sel, marques};
-use crate::texte::{a, debut_de_mot, lettre, suit, tant_que};
+use crate::texte::{a, avant, debut_de_mot, entre, lettre, mal_lu, suit, tant_que};
 
 pub(super) fn ici(c: &[char], i: usize, caches: &Caches, sel: &Sel) -> Option<(usize, String)> {
-    if !lettre(a(c, i)) || !debut_de_mot(c, i) {
+    let commence = lettre(a(c, i)) || mal_lu::ici(c, i);
+    if !commence || !(debut_de_mot(c, i) || apres_un_signe_code(c, i)) {
         return None;
     }
     let (nom, fin) = caches
@@ -13,6 +14,16 @@ pub(super) fn ici(c: &[char], i: usize, caches: &Caches, sel: &Sel) -> Option<(u
         .iter()
         .find_map(|nom| Some((nom, ou_finit(c, i, nom)?)))?;
     Some((fin, marques::nom(&sel.empreinte(nom.modele.iter().copied()))))
+}
+
+/// Derrière un `%20` (ou un autre signe) d'adresse Web.
+fn apres_un_signe_code(c: &[char], i: usize) -> bool {
+    let Some(debut) = i.checked_sub(3) else {
+        return false;
+    };
+    let chiffres: String = entre(c, debut + 1, i).iter().collect();
+    avant(c, debut + 1) == '%'
+        && u8::from_str_radix(&chiffres, 16).is_ok_and(|o| o.is_ascii() && !o.is_ascii_alphanumeric())
 }
 
 /// Où finit ce nom s'il est écrit à `i`, en mot entier, ou en nom court (`EXEMPL~1`).

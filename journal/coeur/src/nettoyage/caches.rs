@@ -11,23 +11,32 @@ use std::hash::SipHasher;
 
 use crate::texte::{modele_de_dossier, modele_de_nom, plier};
 
-/// Les noms retenus au plus.
+/// Les noms donnés par le logiciel, au plus ; ceux du PC ont leur place à part.
 pub const NOMS_MAX: usize = 256;
 
 /// Trop courants pour désigner quelqu'un (pliés, sans blanc) : les cacher rendrait le journal
 /// illisible.
-const COURANTS: [&str; 24] = [
+const COURANTS: [&str; 34] = [
     "admin",
     "administrateur",
     "administrator",
     "compte",
+    "corp",
     "default",
     "defaultuser",
     "defaultuser0",
     "desktop",
+    "domain",
+    "domaine",
     "guest",
+    "home",
+    "internal",
+    "intra",
+    "intranet",
     "invite",
+    "lan",
     "laptop",
+    "local",
     "localhost",
     "microsoft",
     "ordinateur",
@@ -41,6 +50,7 @@ const COURANTS: [&str; 24] = [
     "user",
     "utilisateur",
     "windows",
+    "workgroup",
 ];
 
 /// Le sel : un nombre tiré au hasard à l'installation, qui entre dans chaque empreinte. Un nom ne
@@ -107,7 +117,7 @@ pub enum NomRefuse {
     TropCourt,
     /// Un mot trop courant (`user`, `admin`…).
     TropCourant,
-    /// [`NOMS_MAX`] noms sont déjà retenus.
+    /// [`NOMS_MAX`] noms sont déjà retenus : celui-ci n'est pas caché.
     TropNombreux,
 }
 
@@ -117,6 +127,8 @@ pub(crate) struct Nom {
     pub(crate) modele: Vec<char>,
     /// Son nom court à l'ancienne (`EXEMPL~1`), sans le `~1`.
     pub(crate) court: Option<Vec<char>>,
+    /// Donné par Windows, et non par le logiciel : il ne compte pas dans [`NOMS_MAX`].
+    du_pc: bool,
 }
 
 /// Les dossiers et les noms à cacher. La liste ne fait que s'allonger.
@@ -154,6 +166,16 @@ impl Caches {
     /// Un nom en plusieurs mots est cherché entier : pour cacher aussi chaque mot, les donner un
     /// par un.
     pub fn nom(&mut self, nom: &str) -> Result<(), NomRefuse> {
+        self.ajouter(nom, false)
+    }
+
+    /// Cache un nom de ce PC (session, compte, PC) : même quand le logiciel en a donné
+    /// [`NOMS_MAX`], il a sa place.
+    pub fn nom_du_pc(&mut self, nom: &str) -> Result<(), NomRefuse> {
+        self.ajouter(nom, true)
+    }
+
+    fn ajouter(&mut self, nom: &str, du_pc: bool) -> Result<(), NomRefuse> {
         let modele = modele_de_nom(nom);
         let signes = modele.iter().filter(|x| x.is_alphanumeric()).count();
         if signes < 3 || !modele.iter().any(|x| x.is_alphabetic()) {
@@ -163,15 +185,16 @@ impl Caches {
         if COURANTS.contains(&colle.as_str()) {
             return Err(NomRefuse::TropCourant);
         }
-        if self.noms.iter().any(|n| n.modele == modele) {
+        if let Some(deja) = self.noms.iter_mut().find(|n| n.modele == modele) {
+            deja.du_pc |= du_pc;
             return Ok(());
         }
-        if self.noms.len() >= NOMS_MAX {
+        if !du_pc && self.noms.iter().filter(|n| !n.du_pc).count() >= NOMS_MAX {
             return Err(NomRefuse::TropNombreux);
         }
         let court = (modele.len() > 8 || colle.chars().count() < modele.len())
             .then(|| colle.chars().take(6).collect());
-        self.noms.push(Nom { modele, court });
+        self.noms.push(Nom { modele, court, du_pc });
         // Le plus long d'abord : « poste-invente » avant « poste ».
         self.noms.sort_by_key(|n| Reverse(n.modele.len()));
         Ok(())

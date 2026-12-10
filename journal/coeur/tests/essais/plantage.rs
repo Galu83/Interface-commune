@@ -19,6 +19,23 @@ fn un_plantage_dit_ou_sans_rien_citer() {
         ),
         ("l'icône n'est plus là", "l'icône n'est plus là"),
         ("'aujourd'hui' vu", "'…' vu"),
+        // Le texte que Rust cite ainsi peut contenir le signe qui le ferme : tout ce qui suit part.
+        (
+            "byte index 4 is not a char boundary; it is inside 'é' (bytes 3..5) of `se`cret`[...]",
+            "byte index 4 is not a char boundary; it is inside '…' (bytes 3..5) of …",
+        ),
+        (
+            "end byte index 9 is out of bounds of `se`cret`",
+            "end byte index 9 is out of bounds of …",
+        ),
+        (
+            "byte index 4 is not a char boundary; it is inside '`' (bytes 3..5) of `se`cret`",
+            "byte index 4 is not a char boundary; it is inside '…' (bytes 3..5) of …",
+        ),
+        (
+            "begin <= end (4 <= 2) when slicing `se`cret`",
+            "begin <= end (4 <= 2) when slicing …",
+        ),
         // Une citation sans fin coupe le texte.
         ("suite et \"secret sans fin", "suite et \"…"),
         ("left: 5, right: 6", "left: 5, right: 6"),

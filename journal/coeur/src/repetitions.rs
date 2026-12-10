@@ -8,6 +8,11 @@ use std::time::Duration;
 use crate::forme::Niveau;
 use crate::nettoyage::Nettoye;
 
+/// Les plantages notés, par période, au plus ; les suivants sont comptés.
+pub const PLANTAGES_MAX: u32 = 10;
+/// Cette période.
+pub const PERIODE: Duration = Duration::from_secs(60);
+
 /// Le premier bilan d'une erreur répétée.
 pub const PREMIER_BILAN: Duration = Duration::from_secs(10 * 60);
 /// Le temps le plus long entre deux bilans ; aussi celui d'un silence qui fait oublier l'erreur.
@@ -146,5 +151,48 @@ impl Repetitions {
     fn oublier_la_plus_vieille(&mut self) -> Option<Bilan> {
         let (n, _) = self.suivies.iter().enumerate().min_by_key(|(_, s)| s.derniere)?;
         self.suivies.remove(n).bilan()
+    }
+}
+
+/// Les plantages : un logiciel qui plante sans cesse ne remplit pas son journal.
+#[derive(Debug, Clone, Default)]
+pub struct Rafale {
+    debut: Option<Duration>,
+    notes: u32,
+    tus: u64,
+}
+
+impl Rafale {
+    /// Un plantage de plus : le noter ? Sinon, il est compté.
+    pub fn admettre(&mut self, maintenant: Duration) -> bool {
+        if self.passee(maintenant) {
+            (self.debut, self.notes) = (Some(maintenant), 0);
+        }
+        let admis = self.notes < PLANTAGES_MAX;
+        if admis {
+            self.notes += 1;
+        } else {
+            self.tus = self.tus.saturating_add(1);
+        }
+        admis
+    }
+
+    /// La ligne qui dit combien n'ont pas été notés, une fois la période passée.
+    pub fn a_dire(&mut self, maintenant: Duration) -> Option<Nettoye> {
+        if self.passee(maintenant) {
+            self.arreter()
+        } else {
+            None
+        }
+    }
+
+    /// De même, sans attendre : à l'arrêt.
+    pub fn arreter(&mut self) -> Option<Nettoye> {
+        let tus = std::mem::take(&mut self.tus);
+        (tus > 0).then(|| Nettoye::plantages(tus))
+    }
+
+    fn passee(&self, maintenant: Duration) -> bool {
+        self.debut.is_none_or(|d| maintenant.saturating_sub(d) >= PERIODE)
     }
 }

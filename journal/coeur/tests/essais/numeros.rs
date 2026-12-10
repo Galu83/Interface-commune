@@ -21,11 +21,25 @@ fn un_numero_de_serie_devient_son_empreinte() {
         ("SN=XYZ12;", "SN=#*;"),
         ("série XYZ12 AB34 vue", "série #* vue"),
         ("série n° XYZ12", "série n° #*"),
+        // Ce qu'écrit Rust autour d'une valeur ; d'autres façons de l'annoncer.
+        (r#"serial: Some("XYZ12"), vu"#, r##"serial: Some("#*"), vu"##),
+        ("serial=Ok(XYZ12)", "serial=Ok(#*)"),
+        (r#"serial: ["XYZ12"] vu"#, r##"serial: ["#*"] vu"##),
+        (r#"serial: Some(Some("XYZ12"))"#, r##"serial: Some(Some("#*"))"##),
+        (r#"serial Some("XYZ12")"#, r##"serial Some("#*")"##),
+        ("serial \"XYZ12\" vu", "serial \"#*\" vu"),
+        ("série « XYZ12 » vue", "série « #* » vue"),
+        ("serial -> XYZ12", "serial -> #*"),
+        ("serial → XYZ12, vu", "serial → #*, vu"),
+        ("serial #XYZ12", "serial #*"),
+        ("S/N#XYZ12", "S/N#*"),
+        ("serial #1a2b3c", "serial #*"),
         // Une empreinte déjà là reste ; une empreinte imitée, non.
         ("série : #1a2b3c", "série : #*"),
         ("série : #SECRET123", "série : #*"),
     ]);
     assert_eq!(propre("série : #1a2b3c"), "série : #1a2b3c");
+    assert_eq!(propre("serial #1a2b3c"), "serial #1a2b3c");
     rien_ne_reste("série : #1a2b3c-secret ; serial=#1a2b3c'secret", &["-secret"]);
     rien_ne_reste("série : #SECRET123 ; serial=#1a2b3csecret", &["secret"]);
 }

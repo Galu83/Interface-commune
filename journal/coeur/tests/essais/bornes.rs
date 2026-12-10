@@ -139,7 +139,7 @@ fn une_ligne_piege_ne_fait_pas_trainer() {
             version: "1.0.0",
             windows: journal_commun_coeur::rapport::Windows::Onze,
             description: &texte,
-            lignes: &[],
+            lignes: Some(&[]),
         };
         let _ = rapport.texte(&caches(), &sel());
         let duree = depart.elapsed();
