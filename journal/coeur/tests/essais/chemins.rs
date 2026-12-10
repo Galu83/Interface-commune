@@ -242,3 +242,16 @@ fn plusieurs_appareils_sur_une_ligne() {
     let lu = propre(r"HID\VID_1B1C&PID_0001\7&aa11 HID\VID_1B1C&PID_0002\7&bb22");
     assert_eq!(sans_codes(&lu), "1B1C:0001#* 1B1C:0002#*");
 }
+
+/// Un appareil nommé dans un chemin ne coupe pas ce chemin : sa suite part aussi.
+#[test]
+fn un_appareil_dans_un_chemin_ne_le_coupe_pas() {
+    for dit in [
+        r"D:\essai\hid#vid_1b1c#8&2e Dossier Secret\lettre.txt",
+        r"\\serveur\partage\usb#vid_1b1c#serie Dossier Secret\lettre.txt",
+        "https://exemple.example/usb#vid_1b1c#serie,Secret",
+        "D:/essai/0123456789ab Dossier Secret/lettre.txt",
+    ] {
+        rien_ne_reste(dit, &["secret", "lettre"]);
+    }
+}

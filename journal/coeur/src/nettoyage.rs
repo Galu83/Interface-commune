@@ -20,7 +20,7 @@ mod reseau;
 pub use caches::{Caches, DossierDuProfil, NOMS_MAX, NomRefuse, Sel};
 pub use plantage::{plantage, sans_citations};
 
-use crate::texte::{couper, remplacer, remplacer_les_noms, visibles};
+use crate::texte::{couper, remplacer, visibles};
 
 /// Le message le plus long gardé, en caractères (coupé **après** le nettoyage).
 pub const MESSAGE_MAX: usize = 16_000;
@@ -117,5 +117,5 @@ fn un_passage(texte: &str, caches: &Caches, sel: &Sel) -> String {
     });
     let t = remplacer(&t, adresses::ici);
     let t = remplacer(&t, |c, i| numeros::ici(c, i, sel));
-    remplacer_les_noms(&t, |c, i| noms::ici(c, i, caches, sel))
+    remplacer(&t, |c, i| noms::ici(c, i, caches, sel))
 }

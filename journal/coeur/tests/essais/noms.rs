@@ -102,7 +102,7 @@ fn deux_noms_restent_distincts() {
 #[test]
 fn un_nom_qui_ressemble_a_une_marque_ne_boucle_pas() {
     let mut c = caches();
-    for nom in ["nom", "adresse", "réseau", "userprofile"] {
+    for nom in ["nom", "adresse", "réseau", "userprofile", "numéro"] {
         c.nom(nom).unwrap();
     }
     let n = |t: &str| journal_commun_coeur::nettoyer(t, &c, &sel()).texte().to_string();

@@ -23,8 +23,8 @@ const ENVELOPPES: [&str; 3] = ["some(", "ok(", "err("];
 pub(super) fn ici(c: &[char], i: usize, sel: &Sel) -> Option<(usize, String)> {
     let (debut, fin) = serie(c, i).or_else(|| Some((i, compte(c, i).or_else(|| hexadecimal(c, i))?)))?;
     let devant: String = entre(c, i, debut).iter().collect();
-    let empreinte = sel.empreinte(entre(c, debut, fin).iter().copied());
-    Some((fin, format!("{devant}#{empreinte}")))
+    let marque = marques::numero(&sel.empreinte(entre(c, debut, fin).iter().copied()));
+    Some((fin, format!("{devant}{marque}")))
 }
 
 /// Douze chiffres hexadécimaux et plus d'une traite, même collés à un mot.

@@ -61,27 +61,33 @@ pub fn propre(texte: &str) -> String {
     nettoyer(texte, &caches(), &sel()).texte().to_string()
 }
 
-/// Le texte, chaque empreinte (`#` et six chiffres) ramenée à `#*`.
+/// Le texte, chaque empreinte (`#numéro-` ou `<nom#`, et six chiffres) ramenée à `#*`.
 pub fn sans_codes(texte: &str) -> String {
-    let c: Vec<char> = texte.chars().collect();
+    let code = |t: &str| {
+        let code: String = t.chars().take(6).collect();
+        let chiffres = code
+            .chars()
+            .all(|x| x.is_ascii_hexdigit() && !x.is_ascii_uppercase());
+        (code.len() == 6 && chiffres).then_some(6)
+    };
     let mut sortie = String::new();
-    let mut i = 0;
-    while i < c.len() {
-        sortie.push(c[i]);
-        let code = c
-            .iter()
-            .skip(i + 1)
-            .take(6)
-            .filter(|x| x.is_ascii_hexdigit())
-            .count()
-            == 6;
-        if c[i] == '#' && code {
+    let mut reste = texte;
+    while let Some((avant, apres)) = reste.split_once('#') {
+        sortie.push_str(avant);
+        sortie.push('#');
+        reste = apres;
+        let numero = apres.strip_prefix("numéro-");
+        if let Some(fin) = numero.and_then(|t| Some(&t[code(t)?..])) {
             sortie.push('*');
-            i += 6;
+            reste = fin;
+        } else if avant.ends_with("<nom")
+            && let Some(n) = code(apres)
+        {
+            sortie.push('*');
+            reste = &apres[n..];
         }
-        i += 1;
     }
-    sortie
+    sortie + reste
 }
 
 /// Chaque ligne du tableau : le message, et ce qu'il devient (les codes ramenés à `#*`) ; un

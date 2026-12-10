@@ -318,8 +318,9 @@ impl Partage {
     }
 
     /// Reprend les messages en attente, pour les écrire à la place du fil « journal » : ceux d'avant
-    /// le premier ordre, qui ne doit pas être doublé (un effacement) ; commencé, non plus. Sans ce qu'il faut cacher
-    /// (`sait_cacher`), ils restent tous : le fil les écrira, si le logiciel survit.
+    /// le premier ordre, qui ne doit pas être doublé (un effacement) ; aucun, si un ordre est en
+    /// cours. Sans ce qu'il faut cacher (`sait_cacher`), ils restent tous : le fil les écrira, si le
+    /// logiciel survit.
     ///
     /// Attend d'abord que le fil ait fini le sien (`le_sien` : c'est lui qui plante). `au_plus` ce
     /// temps pour le verrou, autant pour le fil.

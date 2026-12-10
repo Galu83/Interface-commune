@@ -1,7 +1,7 @@
 //! Les identifiants d'appareils de Windows (`\\?\hid#vid_…`, `BTHENUM\…`) : le fabricant et le
 //! modèle restent, l'exemplaire devient une empreinte.
 
-use super::{Sel, chemins};
+use super::{Sel, chemins, marques};
 use crate::texte::{a, avant, debut_de_mot, entre, fin_de_valeur, lettre, separe, suit_mot, tant_que};
 
 /// Les familles d'appareils, telles qu'elles commencent un identifiant.
@@ -84,12 +84,12 @@ fn famille(c: &[char], i: usize) -> Option<usize> {
     (fin - mot > SUITE_MIN).then_some(fin)
 }
 
-/// `VID:PID#empreinte`, ou `#empreinte` quand l'identifiant ne dit pas le fabricant.
+/// `VID:PID#numéro-empreinte`, ou `#numéro-empreinte` quand l'identifiant ne dit pas le fabricant.
 fn etiquette(identifiant: &[char], sel: &Sel) -> String {
-    let empreinte = sel.empreinte(seps_simples(identifiant));
+    let marque = marques::numero(&sel.empreinte(seps_simples(identifiant)));
     match (champ(identifiant, "vid_"), champ(identifiant, "pid_")) {
-        (Some(vid), Some(pid)) => format!("{vid}:{pid}#{empreinte}"),
-        (Some(_) | None, _) => format!("#{empreinte}"),
+        (Some(vid), Some(pid)) => format!("{vid}:{pid}{marque}"),
+        (Some(_) | None, _) => marque,
     }
 }
 

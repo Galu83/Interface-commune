@@ -19,12 +19,21 @@ pub(super) const SUITE: &str = r"\…";
 
 /// Ce qui précède l'empreinte d'un nom.
 const NOM: &str = "<nom#";
+/// Ce qui précède l'empreinte d'un numéro, ou d'un appareil. Pas de `<` : posée avant que les
+/// chemins et les adresses soient cherchés, elle couperait en deux celui qui la contient. Et rien
+/// de plus court : `#481516` peut être un vrai numéro de série.
+const NUMERO: &str = "#numéro-";
 /// Les chiffres d'une empreinte.
 const EMPREINTE: usize = 6;
 
 /// La marque d'un nom, d'après son empreinte.
 pub(super) fn nom(empreinte: &str) -> String {
     format!("{NOM}{empreinte}>")
+}
+
+/// La marque d'un numéro, ou d'un appareil, d'après son empreinte.
+pub(super) fn numero(empreinte: &str) -> String {
+    format!("{NUMERO}{empreinte}")
 }
 
 /// La longueur de la marque qui commence à `i`, s'il y en a une.
@@ -40,8 +49,8 @@ pub(crate) fn longueur(c: &[char], i: usize) -> Option<usize> {
                 (ecrit(c, i, NOM) && empreinte(c, i + l(NOM)) && a(c, i + fin) == '>').then_some(fin + 1)
             }),
         '#' => {
-            let fin = 1 + EMPREINTE;
-            (empreinte(c, i + 1) && !lettre(a(c, i + fin))).then_some(fin)
+            let fin = l(NUMERO) + EMPREINTE;
+            (ecrit(c, i, NUMERO) && empreinte(c, i + l(NUMERO)) && !lettre(a(c, i + fin))).then_some(fin)
         }
         '%' => DossierDuProfil::TOUS
             .into_iter()

@@ -63,6 +63,8 @@ fn piege() -> impl Strategy<Value = String> {
         "<nom#",
         "<nom#a1b2c3>",
         "#a1b2c3",
+        "#numéro-",
+        "#numéro-a1b2c3",
         "%USERPROFILE%",
         "%LOCALAPPDATA%",
         r"\…",

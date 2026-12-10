@@ -38,10 +38,33 @@ fn un_numero_de_serie_devient_son_empreinte() {
         ("série : #1a2b3c", "série : #*"),
         ("série : #SECRET123", "série : #*"),
     ]);
-    assert_eq!(propre("série : #1a2b3c"), "série : #1a2b3c");
-    assert_eq!(propre("serial #1a2b3c"), "serial #1a2b3c");
     rien_ne_reste("série : #1a2b3c-secret ; serial=#1a2b3c'secret", &["-secret"]);
     rien_ne_reste("série : #SECRET123 ; serial=#1a2b3csecret", &["secret"]);
+}
+
+#[test]
+fn un_numero_de_six_signes_n_est_pas_une_empreinte() {
+    // Un numéro de six signes, derrière un dièse : ce n'est pas notre empreinte.
+    for dit in [
+        "série : #481516",
+        "serial #1a2b3c",
+        "S/N#facade",
+        "serial: \"#481516 AB\"",
+    ] {
+        rien_ne_reste(dit, &["481516", "1a2b3c", "facade"]);
+    }
+    // La nôtre reste ; pas ce qui la suit.
+    for dit in [
+        "série : #numéro-1a2b3c",
+        "serial #numéro-1a2b3c",
+        "(#numéro-1a2b3c)",
+    ] {
+        assert_eq!(propre(dit), dit);
+    }
+    rien_ne_reste(
+        "série : #numéro-1a2b3c-secret ; serial=#numéro-1a2b3cd'secret",
+        &["-secret", "1a2b3cd"],
+    );
 }
 
 #[test]

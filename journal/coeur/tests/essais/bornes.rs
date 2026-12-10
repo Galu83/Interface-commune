@@ -108,6 +108,7 @@ const PIEGES: &[&str] = &[
     "/home/",
     "<nom#",
     "#a1b2c3",
+    "#numéro-a1b2c3",
     "<adresse>",
     "www.",
     "a.com",

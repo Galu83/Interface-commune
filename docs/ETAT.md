@@ -131,10 +131,9 @@
 - **Journal commun, plantage rattrapé, intégré** (11 déc., signalé par PowerPeek, accordé par le
   Master) : le crochet ne vide plus la file tant qu'on ne sait pas quoi cacher, ni au-delà d'un
   ordre ; un nom ou un numéro de six signes se cache, même derrière « # ».
-- **À faire avant que Vocalis et KVMSoft prennent le journal commun** (remarque du Master, règle
-  n° 1) : « série : #481516 » reste en clair, pris pour notre propre empreinte. Une marque que rien
-  d'extérieur n'imite (`<numéro#…>`), à la place de « #… » ; essai rouge d'abord. Au passage, la
-  phrase « commencé, non plus » de `Partage::reprendre`.
+- **Journal commun, la marque d'un numéro** (11 déc., remarque du Master, règle n° 1, pas encore
+  intégré) : « série : #481516 » restait en clair, pris pour notre propre empreinte ; elle s'écrit
+  maintenant `#numéro-…`. À intégrer avant que Vocalis et KVMSoft prennent le journal commun.
 - **Copier et coller dans nos champs, intégré** (C-142, 10 déc., accordé par le Master) : notre
   propre lecture, sur un fil à part, sans `arboard` ; essayé sur GitHub, avec un vrai
   presse-papiers (station de fenêtres à part) et au clavier dans une vraie fenêtre. Avant sa

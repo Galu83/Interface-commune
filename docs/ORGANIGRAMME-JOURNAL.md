@@ -9,7 +9,8 @@
 | Journal commun (dans l'interface commune) | 2026-12-10 | 5 : les précisions venues du code de l'écrivain (§2 : plantage écrit par un fil à part ; noms demandés sur le fil « journal » ; liens ; §5) | relu avec le code (sécurité) : livrable après corrections |
 | Journal commun (dans l'interface commune) | 2026-12-10 | 6 : ces corrections (§2 : dernière ligne abîmée, fichier tenu ailleurs, droits plus grands, noms lents, rafale de plantages, rapport relu dans les fichiers ; §5 : deux verrous ; §7 : `journal-adopte`) | contre-vérification (sécurité) : livrable, un dernier passage |
 | Journal commun (dans l'interface commune) | 2026-12-10 | 7 : ce passage (§2 : erreurs sur plusieurs lignes, registre, petit recul de l'heure, noms jamais connus, arrêt pendant l'attente d'un nom lent, fin abîmée tenue ailleurs) | l'Atelier Master : accord |
-| Journal commun (dans l'interface commune) | 2026-12-11 | 8 : le premier retour d'un projet (§2 : un plantage rattrapé ne perd plus rien et ne double pas un ordre ; un nombre de six chiffres se cache) | à relire avec le code |
+| Journal commun (dans l'interface commune) | 2026-12-11 | 8 : le premier retour d'un projet (§2 : un plantage rattrapé ne perd plus rien et ne double pas un ordre ; un nombre de six chiffres se cache) | relu avec le code, puis par l'Atelier Master : accord |
+| Journal commun (dans l'interface commune) | 2026-12-11 | 9 : la marque d'un numéro (§2 : `#numéro-…`) | à relire avec le code |
 
 ## 1. L'idée en trois phrases
 
@@ -42,12 +43,12 @@ remplace, toujours dans cet ordre, **puis** seulement la ligne trop longue est c
 
 | Reconnu | Devient | Vient de |
 |---|---|---|
-| identifiants d'appareils Windows (`\\?\hid#…`, `usb#`, `bthenum`, `bthle`, `swd\`, `display\`, `monitor\`, `acpi\`, `root\`… ; `\\.\DISPLAY1`, le même partout, reste) | `VID:PID#empreinte`, ou `#empreinte` | PowerPeek |
+| identifiants d'appareils Windows (`\\?\hid#…`, `usb#`, `bthenum`, `bthle`, `swd\`, `display\`, `monitor\`, `acpi\`, `root\`… ; `\\.\DISPLAY1`, le même partout, reste) | `VID:PID#numéro-empreinte`, ou `#numéro-empreinte` | PowerPeek |
 | chemins réseau (`\\serveur\partage`, `//serveur/partage`) | `<réseau>` | PowerPeek, élargi |
 | dossiers du profil **et tout ce qui les suit**, toutes écritures (casse, `/`, `\\` doublés, noms courts, accents) | `%USERPROFILE%\…`, `%LOCALAPPDATA%\…` | Vocalis et PowerPeek |
 | tout autre chemin ; un chemin sans lecteur (un mot à deux `\` ou plus, ceux d'un retour à la ligne cité, `\n`, à part ; `~\`, `~/`, `/mnt/`) ; une clé du registre | `X:\…` ; `<chemin>` ; `HKCU\<chemin>` | PowerPeek ; nouveau |
 | adresses : Web, e-mail, IPv4, IPv6, matérielles (Bluetooth, réseau, toutes écritures) | `<adresse>` | PowerPeek, élargi |
-| numéros de série (`série`, `serial`, `SN`, `S/N`), numéro de compte Windows (SID), suites de 12 chiffres hexadécimaux et plus (sauf une empreinte déjà posée) | `#empreinte` | PowerPeek, élargi |
+| numéros de série (`série`, `serial`, `SN`, `S/N`), numéro de compte Windows (SID), suites de 12 chiffres hexadécimaux et plus (sauf une empreinte déjà posée) | `#numéro-empreinte` : « #481516 » tout court peut être un vrai numéro, et n'est pas pris pour une empreinte | PowerPeek, élargi |
 | nom de session, nom du PC et de son domaine, noms donnés par le logiciel (256 au plus, ceux du PC à part), même aux accents mal lus (`\u00e9`, `%C3%A9`, `Ã©`, `�`) : mot entier (avant et après, ni lettre ni chiffre : `nom-pc` et `nom_x` comptent), dès 3 lettres, ou 6 chiffres pour un nombre seul | `<nom#empreinte>` : deux noms restent distincts | nouveau |
 
 L'**empreinte** est un court code à la place d'un nom ; le **sel**, un nombre tiré au hasard à
