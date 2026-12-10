@@ -19,7 +19,9 @@
 //! 6. Paramètres : Tab, Tab, Entrée change de page (navigation), puis Tab jusqu'à l'interrupteur
 //!    « Démarrer avec Windows » et Espace → le réglage change ;
 //! 7. Paramètres : Alt+F4 les ferme ;
-//! 8. petit menu : clic sur « Paramètres » → ils se rouvrent.
+//! 8. petit menu : clic sur « Paramètres » → ils se rouvrent ;
+//! 9. Paramètres, sur GitHub seulement (l'essai se sert du presse-papiers de Windows) : dans un
+//!    champ, Ctrl+V, Maj+Inser, Ctrl+C et Maj+Suppr échangent avec les autres logiciels (C-142).
 
 #![cfg(windows)]
 #![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
@@ -47,8 +49,9 @@ use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY,
     KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, MOUSE_EVENT_FLAGS, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN,
-    MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEINPUT, MapVirtualKeyW, SendInput, VIRTUAL_KEY, VK_DOWN,
-    VK_ESCAPE, VK_F4, VK_MENU, VK_RETURN, VK_SPACE, VK_TAB,
+    MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEINPUT, MapVirtualKeyW, SendInput, VIRTUAL_KEY, VK_A, VK_C,
+    VK_CONTROL, VK_DELETE, VK_DOWN, VK_ESCAPE, VK_F4, VK_INSERT, VK_MENU, VK_RETURN, VK_SHIFT, VK_SPACE,
+    VK_TAB, VK_V,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetForegroundWindow, GetSystemMetrics, GetWindowRect, GetWindowTextW,
@@ -70,6 +73,9 @@ struct Essai {
     demarrage: AtomicBool,
     /// La dernière image de la page « Exemple » des Paramètres (pour savoir si on l'a quittée).
     vue_exemple: Mutex<Option<Instant>>,
+    /// L'étape 9 : la page « Exemple » montre un champ, qui a le clavier.
+    champ_montre: AtomicBool,
+    champ: Mutex<String>,
 }
 
 impl Logiciel for Essai {
@@ -110,6 +116,10 @@ impl Reglages for Essai {
     fn dessiner_page(&self, _cle: &str, ui: &mut egui::Ui, _page: &mut Contexte) {
         *self.vue_exemple.lock().unwrap() = Some(Instant::now());
         ui.label("Une page propre.");
+        if self.champ_montre.load(Ordering::Relaxed) {
+            ui.text_edit_singleline(&mut *self.champ.lock().unwrap())
+                .request_focus();
+        }
     }
     fn communs(&self) -> Communs {
         Communs {
@@ -142,7 +152,7 @@ fn envoyer(entrees: &[INPUT]) {
 
 fn touche_entree(vk: VIRTUAL_KEY, relache: bool) -> INPUT {
     // Les flèches (et quelques autres) sont des touches « étendues ».
-    let etendue = matches!(vk, VK_DOWN);
+    let etendue = matches!(vk, VK_DOWN | VK_INSERT | VK_DELETE);
     let mut drapeaux = KEYBD_EVENT_FLAGS(0);
     if etendue {
         drapeaux |= KEYEVENTF_EXTENDEDKEY;
@@ -172,15 +182,39 @@ fn touche(vk: VIRTUAL_KEY) {
     std::thread::sleep(Duration::from_millis(150));
 }
 
-/// Alt+F4.
-fn alt_f4() {
-    envoyer(&[touche_entree(VK_MENU, false)]);
+/// Une touche pendant qu'une autre est tenue (Alt+F4, Ctrl+V…).
+fn touche_avec(tenue: VIRTUAL_KEY, vk: VIRTUAL_KEY) {
+    envoyer(&[touche_entree(tenue, false)]);
     std::thread::sleep(Duration::from_millis(40));
-    envoyer(&[touche_entree(VK_F4, false)]);
+    envoyer(&[touche_entree(vk, false)]);
     std::thread::sleep(Duration::from_millis(40));
-    envoyer(&[touche_entree(VK_F4, true)]);
-    envoyer(&[touche_entree(VK_MENU, true)]);
+    envoyer(&[touche_entree(vk, true)]);
+    envoyer(&[touche_entree(tenue, true)]);
     std::thread::sleep(Duration::from_millis(150));
+}
+
+/// Un autre logiciel copie ce texte (sans accent : `clip` ne les comprend pas).
+fn un_autre_logiciel_copie(texte: &str) {
+    use std::io::Write;
+    let mut clip = std::process::Command::new("clip.exe")
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .expect("clip.exe");
+    let mut entree = clip.stdin.take().expect("entrée de clip.exe");
+    entree
+        .write_all(texte.as_bytes())
+        .expect("texte donné à clip.exe");
+    drop(entree);
+    assert!(clip.wait().expect("clip.exe fini").success());
+}
+
+/// Ce qu'un autre logiciel lit dans le presse-papiers.
+fn un_autre_logiciel_lit() -> String {
+    let lu = std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", "Get-Clipboard -Raw"])
+        .output()
+        .expect("powershell.exe");
+    String::from_utf8_lossy(&lu.stdout).trim().to_owned()
 }
 
 fn souris(dx: i32, dy: i32, drapeaux: MOUSE_EVENT_FLAGS) -> INPUT {
@@ -475,6 +509,8 @@ fn les_fenetres_repondent_aux_entrees_fabriquees() {
         changements: Mutex::default(),
         demarrage: AtomicBool::new(false),
         vue_exemple: Mutex::default(),
+        champ_montre: AtomicBool::new(false),
+        champ: Mutex::default(),
     });
     let pour_les_fenetres: Arc<dyn Logiciel> = logiciel.clone();
     let polices = polices::polices().expect("polices");
@@ -616,7 +652,7 @@ fn les_fenetres_repondent_aux_entrees_fabriquees() {
 
     // 7. Paramètres : Alt+F4 les ferme.
     e.premier_plan(p, Surface::Menu);
-    alt_f4();
+    touche_avec(VK_MENU, VK_F4);
     e.attendre("Alt+F4 ferme les Paramètres", 10, |e| {
         !e.liens.autres.ouverte(CLE_FENETRE)
     });
@@ -634,6 +670,40 @@ fn les_fenetres_repondent_aux_entrees_fabriquees() {
         15,
         |e| e.liens.autres.ouverte(CLE_FENETRE),
     );
+
+    // 9. Copier et coller dans un champ.
+    if std::env::var("GITHUB_ACTIONS").as_deref() == Ok("true") {
+        std::thread::sleep(Duration::from_millis(1_200));
+        let Some(p) = fenetre(titre) else {
+            e.echec("la fenêtre des Paramètres rouverte est introuvable");
+        };
+        e.premier_plan(p, Surface::Menu);
+        e.logiciel.champ_montre.store(true, Ordering::Relaxed);
+        liens.autres.redessiner();
+        std::thread::sleep(Duration::from_millis(500));
+        photographier(p, "9a-champ");
+        let champ = |e: &Essais| e.logiciel.champ.lock().unwrap().clone();
+
+        un_autre_logiciel_copie("un");
+        touche_avec(VK_CONTROL, VK_V);
+        e.attendre("Ctrl+V colle le texte d'un autre logiciel", 5, |e| {
+            champ(e) == "un"
+        });
+        touche_avec(VK_SHIFT, VK_INSERT);
+        e.attendre("Maj+Inser aussi", 5, |e| champ(e) == "unun");
+        touche_avec(VK_CONTROL, VK_A);
+        touche_avec(VK_CONTROL, VK_C);
+        e.attendre("Ctrl+C : un autre logiciel lit la copie", 15, |_| {
+            un_autre_logiciel_lit() == "unun"
+        });
+        un_autre_logiciel_copie("deux");
+        touche_avec(VK_SHIFT, VK_DELETE);
+        e.attendre("Maj+Suppr vide le champ", 5, |e| champ(e).is_empty());
+        e.attendre("Maj+Suppr : un autre logiciel lit la coupe", 15, |_| {
+            un_autre_logiciel_lit() == "unun"
+        });
+        photographier(p, "9b-champ-vide");
+    }
 
     // La fin : tout se ferme, la boucle rend la main.
     liens.autres.tout_fermer();
