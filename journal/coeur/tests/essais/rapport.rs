@@ -88,6 +88,33 @@ fn un_rapport_entier() {
     );
 }
 
+/// Windows remet l'heure juste : un petit recul n'est pas un silence.
+#[test]
+fn un_petit_recul_de_l_heure_garde_le_compte() {
+    let heures = [
+        "10:00:00", "10:00:30", "09:59:35", "10:00:20", "10:00:40", "09:59:40",
+    ];
+    let lignes = heures.map(|h| format!("2031-03-01 {h},000 [INFO] essai : x"));
+    let texte = rapport("", &lignes.each_ref().map(String::as_str));
+    let comptes: Vec<&str> = texte
+        .lines()
+        .skip_while(|l| !l.starts_with('+'))
+        .map(|l| l.get(..9).unwrap_or(l))
+        .collect();
+    assert_eq!(
+        comptes,
+        [
+            "+00:00:00",
+            "+00:00:30",
+            "+00:00:30",
+            "+00:00:30",
+            "+00:00:40",
+            "(plus tar",
+            "+00:00:00"
+        ]
+    );
+}
+
 #[test]
 fn un_rapport_vide() {
     let texte = rapport(" \n ", &["pas à nous"]);
@@ -156,6 +183,18 @@ fn les_dates_et_les_heures_sont_masquees() {
             "11h35min, 11h35mn 11h35m20s 11 h 35 min 20 s",
             "<heure>, <heure> <heure> <heure>",
         ),
+        (
+            "[10/Feb/2031:13:55:36 -0700] 10-Feb-2031",
+            "[<date>:<heure>] <date>",
+        ),
+        (
+            "app.log:11:35:20, fin...:11:35",
+            "app.log:<heure>, fin...:<heure>",
+        ),
+        (
+            "SYSTEMTIME { wYear: 2031, wMonth: 2, wDayOfWeek: 1, wDay: 3, wHour: 11, wMinute: 35, wSecond=20, wMilliseconds = 7 }",
+            "SYSTEMTIME { wYear: <date>, wMonth: <date>, wDayOfWeek: <date>, wDay: <date>, wHour: <heure>, wMinute: <heure>, wSecond=<heure>, wMilliseconds = <heure> }",
+        ),
         ("CET, CEST ou WET", "<heure>, <heure> ou <heure>"),
         (
             "Invente Standard Time, W. Invente Daylight Time",
@@ -190,6 +229,13 @@ fn les_dates_et_les_heures_sont_masquees() {
             "src/a.rs:12:35, heure de début, cet essai",
             "src/a.rs:12:35, heure de début, cet essai",
         ),
+        (
+            "main.cpp:12:35:20, a.h:11:35, MOD.RS:12:05",
+            "main.cpp:12:35:20, a.h:11:35, MOD.RS:12:05",
+        ),
+        ("EST MET IST", "EST MET IST"),
+        ("xwYear: 3, wYearX: 3, wYear", "xwYear: 3, wYearX: 3, wYear"),
+        ("10/Dossier/2031, 10/mar-2031", "10/Dossier/2031, 10/mar-2031"),
         ("11 hommes, 3 hm", "11 hommes, 3 hm"),
     ] {
         assert_eq!(dit(avant), apres, "{avant}");

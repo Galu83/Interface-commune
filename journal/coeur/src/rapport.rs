@@ -92,6 +92,9 @@ impl Rapport<'_> {
 /// l'emploi du temps de l'utilisateur.
 const SILENCE_MAX: i64 = 3600;
 
+/// Un recul plus petit, en secondes, n'est que l'heure du PC remise juste.
+const RECUL: i64 = 60;
+
 /// Le temps écoulé depuis la première ligne, ou depuis le dernier silence.
 #[derive(Default)]
 struct Ecoule {
@@ -101,13 +104,17 @@ struct Ecoule {
 
 impl Ecoule {
     /// Passe à une ligne de cette heure ; `true` : après un long silence ou une heure qui recule,
-    /// le compte repart de zéro.
+    /// le compte repart de zéro. Un petit recul ne compte pas.
     fn avancer(&mut self, heure: Heure) -> bool {
         if heure == Heure::INCONNUE {
             return false;
         }
         let ici = heure.secondes();
-        let ecart = ici - self.derniere.replace(ici).unwrap_or(ici);
+        let ecart = ici - self.derniere.unwrap_or(ici);
+        if ecart < 0 && ecart > -RECUL {
+            return false;
+        }
+        self.derniere = Some(ici);
         let coupe = !(0..=SILENCE_MAX).contains(&ecart);
         self.secondes = if coupe { 0 } else { self.secondes + ecart };
         coupe

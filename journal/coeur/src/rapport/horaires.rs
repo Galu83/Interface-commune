@@ -6,7 +6,7 @@ use crate::nettoyage::marques::{DATE, HEURE};
 use crate::texte::{a, avant, ecrit, entre, lettre, remplacer, suit_mot, tant_que};
 
 /// Les mois et les jours, pliés, en français et en anglais ; les abréviations aussi.
-const MOIS: [&str; 39] = [
+const MOIS: [&str; 41] = [
     "janvier",
     "fevrier",
     "mars",
@@ -36,8 +36,10 @@ const MOIS: [&str; 39] = [
     "fevr",
     "fev",
     "feb",
+    "mar",
     "avr",
     "apr",
+    "jun",
     "juil",
     "jul",
     "aug",
@@ -79,10 +81,10 @@ const REGIONS: [&str; 11] = [
 ];
 
 /// Les noms courts de fuseaux (en capitales seulement).
-const FUSEAUX: [&str; 40] = [
+const FUSEAUX: [&str; 37] = [
     "ACDT", "ACST", "ADT", "AEDT", "AEST", "AKDT", "AKST", "AST", "AWST", "BRT", "BST", "CDT", "CEST", "CET",
-    "CST", "EDT", "EEST", "EET", "EST", "HKT", "HST", "ICT", "IST", "JST", "KST", "MDT", "MEST", "MET",
-    "MSK", "MST", "NDT", "NST", "NZDT", "NZST", "PDT", "PKT", "PST", "SAST", "WEST", "WET",
+    "CST", "EDT", "EEST", "EET", "HKT", "HST", "ICT", "JST", "KST", "MDT", "MEST", "MSK", "MST", "NDT",
+    "NST", "NZDT", "NZST", "PDT", "PKT", "PST", "SAST", "WEST", "WET",
 ];
 /// Ce qui finit le nom d'un fuseau de Windows.
 const FUSEAUX_DE_WINDOWS: [&str; 3] = ["standard time", "daylight time", "summer time"];
@@ -99,6 +101,22 @@ const HEURES_LEGALES: [&str; 7] = [
 /// Les mots qui le relient à sa région, et ceux qui la précisent.
 const LIENS: [&str; 5] = ["d'", "d’", "de ", "du ", "des "];
 const PRECISIONS: [&str; 4] = ["centrale", "orientale", "occidentale", "centre"];
+/// Les champs d'une heure de Windows (`SYSTEMTIME`), et ce qui les masque.
+const CHAMPS: [(&str, &str); 8] = [
+    ("wyear", DATE),
+    ("wmonth", DATE),
+    ("wdayofweek", DATE),
+    ("wday", DATE),
+    ("whour", HEURE),
+    ("wminute", HEURE),
+    ("wsecond", HEURE),
+    ("wmilliseconds", HEURE),
+];
+/// Les fichiers de code, après le point : `a.rs:12:35` dit une ligne et une colonne.
+const EXTENSIONS: [&str; 22] = [
+    "rs", "c", "h", "cc", "cpp", "cxx", "hpp", "hxx", "cs", "js", "mjs", "jsx", "ts", "tsx", "py", "go",
+    "java", "kt", "swift", "rb", "lua", "ps1",
+];
 
 /// Le texte, ses dates et ses heures masquées.
 pub(super) fn masquer(texte: &str) -> String {
@@ -108,6 +126,9 @@ pub(super) fn masquer(texte: &str) -> String {
             .or_else(|| jour(c, i));
         if let Some(fin) = date {
             return Some((fin, DATE.to_string()));
+        }
+        if let Some(champ) = champ(c, i) {
+            return Some(champ);
         }
         let heure = heure(c, i)
             .or_else(|| fuseau(c, i))
@@ -149,14 +170,37 @@ fn heure(c: &[char], i: usize) -> Option<usize> {
     (taille == 2 && minutes < 60 && !colle).then(|| decalage(c, secondes(c, fin)))
 }
 
+/// `wHour: 11` : le nombre seul est masqué.
+fn champ(c: &[char], i: usize) -> Option<(usize, String)> {
+    if lettre(avant(c, i)) {
+        return None;
+    }
+    let (nom, marque) = CHAMPS
+        .iter()
+        .find_map(|(nom, marque)| Some((suit_mot(c, i, nom)?, marque)))?;
+    let signe = tant_que(c, nom, char::is_whitespace);
+    if !matches!(a(c, signe), ':' | '=') {
+        return None;
+    }
+    let debut = tant_que(c, signe + 1, char::is_whitespace);
+    let (fin, _, _) = nombre(c, debut)?;
+    let devant: String = entre(c, i, debut).iter().collect();
+    Some((fin, devant + marque))
+}
+
 /// `fichier.rs:12:35` : une ligne et une colonne, pas une heure.
 fn dans_un_fichier(c: &[char], i: usize) -> bool {
     let debut = (i.saturating_sub(64)..i)
         .rev()
         .take_while(|j| lettre(a(c, *j)) || matches!(a(c, *j), '.' | '_' | '-' | ':'))
         .last();
-    let mot = entre(c, debut.unwrap_or(i), i);
-    avant(c, i) == ':' && mot.contains(&'.') && mot.iter().any(|x| x.is_alphabetic())
+    let mot: String = entre(c, debut.unwrap_or(i), i).iter().collect();
+    avant(c, i) == ':'
+        && mot
+            .to_lowercase()
+            .split(':')
+            .filter_map(|m| m.rsplit_once('.'))
+            .any(|(_, extension)| EXTENSIONS.contains(&extension))
 }
 
 /// `h35`, ` h 35`, `h35min` ou ` h` derrière les heures.
@@ -347,13 +391,19 @@ fn date(c: &[char], i: usize) -> Option<usize> {
     connue.then_some(fin)
 }
 
-/// `10 décembre 2026`, `1er mai`, `Dec 10`, `mars 2026`.
+/// `10 décembre 2026`, `1er mai`, `Dec 10`, `mars 2026`, `10/Dec/2026`.
 fn date_en_lettres(c: &[char], i: usize) -> Option<usize> {
     if lettre(avant(c, i)) {
         return None;
     }
     let blancs = |i| tant_que(c, i, |x| x.is_whitespace() || matches!(x, '.' | ','));
     if let Some((fin, 1 | 2, _)) = nombre(c, i) {
+        let signe = a(c, fin);
+        if matches!(signe, '/' | '-') {
+            let mois = mois(c, fin + 1).filter(|m| a(c, *m) == signe)?;
+            let annee = nombre(c, mois + 1).filter(|(_, taille, _)| matches!(taille, 2 | 4));
+            return annee.map(|(fin, _, _)| fin);
+        }
         let rang = ["er", "st", "nd", "rd", "th"].iter().find(|s| ecrit(c, fin, s));
         let mois = mois(c, blancs(fin + rang.map_or(0, |s| s.len())))?;
         return Some(match nombre(c, blancs(mois)) {
