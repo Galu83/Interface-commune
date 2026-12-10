@@ -126,6 +126,12 @@ logiciel qui attendait son passage suivant pour rouvrir peut retirer ce détour.
 « déjà ouverte », et elle le reste, sauf pendant l'image où sa croix ou son contenu la ferme : la
 neuve s'ouvre alors quand même, sans poignée (son rappel, lui, marche).
 
+## La sonde n'écrit plus d'heure (branche `correctif/sonde-sans-heure`, pour tous)
+
+Ses lignes (clic sur l'icône, création de fenêtre qui dure) donnaient une heure UTC : à côté de
+l'heure locale du journal, elle disait le fuseau. Elles n'en donnent plus ; le journal du logiciel
+met la sienne. Rien à changer, sauf un outil qui lirait ces lignes.
+
 ## Une fenêtre ouverte n'est plus redessinée toutes les 5 s (branche `correctif/reveil-sans-image`, signalé par KVMSoft, pour tous)
 
 La sonde demandait une image au fil des fenêtres à chaque passage (5 s) dès qu'une fenêtre était
@@ -455,7 +461,7 @@ version et de garder son journal branché (`Logiciel::noter`, `sonde::brancher_l
 Une icône qui ne réagit plus alors que la fenêtre cachée répond encore, c'est un fil pris. La
 bibliothèque a maintenant `sonde`, active **par défaut**, sans rien à changer dans un projet :
 - une ligne au journal (`Logiciel::noter`) à chaque clic reçu par l'icône (gauche, droit,
-  double), avec l'heure UTC ;
+  double) ;
 - une ligne au début et une à la fin (la durée) de chaque appel qui fait tourner sa propre
   boucle de messages : menu de secours de Windows, menu de la zone, sélecteur de dossier,
   fenêtre des Paramètres seule ;

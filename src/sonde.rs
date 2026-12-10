@@ -45,7 +45,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 /// Les délais de la surveillance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -100,18 +100,10 @@ pub(crate) fn noter(ligne: String) {
     }
 }
 
-/// L'heure UTC du jour, `14:03:22`.
-fn heure_utc(t: SystemTime) -> String {
-    let s = t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) % 86_400;
-    format!("{:02}:{:02}:{:02}", s / 3600, (s / 60) % 60, s % 60)
-}
-
-/// Un clic reçu par l'icône (`"gauche"`, `"droit"`, `"double"`…), avec l'heure.
+/// Un clic reçu par l'icône (`"gauche"`, `"droit"`, `"double"`…). Sans heure : le journal du
+/// logiciel met la sienne, et une heure UTC à côté d'une heure locale dirait le fuseau.
 pub fn clic(quel: &'static str) {
-    noter(format!(
-        "Icône : clic {quel} reçu à {} UTC.",
-        heure_utc(SystemTime::now())
-    ));
+    noter(format!("Icône : clic {quel} reçu."));
 }
 
 // ---------------------------------------------------------------------------------------
@@ -663,7 +655,6 @@ struct EnCreation {
     id: u64,
     nom: String,
     debut: Instant,
-    debut_utc: SystemTime,
     signalee: bool,
 }
 
@@ -673,7 +664,7 @@ static PROCHAINE_CREATION: AtomicU64 = AtomicU64::new(1);
 /// Une création de fenêtre en cours : à garder pendant tout l'appel qui crée la fenêtre.
 /// Si l'appel dure plus de [`SEUIL_DE_CREATION`] (il ne rend jamais la main : un blocage dans
 /// la création de la fenêtre ou de son contexte OpenGL, sans panique ni erreur), un fil à part
-/// écrit au journal le nom de la fenêtre et l'heure du début ; puis une ligne quand l'appel
+/// écrit au journal le nom de la fenêtre et depuis quand elle dure ; puis une ligne quand l'appel
 /// finit, avec la durée. Le nom est celui que le logiciel a donné à sa fenêtre.
 pub struct Creation {
     id: u64,
@@ -689,7 +680,6 @@ pub fn creation(nom: &str) -> Creation {
             id,
             nom: nom.to_string(),
             debut: Instant::now(),
-            debut_utc: SystemTime::now(),
             signalee: false,
         });
     demarrer_le_chien_des_creations();
@@ -706,9 +696,8 @@ impl Drop for Creation {
             && c.signalee
         {
             noter(format!(
-                "Fenêtre « {} » : la création, commencée à {} UTC, s'est enfin terminée après {} s.",
+                "Fenêtre « {} » : la création s'est enfin terminée après {} s.",
                 c.nom,
-                heure_utc(c.debut_utc),
                 c.debut.elapsed().as_secs()
             ));
         }
@@ -724,10 +713,9 @@ fn lignes_des_creations(l: &mut [EnCreation], maintenant: Instant, seuil: Durati
         if duree >= seuil && !c.signalee {
             c.signalee = true;
             lignes.push(format!(
-                "Fenêtre « {} » : sa création dure depuis {} s (commencée à {} UTC) ; le fil des fenêtres ne rend plus la main.",
+                "Fenêtre « {} » : sa création dure depuis {} s ; le fil des fenêtres ne rend plus la main.",
                 c.nom,
-                duree.as_secs(),
-                heure_utc(c.debut_utc)
+                duree.as_secs()
             ));
         }
     }
@@ -912,11 +900,7 @@ mod essais {
             v.iter().any(|l| l.contains("« menu d'essai » : fin après")),
             "{v:?}"
         );
-        assert!(
-            v.iter()
-                .any(|l| l.contains("clic droit reçu à") && l.ends_with("UTC.")),
-            "{v:?}"
-        );
+        assert!(v.iter().any(|l| l == "Icône : clic droit reçu."), "{v:?}");
         let fil = inscription.fil.clone();
         drop(inscription);
         assert!(!FILS.lock().unwrap().iter().any(|f| Arc::ptr_eq(f, &fil)));
@@ -1168,14 +1152,6 @@ mod essais {
         *SORTIE.write().unwrap() = None;
     }
 
-    #[test]
-    fn l_heure_se_lit() {
-        assert_eq!(
-            heure_utc(UNIX_EPOCH + Duration::from_secs(14 * 3600 + 3 * 60 + 22)),
-            "14:03:22"
-        );
-    }
-
     /// Le lieu d'une panique, au journal : les deux derniers éléments du chemin seulement
     /// (jamais le chemin du PC), quel que soit le séparateur.
     #[test]
@@ -1205,25 +1181,22 @@ mod essais {
         assert_eq!(r.1, None);
     }
 
-    /// Une création de fenêtre qui dure : une seule ligne, avec le nom et l'heure du début ;
+    /// Une création de fenêtre qui dure : une seule ligne, avec le nom et la durée ;
     /// rien pour une création courte.
     #[test]
     fn creation_longue_donne_une_ligne() {
         let t0 = Instant::now();
-        let utc = SystemTime::now();
         let mut l = vec![
             EnCreation {
                 id: 1,
                 nom: "Paramètres".into(),
                 debut: t0,
-                debut_utc: utc,
                 signalee: false,
             },
             EnCreation {
                 id: 2,
                 nom: "Courte".into(),
                 debut: t0 + Duration::from_secs(5),
-                debut_utc: utc,
                 signalee: false,
             },
         ];
@@ -1235,7 +1208,8 @@ mod essais {
             v[0].contains("« Paramètres »") && v[0].contains("depuis 6 s"),
             "{v:?}"
         );
-        assert!(v[0].contains(&heure_utc(utc)) && v[0].contains("UTC"), "{v:?}");
+        // Ni heure UTC ni fuseau : le journal du logiciel met son heure.
+        assert!(!v[0].contains("UTC"), "{v:?}");
         // Une seule ligne par création, même longtemps après.
         assert!(
             lignes_des_creations(&mut l, t0 + Duration::from_secs(60), seuil)
@@ -1348,12 +1322,10 @@ mod essais {
         let pas = Duration::from_secs(1);
         let seuil = Duration::from_secs(3);
         let sec = Duration::from_secs;
-        let utc = SystemTime::now();
         let mut l = vec![EnCreation {
             id: 1,
             nom: "Paramètres".into(),
             debut: t0,
-            debut_utc: utc,
             signalee: false,
         }];
         let mut dernier = t0;
