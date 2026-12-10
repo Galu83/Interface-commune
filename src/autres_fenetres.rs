@@ -338,9 +338,27 @@ struct Marques {
     /// Pas de nouvel essai de création avant cet instant (après une création ratée). Verrou tenu
     /// le temps de lire ou d'écrire l'heure, jamais plus.
     pas_avant: Mutex<Option<std::time::Instant>>,
+    /// Depuis quand elle est à l'écran (C-141).
+    a_l_ecran: ALEcran,
 }
 
+/// Depuis quand une fenêtre est à l'écran ; `None` : elle n'y est pas (encore).
+// VERROU : le fil des fenêtres l'écrit, les poignées la lisent ; tenu le temps d'un échange.
+type ALEcran = Arc<Mutex<Option<std::time::Instant>>>;
+
 impl Marques {
+    /// Une image commence. `montree` : ses images précédentes l'avaient déjà montrée, et rien ne
+    /// vient de la cacher ni de la faire passer devant. Vraie deux images de suite au moins, donc :
+    /// l'ordre de montrer, donné à la fin d'une image, est alors exécuté par Windows.
+    fn presence(&self, montree: bool) {
+        let mut depuis = verrou(&self.a_l_ecran);
+        if !montree {
+            *depuis = None;
+        } else if depuis.is_none() {
+            *depuis = Some(std::time::Instant::now());
+        }
+    }
+
     /// Combien de temps la création attend encore avant son nouvel essai (`None` : elle peut
     /// être tentée). Seule une fenêtre jamais dessinée attend : une fenêtre déjà créée est
     /// dessinée à chaque image, egui détruirait celle qui ne l'est pas.
@@ -368,6 +386,7 @@ impl Marques {
         self.creee.store(false, Ordering::Release);
         self.a_reprendre.store(false, Ordering::Release);
         *verrou(&self.pas_avant) = None;
+        self.presence(false);
     }
 
     /// Elle est dessinée.
@@ -433,7 +452,14 @@ struct Suite {
 
 /// Désigne une fenêtre ouverte, et pas une autre ouverte plus tard sous la même clé.
 #[derive(Clone)]
-pub(crate) struct Jeton(Weak<Ouverte>);
+pub(crate) struct Jeton(Weak<Ouverte>, ALEcran);
+
+impl Jeton {
+    /// Depuis quand cette fenêtre est à l'écran ([`crate::toutes_faites::Poignee::montree_depuis`]).
+    pub(crate) fn montree_depuis(&self) -> Option<std::time::Instant> {
+        *verrou(&self.1)
+    }
+}
 
 /// Les créations ratées de suite après lesquelles une fenêtre est abandonnée (fermée).
 pub const CREATIONS_MAX: u32 = 3;
@@ -644,6 +670,7 @@ impl Fenetre {
         if reelle {
             self.windows(palette);
         }
+        let deja_montree = self.montree;
         if !self.montree {
             if reelle
                 && (self.images < IMAGES_CACHEES
@@ -674,7 +701,14 @@ impl Fenetre {
                 }
             }
         }
-        if marques.devant.swap(false, Ordering::AcqRel) {
+        let devant = marques.devant.swap(false, Ordering::AcqRel);
+        let reduite = ui.input(|i| i.viewport().minimized) == Some(true);
+        marques.presence(deja_montree && !devant && !reduite);
+        if self.montree && (!deja_montree || devant) {
+            // L'image d'après constate qu'elle est à l'écran.
+            ctx.request_repaint();
+        }
+        if devant {
             ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
             ctx.send_viewport_cmd(ViewportCommand::Focus);
             #[cfg(windows)]
@@ -985,7 +1019,7 @@ impl AutresFenetres {
                 // autre forme, elle est détruite (la nouvelle attend sa disparition).
                 let gardee = self.reprendre(cle, &ouverture);
                 let f = Ouverte::neuve(ouverture, contenu, gardee);
-                let jeton = Jeton(Arc::downgrade(&f));
+                let jeton = Jeton(Arc::downgrade(&f), Arc::clone(&f.marques.a_l_ecran));
                 r.fenetres.insert(cle.into(), f);
                 (Some(jeton), None)
             }
@@ -1028,6 +1062,7 @@ impl AutresFenetres {
                 .is_some_and(|f| Arc::as_ptr(f) == jeton.0.as_ptr());
             la_sienne.then(|| r.fenetres.remove(cle)).flatten().and_then(|f| {
                 let suite = verrou(&f.suite).take();
+                f.marques.presence(false);
                 r.partantes.push((cle.into(), f));
                 suite
             })
@@ -1425,6 +1460,7 @@ impl AutresFenetres {
     /// est gardée cachée (C-131) ou laissée à egui, qui la détruit. `vue` : elle a été montrée à
     /// egui dans cette image.
     fn retiree(&self, ctx: &egui::Context, cle: &str, f: &Partagee, vue: bool) {
+        f.marques.presence(false);
         let mut f = verrou(&f.fenetre);
         if !f.consulte {
             // Fermée par le logiciel ou par son contenu : le refus ne compte pas.
@@ -1531,6 +1567,8 @@ pub(crate) mod essais {
         /// Le faux moteur rate la création des fenêtres (il rend la main sans dessiner, comme
         /// eframe quand Windows refuse la fenêtre ou son contexte OpenGL).
         pub(crate) static CREATION_RATEE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        /// Les fenêtres sont réduites dans la barre des tâches.
+        pub(crate) static REDUITE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
         /// Les ordres que les fenêtres ont donnés (taille, titre…), depuis le début.
         pub(crate) static ORDRES: RefCell<Vec<(ViewportId, ViewportCommand)>> = const { RefCell::new(Vec::new()) };
     }
@@ -1548,7 +1586,10 @@ pub(crate) mod essais {
                 viewport_id: vp.ids.this,
                 ..Default::default()
             };
-            let mut info = egui::ViewportInfo::default();
+            let mut info = egui::ViewportInfo {
+                minimized: Some(REDUITE.with(std::cell::Cell::get)),
+                ..Default::default()
+            };
             if CROIX.with(|c| c.borrow().contains(&vp.ids.this)) {
                 info.events.push(egui::ViewportEvent::Close);
             }

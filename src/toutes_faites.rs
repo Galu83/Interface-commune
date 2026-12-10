@@ -99,6 +99,18 @@ impl<T> Poignee<T> {
         !verrou(&self.partage).fermer && self.autres.ouverte(&self.cle)
     }
 
+    /// Depuis quand la fenêtre est **vraiment à l'écran**, sans interruption : pour refuser un clic
+    /// qui visait autre chose, quand elle vient d'apparaître sous la souris. `None` : pas encore
+    /// (l'ouverture ne fait que la demander, elle peut attendre une seconde ou plus), réduite, ou
+    /// fermée : un clic est alors à refuser. Repart de zéro quand elle est cachée, réduite, ou
+    /// vient de passer devant les autres (une même clé rouverte la fait passer devant).
+    ///
+    /// Se lit de n'importe quel fil, et pendant un rappel (celui d'un clic). Une fenêtre couverte
+    /// par celle d'un autre programme compte comme étant à l'écran : Windows ne le dit pas.
+    pub fn montree_depuis(&self) -> Option<std::time::Instant> {
+        self.jeton.montree_depuis()
+    }
+
     pub fn cle(&self) -> &str {
         &self.cle
     }
@@ -970,7 +982,7 @@ pub fn ouvrir_lecture(
 mod tests {
     #![allow(clippy::expect_used, clippy::unwrap_used)]
     use super::*;
-    use crate::autres_fenetres::essais::{CROIX, ORDRES, contexte, image};
+    use crate::autres_fenetres::essais::{CROIX, ORDRES, REDUITE, contexte, image};
     use crate::autres_fenetres::id_de;
     use crate::textes::FRANCAIS;
 
@@ -1399,6 +1411,80 @@ mod tests {
         let _ = image(&ctx, &f);
         assert!(f.cles().is_empty());
         assert_eq!(*recu.lock().unwrap(), vec!["Attente Fermee", "Fini Fermee"]);
+    }
+
+    /// C-141 : la poignée sait depuis quand la fenêtre est vraiment à l'écran, pas depuis quand elle
+    /// est demandée ; elle repart de zéro quand la fenêtre passe devant, est réduite, ou se refait.
+    /// Elle se lit aussi pendant le dessin.
+    #[test]
+    fn montree_depuis_son_arrivee_a_l_ecran() {
+        let ctx = contexte();
+        let f = AutresFenetres::default();
+        let moi: Arc<Mutex<Option<FenetreLecture>>> = Arc::default();
+        let lues = Arc::new(Mutex::new(Vec::new()));
+        let (m, l) = (moi.clone(), lues.clone());
+        let barre: BarreLecture = Box::new(move |_: &mut Ui, _: &Palette| {
+            let p = m.lock().unwrap();
+            l.lock()
+                .unwrap()
+                .push(p.as_ref().and_then(Poignee::montree_depuis));
+        });
+        let o = || Ouverture::new("Lecture", [500.0, 400.0]);
+        let p = ouvrir_lecture(&f, "x", o(), Lecture::de("Un texte."), Some(barre), |_| {}).expect("ouverte");
+        *moi.lock().unwrap() = Some(p.clone());
+        // Une image, et ce que la poignée en dit (pendant son dessin, puis après).
+        let une = |ctx: &egui::Context| {
+            lues.lock().unwrap().clear();
+            let _ = image(ctx, &f);
+            assert_eq!(*lues.lock().unwrap(), vec![p.montree_depuis()]);
+            p.montree_depuis()
+        };
+        // Demandée, dessinée cachée, puis Windows reçoit l'ordre de la montrer : pas encore.
+        assert_eq!(p.montree_depuis(), None);
+        assert_eq!(une(&ctx), None);
+        assert_eq!(une(&ctx), None);
+        let avant = std::time::Instant::now();
+        let vue = une(&ctx).expect("à l'écran");
+        assert!(vue >= avant, "comptée avant d'être à l'écran");
+        assert_eq!(une(&ctx), Some(vue), "le compte ne bouge plus");
+        // Passée devant (ici, la même clé rouverte).
+        let deux = ouvrir_lecture(&f, "x", o(), Lecture::de("Un autre."), None, |_| {});
+        assert!(deux.is_none());
+        assert_eq!(une(&ctx), None);
+        let vue = une(&ctx).expect("à l'écran");
+        // Réduite, puis rendue.
+        REDUITE.with(|r| r.set(true));
+        assert_eq!(une(&ctx), None);
+        assert_eq!(une(&ctx), None);
+        REDUITE.with(|r| r.set(false));
+        assert!(une(&ctx).expect("rendue") > vue);
+        // La boucle des fenêtres perdue, puis relancée (C-135).
+        let ctx = contexte();
+        assert_eq!(une(&ctx), None);
+        assert_eq!(une(&ctx), None);
+        assert!(une(&ctx).is_some());
+        // Fermée.
+        p.fermer();
+        assert_eq!(p.montree_depuis(), None);
+        let _ = image(&ctx, &f);
+        assert_eq!(p.montree_depuis(), None);
+    }
+
+    /// C-141 : fermée par sa croix, la fenêtre n'est plus à l'écran pour sa poignée.
+    #[test]
+    fn fermee_par_sa_croix_elle_n_est_plus_montree() {
+        let ctx = contexte();
+        let f = AutresFenetres::default();
+        let o = Ouverture::new("Démo", [0.0, 0.0]);
+        let p = ouvrir_simple(&f, "simple", o, &FRANCAIS, simple(), |_| {}).expect("ouverte");
+        for _ in 0..3 {
+            let _ = image(&ctx, &f);
+        }
+        assert!(p.montree_depuis().is_some());
+        CROIX.with(|c| c.borrow_mut().push(id_de("simple")));
+        let _ = image(&ctx, &f);
+        CROIX.with(|c| c.borrow_mut().clear());
+        assert_eq!(p.montree_depuis(), None);
     }
 
     /// C-134 : une fenêtre toute faite qui s'ouvre a toujours sa poignée. Demandée au moment où

@@ -127,6 +127,13 @@ logiciel qui attendait son passage suivant pour rouvrir peut retirer ce détour.
 une fenêtre toute faite qui s'ouvre rend toujours sa poignée. Un logiciel qui doit montrer la
 neuve à tout prix la redemande quand l'autre lui dit « Fermee ».
 
+## Depuis quand une fenêtre est à l'écran (branche `correctif/montree-depuis`, demandé par KVMSoft, pour tous)
+
+`poignee.montree_depuis()` (C-141) : `Some(instant)` depuis que la fenêtre est vraiment à l'écran ;
+`None` avant, ou réduite, ou fermée. Pour un bouton qui ne doit pas accepter un clic destiné à autre
+chose : refuser le clic quand elle rend `None`, ou un instant trop proche. `ouvrir_simple` ne fait
+que demander la fenêtre : compter depuis cet appel ne protège pas.
+
 ## La sonde n'écrit plus d'heure (branche `correctif/sonde-sans-heure`, pour tous)
 
 Ses lignes (clic sur l'icône, création de fenêtre qui dure) donnaient une heure UTC : à côté de
