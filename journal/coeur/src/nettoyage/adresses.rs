@@ -8,12 +8,12 @@ use crate::texte::{a, avant, entre, lettre, tant_que};
 const PROTOCOLE_MAX: usize = 32;
 
 /// La fin d'un nom de site écrit sans `https://`. Dans le doute, un mot à points passe pour un
-/// site ; un nom de fichier (`.rs`, `.txt`, `.log`…), jamais.
-const DOMAINES: [&str; 37] = [
+/// site ; un nom de fichier (`.rs`, `.txt`, `.log`…), jamais, ni un mot du code (`.info`, `.se`,
+/// `.us`, `.pl`) : ceux-là ne font une adresse que derrière `www.`, `://` ou `@`.
+const DOMAINES: [&str; 33] = [
     "com",
     "net",
     "org",
-    "info",
     "biz",
     "eu",
     "fr",
@@ -26,13 +26,10 @@ const DOMAINES: [&str; 37] = [
     "es",
     "nl",
     "uk",
-    "pl",
-    "se",
     "dk",
     "fi",
     "ca",
     "br",
-    "us",
     "io",
     "dev",
     "cloud",

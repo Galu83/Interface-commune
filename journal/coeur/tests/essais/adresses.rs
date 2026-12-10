@@ -30,6 +30,21 @@ fn une_adresse_web_disparait() {
     ]);
 }
 
+/// Une terminaison d'adresse qui est aussi un mot du code ne suffit pas.
+#[test]
+fn un_mot_du_code_n_est_pas_une_adresse() {
+    verifier(&[
+        (
+            "self.info, niveau.us, a.se, script.pl",
+            "self.info, niveau.us, a.se, script.pl",
+        ),
+        (
+            "www.example.info https://example.se/x nom@example.pl",
+            "<adresse> <adresse> <adresse>",
+        ),
+    ]);
+}
+
 #[test]
 fn un_courriel_disparait() {
     verifier(&[

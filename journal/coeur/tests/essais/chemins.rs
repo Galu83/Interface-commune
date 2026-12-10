@@ -196,6 +196,47 @@ fn un_chemin_sans_lecteur_disparait_aussi() {
     ]);
 }
 
+/// Une erreur citée sur plusieurs lignes : `\n` n'y sépare pas des dossiers, sauf dans un vrai chemin.
+#[test]
+fn une_erreur_sur_plusieurs_lignes_reste_entiere() {
+    for ligne in [
+        r#"Err("fichier absent\nle service est arrêté\nessayer plus tard")"#,
+        r"un\r\ndeux\r\ntrois\tquatre\tcinq\0six\0sept",
+        r"un\n\ndeux\n\ntrois",
+    ] {
+        assert_eq!(propre(ligne), ligne);
+    }
+    verifier(&[
+        (r"lu prive\nom\fichier.txt", "lu <chemin>"),
+        (r"lu prive\\nom\\truc.txt", "lu <chemin>"),
+        (r"lu prive\\nom\truc\reste.txt", "lu <chemin>"),
+        (
+            r"absent\nle dossier a\b\c est vide",
+            r"absent\nle dossier <chemin> est vide",
+        ),
+        // Un vrai chemin, plus loin dans la phrase.
+        (r"lu Mes\nouveaux\documents privés\x.txt", "lu <chemin>"),
+    ]);
+}
+
+#[test]
+fn une_cle_du_registre_garde_sa_ruche() {
+    verifier(&[
+        (
+            r"lu HKCU\Software\Invente\Privé : absent",
+            r"lu HKCU\<chemin> : absent",
+        ),
+        (r"HKLM\\SYSTEM\\Privé", r"HKLM\<chemin>"),
+        (
+            r"hkey_current_user\Software\Nom Privé\x",
+            r"hkey_current_user\<chemin>",
+        ),
+        (r"HKCU:\Software\Privé", r"HKCU:\<chemin>"),
+        (r"HKCU\nom", r"HKCU\<chemin>"),
+        (r"HKCU, HKLM\ et HKCUX\a", r"HKCU, HKLM\ et HKCUX\a"),
+    ]);
+}
+
 #[test]
 fn plusieurs_appareils_sur_une_ligne() {
     let lu = propre(r"HID\VID_1B1C&PID_0001\7&aa11 HID\VID_1B1C&PID_0002\7&bb22");

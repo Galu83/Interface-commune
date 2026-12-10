@@ -9,6 +9,20 @@ use crate::texte::{a, avant, debut_de_mot, ecrit, entre, lettre, mal_lu, separe,
 /// Les dossiers d'Unix sous lesquels sont les fichiers de quelqu'un, à la racine.
 const RACINES: [&str; 4] = ["mnt", "media", "volumes", "root"];
 
+/// Les ruches du registre de Windows.
+const RUCHES: [&str; 10] = [
+    "hkcu",
+    "hklm",
+    "hkcr",
+    "hku",
+    "hkcc",
+    "hkey_current_user",
+    "hkey_local_machine",
+    "hkey_classes_root",
+    "hkey_users",
+    "hkey_current_config",
+];
+
 /// Le nom le plus long d'une variable (`%NOM%`) cherché devant un chemin.
 const VARIABLE_MAX: usize = 64;
 
@@ -104,6 +118,7 @@ pub(super) fn ici(c: &[char], i: usize) -> Option<(usize, String)> {
         x if separe(x) => sans_lecteur(c, i),
         _ => None,
     }
+    .or_else(|| ruche(c, i))
     .or_else(|| Some((relatif(c, i)?, CHEMIN.to_string())))
 }
 
@@ -163,36 +178,86 @@ fn relatif(c: &[char], i: usize) -> Option<usize> {
     if de_chemin(x) || separe(x) {
         return None;
     }
-    let nom = |i| lettre(a(c, i)) || matches!(a(c, i), '.' | '_' | '~' | '-' | '$' | '{');
     match a(c, i) {
-        '~' if separe(a(c, i + 1)) && nom(tant_que(c, i, |x| x == '~' || separe(x))) => {
+        '~' if separe(a(c, i + 1)) && nom(c, tant_que(c, i, |x| x == '~' || separe(x))) => {
             return Some(fin(c, i));
         }
         '/' => {
             let racine = tant_que(c, i, separe);
             let apres = RACINES.iter().find_map(|r| suit_mot(c, racine, r))?;
-            return (separe(a(c, apres)) && nom(apres + 1)).then(|| fin(c, i));
+            return (separe(a(c, apres)) && nom(c, apres + 1)).then(|| fin(c, i));
         }
         x if lettre(x) || x == '.' => {}
         _ => return None,
     }
-    let separateurs = |debut, fin| {
-        let seul = |j: usize| a(c, j) == '\\' && avant(c, j) != '\\' && !mal_lu::echappee_ici(c, j);
-        let un = |j: &usize| seul(*j) && nom(tant_que(c, *j, separe));
-        (debut..fin).filter(un).count()
-    };
     let mot = tant_que(c, i, |x| de_chemin(x) || separe(x));
-    let dans_le_mot = separateurs(i, mot);
+    let dans_le_mot = separateurs(c, i, mot);
     if dans_le_mot == 0 {
         return None;
     }
-    let phrase = tant_que(c, mot, |x| de_chemin(x) || separe(x) || x == ' ');
-    match (dans_le_mot, separateurs(mot, phrase)) {
-        (1, 0) => None,
-        (_, 0) => Some(mot),
-        // Un nom de dossier avec des blancs : dans le doute, la phrase qui suit part avec.
-        _ => Some(fin(c, i)),
+    let phrase = dans_la_phrase(c, mot);
+    if dans_le_mot == 1 && phrase == 0 {
+        return None;
     }
+    // Un nom de dossier avec des blancs : dans le doute, la phrase qui suit part avec.
+    Some(if phrase == 0 { mot } else { fin(c, i) })
+}
+
+/// `HKCU\…` : la ruche reste (elle ne dit rien de personne), sa suite part.
+fn ruche(c: &[char], i: usize) -> Option<(usize, String)> {
+    if separe(avant(c, i)) || !debut_de_mot(c, i) {
+        return None;
+    }
+    let apres = RUCHES.iter().find_map(|r| suit_mot(c, i, r))?;
+    let apres = apres + usize::from(a(c, apres) == ':');
+    let cle = tant_que(c, apres, separe);
+    if cle == apres || !nom(c, cle) {
+        return None;
+    }
+    let mot = tant_que(c, cle, |x| de_chemin(x) || separe(x));
+    let fin = if dans_la_phrase(c, mot) == 0 {
+        mot
+    } else {
+        fin(c, cle)
+    };
+    let ruche: String = entre(c, i, apres).iter().collect();
+    Some((fin, format!(r"{ruche}\{CHEMIN}")))
+}
+
+/// Ce qui est à `i` peut-il commencer un nom de dossier ?
+fn nom(c: &[char], i: usize) -> bool {
+    lettre(a(c, i)) || matches!(a(c, i), '.' | '_' | '~' | '-' | '$' | '{')
+}
+
+/// Les séparateurs de dossiers qui suivent un mot, dans sa phrase.
+fn dans_la_phrase(c: &[char], mot: usize) -> usize {
+    let phrase = tant_que(c, mot, |x| de_chemin(x) || separe(x) || x == ' ');
+    separateurs(c, mot, phrase)
+}
+
+/// Les `\` qui séparent des dossiers, entre `debut` et `fin`. Celui de `\n`, `\r`, `\t` ou `\0` (un
+/// retour à la ligne cité par Rust) n'en est un que si son mot en a un vrai.
+fn separateurs(c: &[char], debut: usize, fin: usize) -> usize {
+    let (mut total, mut vrais, mut douteux) = (0, 0, 0);
+    for j in debut..=fin {
+        if j == fin || a(c, j) == ' ' {
+            total += if vrais > 0 { vrais + douteux } else { 0 };
+            (vrais, douteux) = (0, 0);
+        }
+        if j == fin || a(c, j) != '\\' || avant(c, j) == '\\' || mal_lu::echappee_ici(c, j) {
+            continue;
+        }
+        let apres = tant_que(c, j, separe);
+        if !nom(c, apres) {
+            continue;
+        }
+        if apres == j + 1 && matches!(a(c, apres), 'n' | 'r' | 't' | '0') {
+            douteux += 1;
+        } else {
+            vrais += 1;
+        }
+    }
+    total
 }
 
 /// Où finit `%NOM%` à `i`.
