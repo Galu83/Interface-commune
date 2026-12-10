@@ -116,9 +116,14 @@
   chaque fois revient montrée et prend le focus, jusqu'à la limite des pertes en rafale, puis à
   chaque clic. Fermer la fenêtre dont le dessin a fait perdre la boucle deux fois de suite, et le
   dire au journal.
-- **Journal commun** (10 déc., accord du Master sur l'organigramme, version 3) : branche
-  `journal-commun`, le cœur pur en cours (sous-agent) ; puis l'écrivain, la fenêtre « Signaler un
-  problème », une relecture de sécurité.
+- **C-134 complété, intégré (1042ff2)** (10 déc., signalé par KVMSoft, accordé par le Master) : une
+  fenêtre toute faite qui s'ouvre a toujours sa poignée ; un contenu refusé est lâché hors des
+  verrous. À reporter dans `refonte`. Pas essayé en vraies fenêtres.
+- **Journal commun** (10 déc., accord du Master sur l'organigramme) : branche `journal-signaler`,
+  tout codé, vérifié, relu pour la sécurité ; corrections en cours, puis l'accord du Master.
+- **Ensuite, coller dans nos champs** (accord du Master sous conditions) : `eframe` est pris sans
+  `clipboard`. Jamais le vrai presse-papiers dans un essai sur ce PC ; mesurer le gel (un programme
+  qui répond en 2 s, une image 4K) ; licences et poids ; revenir vers le Master avant d'intégrer.
 - **À faire après la bascule des outils communs : le lecteur d'écran** (C8, demandé par le Master
   le 10 déc., venu de KVMSoft ; pas urgent) : activer la fonction `accesskit` d'eframe (le pont
   vers UI Automation), pour que les lecteurs d'écran lisent les fenêtres. Risque : avec UI
