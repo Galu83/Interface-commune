@@ -71,7 +71,7 @@ fn ecrire(p: &mut Plume, dit: &str) -> bool {
         auteur: "essai",
         message: &nettoyer(dit, &Caches::default(), &Sel::new([0; 16])),
     };
-    p.ecrire(Cahier::Ordinaire, false, &note).is_some()
+    p.ecrire(Cahier::Ordinaire, false, &note)
 }
 
 /// Un point de jonction : le lien qu'un programme ordinaire a le droit de créer.
@@ -260,13 +260,13 @@ fn rien_a_travers_un_journal_qui_est_un_lien() {
         fs::create_dir(&cible).unwrap();
         jonction(&journal, &cible);
         assert!(!ecrire(&mut plume(&d), "un"));
-        assert!(matches!(d.disque().lire(JOURNAL), Lu::Illisible));
+        assert!(matches!(d.disque().lire(JOURNAL), Lu::Etranger));
         return;
     }
     let disque = d.disque();
     assert!(!ecrire(&mut plume(&d), "un"));
     assert!(disque.commencer(JOURNAL, LOGICIEL).is_err());
-    assert!(matches!(disque.lire(JOURNAL), Lu::Illisible));
+    assert!(matches!(disque.lire(JOURNAL), Lu::Etranger));
     assert!(disque.dater(JOURNAL).is_err());
     assert!(disque.renommer(JOURNAL, ANCIEN).is_ok());
     assert!(ecrire(&mut plume(&d), "un"));
@@ -282,7 +282,7 @@ fn le_sel_et_la_declaration_se_remplacent() {
     let disque = d.disque();
     let lu = |l: Lu| match l {
         Lu::Texte(t) => Some(t),
-        Lu::Absent | Lu::Illisible => None,
+        Lu::Absent | Lu::Etranger | Lu::Illisible => None,
     };
     assert!(matches!(disque.lire_sel(), Lu::Absent));
     assert!(matches!(disque.lire_declaration(), Lu::Absent));
@@ -300,17 +300,74 @@ fn le_sel_et_la_declaration_se_remplacent() {
     assert!(matches!(disque.lire_declaration(), Lu::Absent));
 }
 
-/// Un fichier trop gros, ou qui n'est pas du texte, ne se lit pas.
+/// Un fichier trop gros, ou qui n'est pas du texte, n'est pas à nous.
 #[test]
-fn un_fichier_abime_est_illisible() {
+fn un_fichier_abime_est_etranger() {
     let d = Dossier::new("abime");
     let disque = d.disque();
     d.poser("journal-sel", &"x".repeat(65));
-    assert!(matches!(disque.lire_sel(), Lu::Illisible));
+    assert!(matches!(disque.lire_sel(), Lu::Etranger));
     d.poser(JOURNAL, &"x".repeat(3 * 1024 * 1024));
-    assert!(matches!(disque.lire(JOURNAL), Lu::Illisible));
-    fs::write(d.0.join(JOURNAL), [0xFF, 0xFE, b'a']).unwrap();
-    assert!(matches!(disque.lire(JOURNAL), Lu::Illisible));
+    assert!(matches!(disque.lire(JOURNAL), Lu::Etranger));
+    fs::write(d.0.join(JOURNAL), [0xFF, 0xFE, b'a', b'\n']).unwrap();
+    assert!(matches!(disque.lire(JOURNAL), Lu::Etranger));
+    // Sauf dans une dernière ligne sans fin, qu'une coupure de courant a pu abîmer.
+    fs::write(d.0.join(JOURNAL), [b'a', b'\n', 0xFF, 0xFE]).unwrap();
+    assert!(matches!(disque.lire(JOURNAL), Lu::Texte(t) if t.starts_with("a\n")));
+}
+
+/// Un fichier qu'un autre programme tient seul : illisible pour l'instant, pas inconnu.
+#[test]
+fn un_fichier_tenu_seul_est_illisible() {
+    let d = Dossier::new("tenu-seul");
+    d.poser(JOURNAL, EN_TETE);
+    let comment = &mut OpenOptions::new();
+    let seul = comment.read(true).share_mode(0).open(d.0.join(JOURNAL)).unwrap();
+    assert!(matches!(d.disque().lire(JOURNAL), Lu::Illisible));
+    drop(seul);
+    assert!(matches!(d.disque().lire(JOURNAL), Lu::Texte(_)));
+}
+
+/// Une fin de fichier abîmée est retirée, si personne d'autre n'y écrit ; celle d'un fichier qui
+/// n'est pas à nous est finie.
+#[test]
+fn une_fin_abimee_se_reprend() {
+    let d = Dossier::new("fin");
+    let mut abime = format!("{EN_TETE}x\n2001-02").into_bytes();
+    abime.extend([0xC3, 0, 0]);
+    fs::write(d.0.join(JOURNAL), &abime).unwrap();
+    let autre = OpenOptions::new().append(true).open(d.0.join(JOURNAL)).unwrap();
+    assert!(!ecrire(&mut plume(&d), "un"), "un autre y écrit");
+    assert!(fs::read(d.0.join(JOURNAL)).unwrap() == abime);
+    drop(autre);
+    assert!(ecrire(&mut plume(&d), "un"));
+    let texte = d.texte(JOURNAL).unwrap();
+    let suite = texte.strip_prefix(&format!("{EN_TETE}x\n")).unwrap();
+    assert!(suite.ends_with("[INFO] essai : un\n") && suite.lines().count() == 1);
+
+    fs::write(d.0.join(JOURNAL), [0; 4096]).unwrap();
+    assert!(ecrire(&mut plume(&d), "un"));
+    assert!(d.texte(JOURNAL).unwrap().starts_with(EN_TETE));
+
+    let gros = "x".repeat(3 * 1024 * 1024);
+    for etranger in ["une ligne", &gros] {
+        d.poser(JOURNAL, etranger);
+        d.disque().reprendre(JOURNAL, LOGICIEL).unwrap();
+        assert!(d.texte(JOURNAL) == Some(format!("{etranger}\n")));
+        d.disque().reprendre(JOURNAL, LOGICIEL).unwrap();
+        assert!(d.texte(JOURNAL) == Some(format!("{etranger}\n")));
+    }
+}
+
+/// L'adoption se note dans un fichier.
+#[test]
+fn l_adoption_se_note() {
+    let d = Dossier::new("adoption");
+    let disque = d.disque();
+    assert!(!disque.adopte());
+    disque.adopter().unwrap();
+    assert!(disque.adopte());
+    assert!(d.texte("journal-adopte").is_some());
 }
 
 /// Le temps écoulé depuis la mise de côté.

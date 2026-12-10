@@ -860,6 +860,7 @@ dependencies = [
 name = "journal-commun"
 version = "0.1.0"
 dependencies = [
+ "journal-commun",
  "journal-commun-coeur",
  "windows",
 ]

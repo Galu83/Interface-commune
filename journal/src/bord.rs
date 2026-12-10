@@ -13,8 +13,19 @@ mod ce_pc;
 
 pub use ce_pc::BordWindows;
 
+/// Le compte sous lequel ce programme tourne.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Compte {
+    /// Celui de l'utilisateur, sans droits de plus.
+    Utilisateur,
+    /// « En tant qu'administrateur » : élevé par Windows (UAC).
+    Eleve,
+    /// Un service de Windows.
+    Service,
+}
+
 /// Ce que le PC dit au journal : [`BordWindows`] pour de vrai, des valeurs imposées dans un
-/// essai (celles par défaut ne lisent rien sur le PC).
+/// essai. Aucune réponse par défaut : un essai qui l'oublie ne cacherait pas tout.
 pub trait Bord: Send + Sync + 'static {
     /// L'heure locale.
     fn heure(&self) -> Heure;
@@ -27,39 +38,35 @@ pub trait Bord: Send + Sync + 'static {
 
     /// Les dossiers du profil, à cacher. Leurs autres écritures (chemin court, chemin réel d'un
     /// lien) sont cherchées par le journal.
-    fn dossiers(&self) -> Vec<(PathBuf, DossierDuProfil)> {
-        Vec::new()
-    }
+    fn dossiers(&self) -> Vec<(PathBuf, DossierDuProfil)>;
 
-    /// Les noms à cacher d'office. Peut traîner : c'est demandé sur le fil du journal.
-    fn noms(&self) -> Vec<String> {
-        Vec::new()
-    }
+    /// Les noms à cacher d'office, ceux que Windows connaît tout de suite.
+    fn noms(&self) -> Vec<String>;
+
+    /// Ceux qui peuvent se faire attendre longtemps (un domaine injoignable).
+    fn noms_lents(&self) -> Vec<String>;
+
+    /// Le compte sous lequel ce programme tourne.
+    fn compte(&self) -> Compte;
 
     /// La version de Windows.
-    fn windows(&self) -> Windows {
-        Windows::Autre
-    }
+    fn windows(&self) -> Windows;
 
     /// Seize octets au hasard, que personne ne peut deviner.
-    fn hasard(&self) -> Option<[u8; 16]> {
-        None
-    }
+    fn hasard(&self) -> Option<[u8; 16]>;
 
     /// Le dossier des déclarations (contrat `JOURNAUX_PARTAGES`).
-    fn declarations(&self) -> Option<PathBuf> {
-        None
-    }
+    fn declarations(&self) -> Option<PathBuf>;
 }
 
-/// Ce qu'il faut cacher sur ce PC, rassemblé une fois.
+/// Ce qu'il faut cacher sur ce PC.
 pub(crate) struct ACacher {
     dossiers: Vec<(String, DossierDuProfil)>,
     noms: Vec<String>,
 }
 
 impl ACacher {
-    /// Interroge le PC : peut traîner.
+    /// Interroge le PC.
     pub(crate) fn rassembler(bord: &dyn Bord) -> Self {
         let dossiers = bord.dossiers().into_iter().flat_map(|(chemin, quoi)| {
             formes(&chemin)
@@ -72,6 +79,14 @@ impl ACacher {
         }
     }
 
+    /// De même, pour les noms qui se font attendre.
+    pub(crate) fn lents(bord: &dyn Bord) -> Self {
+        Self {
+            dossiers: Vec::new(),
+            noms: bord.noms_lents(),
+        }
+    }
+
     /// Les ajoute à ce qui est déjà caché.
     pub(crate) fn verser(&self, caches: &mut Caches) {
         for (chemin, quoi) in &self.dossiers {
@@ -79,7 +94,7 @@ impl ACacher {
         }
         for nom in &self.noms {
             // Un nom trop court ou trop courant ne désigne personne : rien à faire de ce refus.
-            caches.nom(nom).unwrap_or_default();
+            caches.nom_du_pc(nom).unwrap_or_default();
         }
     }
 }
@@ -117,9 +132,26 @@ pub(crate) fn avec_ses_mots(nom: &str) -> Vec<String> {
     [nom.to_string()].into_iter().chain(mots).collect()
 }
 
+/// Un nom de domaine (`exemple.corp`), et chacun de ses mots sauf le dernier, que bien d'autres
+/// domaines portent aussi.
+pub(crate) fn avec_ses_domaines(domaine: &str) -> Vec<String> {
+    let parents = domaine.rsplit_once('.').map_or("", |(debut, _)| debut);
+    let mots = parents.split('.').filter(|m| !m.is_empty());
+    [domaine].into_iter().chain(mots).map(str::to_string).collect()
+}
+
 #[cfg(test)]
 mod essais {
     use super::*;
+
+    #[test]
+    fn un_domaine_se_cache_entier_et_mot_par_mot() {
+        assert_eq!(avec_ses_domaines("EXEMPLE"), ["EXEMPLE"]);
+        assert_eq!(
+            avec_ses_domaines("poste.exemple.corp"),
+            ["poste.exemple.corp", "poste", "exemple"]
+        );
+    }
 
     #[test]
     fn un_nom_se_cache_entier_et_mot_par_mot() {

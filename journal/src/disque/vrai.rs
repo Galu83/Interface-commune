@@ -2,22 +2,22 @@
 //! dossier du logiciel, et jamais à travers un lien.
 
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, ErrorKind, Read, Write};
-use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
+use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
+use std::os::windows::fs::{FileExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::thread::sleep;
 use std::time::{Duration, SystemTime};
 
 use journal_commun_coeur::forme::en_tete;
 use journal_commun_coeur::tenue::declaration::DECLARATION_MAX;
-use journal_commun_coeur::tenue::{Noms, TAILLE_LIMITE};
+use journal_commun_coeur::tenue::{self, Noms, Reprise, TAILLE_LIMITE};
 use windows::Win32::Foundation::ERROR_SHARING_VIOLATION;
 use windows::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE, FILE_SHARE_READ,
     FILE_SHARE_WRITE,
 };
 
-use super::{Disque, Lu, Ouvert};
+use super::{ADOPTE, ADOPTE_PROVISOIRE, Disque, Lu, Ouvert};
 use crate::plume::LignePrete;
 use crate::sel;
 
@@ -29,6 +29,9 @@ const SEL_MAX: u64 = 64;
 
 /// D'autres programmes peuvent le lire, y écrire, le renommer et l'effacer pendant ce temps.
 const PARTAGE: u32 = FILE_SHARE_READ.0 | FILE_SHARE_WRITE.0 | FILE_SHARE_DELETE.0;
+
+/// De même, sauf y écrire.
+const SEUL_A_ECRIRE: u32 = FILE_SHARE_READ.0 | FILE_SHARE_DELETE.0;
 
 /// Un fichier n'est tenu seul que le temps d'écrire sa première ligne : on réessaie, une
 /// seconde en tout (c'est le fil « journal » qui attend, pas le logiciel).
@@ -66,6 +69,13 @@ impl VraiDisque {
         Ok(self.dossier.join(nom))
     }
 
+    /// Remplace d'un coup un petit fichier du dossier.
+    fn garder(&self, nom: &str, provisoire: &str, texte: &str) -> io::Result<()> {
+        vrai_dossier(&self.dossier)?;
+        let (chemin, provisoire) = (self.dossier.join(nom), self.dossier.join(provisoire));
+        remplacer(&chemin, &provisoire, texte)
+    }
+
     /// Le fichier de la déclaration.
     fn declaration(&self) -> io::Result<&Path> {
         let chemin = self
@@ -79,15 +89,36 @@ impl VraiDisque {
 
 impl Disque for VraiDisque {
     fn lire(&self, nom: &str) -> Lu {
-        lire_chemin(self.chemin(nom), JOURNAL_MAX)
+        match lire_octets(self.chemin(nom), JOURNAL_MAX) {
+            Ok(octets) => texte_du_journal(&octets),
+            Err(lu) => lu,
+        }
     }
 
     fn ouvrir(&self, nom: &str) -> io::Result<Box<dyn Ouvert>> {
         let f = ouvrir_fichier(
-            OpenOptions::new().append(true).share_mode(PARTAGE),
+            OpenOptions::new().read(true).append(true).share_mode(PARTAGE),
             &self.chemin(nom)?,
         )?;
         Ok(Box::new(Ajout(f)))
+    }
+
+    fn reprendre(&self, nom: &str, logiciel: &'static str) -> io::Result<()> {
+        let chemin = self.chemin(nom)?;
+        let mut comment = OpenOptions::new();
+        let mut f = ouvrir_fichier(comment.read(true).append(true).share_mode(PARTAGE), &chemin)?;
+        match juger_la_fin(&f, logiciel)? {
+            Reprise::Continuer => return Ok(()),
+            Reprise::Finir => return f.write_all(b"\n"),
+            Reprise::Couper(_) => drop(f),
+        }
+        // Seul à y écrire : ce qu'un autre ajouterait entre-temps partirait avec la fin abîmée.
+        let mut comment = OpenOptions::new();
+        let f = ouvrir_fichier(comment.read(true).write(true).share_mode(SEUL_A_ECRIRE), &chemin)?;
+        match juger_la_fin(&f, logiciel)? {
+            Reprise::Couper(taille) => f.set_len(taille),
+            Reprise::Continuer | Reprise::Finir => Ok(()),
+        }
     }
 
     fn commencer(&self, nom: &str, logiciel: &'static str) -> io::Result<()> {
@@ -136,12 +167,15 @@ impl Disque for VraiDisque {
     }
 
     fn garder_sel(&self, texte: &str) -> io::Result<()> {
-        vrai_dossier(&self.dossier)?;
-        let (chemin, provisoire) = (
-            self.dossier.join(sel::FICHIER),
-            self.dossier.join(sel::PROVISOIRE),
-        );
-        remplacer(&chemin, &provisoire, texte)
+        self.garder(sel::FICHIER, sel::PROVISOIRE, texte)
+    }
+
+    fn adopte(&self) -> bool {
+        fs::symlink_metadata(self.dossier.join(ADOPTE)).is_ok_and(|m| m.is_file())
+    }
+
+    fn adopter(&self) -> io::Result<()> {
+        self.garder(ADOPTE, ADOPTE_PROVISOIRE, "adopté 1\n")
     }
 
     fn lire_declaration(&self) -> Lu {
@@ -170,6 +204,10 @@ struct Ajout(File);
 impl Ouvert for Ajout {
     fn taille(&self) -> io::Result<u64> {
         Ok(self.0.metadata()?.len())
+    }
+
+    fn bien_fini(&self) -> io::Result<bool> {
+        bien_fini(&self.0)
     }
 
     fn ajouter(&mut self, ligne: &LignePrete) -> io::Result<()> {
@@ -231,20 +269,70 @@ fn s_il_existe(fait: io::Result<()>) -> io::Result<()> {
 
 /// Le texte d'un fichier de `max` octets au plus.
 fn lire_chemin(chemin: io::Result<PathBuf>, max: u64) -> Lu {
-    let lu = chemin.and_then(|c| {
-        let f = ouvrir_fichier(OpenOptions::new().read(true).share_mode(PARTAGE), &c)?;
-        let mut octets = Vec::new();
-        f.take(max.saturating_add(1)).read_to_end(&mut octets)?;
-        Ok(octets)
-    });
-    match lu {
-        Ok(octets) if u64::try_from(octets.len()).is_ok_and(|n| n <= max) => {
-            String::from_utf8(octets).map_or(Lu::Illisible, Lu::Texte)
-        }
-        Ok(_) => Lu::Illisible,
-        Err(e) if e.kind() == ErrorKind::NotFound => Lu::Absent,
-        Err(_) => Lu::Illisible,
+    match lire_octets(chemin, max) {
+        Ok(octets) => String::from_utf8(octets).map_or(Lu::Etranger, Lu::Texte),
+        Err(lu) => lu,
     }
+}
+
+/// Le texte d'un journal : une coupure de courant a pu mettre n'importe quoi dans sa dernière ligne,
+/// celle qui n'a pas de fin.
+fn texte_du_journal(octets: &[u8]) -> Lu {
+    let fin = octets.iter().rposition(|o| *o == b'\n').map_or(0, |n| n + 1);
+    let Some((entieres, reste)) = octets.split_at_checked(fin) else {
+        return Lu::Etranger;
+    };
+    match std::str::from_utf8(entieres) {
+        Ok(texte) => Lu::Texte(format!("{texte}{}", String::from_utf8_lossy(reste))),
+        Err(_) => Lu::Etranger,
+    }
+}
+
+/// Les octets d'un fichier, `max` au plus ; sinon, pourquoi pas (jamais [`Lu::Texte`]).
+fn lire_octets(chemin: io::Result<PathBuf>, max: u64) -> Result<Vec<u8>, Lu> {
+    let Ok(chemin) = chemin else {
+        return Err(Lu::Illisible);
+    };
+    let mut comment = OpenOptions::new();
+    let lu = ouvrir_fichier(comment.read(true).share_mode(PARTAGE), &chemin);
+    match lu.and_then(|f| lire_fichier(&f, max)) {
+        Ok(Some(octets)) => Ok(octets),
+        Ok(None) => Err(Lu::Etranger),
+        Err(e) if e.kind() == ErrorKind::NotFound => Err(Lu::Absent),
+        Err(_) => Err(match fs::symlink_metadata(&chemin) {
+            Ok(m) if !m.is_file() || pas_un_lien(&m).is_err() => Lu::Etranger,
+            Ok(_) | Err(_) => Lu::Illisible,
+        }),
+    }
+}
+
+/// Le contenu d'un fichier ouvert ; `None` : plus de `max` octets.
+fn lire_fichier(mut f: &File, max: u64) -> io::Result<Option<Vec<u8>>> {
+    let mut octets = Vec::new();
+    f.seek(SeekFrom::Start(0))?;
+    f.take(max.saturating_add(1)).read_to_end(&mut octets)?;
+    let entier = u64::try_from(octets.len()).is_ok_and(|n| n <= max);
+    Ok(entier.then_some(octets))
+}
+
+/// Sa dernière ligne a-t-elle sa fin ?
+fn bien_fini(f: &File) -> io::Result<bool> {
+    let Some(dernier) = f.metadata()?.len().checked_sub(1) else {
+        return Ok(true);
+    };
+    let mut octet = [0];
+    f.seek_read(&mut octet, dernier)?;
+    Ok(octet == *b"\n")
+}
+
+/// Comment reprendre ce fichier.
+fn juger_la_fin(f: &File, logiciel: &'static str) -> io::Result<Reprise> {
+    if bien_fini(f)? {
+        return Ok(Reprise::Continuer);
+    }
+    let octets = lire_fichier(f, JOURNAL_MAX)?;
+    // Trop gros : il n'est pas à nous.
+    Ok(octets.map_or(Reprise::Finir, |o| tenue::reprendre(&o, logiciel)))
 }
 
 /// Remplace un petit fichier d'un coup : un provisoire neuf, puis renommé.

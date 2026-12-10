@@ -9,19 +9,30 @@ publish = false
 [lib]
 name = "journal_commun"
 
+[features]
+# Imposer, dans un essai, l'heure et les noms du PC (`Reglages::bord`). Jamais dans un logiciel
+# livré : il pourrait oublier de cacher quelque chose.
+essais = []
+
 # Le second processus des essais : jamais compilé par les projets qui prennent ce paquet.
 [[bin]]
 name = "journal-essai"
 path = "programme-d-essai/main.rs"
 test = false
 doc = false
+required-features = ["essais"]
 
 [[test]]
 name = "essais"
 path = "tests/essais/main.rs"
+required-features = ["essais"]
 
 [dependencies]
 journal-commun-coeur = { path = "coeur" }
+
+[dev-dependencies]
+# Lui-même : c'est ce qui allume `essais` pour ses propres essais.
+journal-commun = { path = ".", features = ["essais"] }
 
 [target.'cfg(windows)'.dependencies]
 # L'heure locale, les noms et les dossiers à cacher, la version de Windows, le hasard.
@@ -29,11 +40,13 @@ windows = { version = "0.62", features = [
     "Wdk_System_SystemServices",
     "Win32_Foundation",
     "Win32_NetworkManagement_NetManagement",
+    "Win32_Security",
     "Win32_Security_Authentication_Identity",
     "Win32_Security_Cryptography",
     "Win32_Storage_FileSystem",
     "Win32_System_Com",
     "Win32_System_SystemInformation",
+    "Win32_System_Threading",
     "Win32_System_WindowsProgramming",
     "Win32_UI_Shell",
 ] }

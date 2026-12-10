@@ -5,7 +5,7 @@ use std::thread::spawn;
 
 use super::outils::*;
 use crate::plantage::{Accident, secourir};
-use crate::{Heure, Journal, Niveau};
+use crate::{Compte, Heure, Journal, Niveau, Refus};
 
 /// Un message plein de données privées inventées (le chemin à la fin : tout ce qui le suit part
 /// avec lui).
@@ -77,7 +77,7 @@ fn rien_de_prive_par_aucun_chemin() {
         }
         assert!(b.disque.texte(DETAILLE).is_some_and(|t| t.lines().count() > 3));
         rien_de_prive(&tout);
-        rien_de_prive(&j.dernieres().concat());
+        rien_de_prive(&b.relues().concat());
         rien_de_prive(&j.rapport(PRIVE));
     }
 }
@@ -129,4 +129,106 @@ fn un_nom_de_plus_est_cache_aussitot() {
     b.disque.porte.ouvrir();
     vider(&j);
     assert!(b.lignes(JOURNAL)[1].starts_with("[INFO] essai : <nom#"));
+}
+
+/// Et dans un bilan, même si le message répété est passé avant lui.
+#[test]
+fn un_nom_de_plus_est_cache_dans_les_bilans() {
+    let b = Banc::new();
+    let j = b.ouvrir();
+    for _ in 0..3 {
+        j.erreur("essai", "Casque Zoé perdu");
+    }
+    vider(&j);
+    j.cacher("Casque Zoé").unwrap();
+    b.bord.avancer(11);
+    j.info("essai", "réveil");
+    vider(&j);
+    let bilan = &b.lignes(JOURNAL)[1];
+    assert!(
+        bilan.starts_with("[ERREUR] essai : répété 2 fois : <nom#"),
+        "{bilan}"
+    );
+}
+
+/// Un logiciel qui donne trop de noms : ceux du PC sont cachés quand même, et le refus se voit.
+#[test]
+fn trop_de_noms_n_empechent_pas_ceux_du_pc() {
+    let b = Banc::new();
+    b.bord.0.noms.fermer();
+    let j = b.ouvrir();
+    for n in 0..256 {
+        j.cacher(&format!("appareil-{n}")).unwrap();
+    }
+    assert!(j.cacher("Casque Zoé").is_err());
+    b.bord.0.noms.ouvrir();
+    j.info("essai", "sur POSTE-INVENTE");
+    vider(&j);
+    let lignes = b.lignes(JOURNAL);
+    assert_eq!(
+        lignes[0],
+        "[ATTENTION] journal : trop de noms à cacher : un nom ne l'est pas"
+    );
+    assert!(lignes[1].starts_with("[INFO] essai : sur <nom#"), "{lignes:?}");
+}
+
+/// Un nom se fait attendre (un domaine injoignable) : rien ne s'écrit d'abord ; puis on s'en passe,
+/// en le disant, et il est caché dès qu'il arrive.
+#[test]
+fn un_nom_lent_ne_retient_pas_le_journal() {
+    let b = Banc::new();
+    b.bord.0.lents.fermer();
+    let j = b.ouvrir();
+    b.bord.0.lents.attendre();
+    j.info("essai", "un");
+    assert_eq!(b.disque.noms(), [""; 0]);
+    attendre("la suite", || {
+        b.bord.avancer(1);
+        b.lignes(JOURNAL).len() == 2
+    });
+    assert_eq!(
+        b.lignes(JOURNAL),
+        [
+            "[ATTENTION] journal : un nom à cacher se fait attendre : il n'est pas encore caché",
+            "[INFO] essai : un",
+        ]
+    );
+    b.bord.0.lents.ouvrir();
+    attendre("le nom caché", || {
+        j.info("essai", "Hélène Durand");
+        vider(&j);
+        b.lignes(JOURNAL).last().unwrap().contains("<nom#")
+    });
+}
+
+/// Le logiciel quitte avant que les noms soient connus : rien ne s'écrit, sinon combien de lignes
+/// sont perdues.
+#[test]
+fn un_programme_tres_court_dit_ses_pertes() {
+    for lents in [false, true] {
+        let b = Banc::new();
+        let porte = if lents { &b.bord.0.lents } else { &b.bord.0.noms };
+        porte.fermer();
+        let j = b.ouvrir();
+        porte.attendre();
+        j.info("essai", PRIVE);
+        j.info("essai", "Hélène Durand");
+        j.arreter();
+        attendre_la_fin(&j);
+        assert_eq!(b.lignes(JOURNAL), ["[ATTENTION] journal : 2 lignes perdues"]);
+        porte.ouvrir();
+    }
+}
+
+/// Ni pour un programme lancé en administrateur, ni pour un service : aucun fichier touché.
+#[test]
+fn pas_de_journal_avec_plus_de_droits() {
+    for (compte, refus) in [(Compte::Eleve, Refus::Eleve), (Compte::Service, Refus::Service)] {
+        let b = Banc::new();
+        *b.bord.0.compte.lock().unwrap() = compte;
+        let disque = Arc::new(Le(Arc::clone(&b.disque)));
+        assert_eq!(Journal::monter(b.reglages(), disque).err(), Some(refus));
+        assert_eq!(Journal::ouvrir(b.reglages()).err(), Some(refus));
+        assert!(b.disque.sel.lock().unwrap().is_none());
+    }
 }

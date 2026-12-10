@@ -17,7 +17,7 @@ fn le_detaille_a_son_fichier_a_part() {
     vider(&j);
     assert_eq!(b.lignes(DETAILLE), ["[INFO] essai : un détail"]);
     assert_eq!(b.lignes(JOURNAL), ["[INFO] essai : une ligne"]);
-    assert_eq!(j.dernieres().len(), 1);
+    assert_eq!(b.relues().len(), 1);
     j.eteindre_detaille();
     vider(&j);
     assert_eq!(b.disque.texte(DETAILLE), None);

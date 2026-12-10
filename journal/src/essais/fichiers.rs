@@ -36,7 +36,7 @@ fn le_journal_plein_devient_l_ancienne_copie() {
     let b = Banc::new();
     b.disque.poser(JOURNAL, &plein());
     b.disque.poser(COPIES[0], "la copie d'avant");
-    *b.disque.sel.lock().unwrap() = Some(crate::sel::ecrire([7; 16]));
+    *b.disque.adopte.lock().unwrap() = true;
     let j = b.principal();
     remplir(&j, 3);
     let copie = b.disque.texte(COPIES[0]).unwrap();
@@ -106,7 +106,7 @@ fn l_ajout_seul_ne_tourne_ni_ne_met_de_cote_ni_ne_declare() {
     let texte = c.disque.texte(JOURNAL).unwrap();
     assert!(texte.starts_with(D_AVANT) && texte.ends_with("à la suite\n"));
 
-    // Les lignes d'un fichier qui n'est pas à nous ne sont pas reprises, même si elles ressemblent
+    // Les lignes d'un fichier qui n'est pas à nous ne sont pas relues, même si elles ressemblent
     // aux nôtres : elles n'ont pas été nettoyées.
     let d = Banc::new();
     let autre = EN_TETE.replace("Essai", "Autre");
@@ -115,7 +115,11 @@ fn l_ajout_seul_ne_tourne_ni_ne_met_de_cote_ni_ne_declare() {
     let j = d.ouvrir();
     j.info("essai", "à la suite");
     vider(&j);
-    assert_eq!(j.dernieres().len(), 1);
+    let rapport = j.rapport("");
+    assert!(
+        rapport.ends_with("(le journal n'a pas pu être relu)\n"),
+        "{rapport}"
+    );
 }
 
 /// Le principal met de côté un journal où il y a une seule ligne inconnue, et efface ses copies.
@@ -151,11 +155,17 @@ fn un_journal_qui_n_est_pas_a_nous_n_est_jamais_declare() {
     assert_eq!(b.declare(), None);
 }
 
-/// La première fois, les copies d'avant s'effacent ; ensuite, non. L'ancien s'efface à 30 jours.
+/// La première fois qu'un lancement principal passe, les copies d'avant s'effacent, même si un
+/// programme d'appoint est venu avant lui ; ensuite, non. L'ancien s'efface à 30 jours.
 #[test]
 fn les_fichiers_d_avant_s_effacent_a_leur_heure() {
     let b = Banc::new();
     b.disque.poser(COPIES[1], D_AVANT);
+    let appoint = b.ouvrir();
+    appoint.info("essai", "d'appoint");
+    vider(&appoint);
+    assert!(b.disque.sel.lock().unwrap().is_some());
+    assert!(b.disque.texte(COPIES[1]).is_some());
     b.disque
         .poser_vieux(ANCIEN, D_AVANT, ANCIEN_GARDE - Duration::from_secs(60));
     let j = b.principal();
@@ -231,7 +241,7 @@ fn effacer_emporte_tout() {
     vider(&j);
     assert_eq!(b.disque.noms(), [JOURNAL]);
     assert_eq!(b.lignes(JOURNAL), ["[INFO] essai : neuf"]);
-    assert_eq!(j.dernieres().len(), 1);
+    assert_eq!(b.relues().len(), 1);
     b.bord.avancer(30);
     j.arreter();
     attendre_la_fin(&j);
@@ -266,7 +276,7 @@ fn les_dernieres_lignes_d_avant_sont_relues() {
     j.detaille("essai", "très détaillé");
     j.info("essai", "la dernière");
     vider(&j);
-    let lignes = j.dernieres();
+    let lignes = b.relues();
     assert_eq!(lignes.len(), 200);
     assert!(lignes[0].ends_with("ligne 51"));
     assert!(lignes[199].ends_with("la dernière"));

@@ -9,22 +9,31 @@ use std::path::{Path, PathBuf};
 use journal_commun_coeur::forme::Heure;
 use journal_commun_coeur::nettoyage::DossierDuProfil;
 use windows::Wdk::System::SystemServices::RtlGetVersion;
+use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::NetworkManagement::NetManagement::{
     NERR_Success, NetApiBufferFree, NetUserGetInfo, USER_INFO_10,
 };
 use windows::Win32::Security::Authentication::Identity::{GetUserNameExW, NameDisplay};
 use windows::Win32::Security::Cryptography::{BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom};
+use windows::Win32::Security::{
+    GetTokenInformation, IsWellKnownSid, TOKEN_ELEVATION_TYPE, TOKEN_INFORMATION_CLASS, TOKEN_QUERY,
+    TOKEN_USER, TokenElevationType, TokenElevationTypeFull, TokenSessionId, TokenUser, WinLocalServiceSid,
+    WinLocalSystemSid, WinNetworkServiceSid,
+};
 use windows::Win32::Storage::FileSystem::GetShortPathNameW;
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::SystemInformation::{
-    COMPUTER_NAME_FORMAT, ComputerNamePhysicalDnsHostname, ComputerNamePhysicalNetBIOS, GetComputerNameExW,
-    GetLocalTime, OSVERSIONINFOW,
+    COMPUTER_NAME_FORMAT, ComputerNamePhysicalDnsDomain, ComputerNamePhysicalDnsHostname,
+    ComputerNamePhysicalNetBIOS, GetComputerNameExW, GetLocalTime, OSVERSIONINFOW,
 };
+use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows::Win32::System::WindowsProgramming::GetUserNameW;
 use windows::Win32::UI::Shell::{
     FOLDERID_LocalAppData, FOLDERID_Profile, FOLDERID_RoamingAppData, KNOWN_FOLDER_FLAG, SHGetKnownFolderPath,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
+
+use super::Compte;
 
 /// La place donnée à un nom, en caractères (le plus long, celui d'un compte, en a 256).
 const NOM_MAX: u32 = 1024;
@@ -104,30 +113,87 @@ pub(super) fn session() -> Option<String> {
 
 /// Les noms du PC.
 pub(super) fn noms_du_pc() -> Vec<String> {
-    let un = |format: COMPUTER_NAME_FORMAT| {
-        nom(|tampon, taille| {
-            // SAFETY: un tampon local et sa taille, en caractères.
-            unsafe { GetComputerNameExW(format, Some(tampon), taille) }.is_ok()
-        })
-    };
     [ComputerNamePhysicalNetBIOS, ComputerNamePhysicalDnsHostname]
         .into_iter()
-        .filter_map(un)
+        .filter_map(nom_du_pc)
         .collect()
 }
 
-/// Les noms affichés du compte `session` : celui d'un domaine, celui de ce PC. Peut traîner, si
-/// Windows va le demander au domaine.
-pub(super) fn noms_affiches(session: &str) -> Vec<String> {
-    let domaine = nom(|tampon, taille| {
+/// Le domaine du PC, s'il en a un.
+pub(super) fn domaine_du_pc() -> Option<String> {
+    nom_du_pc(ComputerNamePhysicalDnsDomain)
+}
+
+fn nom_du_pc(format: COMPUTER_NAME_FORMAT) -> Option<String> {
+    nom(|tampon, taille| {
+        // SAFETY: un tampon local et sa taille, en caractères.
+        unsafe { GetComputerNameExW(format, Some(tampon), taille) }.is_ok()
+    })
+}
+
+/// Le nom affiché de l'utilisateur. Windows va le demander au domaine : il peut se faire attendre
+/// longtemps.
+pub(super) fn nom_affiche() -> Option<String> {
+    nom(|tampon, taille| {
         // SAFETY: un tampon local et sa taille, en caractères.
         unsafe { GetUserNameExW(NameDisplay, Some(tampon), taille) }
-    });
-    domaine.into_iter().chain(nom_complet(session)).collect()
+    })
+}
+
+/// Le compte sous lequel ce programme tourne.
+pub(super) fn compte() -> Option<Compte> {
+    let mut jeton = HANDLE::default();
+    // SAFETY: le processus courant, sans droit demandé que celui de lire ; `jeton` reçoit une
+    // poignée, refermée plus bas.
+    unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &raw mut jeton) }.ok()?;
+    let compte = compte_du_jeton(jeton);
+    // SAFETY: la poignée ouverte ci-dessus, refermée une seule fois. Un refus n'y change rien.
+    unsafe { CloseHandle(jeton) }.unwrap_or_default();
+    compte
+}
+
+fn compte_du_jeton(jeton: HANDLE) -> Option<Compte> {
+    let nombre = |quoi| lire_jeton(jeton, quoi)?.first().map(|n| n & u64::from(u32::MAX));
+    let qui = lire_jeton(jeton, TokenUser)?;
+    // SAFETY: `TokenUser` commence par un `TOKEN_USER`, plus petit que le tampon, aligné comme un
+    // pointeur ; le SID qu'il désigne est dans ce même tampon, gardé jusqu'à la fin de la fonction.
+    let sid = unsafe { (*qui.as_ptr().cast::<TOKEN_USER>()).User.Sid };
+    let de_windows = [WinLocalSystemSid, WinLocalServiceSid, WinNetworkServiceSid]
+        .into_iter()
+        // SAFETY: le SID que Windows vient de rendre, encore vivant.
+        .any(|connu| unsafe { IsWellKnownSid(sid, connu) }.as_bool());
+    // Les programmes de l'utilisateur ne tournent jamais dans la session 0.
+    if de_windows || nombre(TokenSessionId)? == 0 {
+        return Some(Compte::Service);
+    }
+    let elevation = i32::try_from(nombre(TokenElevationType)?).ok()?;
+    if TOKEN_ELEVATION_TYPE(elevation) == TokenElevationTypeFull {
+        return Some(Compte::Eleve);
+    }
+    Some(Compte::Utilisateur)
+}
+
+/// Ce que dit un jeton, dans un tampon aligné comme un pointeur et qui ne change pas de place : ce
+/// qu'il contient peut s'y désigner soi-même.
+fn lire_jeton(jeton: HANDLE, quoi: TOKEN_INFORMATION_CLASS) -> Option<Vec<u64>> {
+    let mut tampon = vec![0u64; 32];
+    let place = u32::try_from(size_of_val(tampon.as_slice())).ok()?;
+    let mut ecrit = 0;
+    // SAFETY: un tampon local, passé avec sa taille en octets.
+    let fait = unsafe {
+        GetTokenInformation(
+            jeton,
+            quoi,
+            Some(tampon.as_mut_ptr().cast()),
+            place,
+            &raw mut ecrit,
+        )
+    };
+    fait.is_ok().then_some(tampon)
 }
 
 /// Le nom complet d'un compte de ce PC.
-fn nom_complet(session: &str) -> Option<String> {
+pub(super) fn nom_complet(session: &str) -> Option<String> {
     let mut rendu: *mut u8 = std::ptr::null_mut();
     // SAFETY: un texte fini par un zéro, gardé jusqu'à la fin de l'appel ; `rendu` reçoit un
     // tampon de Windows, libéré plus bas.

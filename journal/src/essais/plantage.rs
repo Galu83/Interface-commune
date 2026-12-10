@@ -48,7 +48,7 @@ fn ce_qui_attend_s_ecrit_avant_le_plantage() {
     let deux = place(&|l| l.ends_with("deux"));
     assert!(un < deux && deux < place(&entiere), "{lignes:?}");
     // « Signaler » le montrera.
-    assert!(j.dernieres().iter().any(|l| l.contains("plantage, moteur.rs:12")));
+    assert!(j.rapport("").contains("plantage, moteur.rs:12"));
 }
 
 /// Les noms à cacher pas encore connus : son lieu seulement, et rien de ce qui attendait.
@@ -137,4 +137,29 @@ fn le_fil_journal_qui_plante_ne_s_attend_pas_lui_meme() {
     assert!(depart.elapsed() < LONGTEMPS);
     assert_eq!(messages.len(), 1);
     b.disque.porte.ouvrir();
+}
+
+/// Un logiciel qui plante sans cesse : dix plantages notés, les autres comptés, et dits.
+#[test]
+fn des_plantages_en_rafale_se_comptent() {
+    let b = Banc::new();
+    let j = b.ouvrir();
+    let admis = || j.partage().admettre_un_plantage(LONGTEMPS);
+    assert_eq!((0..47).filter(|_| admis()).count(), 10);
+    j.info("essai", "un");
+    vider(&j);
+    assert_eq!(b.lignes(JOURNAL), ["[INFO] essai : un"]);
+    b.bord.avancer(2);
+    j.info("essai", "deux");
+    vider(&j);
+    let dit = "[ERREUR] journal : 37 autres plantages, non notés";
+    assert_eq!(b.lignes(JOURNAL)[1..], [dit, "[INFO] essai : deux"]);
+    // À l'arrêt aussi.
+    assert_eq!((0..11).filter(|_| admis()).count(), 10);
+    j.arreter();
+    attendre_la_fin(&j);
+    assert_eq!(
+        b.lignes(JOURNAL)[3..],
+        ["[ERREUR] journal : 1 autre plantage, non noté"]
+    );
 }

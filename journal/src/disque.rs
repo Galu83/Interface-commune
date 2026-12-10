@@ -10,13 +10,20 @@ mod vrai;
 
 pub(crate) use vrai::VraiDisque;
 
+/// Le fichier qui dit que les copies d'avant l'adoption sont effacées.
+pub(crate) const ADOPTE: &str = "journal-adopte";
+/// Celui qui le remplace d'un coup.
+pub(crate) const ADOPTE_PROVISOIRE: &str = "journal-adopte-neuf";
+
 /// Ce que contient un fichier.
 pub(crate) enum Lu {
     /// Il n'existe pas.
     Absent,
     /// Du texte.
     Texte(String),
-    /// Refusé, trop gros, un lien, ou autre chose que du texte.
+    /// Trop gros, un lien, ou autre chose que du texte : il n'est pas à nous.
+    Etranger,
+    /// On n'a pas pu le lire : un autre programme le tient.
     Illisible,
 }
 
@@ -29,6 +36,9 @@ pub(crate) trait Disque: Send + Sync {
     fn ouvrir(&self, nom: &str) -> io::Result<Box<dyn Ouvert>>;
     /// Crée ce fichier s'il n'existe pas, et y écrit notre première ligne s'il est vide.
     fn commencer(&self, nom: &str, logiciel: &'static str) -> io::Result<()>;
+    /// Reprend un fichier dont la dernière ligne n'a pas de fin, comme
+    /// [`reprendre`](journal_commun_coeur::tenue::reprendre) le décide.
+    fn reprendre(&self, nom: &str, logiciel: &'static str) -> io::Result<()>;
     /// Efface ce fichier, s'il existe.
     fn effacer(&self, nom: &str) -> io::Result<()>;
     /// Renomme ce fichier, s'il existe, en remplaçant celui qui a déjà ce nom.
@@ -41,6 +51,10 @@ pub(crate) trait Disque: Send + Sync {
     fn lire_sel(&self) -> Lu;
     /// Le remplace d'un coup.
     fn garder_sel(&self, texte: &str) -> io::Result<()>;
+    /// Les copies d'avant l'adoption ont-elles été effacées ?
+    fn adopte(&self) -> bool;
+    /// Elles viennent de l'être.
+    fn adopter(&self) -> io::Result<()>;
     /// La déclaration du journal.
     fn lire_declaration(&self) -> Lu;
     /// La remplace d'un coup.
@@ -55,6 +69,8 @@ pub(crate) trait Disque: Send + Sync {
 pub(crate) trait Ouvert: Send {
     /// Sa taille.
     fn taille(&self) -> io::Result<u64>;
+    /// Sa dernière ligne a-t-elle sa fin ? (S'il est vide, oui.)
+    fn bien_fini(&self) -> io::Result<bool>;
     /// Y ajoute une ligne, d'une seule écriture.
     fn ajouter(&mut self, ligne: &LignePrete) -> io::Result<()>;
 }

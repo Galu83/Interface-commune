@@ -3,25 +3,26 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
-use std::time::Duration;
+use std::thread::sleep;
+use std::time::{Duration, Instant};
 
-use journal_commun_coeur::forme::{Heure, Niveau, relire};
+use journal_commun_coeur::forme::{Heure, Niveau};
 use journal_commun_coeur::nettoyage::{Nettoye, Sel, nettoyer};
-use journal_commun_coeur::rapport::LIGNES_MAX;
 use journal_commun_coeur::repetitions::{Bilan, Repetitions};
 use journal_commun_coeur::tenue::declaration::{Decision, Presente, Situation, decider};
 use journal_commun_coeur::tenue::{self, Contenu, Ouverture, Pertes};
 
-use crate::bord::ACacher;
 use crate::disque::Lu;
-use crate::partage::{Depot, MINUTE, Message, Ordre, Partage, Tour};
+use crate::partage::{Depot, MINUTE, Message, Ordre, Partage, Savoir, Tour};
 use crate::plume::{Cahier, Note, Plume};
-use crate::{fil, plantage, sel};
+use crate::{fil, noms, plantage, sel};
 
 /// L'auteur des lignes que le journal note lui-même.
 pub(crate) const AUTEUR: &str = "journal";
 /// Le fil tourne, et peut être relancé une fois.
 const VIES: u32 = 2;
+/// Le temps entre deux regards, pendant qu'on attend les noms à cacher.
+const ENTRE_DEUX: Duration = Duration::from_millis(5);
 
 /// Lance le fil « journal ». S'il ne peut pas l'être, les messages sont comptés perdus.
 pub(crate) fn lancer(partage: &Arc<Partage>) {
@@ -51,9 +52,11 @@ struct Ecrivain {
     pertes: Pertes,
     /// Les fichiers sont ouverts.
     pret: bool,
-    /// La pièce n'avait jamais servi à ce logiciel.
+    /// Les copies d'avant l'adoption n'ont pas encore été effacées.
     premiere: bool,
     principal: bool,
+    /// Le journal n'a pas pu être lu : à rouvrir.
+    ouverture_reste: bool,
     /// Toutes les lignes du journal ont été nettoyées.
     a_nous: bool,
     detaille: Option<u64>,
@@ -74,6 +77,7 @@ impl Ecrivain {
             pret: false,
             premiere: false,
             principal: false,
+            ouverture_reste: false,
             a_nous: false,
             detaille: partage.reglages.detaille,
             detaille_reste: false,
@@ -87,7 +91,11 @@ impl Ecrivain {
     fn tourner(&mut self) {
         self.plume.lacher();
         if !self.pret {
-            self.preparer();
+            if !self.preparer() {
+                // Rien ne s'écrira, sinon combien de lignes sont perdues.
+                self.partage.tout_perdre();
+                return self.dire_les_pertes();
+            }
             self.pret = true;
         }
         loop {
@@ -108,27 +116,57 @@ impl Ecrivain {
         }
     }
 
-    /// Apprend ce qu'il faut cacher, puis ouvre le journal.
-    fn preparer(&mut self) {
+    /// Apprend ce qu'il faut cacher, puis ouvre le journal ; `false` : on ne le sait pas.
+    fn preparer(&mut self) -> bool {
         let sel = self.sel();
-        let pc = ACacher::rassembler(self.partage.bord());
-        self.partage.connaitre(&pc, sel);
+        self.premiere = !self.partage.disque.adopte();
+        noms::demander(&self.partage);
+        let Some(tous) = self.attendre_les_noms() else {
+            return false;
+        };
+        self.partage.connaitre(sel);
         self.ouvrir();
+        if !tous {
+            self.avertir("un nom à cacher se fait attendre : il n'est pas encore caché");
+        }
+        true
+    }
+
+    /// Attend que les noms à cacher soient connus : tous, ou tous sauf les plus lents ; `None` :
+    /// ils ne le seront pas.
+    fn attendre_les_noms(&self) -> Option<bool> {
+        let bord = self.partage.bord();
+        let depart = bord.ecoule();
+        let mut arret = None;
+        loop {
+            match self.partage.savoir() {
+                Savoir::Tout => return Some(true),
+                Savoir::Jamais => return None,
+                Savoir::Rapides if bord.ecoule().saturating_sub(depart) >= noms::LENTS => return Some(false),
+                Savoir::Rapides | Savoir::Rien => {}
+            }
+            if self.partage.arret_demande() && arret.get_or_insert_with(Instant::now).elapsed() >= noms::GRACE
+            {
+                return None;
+            }
+            sleep(ENTRE_DEUX);
+        }
     }
 
     /// Le sel gardé, ou un neuf s'il n'y en a pas, ou s'il est abîmé.
-    fn sel(&mut self) -> Sel {
+    fn sel(&self) -> Sel {
         let lu = self.partage.disque.lire_sel();
-        self.premiere = matches!(lu, Lu::Absent);
+        let tenu = matches!(lu, Lu::Illisible);
         let garde = match lu {
             Lu::Texte(t) => sel::lire(&t),
-            Lu::Absent | Lu::Illisible => None,
+            Lu::Absent | Lu::Etranger | Lu::Illisible => None,
         };
         Sel::new(garde.unwrap_or_else(|| {
             let neuf = sel::neuf(self.partage.bord());
-            // Refusé, il ne servira qu'à ce lancement ; et chaque lancement se croirait le premier.
-            if self.partage.disque.garder_sel(&sel::ecrire(neuf)).is_err() {
-                self.premiere = false;
+            if !tenu {
+                let fait = self.partage.disque.garder_sel(&sel::ecrire(neuf));
+                // Refusé, il ne servira qu'à ce lancement.
+                fait.unwrap_or_default();
             }
             neuf
         }))
@@ -140,14 +178,9 @@ impl Ecrivain {
         let noms = &self.partage.noms;
         let journal = match disque.lire(noms.journal()) {
             Lu::Absent => Contenu::Rien,
-            Lu::Illisible => Contenu::Inconnu,
-            Lu::Texte(t) => {
-                let contenu = tenue::reconnaitre(&t, self.partage.reglages.logiciel);
-                if contenu == Contenu::ANous && !self.pret {
-                    self.reprendre(&t);
-                }
-                contenu
-            }
+            Lu::Etranger => Contenu::Inconnu,
+            Lu::Illisible => Contenu::Illisible,
+            Lu::Texte(t) => tenue::reconnaitre(&t, self.partage.reglages.logiciel),
         };
         let gestes = tenue::ouvrir(
             noms,
@@ -160,18 +193,18 @@ impl Ecrivain {
             },
         );
         let fait = self.plume.appliquer(gestes);
-        self.a_nous = journal != Contenu::Inconnu || (self.principal && fait);
+        self.ouverture_reste = self.principal && journal == Contenu::Illisible;
+        self.a_nous = match journal {
+            Contenu::Rien | Contenu::ANous => true,
+            Contenu::Inconnu => self.principal && fait,
+            Contenu::Illisible => false,
+        };
         self.detaille_reste = self.principal && !fait && !self.detaille_allume();
-        self.declarer();
-    }
-
-    /// Retient les dernières lignes d'avant ce lancement.
-    fn reprendre(&self, journal: &str) {
-        self.partage.oublier_les_lignes();
-        let lignes: Vec<&str> = journal.lines().filter(|l| relire(l).is_some()).collect();
-        for l in lignes.iter().skip(lignes.len().saturating_sub(LIGNES_MAX)) {
-            self.partage.retenir((*l).to_string());
+        if self.premiere && self.principal && fait && !self.ouverture_reste {
+            // Refusé, le prochain lancement effacera encore les copies : rien d'avant ne reste.
+            self.premiere = self.partage.disque.adopter().is_err();
         }
+        self.declarer();
     }
 
     fn message(&mut self, m: &Message) {
@@ -231,15 +264,22 @@ impl Ecrivain {
     fn effacer(&mut self) {
         // Un bilan redirait un message d'avant.
         self.repetitions = Repetitions::default();
-        self.partage.oublier_les_lignes();
         let fait = self.plume.appliquer(tenue::effacer(&self.partage.noms));
         self.a_nous |= fait;
-        if !fait && let Some((caches, sel)) = self.partage.secrets() {
-            let dit = nettoyer("tout n'a pas pu être effacé", &caches, &sel);
-            let heure = self.partage.bord().heure();
-            self.ecrire(Cahier::Ordinaire, heure, Niveau::Attention, AUTEUR, &dit);
+        self.ouverture_reste &= !fait;
+        if !fait {
+            self.avertir("tout n'a pas pu être effacé");
         }
         self.declarer();
+    }
+
+    /// Note une attention du journal lui-même.
+    fn avertir(&mut self, dit: &str) {
+        if let Some((caches, sel)) = self.partage.secrets() {
+            let heure = self.partage.bord().heure();
+            let dit = nettoyer(dit, &caches, &sel);
+            self.ecrire(Cahier::Ordinaire, heure, Niveau::Attention, AUTEUR, &dit);
+        }
     }
 
     fn minute(&mut self) {
@@ -251,12 +291,15 @@ impl Ecrivain {
         } else if self.detaille_reste && !self.detaille_allume() {
             self.eteindre();
         }
-        if self.declaration_reste {
+        if self.ouverture_reste {
+            self.ouvrir();
+        } else if self.declaration_reste {
             self.declarer();
         }
         for bilan in self.repetitions.bilans(ecoule) {
             self.bilan(&bilan);
         }
+        self.dire_les_plantages(false);
         self.dire_les_pertes();
     }
 
@@ -265,13 +308,27 @@ impl Ecrivain {
         for bilan in self.repetitions.arreter() {
             self.bilan(&bilan);
         }
+        self.dire_les_plantages(true);
         self.dire_les_pertes();
         self.plume.lacher();
     }
 
     fn bilan(&mut self, b: &Bilan) {
+        let Some((caches, sel)) = self.partage.secrets() else {
+            return;
+        };
         let heure = self.partage.bord().heure();
-        self.ecrire(Cahier::Ordinaire, heure, b.niveau, b.auteur, &b.message);
+        // Un nom a pu être ajouté depuis que ce message a été nettoyé.
+        let propre = nettoyer(b.message.texte(), &caches, &sel);
+        self.ecrire(Cahier::Ordinaire, heure, b.niveau, b.auteur, &propre);
+    }
+
+    /// Dit combien de plantages n'ont pas été notés, s'il y en a.
+    fn dire_les_plantages(&mut self, tout_de_suite: bool) {
+        if let Some(dit) = self.partage.plantages_tus(tout_de_suite) {
+            let heure = self.partage.bord().heure();
+            self.ecrire(Cahier::Ordinaire, heure, Niveau::Erreur, AUTEUR, &dit);
+        }
     }
 
     /// Écrit une ligne ; si c'est refusé, elle est comptée perdue.
@@ -295,15 +352,9 @@ impl Ecrivain {
             auteur,
             message,
         };
-        match self.plume.ecrire(cahier, self.principal, &note) {
-            Some(ligne) => {
-                if cahier == Cahier::Ordinaire {
-                    self.partage.retenir(ligne);
-                }
-                true
-            }
-            None => false,
-        }
+        // Pas lu, le journal n'est peut-être pas à nous : on ne le tourne pas.
+        let peut_tourner = self.principal && !self.ouverture_reste;
+        self.plume.ecrire(cahier, peut_tourner, &note)
     }
 
     /// Dit combien de lignes sont perdues, s'il y en a ; refusé, ce sera pour plus tard.
@@ -334,7 +385,7 @@ impl Ecrivain {
             presente: match &lu {
                 Lu::Absent => Presente::Non,
                 Lu::Texte(t) => Presente::Oui(t),
-                Lu::Illisible => Presente::Illisible,
+                Lu::Etranger | Lu::Illisible => Presente::Illisible,
             },
         });
         let fait = match decision {

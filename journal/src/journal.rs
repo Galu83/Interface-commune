@@ -12,11 +12,13 @@ use crate::bord::ACacher;
 use crate::disque::{Disque, VraiDisque};
 use crate::partage::{Ordre, Partage};
 use crate::plume::Cahier;
-use crate::reglages::{ReglageRefuse, Reglages};
-use crate::{ecrivain, plantage, sel};
+use crate::reglages::{Refus, Reglages};
+use crate::{ecrivain, plantage, relecture, sel};
 
 /// Ce que l'arrêt attend, au plus.
 const ARRET: Duration = Duration::from_millis(200);
+/// Ce que le rapport attend que le fil « journal » ait écrit, au plus.
+const RELECTURE: Duration = Duration::from_secs(1);
 
 /// Le journal d'un logiciel. Il se copie (tous les exemplaires sont le même journal) et se donne
 /// à qui en a besoin.
@@ -24,6 +26,7 @@ const ARRET: Duration = Duration::from_millis(200);
 /// Rien ici n'attend le disque : chaque message est déposé, et un fil à part l'écrit. Rien n'est
 /// fatal non plus : un disque qui refuse fait perdre des lignes, que le journal compte et dit dès
 /// qu'il peut.
+#[must_use = "le journal s'arrête quand son dernier exemplaire disparaît"]
 #[derive(Clone)]
 pub struct Journal {
     poignee: Arc<Poignee>,
@@ -48,10 +51,12 @@ impl fmt::Debug for Journal {
 
 impl Journal {
     /// Ouvre le journal, toujours en « ajout seul », et pose son crochet de plantage : à faire
-    /// avant d'ouvrir une fenêtre de l'interface commune, qui pose le sien. La seule erreur est
-    /// celle d'un réglage écrit de travers ; un disque qui refuse n'en est pas une.
-    pub fn ouvrir(reglages: Reglages) -> Result<Self, ReglageRefuse> {
-        let noms = reglages.noms()?;
+    /// avant d'ouvrir une fenêtre de l'interface commune, qui pose le sien.
+    ///
+    /// Refusé à un service de Windows et à un programme lancé en administrateur ([`Refus`]) : le
+    /// logiciel continue sans journal. Un disque qui refuse n'est pas une erreur.
+    pub fn ouvrir(reglages: Reglages) -> Result<Self, Refus> {
+        let noms = reglages.accepter()?;
         let declaration = reglages
             .declaration
             .and_then(|d| Some(reglages.bord.declarations()?.join(format!("{}.json", d.nom))));
@@ -62,8 +67,8 @@ impl Journal {
     }
 
     /// Le journal sur ce disque, sans crochet de plantage.
-    pub(crate) fn monter(reglages: Reglages, disque: Arc<dyn Disque>) -> Result<Self, ReglageRefuse> {
-        let noms = reglages.noms()?;
+    pub(crate) fn monter(reglages: Reglages, disque: Arc<dyn Disque>) -> Result<Self, Refus> {
+        let noms = reglages.accepter()?;
         let partage = Arc::new(Partage::new(reglages, noms, disque));
         ecrivain::lancer(&partage);
         Ok(Self {
@@ -133,39 +138,44 @@ impl Journal {
     }
 
     /// Cache un nom de plus (un appareil, un réseau…) : il est remplacé dans tout ce qui n'est pas
-    /// encore écrit. Un nom refusé parce que trop court ou trop courant n'est pas une panne.
+    /// encore écrit. Un nom refusé parce que trop court ou trop courant n'est pas une panne ; de
+    /// trop (256 sont déjà cachés), il ne l'est pas, et le journal le dit lui-même.
     pub fn cacher(&self, nom: &str) -> Result<(), NomRefuse> {
-        self.partage().cacher(nom)
+        let cache = self.partage().cacher(nom);
+        if cache == Err(NomRefuse::TropNombreux) {
+            self.attention(ecrivain::AUTEUR, "trop de noms à cacher : un nom ne l'est pas");
+        }
+        cache
     }
 
     /// Efface tout : le journal, ses copies, l'ancien mis de côté, le détaillé.
     pub fn effacer(&self) {
-        self.partage().oublier_les_lignes();
         self.partage().ordonner(Ordre::Effacer);
     }
 
-    /// Les dernières lignes ordinaires (200), de la plus vieille à la plus récente ; celles
-    /// d'avant ce lancement comprises.
-    pub fn dernieres(&self) -> Vec<String> {
-        self.partage().dernieres()
-    }
-
     /// Le texte de « Signaler un problème », que l'utilisateur relit en entier. `description` : ce
-    /// qu'il a écrit.
+    /// qu'il a écrit. Les 200 dernières lignes sont relues dans le journal à ce moment.
+    ///
+    /// Jamais sur le fil des fenêtres : le disque, ou Windows quand le logiciel vient de démarrer,
+    /// peuvent se faire attendre.
     pub fn rapport(&self, description: &str) -> String {
         let partage = self.partage();
+        self.vider(RELECTURE);
         let (caches, sel) = partage.secrets().unwrap_or_else(|| {
             // Le journal s'ouvre encore : on va demander nous-mêmes ce qu'il faut cacher.
             let mut caches = Caches::clone(&partage.caches());
             ACacher::rassembler(partage.bord()).verser(&mut caches);
+            ACacher::lents(partage.bord()).verser(&mut caches);
             (Arc::new(caches), Sel::new(sel::neuf(partage.bord())))
         });
+        let logiciel = partage.reglages.logiciel;
+        let lignes = relecture::dernieres(partage.disque.as_ref(), &partage.noms, logiciel);
         let rapport = Rapport {
-            logiciel: partage.reglages.logiciel,
+            logiciel,
             version: partage.reglages.version,
             windows: partage.bord().windows(),
             description: borner(description),
-            lignes: Some(&partage.dernieres()),
+            lignes: lignes.as_deref(),
         };
         rapport.texte(&caches, &sel)
     }

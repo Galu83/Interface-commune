@@ -27,11 +27,6 @@ impl LignePrete {
     pub(crate) fn octets(&self) -> &[u8] {
         self.0.as_bytes()
     }
-
-    /// La ligne, sans sa fin.
-    fn sans_fin(&self) -> &str {
-        self.0.trim_end_matches('\n')
-    }
 }
 
 /// Lequel des deux journaux.
@@ -76,20 +71,20 @@ impl Plume {
         }
     }
 
-    /// Écrit une ligne et la rend (sans sa fin) ; `None` : elle est perdue.
-    pub(crate) fn ecrire(&mut self, cahier: Cahier, principal: bool, note: &Note<'_>) -> Option<String> {
+    /// Écrit une ligne ; `false` : elle est perdue. `peut_tourner` : ce lancement a le droit de
+    /// faire tourner le fichier.
+    pub(crate) fn ecrire(&mut self, cahier: Cahier, peut_tourner: bool, note: &Note<'_>) -> bool {
         let ligne = LignePrete::new(note);
-        let fait = self.ajouter(cahier, principal, &ligne);
+        let fait = self.ajouter(cahier, peut_tourner, &ligne);
         if fait.is_err() {
             self.lacher();
         }
-        matches!(fait, Ok(true)).then(|| ligne.sans_fin().to_string())
+        matches!(fait, Ok(true))
     }
 
     /// Ajoute la ligne, après avoir tourné au besoin ; `false` : le fichier est plein.
-    fn ajouter(&mut self, cahier: Cahier, principal: bool, ligne: &LignePrete) -> io::Result<bool> {
+    fn ajouter(&mut self, cahier: Cahier, mut peut_tourner: bool, ligne: &LignePrete) -> io::Result<bool> {
         let ajout = u64::try_from(ligne.octets().len()).unwrap_or(u64::MAX);
-        let mut peut_tourner = principal;
         loop {
             let fichier = self.prendre(cahier)?;
             match avant_d_ecrire(fichier.taille()?, ajout, peut_tourner) {
@@ -130,14 +125,26 @@ impl Plume {
             Cahier::Ordinaire => self.noms.journal().to_string(),
             Cahier::Detaille => self.noms.detaille(),
         };
-        match self.disque.ouvrir(&nom) {
-            Ok(f) if f.taille()? > 0 => return Ok(f),
-            // Vide : il reste à commencer, une fois refermé.
-            Ok(f) => drop(f),
-            Err(e) if e.kind() == ErrorKind::NotFound => {}
-            Err(e) => return Err(e),
+        // Repris, il peut être vide : il reste alors à le commencer.
+        for _ in 0..2 {
+            match self.disque.ouvrir(&nom) {
+                Ok(f) if f.taille()? > 0 => {
+                    if f.bien_fini()? {
+                        return Ok(f);
+                    }
+                    drop(f);
+                    self.disque.reprendre(&nom, self.logiciel)?;
+                }
+                Ok(f) => {
+                    drop(f);
+                    self.disque.commencer(&nom, self.logiciel)?;
+                }
+                Err(e) if e.kind() == ErrorKind::NotFound => {
+                    self.disque.commencer(&nom, self.logiciel)?;
+                }
+                Err(e) => return Err(e),
+            }
         }
-        self.disque.commencer(&nom, self.logiciel)?;
         self.disque.ouvrir(&nom)
     }
 

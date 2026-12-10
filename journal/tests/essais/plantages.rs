@@ -95,14 +95,37 @@ fn le_plantage_est_ecrit_avant_que_le_logiciel_quitte() {
     assert!(d.journal().iter().any(|l| l.starts_with(PLANTAGE)));
 }
 
-/// Le fil « journal » lui-même plante, deux fois : noté sans rien de privé, et le logiciel vit.
+/// Un fil du journal plante en demandant les noms à cacher : noté sans rien de privé, et le logiciel
+/// vit.
 #[test]
 fn le_fil_journal_qui_plante_est_note() {
     let d = Dossier::new("journal-plante");
     assert!(d.lancer(&["journal-plante"]));
     let plantages = d.journal().iter().filter(|l| l.starts_with(PLANTAGE)).count();
-    assert_eq!(plantages, 2);
+    assert_eq!(plantages, 1);
     rien_de_prive(&d);
+}
+
+/// Des plantages sans cesse : dix notés, les autres comptés.
+#[test]
+fn des_plantages_en_rafale_se_comptent() {
+    let d = Dossier::new("rafale");
+    assert!(d.lancer(&["rafale"]));
+    let lignes = d.journal();
+    let plantages = lignes.iter().filter(|l| l.starts_with(PLANTAGE)).count();
+    assert_eq!(plantages, 10);
+    assert_eq!(
+        lignes.last().unwrap(),
+        "[ERREUR] journal : 37 autres plantages, non notés"
+    );
+}
+
+/// Lancé en administrateur : aucun fichier, et le logiciel continue.
+#[test]
+fn pas_de_journal_en_administrateur() {
+    let d = Dossier::new("eleve");
+    assert!(d.lancer(&["eleve"]));
+    assert_eq!(fs::read_dir(&d.0).unwrap().count(), 0);
 }
 
 /// Ce qui écrit le plantage plante à son tour : le logiciel ne s'arrête pas net.

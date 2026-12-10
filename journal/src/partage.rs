@@ -1,6 +1,6 @@
 //! Ce que se partagent le logiciel, le fil « journal » et le crochet de plantage : la file des
-//! messages, ce qu'il faut cacher, les dernières lignes. Trois verrous, tenus le temps d'une
-//! copie, jamais pendant une écriture.
+//! messages et ce qu'il faut cacher. Deux verrous, tenus le temps d'une copie, jamais pendant une
+//! écriture.
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, TryLockError};
@@ -8,13 +8,12 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use journal_commun_coeur::forme::{Heure, Niveau};
-use journal_commun_coeur::nettoyage::{Caches, NomRefuse, Sel, borner};
-use journal_commun_coeur::rapport::LIGNES_MAX;
+use journal_commun_coeur::nettoyage::{Caches, Nettoye, NomRefuse, Sel, borner};
+use journal_commun_coeur::repetitions::Rafale;
 use journal_commun_coeur::tenue::{self, ATTENTE_MAX, Noms};
 
 use crate::bord::{ACacher, Bord};
 use crate::disque::Disque;
-use crate::plantage::PATIENCE;
 use crate::plume::{Cahier, Plume};
 use crate::reglages::Reglages;
 
@@ -72,13 +71,30 @@ pub(crate) struct File {
     pub(crate) finie: bool,
     detaille: Option<u64>,
     principal: bool,
+    /// Les plantages de la dernière minute.
+    plantages: Rafale,
+}
+
+/// Ce qu'on sait des noms à cacher sur ce PC.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Savoir {
+    /// Rien encore.
+    #[default]
+    Rien,
+    /// Tous, sauf ceux qui peuvent se faire attendre.
+    Rapides,
+    /// Tous.
+    Tout,
+    /// On ne le saura jamais : les demander a échoué.
+    Jamais,
 }
 
 /// Ce qu'il faut cacher.
 #[derive(Default)]
 struct Secrets {
     caches: Arc<Caches>,
-    /// `None` : les noms de ce PC ne sont pas encore connus, rien ne s'écrit.
+    savoir: Savoir,
+    /// `None` : on n'en sait pas assez, rien ne s'écrit.
     sel: Option<Sel>,
 }
 
@@ -91,8 +107,6 @@ pub(crate) struct Partage {
     pub(crate) file: Mutex<File>,
     // VERROU : le logiciel ajoute des noms, le fil « journal » et le crochet les lisent.
     secrets: Mutex<Secrets>,
-    // VERROU : le logiciel les lit pour le rapport, le fil « journal » les ajoute.
-    dernieres: Mutex<VecDeque<String>>,
     /// Il y a à faire.
     a_faire: Condvar,
     /// Il n'y a plus rien à faire, ou plus personne pour le faire.
@@ -111,7 +125,6 @@ impl Partage {
             disque,
             file: Mutex::new(file),
             secrets: Mutex::default(),
-            dernieres: Mutex::default(),
             a_faire: Condvar::new(),
             calme: Condvar::new(),
         }
@@ -246,6 +259,11 @@ impl Partage {
         }
     }
 
+    /// L'arrêt est-il demandé ?
+    pub(crate) fn arret_demande(&self) -> bool {
+        verrou(&self.file).arret
+    }
+
     /// Rien n'attend plus.
     pub(crate) fn vide(&self) -> bool {
         verrou(&self.file).attente.is_empty()
@@ -264,16 +282,14 @@ impl Partage {
         let mut f = verrou(&self.file);
         f.finie = true;
         f.en_cours = false;
-        let restent = f
-            .attente
-            .drain(..)
-            .filter(|d| matches!(d, Depot::Message(_)))
-            .count();
-        f.perdus = f
-            .perdus
-            .saturating_add(u64::try_from(restent).unwrap_or(u64::MAX));
+        f.tout_perdre();
         drop(f);
         self.calme.notify_all();
+    }
+
+    /// Ce qui attend ne s'écrira pas : il est perdu.
+    pub(crate) fn tout_perdre(&self) {
+        verrou(&self.file).tout_perdre();
     }
 
     /// Les messages perdus depuis la dernière fois.
@@ -281,7 +297,24 @@ impl Partage {
         std::mem::take(&mut verrou(&self.file).perdus)
     }
 
+    /// La ligne qui dit combien de plantages n'ont pas été notés ; tout de suite, ou une fois la
+    /// rafale passée.
+    pub(crate) fn plantages_tus(&self, tout_de_suite: bool) -> Option<Nettoye> {
+        let mut f = verrou(&self.file);
+        if tout_de_suite {
+            f.plantages.arreter()
+        } else {
+            f.plantages.a_dire(self.bord().ecoule())
+        }
+    }
+
     // ----- Le crochet de plantage : jamais d'attente sans fin.
+
+    /// Un plantage de plus : le noter, ou seulement le compter ?
+    pub(crate) fn admettre_un_plantage(&self, au_plus: Duration) -> bool {
+        let maintenant = self.bord().ecoule();
+        verrou_patient(&self.file, au_plus).is_none_or(|mut f| f.plantages.admettre(maintenant))
+    }
 
     /// Tous les messages en attente, et le nombre de ceux déjà perdus. Attend d'abord que le fil
     /// « journal » ait fini le sien (`le_sien` : c'est lui qui plante). `au_plus` ce temps pour le
@@ -310,14 +343,31 @@ impl Partage {
         Arc::make_mut(&mut verrou(&self.secrets).caches).nom(nom)
     }
 
-    /// Ce qu'il faut cacher sur ce PC est connu : on peut écrire.
-    pub(crate) fn connaitre(&self, pc: &ACacher, sel: Sel) {
+    /// Cache ce qui désigne ce PC ; on en sait maintenant autant.
+    pub(crate) fn apprendre(&self, pc: &ACacher, savoir: Savoir) {
         let mut s = verrou(&self.secrets);
         pc.verser(Arc::make_mut(&mut s.caches));
-        s.sel = Some(sel);
+        s.savoir = savoir;
     }
 
-    /// Ce qu'il faut cacher, si on le sait déjà.
+    /// Demander les noms a échoué.
+    pub(crate) fn renoncer_aux_noms(&self) {
+        let mut s = verrou(&self.secrets);
+        if s.savoir == Savoir::Rien {
+            s.savoir = Savoir::Jamais;
+        }
+    }
+
+    pub(crate) fn savoir(&self) -> Savoir {
+        verrou(&self.secrets).savoir
+    }
+
+    /// On en sait assez : on peut écrire.
+    pub(crate) fn connaitre(&self, sel: Sel) {
+        verrou(&self.secrets).sel = Some(sel);
+    }
+
+    /// Ce qu'il faut cacher, si on en sait assez.
     pub(crate) fn secrets(&self) -> Option<(Arc<Caches>, Sel)> {
         verrou(&self.secrets).copier()
     }
@@ -331,27 +381,13 @@ impl Partage {
     pub(crate) fn caches(&self) -> Arc<Caches> {
         Arc::clone(&verrou(&self.secrets).caches)
     }
+}
 
-    // ----- Les dernières lignes.
-
-    /// Retient une ligne écrite au journal. Sans attendre sans fin : le crochet de plantage passe
-    /// par ici.
-    pub(crate) fn retenir(&self, ligne: String) {
-        let Some(mut d) = verrou_patient(&self.dernieres, PATIENCE) else {
-            return;
-        };
-        if d.len() >= LIGNES_MAX {
-            d.pop_front();
-        }
-        d.push_back(ligne);
-    }
-
-    pub(crate) fn oublier_les_lignes(&self) {
-        verrou(&self.dernieres).clear();
-    }
-
-    pub(crate) fn dernieres(&self) -> Vec<String> {
-        verrou(&self.dernieres).iter().cloned().collect()
+impl File {
+    fn tout_perdre(&mut self) {
+        let messages = self.attente.drain(..).filter(|d| matches!(d, Depot::Message(_)));
+        let combien = u64::try_from(messages.count()).unwrap_or(u64::MAX);
+        self.perdus = self.perdus.saturating_add(combien);
     }
 }
 

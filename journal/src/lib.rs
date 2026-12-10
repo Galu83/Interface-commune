@@ -22,7 +22,8 @@
 //!     journal.attention("appareils", format!("un nom n'est pas caché : {refus:?}"));
 //! }
 //!
-//! // « Signaler un problème » : un texte que l'utilisateur relit en entier.
+//! // « Signaler un problème », jamais sur le fil des fenêtres : un texte que l'utilisateur relit
+//! // en entier.
 //! let texte = journal.rapport("le son s'est coupé");
 //! # drop(texte);
 //!
@@ -40,20 +41,26 @@ mod disque;
 mod ecrivain;
 mod fil;
 mod journal;
+mod noms;
 mod partage;
 mod plantage;
 mod plume;
 mod reglages;
+mod relecture;
 mod sel;
 
 #[cfg(test)]
 mod essais;
 
-pub use bord::{Bord, BordWindows};
+#[cfg(any(test, feature = "essais"))]
+pub use bord::{Bord, Compte};
 pub use journal::Journal;
-pub use reglages::{ReglageRefuse, Reglages};
+pub use reglages::{Refus, Reglages};
 
 pub use journal_commun_coeur::forme::{Heure, Ligne, Niveau, relire};
-pub use journal_commun_coeur::nettoyage::{DossierDuProfil, NomRefuse};
+#[cfg(any(test, feature = "essais"))]
+pub use journal_commun_coeur::nettoyage::DossierDuProfil;
+pub use journal_commun_coeur::nettoyage::NomRefuse;
+#[cfg(any(test, feature = "essais"))]
 pub use journal_commun_coeur::rapport::Windows;
 pub use journal_commun_coeur::tenue::DETAILLE_SECONDES;

@@ -7,7 +7,7 @@ use journal_commun_coeur::forme::Heure;
 use journal_commun_coeur::nettoyage::DossierDuProfil;
 use journal_commun_coeur::rapport::Windows;
 
-use super::{Bord, appels, avec_ses_mots};
+use super::{Bord, Compte, appels, avec_ses_domaines, avec_ses_mots};
 
 /// Les dossiers du profil, tels que les variables d'environnement les donnent.
 const VARIABLES: [(&str, DossierDuProfil); 5] = [
@@ -17,6 +17,9 @@ const VARIABLES: [(&str, DossierDuProfil); 5] = [
     ("TEMP", DossierDuProfil::Provisoire),
     ("TMP", DossierDuProfil::Provisoire),
 ];
+
+/// Le domaine du PC, tel que les variables d'environnement le donnent.
+const DOMAINES: [&str; 2] = ["USERDOMAIN", "USERDNSDOMAIN"];
 
 /// Le premier Windows 10 (son numéro de construction).
 const DIX: u32 = 10_240;
@@ -80,11 +83,24 @@ impl Bord for BordWindows {
             .into_iter()
             .filter(|(_, quoi)| *quoi == DossierDuProfil::Profil)
             .filter_map(|(chemin, _)| Some(chemin.file_name()?.to_str()?.to_string()));
-        let affiches = session.iter().flat_map(|s| appels::noms_affiches(s));
-        let personnes = session.iter().cloned().chain(profils).chain(affiches);
+        let complet = session.as_deref().and_then(appels::nom_complet);
+        let personnes = session.iter().cloned().chain(profils).chain(complet);
         let mut noms: Vec<String> = personnes.flat_map(|n| avec_ses_mots(&n)).collect();
         noms.extend(appels::noms_du_pc());
+        let variables = DOMAINES.iter().filter_map(|d| std::env::var(d).ok());
+        let domaines = variables.chain(appels::domaine_du_pc());
+        noms.extend(domaines.flat_map(|d| avec_ses_domaines(&d)));
         noms
+    }
+
+    fn noms_lents(&self) -> Vec<String> {
+        let affiche = appels::nom_affiche();
+        affiche.iter().flat_map(|n| avec_ses_mots(n)).collect()
+    }
+
+    fn compte(&self) -> Compte {
+        // Windows ne le dit pas : on ne prend pas le risque.
+        appels::compte().unwrap_or(Compte::Service)
     }
 
     fn windows(&self) -> Windows {
@@ -130,6 +146,7 @@ mod essais {
         assert!(pc.declarations().is_some_and(|d| d.is_absolute()));
         assert!(appels::session().is_some_and(|s| !s.is_empty()));
         assert!(!appels::noms_du_pc().is_empty());
+        assert!(appels::compte().is_some());
         let mal_finis = pc.noms().iter().filter(|n| n.contains('\0')).count();
         assert_eq!(mal_finis, 0, "un nom garde la fin de son tampon");
     }

@@ -10,13 +10,15 @@ use std::time::{Duration, Instant};
 use journal_commun_coeur::forme::{Heure, en_tete};
 use journal_commun_coeur::nettoyage::DossierDuProfil;
 use journal_commun_coeur::rapport::Windows;
+use journal_commun_coeur::tenue::{Reprise, reprendre};
 
-use crate::bord::Bord;
+use crate::bord::{Bord, Compte};
 use crate::disque::{Disque, Lu, Ouvert};
 use crate::journal::Journal;
 use crate::partage::verrou;
 use crate::plume::LignePrete;
 use crate::reglages::Reglages;
+use crate::relecture;
 
 /// Le temps laissé à ce qui doit arriver, quelle que soit la vitesse du PC.
 pub const LONGTEMPS: Duration = Duration::from_secs(120);
@@ -71,6 +73,9 @@ pub struct Pc {
     ecoule: AtomicU64,
     /// Devant les noms à cacher, qui peuvent se faire attendre.
     pub noms: Porte,
+    /// Devant le plus lent.
+    pub lents: Porte,
+    pub compte: Mutex<Compte>,
 }
 
 #[derive(Clone)]
@@ -85,6 +90,8 @@ impl BordImpose {
             secondes: AtomicU64::new(ALLUME),
             ecoule: AtomicU64::new(0),
             noms: Porte::ouverte(),
+            lents: Porte::ouverte(),
+            compte: Mutex::new(Compte::Utilisateur),
         }))
     }
 
@@ -110,6 +117,16 @@ impl Bord for BordImpose {
     fn noms(&self) -> Vec<String> {
         self.0.noms.passer();
         vec!["Exemple".into(), "POSTE-INVENTE".into()]
+    }
+    fn noms_lents(&self) -> Vec<String> {
+        self.0.lents.passer();
+        vec!["Hélène Durand".into()]
+    }
+    fn compte(&self) -> Compte {
+        *self.0.compte.lock().unwrap()
+    }
+    fn declarations(&self) -> Option<PathBuf> {
+        None
     }
     fn windows(&self) -> Windows {
         Windows::Onze
@@ -138,6 +155,9 @@ pub struct DisqueImite {
     refus: Mutex<BTreeSet<Action>>,
     pub sel: Mutex<Option<String>>,
     pub declaration: Mutex<Option<String>>,
+    pub adopte: Mutex<bool>,
+    /// Les fichiers qu'un autre programme tient : on ne peut pas les lire.
+    pub tenus: Mutex<BTreeSet<&'static str>>,
     /// Devant chaque écriture : un disque qui traîne.
     pub porte: Porte,
     /// Les prochaines écritures qui plantent.
@@ -152,6 +172,8 @@ impl DisqueImite {
             refus: Mutex::default(),
             sel: Mutex::default(),
             declaration: Mutex::default(),
+            adopte: Mutex::default(),
+            tenus: Mutex::default(),
             porte: Porte::ouverte(),
             plante: AtomicU32::new(0),
         })
@@ -209,6 +231,9 @@ pub struct Le(pub Arc<DisqueImite>);
 
 impl Disque for Le {
     fn lire(&self, nom: &str) -> Lu {
+        if self.0.tenus.lock().unwrap().contains(nom) {
+            return Lu::Illisible;
+        }
         self.0.texte(nom).map_or(Lu::Absent, Lu::Texte)
     }
 
@@ -225,6 +250,17 @@ impl Disque for Le {
         self.0.essayer(Action::Ajouter)?;
         if self.0.texte(nom).is_none_or(|t| t.is_empty()) {
             self.0.poser(nom, &format!("{}\n", en_tete(logiciel)));
+        }
+        Ok(())
+    }
+
+    fn reprendre(&self, nom: &str, logiciel: &'static str) -> io::Result<()> {
+        let f = self.0.fichiers.lock().unwrap().get(nom).cloned().unwrap();
+        let mut texte = f.lock().unwrap();
+        match reprendre(texte.as_bytes(), logiciel) {
+            Reprise::Continuer => {}
+            Reprise::Couper(taille) => texte.truncate(taille as usize),
+            Reprise::Finir => texte.push('\n'),
         }
         Ok(())
     }
@@ -257,12 +293,24 @@ impl Disque for Le {
     }
 
     fn lire_sel(&self) -> Lu {
+        if self.0.tenus.lock().unwrap().contains("journal-sel") {
+            return Lu::Illisible;
+        }
         let sel = self.0.sel.lock().unwrap().clone();
         sel.map_or(Lu::Absent, Lu::Texte)
     }
 
     fn garder_sel(&self, texte: &str) -> io::Result<()> {
         *self.0.sel.lock().unwrap() = Some(texte.to_string());
+        Ok(())
+    }
+
+    fn adopte(&self) -> bool {
+        *self.0.adopte.lock().unwrap()
+    }
+
+    fn adopter(&self) -> io::Result<()> {
+        *self.0.adopte.lock().unwrap() = true;
         Ok(())
     }
 
@@ -291,6 +339,11 @@ impl Disque for Le {
 impl Ouvert for OuvertImite {
     fn taille(&self) -> io::Result<u64> {
         Ok(self.contenu.lock().unwrap().len() as u64)
+    }
+
+    fn bien_fini(&self) -> io::Result<bool> {
+        let texte = self.contenu.lock().unwrap();
+        Ok(texte.is_empty() || texte.ends_with('\n'))
     }
 
     fn ajouter(&mut self, ligne: &LignePrete) -> io::Result<()> {
@@ -353,6 +406,12 @@ impl Banc {
 
     pub fn declare(&self) -> Option<String> {
         self.disque.declaration.lock().unwrap().clone()
+    }
+
+    /// Les lignes qu'un rapport relirait.
+    pub fn relues(&self) -> Vec<String> {
+        let noms = self.reglages().accepter().unwrap();
+        relecture::dernieres(&Le(Arc::clone(&self.disque)), &noms, LOGICIEL).unwrap()
     }
 
     /// Ce que disent les lignes d'un fichier, sans leur heure ; la première ligne à part.

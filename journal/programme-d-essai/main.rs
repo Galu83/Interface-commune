@@ -19,7 +19,7 @@ use std::sync::{Arc, Barrier};
 use std::thread::spawn;
 use std::time::{Duration, Instant};
 
-use journal_commun::{Bord, DossierDuProfil, Heure, Journal, Reglages};
+use journal_commun::{Bord, Compte, DossierDuProfil, Heure, Journal, Refus, Reglages, Windows};
 
 /// Le temps laissé au disque, quelle que soit la vitesse du PC.
 const LONGTEMPS: Duration = Duration::from_secs(120);
@@ -56,13 +56,29 @@ impl Bord for Pc {
         vec![(PathBuf::from(r"C:\Users\exemple"), DossierDuProfil::Profil)]
     }
     fn noms(&self) -> Vec<String> {
-        assert!(self.scene != "journal-plante", "le fil du journal plante");
+        assert!(self.scene != "journal-plante", "le fil des noms plante");
         if self.scene == "sans-noms" {
             loop {
                 std::thread::park();
             }
         }
         vec!["Exemple".into(), "POSTE-INVENTE".into()]
+    }
+    fn noms_lents(&self) -> Vec<String> {
+        Vec::new()
+    }
+    fn compte(&self) -> Compte {
+        if self.scene == "eleve" {
+            Compte::Eleve
+        } else {
+            Compte::Utilisateur
+        }
+    }
+    fn windows(&self) -> Windows {
+        Windows::Onze
+    }
+    fn hasard(&self) -> Option<[u8; 16]> {
+        None
     }
     fn declarations(&self) -> Option<PathBuf> {
         Some(self.dossier.join("JournauxPartages"))
@@ -85,6 +101,10 @@ fn main() {
         .copies(&["essai.log.1", "essai.log.2"])
         .declarer("essai", true)
         .bord(pc);
+    if scene == "eleve" {
+        assert_eq!(Journal::ouvrir(reglages).err(), Some(Refus::Eleve));
+        return;
+    }
     let journal = Journal::ouvrir(reglages).expect("de bons réglages");
     match scene.as_str() {
         "noter" => noter(&journal, arguments),
@@ -96,6 +116,11 @@ fn main() {
             journal.info("essai", "la suite");
         }
         "deux-fils" => deux_fils(),
+        "rafale" => {
+            for _ in 0..47 {
+                assert!(spawn(|| panic!("encore")).join().is_err());
+            }
+        }
         "crochet-avant" => {
             // L'interface commune pose le sien ensuite.
             crochet(&dossier, "apres");
@@ -110,7 +135,7 @@ fn main() {
             return;
         }
         "journal-plante" => {
-            // Il est relancé une fois, puis il n'y en a plus : rien ne bloque.
+            // Les noms à cacher ne seront jamais connus : rien ne s'écrit, rien ne bloque.
             for _ in 0..3 {
                 journal.info("essai", PRIVE);
             }

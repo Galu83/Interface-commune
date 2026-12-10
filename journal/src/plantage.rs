@@ -76,8 +76,11 @@ pub(crate) fn poser(partage: &Arc<Partage>) {
     }));
 }
 
-/// Fait écrire ce plantage, et l'attend un instant.
+/// Fait écrire ce plantage, et l'attend un instant ; s'il y en a trop, il est seulement compté.
 fn noter(partage: &Arc<Partage>, info: &PanicHookInfo<'_>, le_sien: bool) {
+    if !partage.admettre_un_plantage(PATIENCE) {
+        return;
+    }
     let lieu = info.location();
     let accident = Accident {
         fichier: lieu.map_or("", |l| l.file()).to_string(),
@@ -114,12 +117,7 @@ pub(crate) fn secourir(partage: &Partage, accident: &Accident) {
             message,
         };
         // Jamais en principal : tourner n'est pas urgent.
-        let ligne = plume.ecrire(cahier, false, &note);
-        let ecrite = ligne.is_some();
-        if let Some(ligne) = ligne.filter(|_| cahier == Cahier::Ordinaire) {
-            partage.retenir(ligne);
-        }
-        ecrite
+        plume.ecrire(cahier, false, &note)
     };
     let dit = match partage.secrets_patients(PATIENCE) {
         Some((caches, sel)) => {
