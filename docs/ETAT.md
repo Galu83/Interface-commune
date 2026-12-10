@@ -107,11 +107,9 @@
   (C-134, `docs/MIGRATION.md`). À reporter dans `refonte`. **Pas vérifié** : en vraies fenêtres
   montrées. Reste : les Paramètres redemandés dans l'instant où leur croix est cliquée (avant
   l'image qui les ferme) passent par `devant`, pas par `ouvrir` : pas couverts, à peine possible
-  à la main.
-- **À examiner, trouvé par la relecture de C-133** (ancien, lu, pas reproduit) :
-  1. si la boucle des fenêtres est perdue puis relancée (panique), les fenêtres gardées et les
-     fenêtres ouvertes gardent leur ancien numéro de Windows : une fenêtre ouverte pourrait
-     rester invisible.
+  à la main. Et, la boucle des fenêtres perdue puis relancée (panique), les fenêtres ouvertes
+  sont remontrées et les gardées oubliées (C-135, `tests/boucle_relancee`) ; elles reviennent à
+  la place de leur ouverture, pas à celle où l'utilisateur les avait glissées.
 - **À faire après la bascule des outils communs : le lecteur d'écran** (C8, demandé par le Master
   le 10 déc., venu de KVMSoft ; pas urgent) : activer la fonction `accesskit` d'eframe (le pont
   vers UI Automation), pour que les lecteurs d'écran lisent les fenêtres. Risque : avec UI

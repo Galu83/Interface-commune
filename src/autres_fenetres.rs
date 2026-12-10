@@ -251,7 +251,9 @@ pub struct Cadre<'a> {
     pub palette: &'a Palette,
     /// La fenêtre de Windows (HWND), dès qu'elle est trouvée.
     pub hwnd: Option<isize>,
-    /// Le nombre d'images dessinées depuis l'ouverture (1 à la première).
+    /// Le nombre d'images dessinées depuis l'ouverture (1 à la première). Recommence à 1 si la
+    /// fenêtre de Windows a été perdue et refaite (C-135) : ce que le contenu tenait d'egui ou de
+    /// Windows (une texture, une taille posée) est alors à refaire.
     pub image: u32,
     /// La fenêtre est montrée (les premières images sont dessinées cachées).
     pub montree: bool,
@@ -358,6 +360,14 @@ impl Marques {
     fn reprise(&self) {
         self.creee.store(true, Ordering::Release);
         self.a_reprendre.store(true, Ordering::Release);
+    }
+
+    /// Sa fenêtre de Windows est morte avec sa boucle (C-135) : à créer et à montrer de nouveau.
+    fn oubliee(&self) {
+        self.montree.store(false, Ordering::Release);
+        self.creee.store(false, Ordering::Release);
+        self.a_reprendre.store(false, Ordering::Release);
+        *verrou(&self.pas_avant) = None;
     }
 
     /// Elle est dessinée.
@@ -694,6 +704,23 @@ impl Fenetre {
         }
     }
 
+    /// Sa fenêtre de Windows est morte avec sa boucle (C-135) : oubliée (et rendue), elle sera
+    /// créée et montrée de nouveau, sous le titre en cours.
+    fn oublier_windows(&mut self) -> Option<isize> {
+        if self.images > 0 {
+            self.ouverture.titre = self.titre.clone();
+        } else {
+            self.titre = self.ouverture.titre.clone();
+        }
+        self.images = 0;
+        self.montree = false;
+        self.sombre = None;
+        self.voilee = None;
+        self.ratees = 0;
+        self.reprise = false;
+        self.hwnd.take()
+    }
+
     /// Sous Windows : la fenêtre retrouvée par son titre, habillée (coins, barre de titre
     /// sombre), posée à sa place ou centrée, avant d'être montrée.
     #[cfg(windows)]
@@ -811,6 +838,8 @@ pub struct AutresFenetres {
     destructions: Arc<Mutex<Destructions>>,
     /// Les fenêtres fermées gardées cachées (C-131), la plus ancienne en tête.
     garage: Arc<Mutex<Vec<Garee>>>,
+    /// Le contexte egui de la boucle qui a dessiné la dernière fois ([`AutresFenetres::suivre_la_boucle`]).
+    boucle: Arc<Mutex<Option<egui::Context>>>,
     /// L'heure du réveil déjà programmé de la fenêtre principale ([`AutresFenetres::reveiller_dans`]).
     reveil_a: Arc<Mutex<Option<std::time::Instant>>>,
     /// Les réveils programmés qui ont sonné (essais).
@@ -1099,10 +1128,47 @@ impl AutresFenetres {
         }
     }
 
+    /// Une autre boucle que la dernière fois (son contexte egui est neuf) : la première a été perdue
+    /// (une panique, une fenêtre fermée par Windows) puis relancée. Les fenêtres du logiciel sont
+    /// restées, celles de Windows sont mortes avec leur boucle : elles sont oubliées, les
+    /// fenêtres ouvertes sont recréées et montrées, les fenêtres gardées lâchées (C-135).
+    fn suivre_la_boucle(&self, ctx: &egui::Context) {
+        // L'ancien contexte est lâché à la fin, hors du verrou.
+        let ancienne = {
+            let mut b = verrou(&self.boucle);
+            if b.as_ref() == Some(ctx) {
+                return;
+            }
+            b.replace(ctx.clone())
+        };
+        if ancienne.is_none() {
+            return;
+        }
+        let (fenetres, garees) = {
+            let r = verrou(&self.registre);
+            let partantes = r.partantes.iter().map(|(_, f)| f.clone());
+            let fenetres: Vec<Partagee> = r.fenetres.values().cloned().chain(partantes).collect();
+            (fenetres, std::mem::take(&mut *verrou(&self.garage)))
+        };
+        for f in &fenetres {
+            let hwnd = verrou(&f.fenetre).oublier_windows();
+            f.marques.oubliee();
+            if let Some(h) = hwnd {
+                self.detruite(h);
+            }
+        }
+        for g in garees {
+            self.detruite(g.hwnd);
+        }
+        #[cfg(windows)]
+        verrou(&PRISES).retain(|h| crate::systeme::fenetre_existe(*h));
+    }
+
     /// Dessine les fenêtres ouvertes, à chaque image de la fenêtre principale, et ferme celles
     /// qui le demandent. Aucun verrou n'est tenu pendant le dessin d'un contenu : il peut
     /// ouvrir ou fermer d'autres fenêtres.
     pub fn montrer(&self, ctx: &egui::Context, palette: &Palette) {
+        self.suivre_la_boucle(ctx);
         // Une fenêtre retirée qui n'a pas encore disparu : constatée dès qu'elle disparaît, sans
         // attendre un clic.
         let destruction = self.attente_destruction();

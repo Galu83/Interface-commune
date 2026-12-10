@@ -552,6 +552,11 @@ impl Parametres {
         self.carte_conserver(ui, p, l);
     }
 
+    /// Le logo est à refaire (sa texture est morte avec la boucle des fenêtres).
+    pub(crate) fn oublier_le_logo(&mut self) {
+        self.logo = None;
+    }
+
     /// Le logo à sa taille réelle (pixels de l'écran), sans flou.
     fn logo(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages) {
         let ppp = ui.ctx().pixels_per_point();

@@ -17,6 +17,7 @@ use interface_commune::autres_fenetres::{
     AutresFenetres, Cadre, Contenu, GARAGE_MAX, Ouverture, garder_cachees,
 };
 use interface_commune::fenetres::{Demande, Demandes, Liens, canal};
+use interface_commune::horloge::lancer_le_fil_des_fenetres;
 use interface_commune::parametres::CLE_FENETRE;
 use interface_commune::volet::{observer, veiller};
 use interface_commune::{Communs, Etat, GenreEtat, Identite, Logiciel, Reglages, Valeur, polices, systeme};
@@ -166,7 +167,17 @@ pub struct Boucle {
 }
 
 impl Boucle {
+    /// La fenêtre principale seule, sans filet : une panique l'arrête.
     pub fn lancer() -> Boucle {
+        Boucle::avec(false)
+    }
+
+    /// Le fil des fenêtres entier, comme dans un logiciel : perdue, la boucle est relancée.
+    pub fn lancer_supervisee() -> Boucle {
+        Boucle::avec(true)
+    }
+
+    fn avec(supervisee: bool) -> Boucle {
         observer(Some(Box::new(|_| {})));
         garder_cachees(true);
         let journal = Arc::new(Mutex::new(Vec::<String>::new()));
@@ -188,9 +199,16 @@ impl Boucle {
         let (fini, fin) = mpsc::channel();
         let (l2, li2) = (logiciel, liens.clone());
         let fil = std::thread::spawn(move || {
-            let r = veiller(l2, li2, polices, &reception, None);
+            let r = if supervisee {
+                lancer_le_fil_des_fenetres(l2, li2, reception, Box::new(|_| {}))
+                    .and_then(|f| f.join().map_err(|_| "le fil des fenêtres a paniqué".into()))
+            } else {
+                veiller(l2, li2, polices, &reception, None)
+                    .map(|_| ())
+                    .map_err(|e| e.0)
+            };
             let _ = fini.send(());
-            r.map(|_| ()).map_err(|e| e.0)
+            r
         });
         assert!(
             attendre(|| liens.surface_prete.load(Ordering::Acquire) != 0),

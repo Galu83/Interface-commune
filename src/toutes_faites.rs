@@ -564,6 +564,11 @@ struct ContenuSimple {
 impl Contenu for ContenuSimple {
     fn dessiner(&mut self, ui: &mut Ui, cadre: &mut Cadre<'_>) {
         let p = cadre.palette;
+        if cadre.image == 1 {
+            // Une fenêtre de Windows neuve : sa taille est à poser, son logo à refaire.
+            self.hauteur_posee = 0.0;
+            self.etat.logo = None;
+        }
         let echap = ui.input(|i| i.key_pressed(egui::Key::Escape));
         let (clic, largeur) = {
             let g = verrou(&self.partage);
@@ -904,6 +909,10 @@ struct ContenuLecture {
 impl Contenu for ContenuLecture {
     fn dessiner(&mut self, ui: &mut Ui, cadre: &mut Cadre<'_>) {
         let p = cadre.palette;
+        if cadre.image == 1 {
+            // Une fenêtre de Windows neuve : la mise en page d'une boucle perdue ne vaut plus rien.
+            self.etat = EtatLecture::default();
+        }
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             cadre.fermer();
         }
