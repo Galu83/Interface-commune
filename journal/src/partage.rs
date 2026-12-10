@@ -66,6 +66,8 @@ pub(crate) struct File {
     pub(crate) perdus: u64,
     /// Le fil « journal » a retiré une chose de la file et ne l'a pas finie.
     pub(crate) en_cours: bool,
+    /// La dernière chose qu'il a retirée est un ordre.
+    ordre: bool,
     /// Les plantages en train d'écrire ce qu'ils ont repris de la file.
     secours: u32,
     /// L'arrêt est demandé : plus rien n'entre.
@@ -246,6 +248,7 @@ impl Partage {
             f.en_cours = true;
             if let Some(reste) = minute.checked_sub(self.bord().ecoule()).filter(|r| !r.is_zero()) {
                 if let Some(depot) = f.attente.pop_front() {
+                    f.ordre = matches!(depot, Depot::Ordre(_));
                     return Tour::Depot(depot);
                 }
                 if f.arret {
@@ -314,7 +317,7 @@ impl Partage {
     }
 
     /// Reprend les messages en attente, pour les écrire à la place du fil « journal » : ceux d'avant
-    /// le premier ordre, qui ne doit pas être doublé (un effacement). Sans ce qu'il faut cacher
+    /// le premier ordre, qui ne doit pas être doublé (un effacement) ; commencé, non plus. Sans ce qu'il faut cacher
     /// (`sait_cacher`), ils restent tous : le fil les écrira, si le logiciel survit.
     ///
     /// Attend d'abord que le fil ait fini le sien (`le_sien` : c'est lui qui plante). `au_plus` ce
@@ -330,7 +333,8 @@ impl Partage {
             return reprise;
         };
         let mut f = attendre(&self.calme, f, au_plus, |f| f.en_cours && !le_sien);
-        while sait_cacher && matches!(f.attente.front(), Some(Depot::Message(_))) {
+        let un_ordre_tarde = f.en_cours && f.ordre;
+        while sait_cacher && !un_ordre_tarde && matches!(f.attente.front(), Some(Depot::Message(_))) {
             if let Some(Depot::Message(m)) = f.attente.pop_front() {
                 reprise.messages.push(m);
             }

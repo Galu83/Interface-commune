@@ -7,8 +7,12 @@ use std::sync::atomic::Ordering;
 use std::thread::spawn;
 use std::time::{Duration, Instant};
 
+use journal_commun_coeur::forme::Niveau;
+
 use super::outils::*;
+use crate::partage::{Depot, Ordre, Partage, Tour};
 use crate::plantage::{Accident, secourir};
+use crate::plume::Cahier;
 
 fn accident(le_sien: bool) -> Accident {
     Accident {
@@ -123,6 +127,37 @@ fn rien_ne_passe_devant_un_ordre() {
     b.disque.porte.ouvrir();
     vider(&j);
     assert_eq!(b.lignes(JOURNAL), ["[INFO] essai : après l'effacement"]);
+}
+
+/// Ni devant un ordre déjà commencé, qui traîne.
+#[test]
+fn rien_ne_passe_devant_un_ordre_commence() {
+    let b = Banc::new();
+    let reglages = b.reglages();
+    let noms = reglages.accepter().unwrap();
+    // Sans fil « journal » : c'est l'essai qui tient son rôle.
+    let p = Partage::new(reglages, noms, Arc::new(Le(Arc::clone(&b.disque))));
+    let reprises = || p.reprendre(true, false, Duration::ZERO).messages.len();
+    assert!(p.ordonner(Ordre::Effacer));
+    assert!(matches!(p.prendre(LONGTEMPS), Tour::Depot(Depot::Ordre(_))));
+    p.deposer(
+        Cahier::Ordinaire,
+        p.bord().heure(),
+        Niveau::Info,
+        "essai",
+        "après",
+    );
+    assert_eq!(reprises(), 0);
+    // L'ordre fini, un message qui traîne n'empêche rien.
+    assert!(matches!(p.prendre(LONGTEMPS), Tour::Depot(Depot::Message(_))));
+    p.deposer(
+        Cahier::Ordinaire,
+        p.bord().heure(),
+        Niveau::Info,
+        "essai",
+        "encore",
+    );
+    assert_eq!(reprises(), 1);
 }
 
 /// Pendant qu'un plantage écrit ce qu'il a repris : le journal n'est pas vidé, et un ordre attend.
