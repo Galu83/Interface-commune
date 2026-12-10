@@ -144,9 +144,28 @@ fn un_nombre_assez_long_se_cache() {
     let une = n("le casque 481516 répond, 481516.");
     assert_eq!(sans_codes(&une), "le casque <nom#*> répond, <nom#*>.");
     assert_eq!(n(&une), une);
-    // Un mot entier, comme les autres noms ; et jamais dans nos propres marques.
-    for intact in ["4815162", "x481516", "<nom#481516>", "#481516"] {
+    // Un mot entier, comme les autres noms ; et jamais dans une marque de nom.
+    for intact in ["4815162", "x481516", "<nom#481516>"] {
         assert_eq!(n(intact), intact);
+    }
+}
+
+/// Un nom de six chiffres (ou lettres de a à f) ressemble à l'empreinte d'un numéro.
+#[test]
+fn un_nom_qui_ressemble_a_une_empreinte_se_cache() {
+    let mut c = Caches::default();
+    for nom in ["481516", "Facade"] {
+        c.nom(nom).unwrap();
+    }
+    let n = |t: &str| journal_commun_coeur::nettoyer(t, &c, &sel()).texte().to_string();
+    for (dit, attendu) in [
+        ("casque #481516 branché", "casque #<nom#*> branché"),
+        ("salon #facade", "salon #<nom#*>"),
+        ("un autre, #1a2b3c", "un autre, #1a2b3c"),
+    ] {
+        let une = n(dit);
+        assert_eq!(sans_codes(&une), sans_codes(attendu));
+        assert_eq!(n(&une), une);
     }
 }
 

@@ -76,15 +76,31 @@ pub(crate) fn visibles(texte: &str) -> String {
 /// Le texte, où chaque endroit que `regle` reconnaît est remplacé : elle reçoit les lettres et
 /// une position, et rend où finit ce qu'elle remplace, et par quoi. Une marque déjà posée
 /// (`<adresse>`, `#1a2b3c`…) passe telle quelle.
-pub(crate) fn remplacer(
+pub(crate) fn remplacer(texte: &str, regle: impl FnMut(&[char], usize) -> Option<(usize, String)>) -> String {
+    remplacer_hors(texte, marques::longueur, regle)
+}
+
+/// [`remplacer`], pour les noms : l'empreinte d'un numéro ne les arrête pas, car un nom à cacher
+/// (`481516`, écrit `#481516`) lui ressemble.
+pub(crate) fn remplacer_les_noms(
     texte: &str,
+    regle: impl FnMut(&[char], usize) -> Option<(usize, String)>,
+) -> String {
+    let hors = |c: &[char], i| marques::longueur(c, i).filter(|_| a(c, i) != '#');
+    remplacer_hors(texte, hors, regle)
+}
+
+/// Remplace, hors de ce que `marque` reconnaît (elle en rend la longueur).
+fn remplacer_hors(
+    texte: &str,
+    marque: impl Fn(&[char], usize) -> Option<usize>,
     mut regle: impl FnMut(&[char], usize) -> Option<(usize, String)>,
 ) -> String {
     let c: Vec<char> = texte.chars().collect();
     let mut sortie = String::with_capacity(texte.len());
     let mut i = 0;
     while let Some(&x) = c.get(i) {
-        if let Some(n) = marques::longueur(&c, i) {
+        if let Some(n) = marque(&c, i) {
             sortie.extend(entre(&c, i, i + n));
             i += n;
             continue;

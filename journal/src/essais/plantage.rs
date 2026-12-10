@@ -11,7 +11,7 @@ use journal_commun_coeur::forme::Niveau;
 
 use super::outils::*;
 use crate::partage::{Depot, Ordre, Partage, Tour};
-use crate::plantage::{Accident, secourir};
+use crate::plantage::{ATTENTE, Accident, secourir};
 use crate::plume::Cahier;
 
 fn accident(le_sien: bool) -> Accident {
@@ -194,12 +194,45 @@ fn le_secours_s_attend() {
     vider(&j);
     let reprise = j.partage().reprendre(true, false, LONGTEMPS);
     assert!(!j.vider(Duration::from_millis(20)));
+    let depart = Instant::now();
     assert!(j.effacer());
     assert!(!j.vider(Duration::from_millis(100)));
-    assert_eq!(b.lignes(JOURNAL).len(), 1, "l'ordre n'a pas attendu");
+    // Au bout d'une seconde, il n'attend plus : un PC trop lent n'est pas un défaut.
+    let attendu = b.lignes(JOURNAL).len() == 1;
+    assert!(attendu || depart.elapsed() >= ATTENTE, "l'ordre n'a pas attendu");
     drop(reprise);
     vider(&j);
     assert_eq!(b.lignes(JOURNAL), [""; 0]);
+}
+
+/// L'arrêt aussi attend, son instant, qu'un plantage ait fini d'écrire.
+#[test]
+fn l_arret_attend_le_secours() {
+    let b = Banc::new();
+    let j = b.ouvrir();
+    let reprise = j.partage().reprendre(true, false, LONGTEMPS);
+    let depart = Instant::now();
+    j.arreter();
+    assert!(depart.elapsed() >= Duration::from_millis(150));
+    drop(reprise);
+}
+
+/// Le disque refuse ce qu'un plantage écrit : c'est compté, et dit plus tard.
+#[test]
+fn ce_que_le_disque_refuse_au_plantage_se_compte() {
+    let b = Banc::new();
+    let j = b.ouvrir();
+    j.partage().file.lock().unwrap().perdus = 3;
+    b.disque.refuser(Action::Ajouter);
+    secourir(j.partage(), &accident(false));
+    b.disque.accepter(Action::Ajouter);
+    j.info("essai", "enfin");
+    vider(&j);
+    // Le plantage lui-même compte.
+    assert_eq!(
+        b.lignes(JOURNAL),
+        ["[INFO] essai : enfin", "[ATTENTION] journal : 4 lignes perdues"]
+    );
 }
 
 /// La file est prise par le fil qui plante : on n'attend pas sans fin, et le plantage s'écrit.

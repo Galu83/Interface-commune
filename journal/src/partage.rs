@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use journal_commun_coeur::forme::{Heure, Niveau};
 use journal_commun_coeur::nettoyage::{Caches, Nettoye, NomRefuse, Sel, borner};
 use journal_commun_coeur::repetitions::Rafale;
-use journal_commun_coeur::tenue::{self, ATTENTE_MAX, Noms};
+use journal_commun_coeur::tenue::{self, ATTENTE_MAX, Noms, Pertes};
 
 use crate::bord::{ACacher, Bord};
 use crate::disque::Disque;
@@ -236,7 +236,7 @@ impl Partage {
         let mut f = verrou(&self.file);
         f.arret = true;
         self.a_faire.notify_one();
-        drop(attendre(&self.calme, f, au_plus, |f| !f.finie));
+        drop(attendre(&self.calme, f, au_plus, |f| !f.finie || f.secours > 0));
     }
 
     // ----- La file, côté fil « journal ».
@@ -328,7 +328,7 @@ impl Partage {
             partage: None,
             messages: Vec::new(),
             restent: 0,
-            perdus: 0,
+            pertes: Pertes::default(),
         };
         let Some(f) = verrou_patient(&self.file, au_plus) else {
             return reprise;
@@ -345,7 +345,7 @@ impl Partage {
             .iter()
             .filter(|d| matches!(d, Depot::Message(_)))
             .count();
-        reprise.perdus = std::mem::take(&mut f.perdus);
+        reprise.pertes.perdre(std::mem::take(&mut f.perdus));
         f.secours = f.secours.saturating_add(1);
         reprise.partage = Some(self);
         reprise
@@ -451,8 +451,8 @@ pub(crate) struct Reprise<'a> {
     pub(crate) messages: Vec<Message>,
     /// Les messages laissés dans la file.
     pub(crate) restent: usize,
-    /// Les messages perdus, pas encore dits.
-    pub(crate) perdus: u64,
+    /// Les messages perdus, pas encore dits : ceux qui le restent retournent à la file.
+    pub(crate) pertes: Pertes,
 }
 
 impl Drop for Reprise<'_> {
@@ -460,6 +460,7 @@ impl Drop for Reprise<'_> {
         if let Some(partage) = self.partage {
             let mut f = verrou(&partage.file);
             f.secours = f.secours.saturating_sub(1);
+            f.perdus = f.perdus.saturating_add(self.pertes.reste());
             drop(f);
             partage.calme.notify_all();
         }

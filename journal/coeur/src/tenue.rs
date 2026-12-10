@@ -284,6 +284,11 @@ impl Pertes {
         (self.0 > 0).then(|| Nettoye::perdues(self.0))
     }
 
+    /// Combien restent à dire.
+    pub fn reste(&self) -> u64 {
+        self.0
+    }
+
     /// La ligne est écrite : le compte repart de zéro.
     pub fn dites(&mut self) {
         self.0 = 0;

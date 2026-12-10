@@ -13,7 +13,6 @@ use std::time::Duration;
 
 use journal_commun_coeur::forme::Niveau;
 use journal_commun_coeur::nettoyage::{Caches, Nettoye, Sel, borner, nettoyer, plantage};
-use journal_commun_coeur::tenue::Pertes;
 
 use crate::ecrivain::AUTEUR;
 use crate::fil;
@@ -115,8 +114,7 @@ pub(crate) fn secourir(partage: &Partage, accident: &Accident) {
     } else {
         None
     };
-    let mut pertes = Pertes::default();
-    pertes.perdre(reprise.perdus);
+    let pertes = &mut reprise.pertes;
     let mut plume = partage.plume();
     let mut ecrire = |cahier, heure, niveau, auteur, message: &Nettoye| {
         let note = Note {
@@ -144,13 +142,17 @@ pub(crate) fn secourir(partage: &Partage, accident: &Accident) {
             Nettoye::plantage_seul(&accident.fichier, accident.ligne)
         }
     };
-    for dit in [pertes.a_dire(), ils_attendent(reprise.restent)]
-        .into_iter()
-        .flatten()
+    if let Some(perdues) = pertes.a_dire()
+        && ecrire(Cahier::Ordinaire, heure, Niveau::Attention, AUTEUR, &perdues)
     {
-        ecrire(Cahier::Ordinaire, heure, Niveau::Attention, AUTEUR, &dit);
+        pertes.dites();
     }
-    ecrire(Cahier::Ordinaire, heure, Niveau::Erreur, AUTEUR, &dit);
+    if let Some(attendent) = ils_attendent(reprise.restent) {
+        ecrire(Cahier::Ordinaire, heure, Niveau::Attention, AUTEUR, &attendent);
+    }
+    if !ecrire(Cahier::Ordinaire, heure, Niveau::Erreur, AUTEUR, &dit) {
+        pertes.perdre(1);
+    }
 }
 
 /// La ligne qui dit combien de messages restent dans la file : un texte d'ici, qui n'a rien à
