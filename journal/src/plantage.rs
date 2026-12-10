@@ -1,0 +1,144 @@
+//! Le crochet de plantage : le geste que Rust appelle quand un fil plante. Il écrit les messages
+//! en attente, puis « plantage, fichier:ligne, message ».
+//!
+//! Le travail se fait sur un fil à part, que celui qui plante attend un instant : un disque qui ne
+//! répond plus ne le retient pas, et un défaut du journal lui-même ne replante pas pendant le
+//! plantage (Rust arrêterait tout net).
+
+use std::cell::Cell;
+use std::panic::{PanicHookInfo, set_hook, take_hook};
+use std::sync::mpsc::sync_channel;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use journal_commun_coeur::forme::Niveau;
+use journal_commun_coeur::nettoyage::{Nettoye, borner, nettoyer, plantage};
+use journal_commun_coeur::tenue::Pertes;
+
+use crate::ecrivain::AUTEUR;
+use crate::fil;
+use crate::partage::{Partage, verrou};
+use crate::plume::{Cahier, Note};
+
+/// Ce qu'on attend un verrou, au plus.
+pub(crate) const PATIENCE: Duration = Duration::from_millis(200);
+/// Ce que le fil qui plante attend, en tout, au plus.
+const ATTENTE: Duration = Duration::from_secs(1);
+
+/// Ce que fait un fil, pour le crochet.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Fil {
+    /// Un fil du logiciel.
+    Autre,
+    /// Le fil « journal ».
+    Journal,
+    /// Celui qui écrit un plantage : s'il plante aussi, on n'insiste pas.
+    Secours,
+}
+
+thread_local! {
+    static CE_FIL: Cell<Fil> = const { Cell::new(Fil::Autre) };
+}
+
+/// À dire au début du fil « journal ».
+pub(crate) fn ce_fil_est_le_journal() {
+    CE_FIL.set(Fil::Journal);
+}
+
+/// Un plantage.
+pub(crate) struct Accident {
+    pub(crate) fichier: String,
+    pub(crate) ligne: u32,
+    pub(crate) message: String,
+    /// C'est le fil « journal » qui plante.
+    pub(crate) le_sien: bool,
+}
+
+/// Pose le crochet de ce journal, devant celui déjà là, qui garde son rôle.
+pub(crate) fn poser(partage: &Arc<Partage>) {
+    // ÉTAT GLOBAL : le crochet de Rust l'est ; deux journaux ouverts à la fois ne doivent pas
+    // s'en faire perdre un.
+    static UN_A_LA_FOIS: Mutex<()> = Mutex::new(());
+    if std::thread::panicking() {
+        return; // Rust refuse qu'on y touche pendant un plantage.
+    }
+    let _un = verrou(&UN_A_LA_FOIS);
+    let partage = Arc::downgrade(partage);
+    let ancien = take_hook();
+    set_hook(Box::new(move |info| {
+        let ce_fil = CE_FIL.try_with(Cell::get).unwrap_or(Fil::Autre);
+        if ce_fil != Fil::Secours
+            && let Some(partage) = partage.upgrade()
+        {
+            noter(&partage, info, ce_fil == Fil::Journal);
+        }
+        ancien(info);
+    }));
+}
+
+/// Fait écrire ce plantage, et l'attend un instant.
+fn noter(partage: &Arc<Partage>, info: &PanicHookInfo<'_>, le_sien: bool) {
+    let lieu = info.location();
+    let accident = Accident {
+        fichier: lieu.map_or("", |l| l.file()).to_string(),
+        ligne: lieu.map_or(0, |l| l.line()),
+        message: borner(info.payload_as_str().unwrap_or("?")).to_string(),
+        le_sien,
+    };
+    // Rien n'y passe : il se ferme quand le fil a fini, ou planté.
+    let (garde, fini) = sync_channel::<()>(1);
+    let partage = Arc::clone(partage);
+    let lance = fil::lancer("journal-plantage", move || {
+        let _garde = garde;
+        CE_FIL.set(Fil::Secours);
+        secourir(&partage, &accident);
+    });
+    if lance.is_ok() {
+        fini.recv_timeout(ATTENTE).unwrap_or_default();
+    }
+}
+
+/// Écrit les messages en attente, puis le plantage. Sans ce qu'il faut cacher, rien d'autre que
+/// son lieu.
+pub(crate) fn secourir(partage: &Partage, accident: &Accident) {
+    let heure = partage.bord().heure();
+    let (messages, perdus) = partage.tout_prendre(accident.le_sien, PATIENCE);
+    let mut pertes = Pertes::default();
+    pertes.perdre(perdus);
+    let mut plume = partage.plume();
+    let mut ecrire = |cahier, heure, niveau, auteur, message: &Nettoye| {
+        let note = Note {
+            heure,
+            niveau,
+            auteur,
+            message,
+        };
+        // Jamais en principal : tourner n'est pas urgent.
+        let ligne = plume.ecrire(cahier, false, &note);
+        let ecrite = ligne.is_some();
+        if let Some(ligne) = ligne.filter(|_| cahier == Cahier::Ordinaire) {
+            partage.retenir(ligne);
+        }
+        ecrite
+    };
+    let dit = match partage.secrets_patients(PATIENCE) {
+        Some((caches, sel)) => {
+            for m in messages {
+                let propre = nettoyer(&m.texte, &caches, &sel);
+                if !ecrire(m.cahier, m.heure, m.niveau, m.auteur, &propre) {
+                    pertes.perdre(1);
+                }
+            }
+            let dit = plantage(&accident.fichier, accident.ligne, &accident.message);
+            nettoyer(&dit, &caches, &sel)
+        }
+        None => {
+            pertes.perdre(u64::try_from(messages.len()).unwrap_or(u64::MAX));
+            Nettoye::plantage_seul(&accident.fichier, accident.ligne)
+        }
+    };
+    if let Some(perdues) = pertes.a_dire() {
+        ecrire(Cahier::Ordinaire, heure, Niveau::Attention, AUTEUR, &perdues);
+    }
+    ecrire(Cahier::Ordinaire, heure, Niveau::Erreur, AUTEUR, &dit);
+}

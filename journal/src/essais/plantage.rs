@@ -1,0 +1,140 @@
+//! Le plantage, vu de près : ce que fait le crochet quand un verrou est pris, quand les noms à
+//! cacher manquent, quand le fil « journal » est mort. Les vrais plantages, d'un vrai programme,
+//! sont dans `tests/`.
+
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::thread::spawn;
+use std::time::Instant;
+
+use super::outils::*;
+use crate::plantage::{Accident, secourir};
+
+fn accident(le_sien: bool) -> Accident {
+    Accident {
+        fichier: r"crates\essai\src\moteur.rs".into(),
+        ligne: 12,
+        message: "index 3 de `le mot dicté` refusé à POSTE-INVENTE".into(),
+        le_sien,
+    }
+}
+
+/// La ligne entière, sans le texte cité ni les noms.
+fn entiere(ligne: &str) -> bool {
+    ligne.starts_with("[ERREUR] journal : plantage, moteur.rs:12, index 3 de `…` refusé à <nom#")
+}
+
+/// Le disque ne répond plus, le fil « journal » est bloqué dessus : ce qui attendait est repris,
+/// et part avant le plantage.
+#[test]
+fn ce_qui_attend_s_ecrit_avant_le_plantage() {
+    let b = Banc::new();
+    let j = b.ouvrir();
+    b.disque.porte.fermer();
+    j.info("essai", "celui qui bloque");
+    b.disque.porte.attendre();
+    j.info("essai", "qui attend, un");
+    j.info("essai", "qui attend, deux");
+    let partage = Arc::clone(j.partage());
+    let dit = accident(false);
+    let secours = spawn(move || secourir(&partage, &dit));
+    attendre_la_file(&j);
+    b.disque.porte.ouvrir();
+    secours.join().unwrap();
+    vider(&j);
+    let lignes = b.lignes(JOURNAL);
+    let place = |quoi: &dyn Fn(&str) -> bool| lignes.iter().position(|l| quoi(l)).unwrap();
+    let un = place(&|l| l.ends_with("un"));
+    let deux = place(&|l| l.ends_with("deux"));
+    assert!(un < deux && deux < place(&entiere), "{lignes:?}");
+    // « Signaler » le montrera.
+    assert!(j.dernieres().iter().any(|l| l.contains("plantage, moteur.rs:12")));
+}
+
+/// Les noms à cacher pas encore connus : son lieu seulement, et rien de ce qui attendait.
+#[test]
+fn sans_les_noms_a_cacher_le_lieu_seulement() {
+    let b = Banc::new();
+    b.bord.0.noms.fermer();
+    let j = b.ouvrir();
+    b.bord.0.noms.attendre();
+    j.info("essai", "qui attend");
+    j.info("essai", "qui attend aussi");
+    secourir(j.partage(), &accident(false));
+    assert_eq!(
+        b.lignes(JOURNAL),
+        [
+            "[ATTENTION] journal : 2 lignes perdues",
+            "[ERREUR] journal : plantage, moteur.rs:12",
+        ]
+    );
+    b.bord.0.noms.ouvrir();
+    j.info("essai", "la suite");
+    vider(&j);
+    assert_eq!(b.lignes(JOURNAL)[2..], ["[INFO] essai : la suite"]);
+}
+
+/// La file est prise par le fil qui plante : on n'attend pas sans fin, et le plantage s'écrit.
+#[test]
+fn la_file_prise_n_empeche_pas_d_ecrire_le_plantage() {
+    let b = Banc::new();
+    let j = b.ouvrir();
+    j.info("essai", "avant");
+    vider(&j);
+    let tenue = j.partage().file.lock().unwrap();
+    secourir(j.partage(), &accident(false));
+    drop(tenue);
+    let lignes = b.lignes(JOURNAL);
+    assert_eq!(lignes.len(), 2);
+    assert!(entiere(&lignes[1]), "{lignes:?}");
+}
+
+/// Un fil a planté en tenant la file : elle sert encore.
+#[test]
+fn une_file_empoisonnee_sert_encore() {
+    let b = Banc::new();
+    let j = b.ouvrir();
+    let autre = j.clone();
+    let fil = spawn(move || {
+        let _tenue = autre.partage().file.lock().unwrap();
+        panic!("en tenant la file (voulu par l'essai)");
+    });
+    assert!(fil.join().is_err());
+    j.info("essai", "la suite");
+    vider(&j);
+    secourir(j.partage(), &accident(false));
+    assert_eq!(b.lignes(JOURNAL).len(), 2);
+}
+
+/// Le fil « journal » est mort pour de bon : ce qui a été perdu est dit, et le plantage écrit.
+#[test]
+fn le_fil_mort_n_empeche_pas_d_ecrire_le_plantage() {
+    let b = Banc::new();
+    let j = b.ouvrir();
+    b.disque.plante.store(2, Ordering::SeqCst);
+    for quoi in ["un", "deux", "trois"] {
+        j.info("essai", quoi);
+    }
+    attendre_la_fin(&j);
+    secourir(j.partage(), &accident(true));
+    let lignes = b.lignes(JOURNAL);
+    assert_eq!(lignes[0], "[ATTENTION] journal : 3 lignes perdues");
+    assert!(entiere(&lignes[1]), "{lignes:?}");
+}
+
+/// Le fil « journal » plante : son propre crochet ne l'attend pas, lui.
+#[test]
+fn le_fil_journal_qui_plante_ne_s_attend_pas_lui_meme() {
+    let b = Banc::new();
+    let j = b.ouvrir();
+    b.disque.porte.fermer();
+    j.info("essai", "celui pendant lequel il plante");
+    b.disque.porte.attendre();
+    j.info("essai", "qui attend");
+    // L'attendre serait sans fin : il est retenu par la porte.
+    let depart = Instant::now();
+    let (messages, _) = j.partage().tout_prendre(true, LONGTEMPS);
+    assert!(depart.elapsed() < LONGTEMPS);
+    assert_eq!(messages.len(), 1);
+    b.disque.porte.ouvrir();
+}

@@ -1,9 +1,9 @@
 [workspace]
 # Le paquet de la racine est l'interface commune (les projets la prennent par Git) ; le journal
 # commun vit à côté, pour qu'un programme sans fenêtre le prenne seul, sans egui.
-members = ["journal/coeur"]
+members = ["journal", "journal/coeur"]
 # Ce que couvrent `cargo test`, `clippy` et `deny` lancés à la racine (`fmt` veut `--all`).
-default-members = [".", "journal/coeur"]
+default-members = [".", "journal", "journal/coeur"]
 # Les copies de travail vivent sous `.claude` : sans cela, celle d'une branche qui n'a pas
 # encore cet espace de travail se croirait dedans, et cargo refuserait de la compiler.
 exclude = [".claude", ".local"]

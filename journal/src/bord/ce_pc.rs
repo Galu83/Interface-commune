@@ -1,0 +1,136 @@
+//! Le vrai PC : des questions posées à Windows.
+
+use std::path::PathBuf;
+use std::time::{Duration, Instant, SystemTime};
+
+use journal_commun_coeur::forme::Heure;
+use journal_commun_coeur::nettoyage::DossierDuProfil;
+use journal_commun_coeur::rapport::Windows;
+
+use super::{Bord, appels, avec_ses_mots};
+
+/// Les dossiers du profil, tels que les variables d'environnement les donnent.
+const VARIABLES: [(&str, DossierDuProfil); 5] = [
+    ("USERPROFILE", DossierDuProfil::Profil),
+    ("LOCALAPPDATA", DossierDuProfil::Local),
+    ("APPDATA", DossierDuProfil::Itinerant),
+    ("TEMP", DossierDuProfil::Provisoire),
+    ("TMP", DossierDuProfil::Provisoire),
+];
+
+/// Le premier Windows 10 (son numéro de construction).
+const DIX: u32 = 10_240;
+/// Le premier Windows 11.
+const ONZE: u32 = 22_000;
+
+/// Ce PC, tel que Windows le décrit.
+pub struct BordWindows {
+    depart: Instant,
+}
+
+impl BordWindows {
+    /// Ce PC.
+    pub fn new() -> Self {
+        Self {
+            depart: Instant::now(),
+        }
+    }
+}
+
+impl Default for BordWindows {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Bord for BordWindows {
+    fn heure(&self) -> Heure {
+        appels::heure().unwrap_or(Heure::INCONNUE)
+    }
+
+    fn secondes(&self) -> u64 {
+        SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs())
+    }
+
+    fn ecoule(&self) -> Duration {
+        self.depart.elapsed()
+    }
+
+    fn dossiers(&self) -> Vec<(PathBuf, DossierDuProfil)> {
+        let variables = VARIABLES
+            .iter()
+            .filter_map(|(nom, quoi)| Some((PathBuf::from(std::env::var_os(nom)?), *quoi)));
+        let connus = [
+            DossierDuProfil::Profil,
+            DossierDuProfil::Local,
+            DossierDuProfil::Itinerant,
+        ]
+        .into_iter()
+        .filter_map(|quoi| Some((appels::dossier(quoi)?, quoi)));
+        variables.chain(connus).collect()
+    }
+
+    fn noms(&self) -> Vec<String> {
+        let session = appels::session();
+        // Le dossier du profil ne porte pas toujours le nom de la session.
+        let profils = self
+            .dossiers()
+            .into_iter()
+            .filter(|(_, quoi)| *quoi == DossierDuProfil::Profil)
+            .filter_map(|(chemin, _)| Some(chemin.file_name()?.to_str()?.to_string()));
+        let affiches = session.iter().flat_map(|s| appels::noms_affiches(s));
+        let personnes = session.iter().cloned().chain(profils).chain(affiches);
+        let mut noms: Vec<String> = personnes.flat_map(|n| avec_ses_mots(&n)).collect();
+        noms.extend(appels::noms_du_pc());
+        noms
+    }
+
+    fn windows(&self) -> Windows {
+        match appels::construction() {
+            Some(n) if n >= ONZE => Windows::Onze,
+            Some(n) if n >= DIX => Windows::Dix,
+            Some(_) | None => Windows::Autre,
+        }
+    }
+
+    fn hasard(&self) -> Option<[u8; 16]> {
+        appels::hasard()
+    }
+
+    fn declarations(&self) -> Option<PathBuf> {
+        Some(appels::dossier(DossierDuProfil::Local)?.join("JournauxPartages"))
+    }
+}
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+
+    /// Windows répond. Rien de ce qu'il dit ne s'affiche, même si l'essai échoue.
+    #[test]
+    fn windows_repond_a_chaque_question() {
+        let pc = BordWindows::new();
+        assert!(pc.heure() > Heure::new(2026, 1, 1, 0, 0, 0, 0).unwrap());
+        assert!(pc.secondes() > 1_700_000_000);
+        assert!(pc.ecoule() <= pc.ecoule());
+        assert_ne!(pc.windows(), Windows::Autre);
+        assert!(pc.hasard().is_some() && pc.hasard() != pc.hasard());
+        let dossiers = pc.dossiers();
+        for quoi in [
+            DossierDuProfil::Profil,
+            DossierDuProfil::Local,
+            DossierDuProfil::Itinerant,
+            DossierDuProfil::Provisoire,
+        ] {
+            let trouve = dossiers.iter().any(|(c, q)| *q == quoi && c.is_absolute());
+            assert!(trouve, "{quoi:?}");
+        }
+        assert!(pc.declarations().is_some_and(|d| d.is_absolute()));
+        assert!(appels::session().is_some_and(|s| !s.is_empty()));
+        assert!(!appels::noms_du_pc().is_empty());
+        let mal_finis = pc.noms().iter().filter(|n| n.contains('\0')).count();
+        assert_eq!(mal_finis, 0, "un nom garde la fin de son tampon");
+    }
+}

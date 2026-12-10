@@ -28,6 +28,17 @@ pub struct Heure {
 }
 
 impl Heure {
+    /// Celle d'une ligne dont l'heure n'a pas pu être lue.
+    pub const INCONNUE: Self = Self {
+        annee: 1970,
+        mois: 1,
+        jour: 1,
+        heure: 0,
+        minute: 0,
+        seconde: 0,
+        milli: 0,
+    };
+
     /// L'heure dont voici les morceaux ; `None` si l'un d'eux est impossible.
     pub fn new(
         annee: u16,
