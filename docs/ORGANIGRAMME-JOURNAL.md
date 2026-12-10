@@ -7,7 +7,8 @@
 | Journal commun (dans l'interface commune) | 2026-12-10 | 3 : ces précisions (tout passe au nettoyage ; fil mort ; anciens fichiers) et ses choix (§12) | — |
 | Journal commun (dans l'interface commune) | 2026-12-10 | 4 : les précisions venues du code du cœur (§2 : lettres invisibles, oubli d'une répétition, copies d'un fichier mis de côté, bornes du rapport) | à relire avec le code |
 | Journal commun (dans l'interface commune) | 2026-12-10 | 5 : les précisions venues du code de l'écrivain (§2 : plantage écrit par un fil à part ; noms demandés sur le fil « journal » ; liens ; §5) | relu avec le code (sécurité) : livrable après corrections |
-| Journal commun (dans l'interface commune) | 2026-12-10 | 6 : ces corrections (§2 : dernière ligne abîmée, fichier tenu ailleurs, droits plus grands, noms lents, rafale de plantages, rapport relu dans les fichiers ; §5 : deux verrous ; §7 : `journal-adopte`) | — |
+| Journal commun (dans l'interface commune) | 2026-12-10 | 6 : ces corrections (§2 : dernière ligne abîmée, fichier tenu ailleurs, droits plus grands, noms lents, rafale de plantages, rapport relu dans les fichiers ; §5 : deux verrous ; §7 : `journal-adopte`) | contre-vérification (sécurité) : livrable, un dernier passage |
+| Journal commun (dans l'interface commune) | 2026-12-10 | 7 : ce passage (§2 : erreurs sur plusieurs lignes, registre, petit recul de l'heure, noms jamais connus, arrêt pendant l'attente d'un nom lent, fin abîmée tenue ailleurs) | — |
 
 ## 1. L'idée en trois phrases
 
@@ -43,7 +44,7 @@ remplace, toujours dans cet ordre, **puis** seulement la ligne trop longue est c
 | identifiants d'appareils Windows (`\\?\hid#…`, `usb#`, `bthenum`, `bthle`, `swd\`, `display\`, `monitor\`, `acpi\`, `root\`… ; `\\.\DISPLAY1`, le même partout, reste) | `VID:PID#empreinte`, ou `#empreinte` | PowerPeek |
 | chemins réseau (`\\serveur\partage`, `//serveur/partage`) | `<réseau>` | PowerPeek, élargi |
 | dossiers du profil **et tout ce qui les suit**, toutes écritures (casse, `/`, `\\` doublés, noms courts, accents) | `%USERPROFILE%\…`, `%LOCALAPPDATA%\…` | Vocalis et PowerPeek |
-| tout autre chemin ; un chemin sans lecteur (un mot à deux `\` ou plus, `~\`, `~/`, `/mnt/`) | `X:\…` ; `<chemin>` | PowerPeek ; nouveau |
+| tout autre chemin ; un chemin sans lecteur (un mot à deux `\` ou plus, ceux d'un retour à la ligne cité, `\n`, à part ; `~\`, `~/`, `/mnt/`) ; une clé du registre | `X:\…` ; `<chemin>` ; `HKCU\<chemin>` | PowerPeek ; nouveau |
 | adresses : Web, e-mail, IPv4, IPv6, matérielles (Bluetooth, réseau, toutes écritures) | `<adresse>` | PowerPeek, élargi |
 | numéros de série (`série`, `serial`, `SN`, `S/N`), numéro de compte Windows (SID), suites de 12 chiffres hexadécimaux et plus (sauf une empreinte déjà posée) | `#empreinte` | PowerPeek, élargi |
 | nom de session, nom du PC et de son domaine, noms donnés par le logiciel (256 au plus, ceux du PC à part), même aux accents mal lus (`\u00e9`, `%C3%A9`, `Ã©`, `�`) : mot entier (avant et après, ni lettre ni chiffre : `nom-pc` et `nom_x` comptent), dès 3 lettres | `<nom#empreinte>` : deux noms restent distincts | nouveau |
@@ -100,7 +101,7 @@ n'est pas caché. Ce qu'il ne voit pas, et qui reste à la discipline de chaque 
 - **Entrées / sorties** : lignes (ou « le journal n'a pas pu être relu »), description, versions, noms
   à cacher, sel → un texte. Chaque ligne repasse au nettoyage. **L'heure devient le temps écoulé**
   depuis la première ligne (« +00:12:31 ») ; après plus d'une heure de silence, ou une heure qui
-  recule, il dit « (plus tard) » et repart de zéro : une nuit ne se chiffre pas. Les dates, les heures
+  recule d'une minute ou plus, il dit « (plus tard) » et repart de zéro : une nuit ne se chiffre pas. Les dates, les heures
   et les fuseaux cités dans un message (ou dans la description) sont masqués. Une ligne est coupée à 2 000 caractères :
   l'utilisateur doit pouvoir tout relire.
 - **Touche le système ?** : non.
@@ -122,9 +123,9 @@ n'est pas caché. Ce qu'il ne voit pas, et qui reste à la discipline de chaque 
 | trop de messages en attente (512) | comptés, puis « n lignes perdues » |
 | le fichier ne peut pas être tourné | on continue dedans jusqu'à 2 Mio en réessayant, puis on compte les pertes |
 | plantage | un crochet (un geste appelé par Rust au plantage, posé par la pièce **avant** celui de l'interface commune, qui garde le sien) fait écrire **par un fil à part**, attendu 1 s au plus (un disque bloqué ne retient pas le logiciel, et un défaut du journal pendant le plantage n'arrête pas tout net), d'abord les messages en attente, puis « plantage, fichier:ligne, message » **sans les textes cités** (ils peuvent venir de l'utilisateur). Tout passe au nettoyage, comme le reste. Les noms à cacher pas obtenus en 200 ms : il n'écrit que « plantage, fichier:ligne », sans message ni messages en attente (comptés perdus). Au-delà de dix par minute, ils sont comptés, puis dits en une ligne |
-| coupure de courant : la dernière ligne est coupée, ou remplie de zéros | elle est ignorée à la lecture, et retirée avant la ligne suivante ; dans un fichier qui n'est pas à nous, elle est finie |
+| coupure de courant : la dernière ligne est coupée, ou remplie de zéros | elle est ignorée à la lecture, et retirée avant la ligne suivante ; dans un fichier qui n'est pas à nous, elle est finie. Si un autre programme la tient, on réessaie une fois par minute, et les lignes d'ici là sont comptées perdues |
 | le journal ne peut pas être lu (tenu par un antivirus) | ni mis de côté, ni tourné, ni déclaré, et ses copies restent : on y ajoute ses lignes, et on réessaie chaque minute |
-| les noms à cacher se font attendre | rien ne s'écrit avant les premiers ; le nom affiché d'un compte de domaine, demandé en dernier, est attendu 2 s : au-delà, on écrit, on le note, et il est caché dès qu'il arrive. À l'arrêt, 100 ms, puis « n lignes perdues » seulement |
+| les noms à cacher se font attendre | rien ne s'écrit avant les premiers ; le nom affiché d'un compte de domaine, demandé en dernier, est attendu 2 s : au-delà, on écrit, on le note, et il est caché dès qu'il arrive. À l'arrêt, 100 ms, puis on écrit avec les premiers ; sans eux, « n lignes perdues » seulement. Jamais connus (un plantage), aucun message ne s'écrit, mais les ordres (effacer, détaillé, déclaration) sont suivis |
 | logiciel lancé en administrateur, ou service de Windows | le journal refuse de s'ouvrir : le logiciel continue sans lui |
 | le fil « journal » est mort | relancé, une seule fois ; mort encore, les messages sont comptés perdus. Jamais d'écriture sur place : un disque qui traîne ferait attendre le logiciel |
 | arrêt | messages en attente et bilans écrits, 200 ms au plus |
