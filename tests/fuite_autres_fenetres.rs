@@ -29,12 +29,12 @@
 mod fuite;
 
 use fuite::{Boucle, GARDEES_MAX, ouverture_vide};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 
 use interface_commune::autres_fenetres::{AutresFenetres, Cadre, Contenu, Ouverture};
 use interface_commune::textes::FRANCAIS;
-use interface_commune::toutes_faites::{Simple, ouvrir_simple};
+use interface_commune::toutes_faites::{FenetreLecture, Lecture, Simple, ouvrir_lecture, ouvrir_simple};
 use interface_commune::{Textes, systeme};
 
 /// C-133 : un contenu qui rouvre sa propre clé pendant qu'on le ferme (avant que sa fenêtre de
@@ -144,6 +144,73 @@ fn remplacer_une_fenetre_simple(boucle: &Boucle) -> (Option<isize>, Option<isize
     (avant, apres)
 }
 
+/// Une fenêtre de lecture d'essai : `image` est appelée à chaque image, `fermee` à sa fermeture.
+fn lecture(
+    autres: &AutresFenetres,
+    titre: &str,
+    mut image: impl FnMut() + Send + 'static,
+    mut fermee: impl FnMut() + Send + 'static,
+) -> Option<FenetreLecture> {
+    ouvrir_lecture(
+        autres,
+        "lecture",
+        Ouverture::new(titre, [320.0, 160.0])
+            .sans_focus()
+            .hors_barre_des_taches(),
+        Lecture::de("Un texte inventé."),
+        Some(Box::new(move |_: &mut egui::Ui, _: &_| image())),
+        move |_| fermee(),
+    )
+}
+
+/// C-134 : deux remplacements à une image d'écart. Pendant son dessin, la première est remplacée
+/// par une deuxième ; à la fermeture de la première (sa fenêtre de Windows vient d'être gardée), la
+/// deuxième, jamais dessinée, est remplacée par une troisième, qui reprend cette fenêtre. Rend
+/// les fenêtres de Windows de la première et de la troisième.
+fn deux_remplacements(boucle: &Boucle) -> (Option<isize>, Option<isize>) {
+    let (avant, apres) = ("Essai : lecture, avant", "Essai : lecture, après");
+    let une = Arc::new(Mutex::new(None::<FenetreLecture>));
+    let deux = Arc::new(Mutex::new(None::<FenetreLecture>));
+    let images = Arc::<AtomicU32>::default();
+    let remplacer = Arc::<AtomicBool>::default();
+    let dessin = {
+        let (autres, une, deux, remplacer) = (
+            boucle.autres().clone(),
+            une.clone(),
+            deux.clone(),
+            remplacer.clone(),
+        );
+        move || {
+            if remplacer.swap(false, Ordering::AcqRel) {
+                une.lock().expect("verrou").take().expect("ouverte").fermer();
+                let d = lecture(&autres, "Essai : lecture, jamais dessinée", || {}, || {});
+                *deux.lock().expect("verrou") = Some(d.expect("premier remplacement"));
+            }
+        }
+    };
+    let fermeture = {
+        let (autres, deux, images) = (boucle.autres().clone(), deux.clone(), images.clone());
+        move || {
+            deux.lock().expect("verrou").take().expect("remplacée").fermer();
+            let images = images.clone();
+            let compter = move || {
+                images.fetch_add(1, Ordering::AcqRel);
+            };
+            lecture(&autres, apres, compter, || {}).expect("deuxième remplacement");
+        }
+    };
+    *une.lock().expect("verrou") = lecture(boucle.autres(), avant, dessin, fermeture);
+    let h1 = fuite::attendre(|| fuite::fenetre_de_titre(avant).is_some())
+        .then(|| fuite::fenetre_de_titre(avant))
+        .flatten();
+    remplacer.store(true, Ordering::Release);
+    boucle.autres().redessiner();
+    fuite::attendre(|| images.load(Ordering::Acquire) >= 4 && fuite::fenetre_de_titre(apres).is_some());
+    let h3 = fuite::fenetre_de_titre(apres);
+    boucle.fermer("lecture");
+    (h1, h3)
+}
+
 #[test]
 fn une_fenetre_rouverte_reprend_sa_fenetre_de_windows() {
     let boucle = Boucle::lancer();
@@ -188,6 +255,9 @@ fn une_fenetre_rouverte_reprend_sa_fenetre_de_windows() {
     // 6. Une fenêtre toute faite, remplacée par sa poignée (C-134).
     let (s1, s2) = remplacer_une_fenetre_simple(&boucle);
 
+    // 7. Deux remplacements de suite (C-134) : la fenêtre de Windows suit.
+    let (l1, l3) = deux_remplacements(&boucle);
+
     let journal = boucle.journal();
     boucle.quitter();
 
@@ -222,6 +292,10 @@ fn une_fenetre_rouverte_reprend_sa_fenetre_de_windows() {
     assert!(
         s1.is_some() && s1 == s2,
         "fenêtre simple remplacée : {s1:?} puis {s2:?}"
+    );
+    assert!(
+        l1.is_some() && l1 == l3,
+        "remplacée deux fois : {l1:?} puis {l3:?}"
     );
     assert!(
         journal.iter().all(|l| !l.contains("pas pu la créer")),

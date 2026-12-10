@@ -928,7 +928,10 @@ impl AutresFenetres {
 
     /// Ouvre la fenêtre de cette clé (une seule à la fois par clé). Déjà ouverte : elle passe
     /// devant, son contenu ne change pas, et la réponse est `false`. Si elle est justement en train
-    /// de se fermer (sa croix, son contenu), celle-ci s'ouvre à sa place (C-134).
+    /// de se fermer (sa croix, son contenu), celle-ci s'ouvre à sa place (C-134), et la réponse est
+    /// `false` quand même. Le contenu d'une ouverture refusée est lâché à l'image suivante, sur
+    /// le fil des fenêtres (tout de suite, par l'appelant, si la même clé est rouverte ou
+    /// fermée avant).
     pub fn ouvrir(&self, cle: &str, ouverture: Ouverture, contenu: impl Contenu) -> bool {
         self.ouvrir_boite(cle, ouverture, Box::new(contenu))
     }
@@ -1195,9 +1198,11 @@ impl AutresFenetres {
         // Les fenêtres montrées à egui dans cette image : jamais deux fois.
         let mut vues = Vec::new();
         for (cle, f) in liste {
-            if partantes.iter().any(|(c, _)| *c == cle) {
+            if partantes.iter().any(|(c, _)| *c == cle) && !f.marques.a_reprendre.load(Ordering::Acquire) {
                 // Elle remplace une fenêtre rangée à l'instant, du même nom pour egui : dessinée à
-                // l'image suivante (déjà demandée).
+                // l'image suivante (déjà demandée). Sauf si elle reprend une fenêtre gardée :
+                // celle-ci doit être montrée à chaque image, et ne l'a pas été par la rangée (une
+                // fenêtre gardée sous cette clé, c'est que la rangée n'en a jamais eu).
                 continue;
             }
             if self.oter_si_voulu(&cle, &f) {
@@ -2070,8 +2075,7 @@ mod tests {
     }
 
     /// C-134 : une fenêtre fermée par sa poignée et rouverte **pendant son propre dessin** (un
-    /// bouton qui la remplace ; un autre fil fait pareil au même moment), que ce dessin la ferme
-    /// aussi ou non : elle se ferme une seule fois, avant le premier dessin de la neuve.
+    /// bouton qui la remplace), que ce dessin la ferme aussi ou non : elle se ferme une seule fois, avant le premier dessin de la neuve.
     #[test]
     fn retiree_et_rouverte_pendant_son_dessin() {
         struct Remplace {

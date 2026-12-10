@@ -607,7 +607,8 @@ impl Contenu for ContenuSimple {
 /// Ouvre une fenêtre simple parmi les fenêtres de la boucle. `ouverture` donne son titre (la
 /// barre de titre) et son icône ; sa taille suit le contenu. `None` si une fenêtre de cette
 /// clé est déjà ouverte (elle passe devant, inchangée) ; pas si sa poignée vient de la fermer
-/// ([`Poignee::fermer`]) : la neuve la remplace aussitôt (C-134).
+/// ([`Poignee::fermer`]) : la neuve la remplace aussitôt (C-134). Pendant l'image où sa croix la
+/// ferme, `None` aussi, mais la neuve s'ouvre, sans poignée.
 pub fn ouvrir_simple(
     autres: &AutresFenetres,
     cle: &str,

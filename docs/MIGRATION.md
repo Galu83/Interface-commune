@@ -122,8 +122,9 @@ de travail par projet, sur sa branche.
 
 `poignee.fermer()` puis `ouvrir_simple` (ou `ouvrir_lecture`) de la même clé, aussitôt, rendait
 `None` et n'ouvrait rien. Maintenant la neuve s'ouvre, et l'appel rend sa poignée (C-134) : un
-logiciel qui attendait son passage suivant pour rouvrir peut retirer ce détour. `None` veut
-toujours dire « déjà ouverte, et elle le reste ».
+logiciel qui attendait son passage suivant pour rouvrir peut retirer ce détour. `None` veut dire
+« déjà ouverte », et elle le reste, sauf pendant l'image où sa croix ou son contenu la ferme : la
+neuve s'ouvre alors quand même, sans poignée (son rappel, lui, marche).
 
 ## Une fenêtre ouverte n'est plus redessinée toutes les 5 s (branche `correctif/reveil-sans-image`, signalé par KVMSoft, pour tous)
 
