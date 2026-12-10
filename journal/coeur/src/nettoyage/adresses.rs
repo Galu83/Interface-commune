@@ -1,0 +1,234 @@
+//! Les adresses : Web, courriel, IPv4, IPv6, matérielles (réseau et Bluetooth). Toutes
+//! deviennent `<adresse>`.
+
+use super::marques::ADRESSE;
+use crate::texte::{a, avant, entre, lettre, tant_que};
+
+/// Le nom le plus long d'un protocole (`https`) cherché devant `://`.
+const PROTOCOLE_MAX: usize = 32;
+
+/// La fin d'un nom de site écrit sans `https://`. Dans le doute, un mot à points passe pour un
+/// site ; un nom de fichier (`.rs`, `.txt`, `.log`…), jamais.
+const DOMAINES: [&str; 17] = [
+    "com", "net", "org", "eu", "fr", "de", "ch", "es", "nl", "uk", "ca", "io", "dev", "local", "lan",
+    "internal", "arpa",
+];
+
+/// Octets d'une adresse matérielle.
+const OCTETS: usize = 6;
+
+/// La longueur la plus grande d'une adresse IPv6.
+const IPV6_MAX: usize = 45;
+
+pub(super) fn ici(c: &[char], i: usize) -> Option<(usize, String)> {
+    let fin = web(c, i)
+        .or_else(|| courriel(c, i))
+        .or_else(|| site(c, i))
+        .or_else(|| materielle(c, i))
+        .or_else(|| ipv6(c, i))
+        .or_else(|| ipv4(c, i))?;
+    Some((fin, ADRESSE.to_string()))
+}
+
+fn hexa(x: char) -> bool {
+    x.is_ascii_hexdigit()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Web et courriel
+
+/// `protocole://…`, quel qu'il soit (d'un protocole trop long, seule la suite part).
+fn web(c: &[char], i: usize) -> Option<usize> {
+    let deux_points = if lettre(a(c, i)) && !lettre(avant(c, i)) {
+        (i..i + PROTOCOLE_MAX).find(|j| !lettre(a(c, *j)) && !matches!(a(c, *j), '+' | '.' | '-'))?
+    } else {
+        i
+    };
+    let debut = deux_points + 3;
+    if entre(c, deux_points, debut) != [':', '/', '/'] || (deux_points == i && !lettre(avant(c, i))) {
+        return None;
+    }
+    let fin = fin_d_adresse(c, debut);
+    (fin > debut).then_some(fin)
+}
+
+/// Où finit une adresse Web : la ponctuation de la phrase n'en est pas.
+fn fin_d_adresse(c: &[char], i: usize) -> usize {
+    let mut fin = tant_que(c, i, |x| !x.is_whitespace() && !r#""<>«»"#.contains(x));
+    while fin > i && ".,;:!?)]}'".contains(avant(c, fin)) {
+        fin -= 1;
+    }
+    fin
+}
+
+/// Ce qui peut faire la partie d'un courriel avant `@`.
+fn de_courriel(x: char) -> bool {
+    lettre(x) || "!#$&'*+-.^_~%".contains(x)
+}
+
+/// `nom@site` : dans le doute, même sans point après `@` ; et ce qui suit `@` si la partie d'avant
+/// est entre guillemets.
+fn courriel(c: &[char], i: usize) -> Option<usize> {
+    if de_courriel(avant(c, i)) {
+        return None;
+    }
+    let arobase = tant_que(c, i, de_courriel);
+    if a(c, arobase) != '@' {
+        return None;
+    }
+    let domaine = arobase + 1;
+    let mut fin = tant_que(c, domaine, |x| lettre(x) || matches!(x, '.' | '-' | '_'));
+    while fin > domaine && !lettre(avant(c, fin)) {
+        fin -= 1;
+    }
+    let pointe = entre(c, domaine, fin).contains(&'.');
+    (fin > domaine && (arobase > i || pointe)).then_some(fin)
+}
+
+/// Un nom de site (`www.…`, `poste.local`), son port et sa page avec.
+fn site(c: &[char], i: usize) -> Option<usize> {
+    let de_site = |x: char| lettre(x) || matches!(x, '.' | '-' | '_');
+    if de_site(avant(c, i)) {
+        return None;
+    }
+    let mut fin = tant_que(c, i, de_site);
+    while fin > i && !lettre(avant(c, fin)) {
+        fin -= 1;
+    }
+    let mot: String = entre(c, i, fin).iter().flat_map(|x| x.to_lowercase()).collect();
+    let (nom, domaine) = mot.rsplit_once('.')?;
+    let reconnu = mot.starts_with("www.") || DOMAINES.contains(&domaine);
+    if !reconnu || !nom.contains(lettre) {
+        return None;
+    }
+    Some(match a(c, fin) {
+        ':' | '/' => fin_d_adresse(c, fin).max(fin),
+        _ => fin,
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Adresses matérielles
+
+/// `AA:BB:CC:DD:EE:FF` et toutes ses écritures.
+fn materielle(c: &[char], i: usize) -> Option<usize> {
+    if !hexa(a(c, i)) {
+        return None;
+    }
+    paires(c, i).or_else(|| if lettre(avant(c, i)) { None } else { groupes(c, i) })
+}
+
+/// Au moins six paires hexadécimales et le même signe entre elles. `:` et `-` : même collées à un
+/// mot ; les autres signes, seulement en mot entier (et avec une lettre, pour des nombres qui se
+/// suivent).
+fn paires(c: &[char], i: usize) -> Option<usize> {
+    let signe = a(c, i + 2);
+    if !matches!(signe, ':' | '-' | '.' | '_' | ' ') || !(hexa(a(c, i)) && hexa(a(c, i + 1))) {
+        return None;
+    }
+    let mut fin = i + 2;
+    while a(c, fin) == signe && hexa(a(c, fin + 1)) && hexa(a(c, fin + 2)) && !colle(signe, a(c, fin + 3)) {
+        fin += 3;
+    }
+    if fin < i + 2 + 3 * (OCTETS - 1) {
+        return None;
+    }
+    let en_mot = !lettre(avant(c, i));
+    let avec_lettre = entre(c, i, fin).iter().any(|x| x.is_ascii_alphabetic());
+    let sur = match signe {
+        ':' | '-' => true,
+        ' ' => en_mot && avec_lettre,
+        _ => en_mot,
+    };
+    sur.then_some(fin)
+}
+
+/// Une paire suivie d'une lettre n'en est pas une, sauf entre `:` ou `-`.
+fn colle(signe: char, apres: char) -> bool {
+    !matches!(signe, ':' | '-') && lettre(apres)
+}
+
+/// `aabb.ccdd.eeff`, `aabbcc-ddeeff`, ou six groupes sans leurs zéros (`0:1b:2c:3:4:5`).
+fn groupes(c: &[char], i: usize) -> Option<usize> {
+    let (mut fin, mut tailles) = (i, Vec::new());
+    let signe = a(c, tant_que(c, i, hexa));
+    while tailles.len() < 8 {
+        let j = tant_que(c, fin, hexa);
+        // Un groupe plus long n'est pas d'une adresse (et une longue suite se relirait sans fin).
+        if j == fin || j - fin > 6 || lettre(a(c, j)) {
+            return None;
+        }
+        tailles.push(j - fin);
+        fin = j;
+        if a(c, j) != signe || !hexa(a(c, j + 1)) {
+            break;
+        }
+        fin += 1;
+    }
+    let chiffres = entre(c, i, fin).iter().any(char::is_ascii_digit);
+    let connu = match signe {
+        ':' if tailles.len() == OCTETS && tailles.iter().all(|t| *t <= 2) => true,
+        ':' | '-' | '.' => tailles == [4, 4, 4] || (tailles == [6, 6] && chiffres),
+        _ => false,
+    };
+    connu.then_some(fin)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Adresses IP
+
+/// Quatre nombres et plus séparés par des points, leur port avec.
+fn ipv4(c: &[char], i: usize) -> Option<usize> {
+    let x = avant(c, i);
+    if x.is_ascii_digit() || x == '.' || !a(c, i).is_ascii_digit() {
+        return None;
+    }
+    let mut fin = tant_que(c, i, |x| x.is_ascii_digit() || x == '.');
+    while avant(c, fin) == '.' {
+        fin -= 1;
+    }
+    let nombres: Vec<usize> = entre(c, i, fin).split(|x| *x == '.').map(<[char]>::len).collect();
+    if nombres.len() < 4 || nombres.contains(&0) {
+        return None;
+    }
+    Some(suite_d_ip(c, fin))
+}
+
+/// `:8080`, `/24` ou `%eth0` derrière une adresse IP.
+fn suite_d_ip(c: &[char], fin: usize) -> usize {
+    let suite = match a(c, fin) {
+        ':' | '/' => tant_que(c, fin + 1, |x| x.is_ascii_digit()),
+        '%' => tant_que(c, fin + 1, lettre),
+        _ => return fin,
+    };
+    if suite > fin + 1 { suite } else { fin }
+}
+
+/// `2001:db8::1`, `::1`, huit groupes, ou avec une IPv4 au bout.
+fn ipv6(c: &[char], i: usize) -> Option<usize> {
+    let x = a(c, i);
+    if lettre(avant(c, i)) || !(hexa(x) || (x == ':' && a(c, i + 1) == ':' && avant(c, i) != ':')) {
+        return None;
+    }
+    let mut fin = (i..=i + IPV6_MAX).find(|j| !hexa(a(c, *j)) && a(c, *j) != ':')?;
+    // La ponctuation de la phrase (`fe80::1: absent`).
+    if avant(c, fin) == ':' && avant(c, fin - 1) != ':' {
+        fin -= 1;
+    }
+    let texte: String = entre(c, i, fin).iter().collect();
+    let avec_ipv4 = a(c, fin) == '.';
+    if lettre(a(c, fin)) && !avec_ipv4 {
+        return None;
+    }
+    let groupes: Vec<&str> = texte.split(':').filter(|g| !g.is_empty()).collect();
+    let abrege =
+        texte.matches("::").count() == 1 && !texte.contains(":::") && (1..=8).contains(&groupes.len());
+    if groupes.iter().any(|g| g.len() > 4) || !(abrege || (groupes.len() == 8 && !texte.contains("::"))) {
+        return None;
+    }
+    if avec_ipv4 {
+        let dernier = fin - groupes.last().map_or(0, |g| g.len());
+        return ipv4(c, dernier).or(Some(fin));
+    }
+    Some(suite_d_ip(c, fin))
+}

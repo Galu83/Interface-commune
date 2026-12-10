@@ -1,0 +1,159 @@
+//! Les bornes : un texte trop long, coupé avant le nettoyage à un blanc, après lui n'importe où ;
+//! et le temps que prend le nettoyage d'une ligne piège.
+
+use std::time::{Duration, Instant};
+
+use journal_commun_coeur::nettoyage::{ENTREE_MAX, MESSAGE_MAX, plantage, sans_citations};
+use journal_commun_coeur::{Rapport, borner, nettoyer};
+
+use super::{caches, propre, sel};
+
+#[test]
+fn un_texte_trop_long_est_coupe_a_un_blanc() {
+    assert_eq!(borner("court"), "court");
+    let pile = "a".repeat(ENTREE_MAX);
+    assert_eq!(borner(&pile), pile);
+    // L'adresse à cheval sur la borne part entière.
+    let texte = format!("{} nom.secret@example.com fin", "a".repeat(ENTREE_MAX - 12));
+    assert_eq!(borner(&texte), "a".repeat(ENTREE_MAX - 12));
+    // Jamais au milieu d'une lettre.
+    let texte = format!("é {}", "é".repeat(ENTREE_MAX));
+    assert_eq!(borner(&texte), "é");
+    // Un mot seul, sans fin : rien n'en reste.
+    assert_eq!(borner(&"é".repeat(ENTREE_MAX)), "(texte trop long, non gardé)");
+}
+
+#[test]
+fn le_message_est_coupe_apres_le_nettoyage() {
+    // Coupé avant, ce numéro de série ne ferait plus douze chiffres : il resterait.
+    let texte = format!("{}0123456789abcdef", " ".repeat(MESSAGE_MAX - 8));
+    let lu = propre(&texte);
+    assert!(
+        !lu.contains("0123") && lu.chars().count() <= MESSAGE_MAX,
+        "{:?}",
+        lu.trim()
+    );
+    let lu = propre(&"é".repeat(MESSAGE_MAX + 1));
+    assert_eq!(lu.chars().count(), MESSAGE_MAX);
+    assert!(lu.ends_with("é…"));
+    assert_eq!(propre(&lu), lu);
+}
+
+/// Ce qui, répété sans fin, fait recommencer une règle à chaque lettre.
+const PIEGES: &[&str] = &[
+    "a",
+    "1",
+    "f",
+    ":",
+    "\\",
+    "/",
+    "@",
+    ".",
+    "%",
+    "#",
+    "<",
+    "é",
+    "e\u{301}",
+    " ",
+    "\n",
+    "'",
+    "\"",
+    "`",
+    "%A%",
+    "a.",
+    "a@",
+    "@a",
+    "1.",
+    "1:",
+    "1:1",
+    "::",
+    "f::",
+    "ab:",
+    "ab ",
+    "ab-",
+    "abcd.",
+    "://",
+    "a://",
+    "a-",
+    r"C:\",
+    r"C:\a ",
+    "C:",
+    r"\\a",
+    "//a",
+    r"\\?\",
+    r"\??\",
+    r"hid\",
+    "hid#",
+    r"usb\a ",
+    "hid#vid_",
+    "sn ",
+    "sn:",
+    "sn=\"",
+    "série",
+    "série ",
+    "serial number ",
+    "s-1-",
+    "s-1-5",
+    "exemple",
+    "exemple ",
+    "exempl~",
+    "exempl~1",
+    "poste-",
+    "poste invente",
+    "helene ",
+    r"C:\Users\",
+    r"C:\Users\exemple",
+    r"C:\Users\exemple ",
+    r"\Users\",
+    "/home/",
+    "<nom#",
+    "#a1b2c3",
+    "<adresse>",
+    "www.",
+    "a.com",
+    "10:",
+    "10 h ",
+    "lundi",
+    "10 mai ",
+    "mai ",
+    "2026-",
+    "1/",
+    "UTC+",
+    "europe/",
+    "« ",
+    "\\n",
+    "\u{200B}",
+];
+
+/// Des lignes pièges de 64 Kio : une règle qui relirait toute la suite à chaque lettre prendrait des
+/// minutes.
+#[test]
+fn une_ligne_piege_ne_fait_pas_trainer() {
+    for motif in PIEGES {
+        let texte = motif.repeat(ENTREE_MAX / motif.len());
+        let depart = Instant::now();
+        let _ = propre(&texte);
+        let _ = sans_citations(&texte);
+        let rapport = Rapport {
+            logiciel: "Invente",
+            version: "1.0.0",
+            windows: journal_commun_coeur::rapport::Windows::Onze,
+            description: &texte,
+            lignes: &[],
+        };
+        let _ = rapport.texte(&caches(), &sel());
+        let duree = depart.elapsed();
+        assert!(duree < Duration::from_secs(20), "{motif:?} : {duree:?}");
+    }
+}
+
+#[test]
+fn un_plantage_au_texte_sans_fin_ne_traine_pas() {
+    let depart = Instant::now();
+    let _ = nettoyer(
+        &plantage("a.rs", 1, &"'x \"y` « ".repeat(8000)),
+        &caches(),
+        &sel(),
+    );
+    assert!(depart.elapsed() < Duration::from_secs(20));
+}

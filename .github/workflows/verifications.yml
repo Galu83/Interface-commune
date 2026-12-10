@@ -49,7 +49,8 @@ jobs:
         with:
           workspaces: .
       - name: Mise en forme
-        run: cargo fmt -- --check
+        # `--all` : `fmt` seul ne verrait que le paquet de la racine, pas le journal commun.
+        run: cargo fmt --all -- --check
       - name: Contrôle du code
         run: cargo clippy --all-targets -- -D warnings
       # Le runner n'a pas de carte graphique : Windows n'y offre qu'OpenGL 1.1, et egui veut
