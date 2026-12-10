@@ -1,6 +1,7 @@
 //! Aucune ligne pas nettoyée n'atteint le disque, par aucun chemin.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::thread::spawn;
 
 use super::outils::*;
@@ -218,6 +219,19 @@ fn un_programme_tres_court_dit_ses_pertes() {
         assert_eq!(b.lignes(JOURNAL), ["[ATTENTION] journal : 2 lignes perdues"]);
         porte.ouvrir();
     }
+}
+
+/// Demander les noms plante : on ne les attend pas sans fin, et rien ne s'écrit.
+#[test]
+fn des_noms_qui_plantent_ne_s_attendent_pas() {
+    let b = Banc::new();
+    b.bord.0.noms_plantent.store(true, Ordering::SeqCst);
+    b.bord.0.noms.fermer();
+    let j = b.ouvrir();
+    j.info("essai", PRIVE);
+    b.bord.0.noms.ouvrir();
+    attendre_la_fin(&j);
+    assert_eq!(b.lignes(JOURNAL), ["[ATTENTION] journal : 1 ligne perdue"]);
 }
 
 /// Ni pour un programme lancé en administrateur, ni pour un service : aucun fichier touché.

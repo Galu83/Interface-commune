@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, ErrorKind};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -76,6 +76,8 @@ pub struct Pc {
     /// Devant le plus lent.
     pub lents: Porte,
     pub compte: Mutex<Compte>,
+    /// Demander les noms plante.
+    pub noms_plantent: AtomicBool,
 }
 
 #[derive(Clone)]
@@ -92,6 +94,7 @@ impl BordImpose {
             noms: Porte::ouverte(),
             lents: Porte::ouverte(),
             compte: Mutex::new(Compte::Utilisateur),
+            noms_plantent: AtomicBool::new(false),
         }))
     }
 
@@ -116,6 +119,8 @@ impl Bord for BordImpose {
     }
     fn noms(&self) -> Vec<String> {
         self.0.noms.passer();
+        let plante = self.0.noms_plantent.load(Ordering::SeqCst);
+        assert!(!plante, "des noms qui plantent (voulu par l'essai)");
         vec!["Exemple".into(), "POSTE-INVENTE".into()]
     }
     fn noms_lents(&self) -> Vec<String> {

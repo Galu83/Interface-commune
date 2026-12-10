@@ -1,5 +1,8 @@
 //! Reprendre un journal abîmé ou tenu par un autre programme, et le relire pour un rapport.
 
+use std::thread::{sleep, spawn};
+use std::time::Duration;
+
 use super::outils::*;
 
 /// Une ligne à nous, et une fin de ligne.
@@ -114,6 +117,22 @@ fn le_rapport_suit_ce_que_fait_un_autre_programme() {
     un.info("essai", "de nouveau");
     vider(&un);
     assert!(deux.rapport("").contains("de nouveau"));
+}
+
+/// Le rapport attend un instant ce qui n'est pas encore écrit, et n'attend pas sans fin.
+#[test]
+fn le_rapport_attend_un_instant() {
+    let b = Banc::new();
+    let j = b.ouvrir();
+    b.disque.porte.fermer();
+    j.info("essai", "celui qui bloque");
+    b.disque.porte.attendre();
+    assert!(!j.rapport("").contains("celui qui bloque"));
+    let autre = j.clone();
+    let rapport = spawn(move || autre.rapport(""));
+    sleep(Duration::from_millis(100));
+    b.disque.porte.ouvrir();
+    assert!(rapport.join().unwrap().contains("celui qui bloque"));
 }
 
 /// Le journal vient de tourner : la copie complète le rapport.
