@@ -131,9 +131,10 @@
 - **Journal commun, plantage rattrapé, intégré** (11 déc., signalé par PowerPeek, accordé par le
   Master) : le crochet ne vide plus la file tant qu'on ne sait pas quoi cacher, ni au-delà d'un
   ordre ; un nom ou un numéro de six signes se cache, même derrière « # ».
-- **Journal commun, la marque d'un numéro** (11 déc., remarque du Master, règle n° 1, pas encore
-  intégré) : « série : #481516 » restait en clair, pris pour notre propre empreinte ; elle s'écrit
-  maintenant `#numéro-…`. À intégrer avant que Vocalis et KVMSoft prennent le journal commun.
+- **Journal commun, la marque d'un numéro, intégrée** (11 déc., remarque du Master, règle n° 1) :
+  « série : #481516 » restait en clair, pris pour notre propre empreinte ; elle s'écrit maintenant
+  `#numéro-…`. Limite connue, laissée : un appareil avec VID et PID écrit au milieu d'un chemin de
+  fichier coupe ce chemin en deux (le « : » de `VID:PID`) ; aucun vrai logiciel n'écrit cela.
 - **Copier et coller dans nos champs, intégré** (C-142, 10 déc., accordé par le Master) : notre
   propre lecture, sur un fil à part, sans `arboard` ; essayé sur GitHub, avec un vrai
   presse-papiers (station de fenêtres à part) et au clavier dans une vraie fenêtre. Avant sa
