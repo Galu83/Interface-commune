@@ -969,12 +969,17 @@ impl AutresFenetres {
                 f.marques.fermer.store(false, Ordering::Release);
                 f.marques.devant.store(true, Ordering::Release);
                 // Son contenu ou sa croix la ferme peut-être en ce moment : celle-ci la remplace
-                // alors.
-                let suite = suivre.then(|| Suite {
-                    fenetre: Ouverte::neuve(ouverture, contenu, None),
-                    vue: false,
-                });
-                (None, suite.and_then(|s| verrou(&f.suite).replace(s)))
+                // alors. Sinon, son contenu est lâché à la sortie, une fois le registre rendu.
+                let remplacee = if suivre {
+                    let suite = Suite {
+                        fenetre: Ouverte::neuve(ouverture, contenu, None),
+                        vue: false,
+                    };
+                    verrou(&f.suite).replace(suite)
+                } else {
+                    None
+                };
+                (None, remplacee)
             } else {
                 // Une fenêtre gardée de la même clé et de la même forme est reprise ; d'une
                 // autre forme, elle est détruite (la nouvelle attend sa disparition).
@@ -2181,6 +2186,42 @@ mod tests {
             assert!(f.cles().is_empty(), "rouverte toute seule");
             assert!(!f.ouverte("x"));
             assert_eq!(Arc::strong_count(&vivant), 1);
+        }
+    }
+
+    /// C-133, C-134 : le contenu d'une ouverture refusée est lâché hors de tout verrou : en étant
+    /// lâché, il peut appeler toutes les fonctions publiques.
+    #[test]
+    fn un_contenu_refuse_est_lache_hors_des_verrous() {
+        struct Appelle(AutresFenetres);
+        impl Contenu for Appelle {
+            fn dessiner(&mut self, _: &mut egui::Ui, _: &mut Cadre<'_>) {}
+        }
+        impl Drop for Appelle {
+            fn drop(&mut self) {
+                assert_eq!(self.0.cles(), vec!["x".to_string()]);
+            }
+        }
+        for avec_poignee in [true, false] {
+            // Sur un fil à part : figé, il ferait échouer l'essai au lieu de l'arrêter.
+            let (fini, attendu) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let f = AutresFenetres::default();
+                let o = || Ouverture::new("X", [100.0, 100.0]);
+                f.ouvrir("x", o(), Vide);
+                for _ in 0..2 {
+                    let contenu = Appelle(f.clone());
+                    if avec_poignee {
+                        assert!(f.inscrire("x", o(), Box::new(contenu)).is_none());
+                    } else {
+                        assert!(!f.ouvrir("x", o(), contenu));
+                    }
+                }
+                f.fermer("x");
+                fini.send(()).unwrap();
+            });
+            let r = attendu.recv_timeout(std::time::Duration::from_secs(5));
+            assert!(r.is_ok(), "figée (avec poignée : {avec_poignee})");
         }
     }
 
