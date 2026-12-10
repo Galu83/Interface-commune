@@ -56,7 +56,8 @@ journal-commun = { git = "…", rev = "…" }
    l'heure dans ses réglages ; `journal.detaille("moteur", "…")` pour ce qui ne va que là.
 6. **« Signaler un problème »** : `journal.rapport(description)` rend le texte que la fenêtre de
    l'interface commune montrera ; jamais sur le fil des fenêtres : il relit le disque (la fenêtre
-   l'appelle déjà sur un fil à part). **« Effacer le journal »** : `journal.effacer()`.
+   l'appelle déjà sur un fil à part). **« Effacer le journal »** : `journal.effacer()` ; s'il rend
+   `false`, rien ne sera effacé (le journal ne tourne pas) : le dire à l'utilisateur.
 7. **À la fin**, surtout avant `std::process::exit` : `journal.arreter()` (200 ms au plus).
 
 À savoir :
@@ -67,8 +68,10 @@ journal-commun = { git = "…", rev = "…" }
 - Dans la première seconde, avant que Windows ait dit quoi cacher, un plantage n'est noté que par
   son lieu (« plantage, fichier:ligne »). De même, un programme très court (moins d'une seconde) qui
   finit avant cela perd ses lignes ; il en reste « n lignes perdues », si l'arrêt lui en laisse le
-  temps. Le nom affiché d'un compte de domaine, que Windows va chercher sur le réseau, n'est attendu
-  que 2 s : au-delà, le journal s'écrit sans le cacher, le note, et le cache dès qu'il arrive.
+  temps. Si Windows ne le dit jamais (un plantage), aucun message ne s'écrit, mais « Effacer »,
+  éteindre le mode détaillé et la déclaration marchent encore. Le nom affiché d'un compte de domaine,
+  que Windows va chercher sur le réseau, n'est attendu que 2 s : au-delà, le journal s'écrit sans le
+  cacher, le note, et le cache dès qu'il arrive.
 - Une ancienne version du logiciel, relancée après l'adoption, écrit ses lignes à elle, **pas
   nettoyées**, dans un fichier encore déclaré. Le prochain lancement principal les voit et met le
   fichier de côté ; jusque-là, KVMSoft peut les lire.
@@ -86,7 +89,9 @@ journal-commun = { git = "…", rev = "…" }
 C'est à chaque projet de ne jamais le noter : un nom de fichier ou de dossier seul (sans son chemin),
 un titre de fenêtre, le nom d'un réseau Wi-Fi ou d'un appareil qu'on ne lui a pas donné à cacher, un
 numéro de téléphone, une adresse écrite en octets, un nom collé à d'autres lettres (`bonjourzoe`),
-un texte de l'utilisateur, un mot de passe.
+un texte de l'utilisateur, un mot de passe. Un chemin relatif dont chaque dossier, après le premier,
+commence par `n`, `r`, `t` ou `0` (`prive\notes\travail`) passe aussi : il ressemble à une erreur sur
+plusieurs lignes.
 
 ## Le cœur en deux mots
 

@@ -151,6 +151,7 @@ pub enum Action {
     Renommer,
     Effacer,
     Declarer,
+    Reprendre,
 }
 
 /// Le disque imité.
@@ -167,6 +168,8 @@ pub struct DisqueImite {
     pub porte: Porte,
     /// Les prochaines écritures qui plantent.
     pub plante: AtomicU32,
+    /// Combien de fois on a voulu reprendre une fin abîmée.
+    pub reprises: AtomicU32,
 }
 
 impl DisqueImite {
@@ -181,6 +184,7 @@ impl DisqueImite {
             tenus: Mutex::default(),
             porte: Porte::ouverte(),
             plante: AtomicU32::new(0),
+            reprises: AtomicU32::new(0),
         })
     }
 
@@ -260,6 +264,8 @@ impl Disque for Le {
     }
 
     fn reprendre(&self, nom: &str, logiciel: &'static str) -> io::Result<()> {
+        self.0.reprises.fetch_add(1, Ordering::SeqCst);
+        self.0.essayer(Action::Reprendre)?;
         let f = self.0.fichiers.lock().unwrap().get(nom).cloned().unwrap();
         let mut texte = f.lock().unwrap();
         match reprendre(texte.as_bytes(), logiciel) {

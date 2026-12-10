@@ -59,6 +59,9 @@ pub(crate) struct Plume {
     logiciel: &'static str,
     noms: Noms,
     en_main: Option<EnMain>,
+    /// Ceux dont la fin abîmée n'a pas pu être reprise (un autre programme les tient) : chaque
+    /// essai peut attendre une seconde.
+    tenus: Vec<Cahier>,
 }
 
 impl Plume {
@@ -68,6 +71,7 @@ impl Plume {
             logiciel,
             noms,
             en_main: None,
+            tenus: Vec::new(),
         }
     }
 
@@ -120,7 +124,7 @@ impl Plume {
         Ok(self.en_main.insert(en_main).fichier.as_mut())
     }
 
-    fn ouvrir(&self, cahier: Cahier) -> io::Result<Box<dyn Ouvert>> {
+    fn ouvrir(&mut self, cahier: Cahier) -> io::Result<Box<dyn Ouvert>> {
         let nom = match cahier {
             Cahier::Ordinaire => self.noms.journal().to_string(),
             Cahier::Detaille => self.noms.detaille(),
@@ -133,7 +137,13 @@ impl Plume {
                         return Ok(f);
                     }
                     drop(f);
-                    self.disque.reprendre(&nom, self.logiciel)?;
+                    if self.tenus.contains(&cahier) {
+                        return Err(ErrorKind::WouldBlock.into());
+                    }
+                    if let Err(e) = self.disque.reprendre(&nom, self.logiciel) {
+                        self.tenus.push(cahier);
+                        return Err(e);
+                    }
                 }
                 Ok(f) => {
                     drop(f);
@@ -153,9 +163,15 @@ impl Plume {
         self.en_main = None;
     }
 
+    /// Les fichiers tenus ailleurs peuvent être essayés de nouveau.
+    pub(crate) fn reessayer(&mut self) {
+        self.tenus.clear();
+    }
+
     /// Fait ces gestes, dans l'ordre ; `false` si l'un d'eux est refusé (les autres sont faits).
     pub(crate) fn appliquer(&mut self, gestes: Vec<Geste>) -> bool {
         self.lacher();
+        self.reessayer();
         let mut tout = true;
         for geste in gestes {
             let fait = match geste {

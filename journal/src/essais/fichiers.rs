@@ -233,7 +233,7 @@ fn effacer_emporte_tout() {
     j.info("essai", "ancien secret, celui qui bloque");
     b.disque.porte.attendre();
     j.info("essai", "ancien secret, qui attend");
-    j.effacer();
+    assert!(j.effacer());
     // L'ordre d'effacer, et rien d'autre : ce qui attendait n'ira pas jusqu'au disque.
     assert_eq!(j.partage().file.lock().unwrap().attente.len(), 1);
     j.info("essai", "neuf");
@@ -255,7 +255,7 @@ fn un_effacement_refuse_se_dit() {
     let j = b.principal();
     vider(&j);
     b.disque.refuser(Action::Effacer);
-    j.effacer();
+    assert!(j.effacer());
     vider(&j);
     assert_eq!(
         b.lignes(JOURNAL),

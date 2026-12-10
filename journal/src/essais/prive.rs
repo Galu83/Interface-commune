@@ -206,32 +206,115 @@ fn un_nom_lent_ne_retient_pas_le_journal() {
 /// sont perdues.
 #[test]
 fn un_programme_tres_court_dit_ses_pertes() {
-    for lents in [false, true] {
-        let b = Banc::new();
-        let porte = if lents { &b.bord.0.lents } else { &b.bord.0.noms };
-        porte.fermer();
-        let j = b.ouvrir();
-        porte.attendre();
-        j.info("essai", PRIVE);
-        j.info("essai", "Hélène Durand");
-        j.arreter();
-        attendre_la_fin(&j);
-        assert_eq!(b.lignes(JOURNAL), ["[ATTENTION] journal : 2 lignes perdues"]);
-        porte.ouvrir();
-    }
+    let b = Banc::new();
+    b.bord.0.noms.fermer();
+    let j = b.ouvrir();
+    b.bord.0.noms.attendre();
+    j.info("essai", PRIVE);
+    j.info("essai", "deux");
+    j.arreter();
+    attendre_la_fin(&j);
+    assert_eq!(b.lignes(JOURNAL), ["[ATTENTION] journal : 2 lignes perdues"]);
+    b.bord.0.noms.ouvrir();
 }
 
-/// Demander les noms plante : on ne les attend pas sans fin, et rien ne s'écrit.
+/// Il quitte pendant qu'on attend le nom lent : ses lignes s'écrivent, les noms connus cachés.
 #[test]
-fn des_noms_qui_plantent_ne_s_attendent_pas() {
+fn un_programme_tres_court_garde_ses_lignes() {
+    let b = Banc::new();
+    b.bord.0.lents.fermer();
+    let j = b.ouvrir();
+    b.bord.0.lents.attendre();
+    j.info("essai", "sur POSTE-INVENTE");
+    j.arreter();
+    attendre_la_fin(&j);
+    let lignes = b.lignes(JOURNAL);
+    assert_eq!(
+        lignes[0],
+        "[ATTENTION] journal : un nom à cacher se fait attendre : il n'est pas encore caché"
+    );
+    assert!(
+        lignes.len() == 2 && lignes[1].starts_with("[INFO] essai : sur <nom#"),
+        "{lignes:?}"
+    );
+    b.bord.0.lents.ouvrir();
+}
+
+/// Demander les noms plante : on ne les attend pas sans fin, et rien ne s'écrit ; mais le journal
+/// obéit encore.
+#[test]
+fn sans_noms_le_journal_obeit_encore() {
     let b = Banc::new();
     b.bord.0.noms_plantent.store(true, Ordering::SeqCst);
     b.bord.0.noms.fermer();
-    let j = b.ouvrir();
+    b.disque.poser(
+        JOURNAL,
+        &format!("{EN_TETE}2001-02-03 04:05:06,007 [INFO] essai : d'avant\n"),
+    );
+    b.disque.poser(COPIES[0], EN_TETE);
+    b.disque.poser(DETAILLE, "du détaillé");
+    *b.disque.adopte.lock().unwrap() = true;
+    let j = b.ouvrir_avec(b.reglages().detaille(Some(ALLUME)));
+    j.devenir_principal();
     j.info("essai", PRIVE);
     b.bord.0.noms.ouvrir();
+    vider(&j);
+    assert_eq!(
+        b.lignes(JOURNAL),
+        ["[INFO] essai : d'avant", "[ATTENTION] journal : 1 ligne perdue"]
+    );
+    assert_eq!(b.declare(), None, "le détaillé est allumé");
+
+    j.eteindre_detaille();
+    vider(&j);
+    assert_eq!(b.disque.texte(DETAILLE), None);
+    assert!(b.declare().is_some());
+
+    assert!(j.effacer());
+    vider(&j);
+    assert_eq!(b.disque.noms(), [JOURNAL]);
+    assert_eq!(b.lignes(JOURNAL), [""; 0]);
+    b.disque.refuser(Action::Effacer);
+    assert!(j.effacer());
+    vider(&j);
+    let refus = "[ATTENTION] journal : tout n'a pas pu être effacé";
+    assert_eq!(b.lignes(JOURNAL), [refus]);
+    // Une seule ligne dit les pertes, à la fin.
+    for _ in 0..3 {
+        j.info("essai", PRIVE);
+        vider(&j);
+        b.bord.avancer(2);
+    }
+    vider(&j);
+    assert_eq!(b.disque.noms(), [JOURNAL]);
+    assert_eq!(b.lignes(JOURNAL), [refus]);
+    j.arreter();
     attendre_la_fin(&j);
-    assert_eq!(b.lignes(JOURNAL), ["[ATTENTION] journal : 1 ligne perdue"]);
+    assert_eq!(
+        b.lignes(JOURNAL),
+        [refus, "[ATTENTION] journal : 3 lignes perdues"]
+    );
+    assert!(!j.effacer(), "plus personne pour obéir");
+}
+
+/// Il quitte sans connaître les noms : ce qu'il a demandé d'effacer l'est quand même.
+#[test]
+fn un_effacement_demande_avant_de_quitter_est_fait() {
+    let b = Banc::new();
+    b.bord.0.noms.fermer();
+    b.disque.poser(
+        JOURNAL,
+        &format!("{EN_TETE}2001-02-03 04:05:06,007 [INFO] essai : d'avant\n"),
+    );
+    b.disque.poser(COPIES[0], EN_TETE);
+    let j = b.ouvrir();
+    j.info("essai", PRIVE);
+    assert!(j.effacer());
+    j.arreter();
+    attendre_la_fin(&j);
+    assert_eq!(b.disque.noms(), [JOURNAL]);
+    assert_eq!(b.lignes(JOURNAL), [""; 0]);
+    b.bord.0.noms.ouvrir();
 }
 
 /// Ni pour un programme lancé en administrateur, ni pour un service : aucun fichier touché.

@@ -148,9 +148,12 @@ impl Journal {
         cache
     }
 
-    /// Efface tout : le journal, ses copies, l'ancien mis de côté, le détaillé.
-    pub fn effacer(&self) {
-        self.partage().ordonner(Ordre::Effacer);
+    /// Efface tout : le journal, ses copies, l'ancien mis de côté, le détaillé. `false` : rien ne
+    /// le sera, le journal ne tourne pas (Windows a refusé de le lancer, ou il est arrêté) ; un
+    /// fichier qui refuse de s'effacer, lui, est dit dans le journal.
+    #[must_use = "l'utilisateur croirait son journal effacé"]
+    pub fn effacer(&self) -> bool {
+        self.partage().ordonner(Ordre::Effacer)
     }
 
     /// Le texte de « Signaler un problème », que l'utilisateur relit en entier. `description` : ce

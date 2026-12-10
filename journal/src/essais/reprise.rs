@@ -1,5 +1,6 @@
 //! Reprendre un journal abîmé ou tenu par un autre programme, et le relire pour un rapport.
 
+use std::sync::atomic::Ordering;
 use std::thread::{sleep, spawn};
 use std::time::Duration;
 
@@ -43,6 +44,44 @@ fn une_derniere_ligne_abimee_ne_perd_pas_le_journal() {
         assert_eq!(b.lignes(JOURNAL), ["[INFO] essai : la suite"], "{debut:?}");
         assert_eq!(b.disque.noms(), [JOURNAL]);
     }
+}
+
+/// Un autre programme tient la fin abîmée : on n'y revient (une seconde d'attente chaque fois)
+/// qu'une fois par minute, ou quand le fichier est effacé.
+#[test]
+fn une_fin_abimee_tenue_ailleurs_ne_retient_pas_chaque_ligne() {
+    let b = Banc::new();
+    b.disque.poser(JOURNAL, &format!("{EN_TETE}2001-02"));
+    b.disque.refuser(Action::Reprendre);
+    let j = b.ouvrir();
+    let reprises = || b.disque.reprises.load(Ordering::SeqCst);
+    for attendues in [1, 2] {
+        for _ in 0..4 {
+            j.info("essai", "perdu");
+            vider(&j);
+        }
+        assert_eq!(reprises(), attendues);
+        b.bord.avancer(2);
+    }
+    b.disque.accepter(Action::Reprendre);
+    j.info("essai", "enfin");
+    vider(&j);
+    assert_eq!(
+        b.lignes(JOURNAL),
+        ["[ATTENTION] journal : 8 lignes perdues", "[INFO] essai : enfin"]
+    );
+
+    b.disque.poser(JOURNAL, &format!("{EN_TETE}2001-02"));
+    b.disque.refuser(Action::Reprendre);
+    j.info("essai", "perdu");
+    vider(&j);
+    assert!(j.effacer());
+    j.info("essai", "neuf");
+    vider(&j);
+    assert_eq!(
+        b.lignes(JOURNAL),
+        ["[INFO] essai : neuf", "[ATTENTION] journal : 1 ligne perdue"]
+    );
 }
 
 /// Le fichier d'une ancienne version, sans fin de ligne : rien n'en est retiré.
@@ -110,7 +149,7 @@ fn le_rapport_suit_ce_que_fait_un_autre_programme() {
     deux.info("essai", "de deux");
     vider(&deux);
     assert!(un.rapport("").contains("de deux"));
-    un.effacer();
+    assert!(un.effacer());
     vider(&un);
     let rapport = deux.rapport("");
     assert!(rapport.ends_with("(aucune)\n"), "{rapport}");

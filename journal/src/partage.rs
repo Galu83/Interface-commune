@@ -14,6 +14,7 @@ use journal_commun_coeur::tenue::{self, ATTENTE_MAX, Noms};
 
 use crate::bord::{ACacher, Bord};
 use crate::disque::Disque;
+use crate::noms::{GRACE, LENTS};
 use crate::plume::{Cahier, Plume};
 use crate::reglages::Reglages;
 
@@ -73,6 +74,8 @@ pub(crate) struct File {
     principal: bool,
     /// Les plantages de la dernière minute.
     plantages: Rafale,
+    /// Où on en est des noms à cacher.
+    savoir: Savoir,
 }
 
 /// Ce qu'on sait des noms à cacher sur ce PC.
@@ -93,7 +96,6 @@ pub(crate) enum Savoir {
 #[derive(Default)]
 struct Secrets {
     caches: Arc<Caches>,
-    savoir: Savoir,
     /// `None` : on n'en sait pas assez, rien ne s'écrit.
     sel: Option<Sel>,
 }
@@ -171,16 +173,16 @@ impl Partage {
     }
 
     /// Demande quelque chose au fil « journal ». Un ordre passe toujours ; il remplace celui du
-    /// même genre qui attendait.
-    pub(crate) fn ordonner(&self, ordre: Ordre) {
+    /// même genre qui attendait. `false` : il n'y a plus personne pour le suivre.
+    pub(crate) fn ordonner(&self, ordre: Ordre) -> bool {
         let mut f = verrou(&self.file);
         if f.arret || f.finie {
-            return;
+            return false;
         }
         match &ordre {
             Ordre::Principal => {
                 if std::mem::replace(&mut f.principal, true) {
-                    return;
+                    return true;
                 }
             }
             Ordre::Detaille(depuis) => {
@@ -200,6 +202,7 @@ impl Partage {
         f.attente.push_back(Depot::Ordre(ordre));
         drop(f);
         self.a_faire.notify_one();
+        true
     }
 
     /// Le mode détaillé est-il allumé ?
@@ -259,11 +262,6 @@ impl Partage {
         }
     }
 
-    /// L'arrêt est-il demandé ?
-    pub(crate) fn arret_demande(&self) -> bool {
-        verrou(&self.file).arret
-    }
-
     /// Rien n'attend plus.
     pub(crate) fn vide(&self) -> bool {
         verrou(&self.file).attente.is_empty()
@@ -282,14 +280,11 @@ impl Partage {
         let mut f = verrou(&self.file);
         f.finie = true;
         f.en_cours = false;
-        f.tout_perdre();
+        let messages = f.attente.drain(..).filter(|d| matches!(d, Depot::Message(_)));
+        let combien = u64::try_from(messages.count()).unwrap_or(u64::MAX);
+        f.perdus = f.perdus.saturating_add(combien);
         drop(f);
         self.calme.notify_all();
-    }
-
-    /// Ce qui attend ne s'écrira pas : il est perdu.
-    pub(crate) fn tout_perdre(&self) {
-        verrou(&self.file).tout_perdre();
     }
 
     /// Les messages perdus depuis la dernière fois.
@@ -345,21 +340,49 @@ impl Partage {
 
     /// Cache ce qui désigne ce PC ; on en sait maintenant autant.
     pub(crate) fn apprendre(&self, pc: &ACacher, savoir: Savoir) {
-        let mut s = verrou(&self.secrets);
-        pc.verser(Arc::make_mut(&mut s.caches));
-        s.savoir = savoir;
+        pc.verser(Arc::make_mut(&mut verrou(&self.secrets).caches));
+        verrou(&self.file).savoir = savoir;
+        self.a_faire.notify_one();
     }
 
     /// Demander les noms a échoué.
     pub(crate) fn renoncer_aux_noms(&self) {
-        let mut s = verrou(&self.secrets);
-        if s.savoir == Savoir::Rien {
-            s.savoir = Savoir::Jamais;
+        let mut f = verrou(&self.file);
+        if f.savoir == Savoir::Rien {
+            f.savoir = Savoir::Jamais;
         }
+        drop(f);
+        self.a_faire.notify_one();
     }
 
-    pub(crate) fn savoir(&self) -> Savoir {
-        verrou(&self.secrets).savoir
+    /// Le fil « journal » attend que les noms à cacher soient connus : tous (`Some(true)`), ou tous
+    /// sauf les plus lents ; `None` : ils ne le seront pas.
+    pub(crate) fn attendre_les_noms(&self) -> Option<bool> {
+        let depart = self.bord().ecoule();
+        let mut arret = None;
+        let mut f = verrou(&self.file);
+        loop {
+            let reste = match f.savoir {
+                Savoir::Tout => return Some(true),
+                Savoir::Jamais => return None,
+                Savoir::Rapides => LENTS.saturating_sub(self.bord().ecoule().saturating_sub(depart)),
+                Savoir::Rien => MINUTE,
+            };
+            let reste = if f.arret {
+                let depuis = arret.get_or_insert_with(Instant::now).elapsed();
+                reste.min(GRACE.saturating_sub(depuis))
+            } else {
+                reste
+            };
+            if reste.is_zero() {
+                return (f.savoir == Savoir::Rapides).then_some(false);
+            }
+            f = self
+                .a_faire
+                .wait_timeout(f, reste)
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
+        }
     }
 
     /// On en sait assez : on peut écrire.
@@ -380,14 +403,6 @@ impl Partage {
     /// Les noms donnés par le logiciel, que ceux de ce PC soient connus ou non.
     pub(crate) fn caches(&self) -> Arc<Caches> {
         Arc::clone(&verrou(&self.secrets).caches)
-    }
-}
-
-impl File {
-    fn tout_perdre(&mut self) {
-        let messages = self.attente.drain(..).filter(|d| matches!(d, Depot::Message(_)));
-        let combien = u64::try_from(messages.count()).unwrap_or(u64::MAX);
-        self.perdus = self.perdus.saturating_add(combien);
     }
 }
 

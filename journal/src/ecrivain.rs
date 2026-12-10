@@ -3,17 +3,16 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
-use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use journal_commun_coeur::forme::{Heure, Niveau};
-use journal_commun_coeur::nettoyage::{Nettoye, Sel, nettoyer};
+use journal_commun_coeur::nettoyage::{Caches, Nettoye, Sel, nettoyer};
 use journal_commun_coeur::repetitions::{Bilan, Repetitions};
 use journal_commun_coeur::tenue::declaration::{Decision, Presente, Situation, decider};
 use journal_commun_coeur::tenue::{self, Contenu, Ouverture, Pertes};
 
 use crate::disque::Lu;
-use crate::partage::{Depot, MINUTE, Message, Ordre, Partage, Savoir, Tour};
+use crate::partage::{Depot, MINUTE, Message, Ordre, Partage, Tour};
 use crate::plume::{Cahier, Note, Plume};
 use crate::{fil, noms, plantage, sel};
 
@@ -21,8 +20,6 @@ use crate::{fil, noms, plantage, sel};
 pub(crate) const AUTEUR: &str = "journal";
 /// Le fil tourne, et peut être relancé une fois.
 const VIES: u32 = 2;
-/// Le temps entre deux regards, pendant qu'on attend les noms à cacher.
-const ENTRE_DEUX: Duration = Duration::from_millis(5);
 
 /// Lance le fil « journal ». S'il ne peut pas l'être, les messages sont comptés perdus.
 pub(crate) fn lancer(partage: &Arc<Partage>) {
@@ -64,6 +61,8 @@ struct Ecrivain {
     detaille_reste: bool,
     /// La déclaration n'a pas pu être posée ou retirée : à refaire.
     declaration_reste: bool,
+    /// Les noms à cacher manquent, et c'est dit : le reste se dira à l'arrêt.
+    muet: bool,
     /// Quand faire les bilans.
     minute: Duration,
 }
@@ -82,6 +81,7 @@ impl Ecrivain {
             detaille: partage.reglages.detaille,
             detaille_reste: false,
             declaration_reste: false,
+            muet: false,
             minute: partage.bord().ecoule().saturating_add(MINUTE),
             partage,
         }
@@ -91,11 +91,7 @@ impl Ecrivain {
     fn tourner(&mut self) {
         self.plume.lacher();
         if !self.pret {
-            if !self.preparer() {
-                // Rien ne s'écrira, sinon combien de lignes sont perdues.
-                self.partage.tout_perdre();
-                return self.dire_les_pertes();
-            }
+            self.preparer();
             self.pret = true;
         }
         loop {
@@ -116,40 +112,19 @@ impl Ecrivain {
         }
     }
 
-    /// Apprend ce qu'il faut cacher, puis ouvre le journal ; `false` : on ne le sait pas.
-    fn preparer(&mut self) -> bool {
+    /// Apprend ce qu'il faut cacher, puis ouvre le journal. Si on ne le sait pas, aucun message ne
+    /// s'écrira, mais les ordres (effacer, éteindre…) seront suivis.
+    fn preparer(&mut self) {
         let sel = self.sel();
         self.premiere = !self.partage.disque.adopte();
         noms::demander(&self.partage);
-        let Some(tous) = self.attendre_les_noms() else {
-            return false;
-        };
-        self.partage.connaitre(sel);
-        self.ouvrir();
-        if !tous {
-            self.avertir("un nom à cacher se fait attendre : il n'est pas encore caché");
+        let tous = self.partage.attendre_les_noms();
+        if tous.is_some() {
+            self.partage.connaitre(sel);
         }
-        true
-    }
-
-    /// Attend que les noms à cacher soient connus : tous, ou tous sauf les plus lents ; `None` :
-    /// ils ne le seront pas.
-    fn attendre_les_noms(&self) -> Option<bool> {
-        let bord = self.partage.bord();
-        let depart = bord.ecoule();
-        let mut arret = None;
-        loop {
-            match self.partage.savoir() {
-                Savoir::Tout => return Some(true),
-                Savoir::Jamais => return None,
-                Savoir::Rapides if bord.ecoule().saturating_sub(depart) >= noms::LENTS => return Some(false),
-                Savoir::Rapides | Savoir::Rien => {}
-            }
-            if self.partage.arret_demande() && arret.get_or_insert_with(Instant::now).elapsed() >= noms::GRACE
-            {
-                return None;
-            }
-            sleep(ENTRE_DEUX);
+        self.ouvrir();
+        if tous == Some(false) {
+            self.avertir("un nom à cacher se fait attendre : il n'est pas encore caché");
         }
     }
 
@@ -208,7 +183,7 @@ impl Ecrivain {
     }
 
     fn message(&mut self, m: &Message) {
-        // Connus depuis `preparer`.
+        // Connus depuis `preparer`, ou jamais.
         let Some((caches, sel)) = self.partage.secrets() else {
             return self.pertes.perdre(1);
         };
@@ -273,18 +248,17 @@ impl Ecrivain {
         self.declarer();
     }
 
-    /// Note une attention du journal lui-même.
-    fn avertir(&mut self, dit: &str) {
-        if let Some((caches, sel)) = self.partage.secrets() {
-            let heure = self.partage.bord().heure();
-            let dit = nettoyer(dit, &caches, &sel);
-            self.ecrire(Cahier::Ordinaire, heure, Niveau::Attention, AUTEUR, &dit);
-        }
+    /// Note une attention du journal lui-même : un texte du code, qui n'a rien à cacher.
+    fn avertir(&mut self, dit: &'static str) {
+        let heure = self.partage.bord().heure();
+        let dit = nettoyer(dit, &Caches::default(), &Sel::new([0; 16]));
+        self.ecrire(Cahier::Ordinaire, heure, Niveau::Attention, AUTEUR, &dit);
     }
 
     fn minute(&mut self) {
         let ecoule = self.partage.bord().ecoule();
         self.minute = ecoule.saturating_add(MINUTE);
+        self.plume.reessayer();
         if self.detaille.is_some() && !self.detaille_allume() {
             self.eteindre();
             self.declarer();
@@ -309,6 +283,7 @@ impl Ecrivain {
             self.bilan(&bilan);
         }
         self.dire_les_plantages(true);
+        self.muet = false;
         self.dire_les_pertes();
         self.plume.lacher();
     }
@@ -359,11 +334,15 @@ impl Ecrivain {
 
     /// Dit combien de lignes sont perdues, s'il y en a ; refusé, ce sera pour plus tard.
     fn dire_les_pertes(&mut self) {
+        if self.muet {
+            return;
+        }
         self.pertes.perdre(self.partage.perdus());
         if let Some(dit) = self.pertes.a_dire() {
             let heure = self.partage.bord().heure();
             if self.tenter(Cahier::Ordinaire, heure, Niveau::Attention, AUTEUR, &dit) {
                 self.pertes.dites();
+                self.muet = self.partage.secrets().is_none();
             }
         }
     }
