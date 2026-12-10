@@ -12,8 +12,7 @@
 //!
 //! Le rappel est appelé pendant le dessin de la fenêtre : il peut changer la fenêtre par sa
 //! poignée ([`Poignee::changer`], [`Poignee::fermer`]) et ouvrir ou fermer d'autres
-//! fenêtres, mais ne doit pas appeler `AutresFenetres::fermer` sur sa propre clé (la poignée
-//! le fait sans attente).
+//! fenêtres, la sienne aussi.
 
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex, MutexGuard};

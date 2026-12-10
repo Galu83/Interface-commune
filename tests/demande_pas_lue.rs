@@ -11,6 +11,7 @@
 
 #![allow(clippy::expect_used)]
 
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -40,13 +41,24 @@ fn une_demande_pas_lue_est_notee() {
     let (demandes, reception) = canal();
     // Le faux fil des fenêtres : inscrit, au repos, il ne lit jamais ses demandes.
     let (pret, est_pret) = mpsc::channel();
-    let (fin, finir) = mpsc::channel::<()>();
+    // `true` : un tour de boucle, puis le repos ; `false` : la fin.
+    let (fin, finir) = mpsc::channel::<bool>();
+    let reveils = Arc::new(AtomicU32::new(0));
+    let r = reveils.clone();
     let fil = std::thread::spawn(move || {
-        let _surveille = sonde::inscrire("fenêtres", Some(Box::new(|| {})));
+        let _surveille = sonde::inscrire(
+            "fenêtres",
+            Some(Box::new(move || {
+                r.fetch_add(1, Ordering::AcqRel);
+            })),
+        );
         sonde::etape("volet : début de l'image");
         sonde::au_repos();
         let _ = pret.send(());
-        let _ = finir.recv();
+        while finir.recv() == Ok(true) {
+            sonde::battement();
+            sonde::au_repos();
+        }
         drop(reception);
     });
     est_pret.recv().expect("fil prêt");
@@ -60,10 +72,26 @@ fn une_demande_pas_lue_est_notee() {
         lignes()
     );
 
-    // C-133 : une fenêtre à ouvrir, fermer ou redessiner est aussi du travail (avant : si ce
-    // réveil se perdait, la sonde ne demandait plus qu'un signe de vie, C-132).
+    // C-133 : une fenêtre à ouvrir, fermer ou redessiner est aussi du travail : la sonde réveille
+    // le fil jusqu'à ce qu'il s'y mette (avant : jamais, au repos).
+    let avant = reveils.load(Ordering::Acquire);
     Liens::default().autres.redessiner();
     assert_eq!(sonde::fil_au_repos("fenêtres"), Some(false));
+    let debut = Instant::now();
+    while reveils.load(Ordering::Acquire) < avant + 2 {
+        assert!(
+            debut.elapsed() < Duration::from_secs(5),
+            "la sonde ne réveille pas le fil qu'un travail attend"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // Il fait un tour de sa boucle, et retourne au repos.
+    fin.send(true).expect("fil");
+    while sonde::fil_au_repos("fenêtres") != Some(true) {
+        assert!(debut.elapsed() < Duration::from_secs(10), "pas retourné au repos");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    journal.lock().expect("verrou").clear();
 
     // Un clic : la demande part, et n'est jamais lue.
     let envoi = Instant::now();
@@ -100,6 +128,6 @@ fn une_demande_pas_lue_est_notee() {
         "{pas_lues:?}"
     );
 
-    let _ = fin.send(());
+    let _ = fin.send(false);
     fil.join().expect("fil");
 }

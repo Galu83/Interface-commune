@@ -1311,6 +1311,8 @@ impl eframe::App for Volet<'_> {
             if dans.is_zero() {
                 ctx.send_viewport_cmd(ViewportCommand::RequestPaintWhileHidden);
                 ctx.request_repaint();
+                // Cette image est attendue (elle bat elle-même) : perdue, la sonde la redemande.
+                crate::sonde::attendre_le_fil(crate::fenetres::FIL_DES_FENETRES);
             } else {
                 // Une création différée est reprise par un réveil par message, jamais par
                 // une repeinture hors du contexte de winit (la fenêtre ne pourrait pas être

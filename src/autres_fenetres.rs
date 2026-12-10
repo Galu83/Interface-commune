@@ -40,6 +40,10 @@
 //! laissait à chaque fois environ 85 à 190 Ko au pilote OpenGL, jamais rendus (mémoire privée
 //! hors des tas de Windows et de Rust) ; une fenêtre gardée ne coûte rien de plus à chaque
 //! ouverture. Le contenu, lui, est toujours neuf : seul le cadre de Windows est repris.
+//!
+//! **D'où les appeler** (C-133) : de n'importe quel fil, et d'un contenu pendant son dessin, sur
+//! sa propre fenêtre aussi. Seule exception, celle d'egui : jamais **dans** une fermeture qui
+//! tient son verrou (`ui.input(|i| …)`, `ctx.memory(|m| …)`) : lire d'abord, appeler après.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -1017,7 +1021,7 @@ impl AutresFenetres {
         }
         // Les fenêtres ouvertes et les fenêtres gardées, relevées ensemble : une ouverture venue
         // d'un autre fil est dans l'une ou dans l'autre (C-131).
-        let (liste, garees) = {
+        let (liste, mut garees) = {
             let r = verrou(&self.registre);
             let liste: Vec<(String, Partagee)> =
                 r.fenetres.iter().map(|(c, f)| (c.clone(), f.clone())).collect();
@@ -1027,13 +1031,17 @@ impl AutresFenetres {
                 .collect();
             (liste, garees)
         };
+        // Les fenêtres montrées à egui dans cette image : jamais deux fois.
+        let mut vues = Vec::new();
         for (cle, f) in liste {
             if self.oter_si_voulu(&cle, &f) {
                 self.retiree(ctx, &cle, &f, false);
                 ctx.request_repaint_of(ViewportId::ROOT);
                 continue;
             }
-            let destruction = self.raccorder(&cle, &f).unwrap_or(destruction);
+            self.raccorder(&cle, &f);
+            // Relue pour chaque fenêtre : une destruction a pu être décidée dans cette image.
+            let destruction = self.attente_destruction();
             let builder = verrou(&f.fenetre).ouverture.constructeur();
             let apres = if let Some(d) = f.marques.attente(std::time::Instant::now(), destruction) {
                 // Création différée (nouvel essai, destruction en cours, changement
@@ -1054,6 +1062,7 @@ impl AutresFenetres {
                     let titre = verrou(&f.fenetre).titre.clone();
                     crate::sonde::creation(&titre)
                 });
+                vues.push(cle.clone());
                 let apres = self.image_ou_essai(ctx, &cle, &f, builder, palette);
                 // Le premier dessin après un changement d'affichage, mesuré (la reprise s'est
                 // bien passée, ou non).
@@ -1083,6 +1092,7 @@ impl AutresFenetres {
                 ctx.request_repaint_of(ViewportId::ROOT);
             }
         }
+        garees.retain(|g| !vues.contains(&g.0));
         self.garder(ctx, garees);
     }
 
@@ -1202,18 +1212,15 @@ impl AutresFenetres {
     /// Une fenêtre jamais dessinée, ouverte pendant que celle d'avant, de la même clé, se
     /// fermait : la fenêtre de Windows d'avant a pu être gardée (C-131) après cette ouverture. Les
     /// deux ont le même nom pour egui : reprise maintenant, ou détruite si elle est d'une autre
-    /// forme. Rend alors la nouvelle attente due aux destructions (`None` : rien de changé).
-    fn raccorder(&self, cle: &str, f: &Partagee) -> Option<Option<std::time::Duration>> {
+    /// forme.
+    fn raccorder(&self, cle: &str, f: &Partagee) {
         let ouverture = {
             let g = verrou(&f.fenetre);
             if g.images > 0 || g.hwnd.is_some() {
-                return None;
+                return;
             }
             g.ouverture.clone()
         };
-        if !verrou(&self.garage).iter().any(|g| g.cle == cle) {
-            return None;
-        }
         if let Some((h, titre)) = self.reprendre(cle, &ouverture) {
             let mut g = verrou(&f.fenetre);
             g.hwnd = Some(h);
@@ -1222,7 +1229,6 @@ impl AutresFenetres {
             g.reprise = true;
             f.marques.reprise();
         }
-        Some(self.attente_destruction())
     }
 
     /// Une fenêtre ôtée de la liste des ouvertes : son contenu l'apprend ; sa fenêtre de Windows
@@ -1630,7 +1636,8 @@ mod tests {
     }
 
     /// C-133, un seul fil : un contenu agit sur **sa propre** fenêtre pendant son dessin, quand
-    /// on lui demande de se fermer, et quand il est fermé. Avant : figé à coup sûr.
+    /// on lui demande de se fermer, et quand il est fermé. Avant : figé à coup sûr (sauf « cles »
+    /// et « redessiner »).
     #[test]
     fn un_contenu_agit_sur_sa_propre_fenetre() {
         type Geste = fn(&AutresFenetres);
@@ -1702,15 +1709,21 @@ mod tests {
                 let ctx = contexte();
                 let f = AutresFenetres::default();
                 let (dessine, en_dessin) = std::sync::mpsc::channel();
+                let (fait, geste_fait) = std::sync::mpsc::channel();
+                let sans_attendre = Arc::new(AtomicBool::new(false));
+                let s2 = sans_attendre.clone();
                 f.ouvrir(
                     "moi",
                     Ouverture::new("Moi", [100.0, 100.0]),
                     Agit {
                         autres: f.clone(),
                         agir: move |f: &AutresFenetres| {
-                            let _ = dessine.send(());
-                            // Le temps que l'autre fil soit dans son geste.
-                            std::thread::sleep(std::time::Duration::from_millis(100));
+                            if dessine.send(()).is_ok()
+                                && geste_fait.recv_timeout(std::time::Duration::from_secs(3)).is_ok()
+                            {
+                                // Le geste de l'autre fil a fini pendant ce dessin.
+                                s2.store(true, Ordering::Release);
+                            }
                             f.ouvrir("autre", Ouverture::new("Autre", [100.0, 100.0]), Vide);
                         },
                     },
@@ -1718,15 +1731,14 @@ mod tests {
                 let f2 = f.clone();
                 let autre = std::thread::spawn(move || {
                     en_dessin.recv().expect("le dessin a commencé");
-                    let debut = std::time::Instant::now();
                     geste(&f2);
-                    debut.elapsed()
+                    let _ = fait.send(());
                 });
                 let _ = image(&ctx, &f);
-                let attendu = autre.join().expect("l'autre fil");
+                autre.join().expect("l'autre fil");
                 assert!(
-                    attendu < std::time::Duration::from_millis(90),
-                    "{nom} : a attendu la fin du dessin ({attendu:?})"
+                    sans_attendre.load(Ordering::Acquire),
+                    "{nom} : a attendu la fin du dessin"
                 );
             });
         }
@@ -1776,9 +1788,10 @@ mod tests {
             let f = AutresFenetres::default();
             f.ouvrir("x", o.clone(), Vide);
             let partagee = verrou(&f.registre).fenetres.get("x").cloned().unwrap();
-            assert_eq!(f.raccorder("x", &partagee), None, "rien au garage");
+            f.raccorder("x", &partagee);
+            assert_eq!(verrou(&partagee.fenetre).hwnd, None, "rien au garage");
             verrou(&f.garage).push(gardee(forme));
-            let attente = f.raccorder("x", &partagee).expect("raccordée");
+            f.raccorder("x", &partagee);
             assert_eq!(f.gardees(), 0);
             let g = verrou(&partagee.fenetre);
             assert_eq!(g.hwnd, reprise.then_some(1));
@@ -1788,7 +1801,11 @@ mod tests {
                 reprise,
                 "à montrer à egui avant sa première image"
             );
-            assert_eq!(attente.is_some(), !reprise, "attend la destruction");
+            assert_eq!(
+                f.attente_destruction().is_some(),
+                !reprise,
+                "attend la destruction"
+            );
         }
     }
 

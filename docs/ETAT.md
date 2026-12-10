@@ -100,6 +100,13 @@
   Elles ne lisent et n'écrivent plus que des marques, hors de ce verrou. Avec lui : une ouverture
   pendant une fermeture n'est plus perdue, et `AutresFenetres::reveiller` dit à la sonde que du
   travail attend (le filet perdu avec C-132). À reporter dans `refonte`, avec C-130 à C-132.
+- **À examiner, trouvé par la relecture de C-133** (ancien, lu, pas reproduit) :
+  1. une fenêtre fermée par sa croix, son contenu ou sa `Poignee` est encore dite ouverte
+     jusqu'à la fin de l'image : `Poignee::fermer` puis `ouvrir_simple` de la même clé, aussitôt,
+     ne rouvre rien ;
+  2. si la boucle des fenêtres est perdue puis relancée (panique), les fenêtres du garage et des
+     fenêtres ouvertes gardent leur ancien numéro de Windows : une fenêtre ouverte pourrait
+     rester invisible.
 - **À faire après la bascule des outils communs : le lecteur d'écran** (C8, demandé par le Master
   le 10 déc., venu de KVMSoft ; pas urgent) : activer la fonction `accesskit` d'eframe (le pont
   vers UI Automation), pour que les lecteurs d'écran lisent les fenêtres. Risque : avec UI

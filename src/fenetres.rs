@@ -579,8 +579,8 @@ pub fn inscrire_le_fil_des_fenetres(liens: &Arc<Liens>) -> crate::sonde::Inscrip
                 let h = pour_reveiller.surface_prete.load(Ordering::Acquire);
                 if h != 0
                     && h == pour_reveiller.surface_a_l_ecoute.load(Ordering::Acquire)
-                    && !crate::sonde::fil_attendu(FIL_DES_FENETRES)
                     && crate::signe::demander(h)
+                    && !crate::sonde::fil_attendu(FIL_DES_FENETRES)
                 {
                     return;
                 }

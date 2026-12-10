@@ -27,7 +27,7 @@ mod fuite;
 
 use fuite::{Boucle, GARDEES_MAX, ouverture_vide};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 
 use interface_commune::autres_fenetres::{AutresFenetres, Cadre, Contenu, Ouverture};
 use interface_commune::systeme;
@@ -39,6 +39,7 @@ struct Rouvre {
     suite: Option<Ouverture>,
     images: Arc<AtomicU32>,
     hwnd: Arc<AtomicIsize>,
+    rouverte: Arc<AtomicBool>,
 }
 
 impl Contenu for Rouvre {
@@ -53,6 +54,7 @@ impl Contenu for Rouvre {
         if let Some(o) = self.suite.take() {
             self.images.store(0, Ordering::Release);
             self.hwnd.store(0, Ordering::Release);
+            self.rouverte.store(true, Ordering::Release);
             self.autres.clone().ouvrir(
                 "rouvre",
                 o,
@@ -61,6 +63,7 @@ impl Contenu for Rouvre {
                     suite: None,
                     images: self.images.clone(),
                     hwnd: self.hwnd.clone(),
+                    rouverte: self.rouverte.clone(),
                 },
             );
         }
@@ -71,6 +74,7 @@ impl Contenu for Rouvre {
 /// Rouvre la fenêtre pendant qu'on la ferme, avec `suite` ; rend les deux fenêtres de Windows.
 fn rouvrir_pendant_la_fermeture(boucle: &Boucle, suite: Ouverture) -> (isize, isize) {
     let (images, hwnd) = (Arc::<AtomicU32>::default(), Arc::<AtomicIsize>::default());
+    let rouverte = Arc::<AtomicBool>::default();
     let dessinee = || {
         fuite::attendre(|| images.load(Ordering::Acquire) >= 4);
         hwnd.load(Ordering::Acquire)
@@ -83,12 +87,15 @@ fn rouvrir_pendant_la_fermeture(boucle: &Boucle, suite: Ouverture) -> (isize, is
             suite: Some(suite),
             images: images.clone(),
             hwnd: hwnd.clone(),
+            rouverte: rouverte.clone(),
         },
     );
     let avant = dessinee();
-    images.store(0, Ordering::Release);
     boucle.autres().fermer("rouvre");
-    fuite::attendre(|| hwnd.load(Ordering::Acquire) == 0);
+    assert!(
+        fuite::attendre(|| rouverte.load(Ordering::Acquire)),
+        "la fermeture n'est pas demandée au contenu"
+    );
     let apres = dessinee();
     boucle.fermer("rouvre");
     (avant, apres)

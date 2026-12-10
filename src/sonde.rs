@@ -179,25 +179,30 @@ impl Fil {
 
     /// Le fil traite ses messages, sans faire un tour de sa boucle : il n'est pas bloqué. Sans
     /// effet sur son repos ; ne compte pas si du travail l'attend (il doit le faire, pas
-    /// seulement répondre).
+    /// seulement répondre), sauf dans une boucle imbriquée (un sélecteur de dossier…) : il ne
+    /// peut pas le faire avant d'en sortir, et il répond.
     fn signe(&self) {
-        if !self.attendu.load(Ordering::Acquire) {
+        if !self.attendu.load(Ordering::SeqCst) || self.etat().imbriquee.is_some() {
             self.battements.fetch_add(1, Ordering::Release);
         }
     }
 
     /// Le fil va attendre son prochain message : c'est aussi un signe de vie (il compte comme
-    /// un battement).
+    /// un battement). Pas de repos si du travail vient d'arriver : la surveillance le réveille.
     fn reposer(&self) {
         self.battements.fetch_add(1, Ordering::Release);
-        self.au_repos.store(true, Ordering::Release);
+        self.au_repos.store(true, Ordering::SeqCst);
+        // Relu après : `attendu` écrit dans l'ordre inverse, l'un des deux voit l'autre.
+        if self.attendu.load(Ordering::SeqCst) {
+            self.au_repos.store(false, Ordering::SeqCst);
+        }
     }
 
     /// Du travail l'attend (une demande lui est envoyée) : il n'est plus au repos, sans battre
     /// pour autant (ce n'est pas un signe de vie) ; il y retourne à sa prochaine attente.
     fn attendu(&self) {
-        self.attendu.store(true, Ordering::Release);
-        self.au_repos.store(false, Ordering::Release);
+        self.attendu.store(true, Ordering::SeqCst);
+        self.au_repos.store(false, Ordering::SeqCst);
     }
 
     fn est_au_repos(&self) -> bool {
@@ -975,6 +980,15 @@ mod essais {
         let n = lu();
         fil.signe();
         assert_eq!(lu(), n, "un signe de vie a caché une demande pas lue");
+        // Et il ne peut pas retourner au repos avec ce travail en attente (C-133).
+        fil.reposer();
+        assert!(!fil.est_au_repos(), "le repos a caché une demande pas lue");
+        // Dans une boucle imbriquée, répondre compte : il ne peut rien faire d'autre.
+        let avant = fil.entrer("sélecteur de dossier", Instant::now());
+        let n = lu();
+        fil.signe();
+        assert_eq!(lu(), n + 1, "une boucle imbriquée qui répond serait dite bloquée");
+        fil.sortir(avant);
         fil.battre();
         let n = lu();
         fil.signe();
