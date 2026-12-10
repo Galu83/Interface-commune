@@ -66,7 +66,7 @@ pub(crate) struct File {
     pub(crate) perdus: u64,
     /// Le fil « journal » a retiré une chose de la file et ne l'a pas finie.
     pub(crate) en_cours: bool,
-    /// La dernière chose qu'il a retirée est un ordre.
+    /// Cette chose est un ordre.
     ordre: bool,
     /// Les plantages en train d'écrire ce qu'ils ont repris de la file.
     secours: u32,
@@ -246,6 +246,7 @@ impl Partage {
         let mut f = verrou(&self.file);
         loop {
             f.en_cours = true;
+            f.ordre = false;
             if let Some(reste) = minute.checked_sub(self.bord().ecoule()).filter(|r| !r.is_zero()) {
                 if let Some(depot) = f.attente.pop_front() {
                     f.ordre = matches!(depot, Depot::Ordre(_));

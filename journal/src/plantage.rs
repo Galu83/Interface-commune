@@ -105,8 +105,16 @@ fn noter(partage: &Arc<Partage>, info: &PanicHookInfo<'_>, le_sien: bool) {
 /// son lieu : les messages attendent.
 pub(crate) fn secourir(partage: &Partage, accident: &Accident) {
     let heure = partage.bord().heure();
-    let secrets = partage.secrets_patients(accident.le_sien, PATIENCE);
-    let mut reprise = partage.reprendre(secrets.is_some(), accident.le_sien, PATIENCE);
+    let sait_cacher = partage.secrets_patients(accident.le_sien, PATIENCE).is_some();
+    let mut reprise = partage.reprendre(sait_cacher, accident.le_sien, PATIENCE);
+    let messages = std::mem::take(&mut reprise.messages);
+    // Pris une fois les messages repris, jamais avant : un nom caché avant qu'une ligne soit notée
+    // y est forcément.
+    let secrets = if sait_cacher {
+        partage.secrets_patients(accident.le_sien, PATIENCE)
+    } else {
+        None
+    };
     let mut pertes = Pertes::default();
     pertes.perdre(reprise.perdus);
     let mut plume = partage.plume();
@@ -122,7 +130,7 @@ pub(crate) fn secourir(partage: &Partage, accident: &Accident) {
     };
     let dit = match secrets {
         Some((caches, sel)) => {
-            for m in std::mem::take(&mut reprise.messages) {
+            for m in messages {
                 let propre = nettoyer(&m.texte, &caches, &sel);
                 if !ecrire(m.cahier, m.heure, m.niveau, m.auteur, &propre) {
                     pertes.perdre(1);
@@ -131,7 +139,10 @@ pub(crate) fn secourir(partage: &Partage, accident: &Accident) {
             let dit = plantage(&accident.fichier, accident.ligne, &accident.message);
             nettoyer(&dit, &caches, &sel)
         }
-        None => Nettoye::plantage_seul(&accident.fichier, accident.ligne),
+        None => {
+            pertes.perdre(u64::try_from(messages.len()).unwrap_or(u64::MAX));
+            Nettoye::plantage_seul(&accident.fichier, accident.ligne)
+        }
     };
     for dit in [pertes.a_dire(), ils_attendent(reprise.restent)]
         .into_iter()

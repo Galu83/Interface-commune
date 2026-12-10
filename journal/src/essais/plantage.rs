@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::thread::spawn;
+use std::thread::{sleep, spawn};
 use std::time::{Duration, Instant};
 
 use journal_commun_coeur::forme::Niveau;
@@ -104,6 +104,31 @@ fn les_noms_a_cacher_s_attendent_un_instant() {
     let j = b.ouvrir();
     assert!(j.partage().secrets_patients(true, LONGTEMPS).is_none());
     b.bord.0.noms.ouvrir();
+}
+
+/// Un nom caché pendant que le plantage attend le fil « journal », puis une ligne qui le contient :
+/// ce nom n'est pas écrit en clair. Trop lent, l'essai ne voit rien ; il ne se trompe pas.
+#[test]
+fn un_nom_cache_pendant_le_plantage_est_cache() {
+    let b = Banc::new();
+    let j = b.ouvrir();
+    b.disque.porte.fermer();
+    j.info("essai", "celui qui bloque");
+    b.disque.porte.attendre();
+    let partage = Arc::clone(j.partage());
+    let secours = spawn(move || secourir(&partage, &accident(false)));
+    // Il a 200 ms : qu'il ait commencé, sans avoir fini.
+    sleep(Duration::from_millis(50));
+    j.cacher("Casque inventé").unwrap();
+    j.info("essai", "Casque inventé branché");
+    // Le plantage écrit à son tour.
+    b.disque.porte.attendre_les(2);
+    b.disque.porte.ouvrir();
+    secours.join().unwrap();
+    vider(&j);
+    let lignes = b.lignes(JOURNAL);
+    assert!(lignes.iter().any(|l| l.ends_with("> branché")), "{lignes:?}");
+    assert!(!b.disque.tout().contains("Casque"), "{lignes:?}");
 }
 
 /// Rien ne passe devant un ordre : une ligne notée après « Effacer » ne part pas avec le plantage,
