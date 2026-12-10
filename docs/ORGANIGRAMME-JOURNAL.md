@@ -5,6 +5,7 @@
 | Journal commun (dans l'interface commune) | 2026-12-10 | 1 | sous-agent neuf : validable après corrections |
 | Journal commun (dans l'interface commune) | 2026-12-10 | 2 : les corrections de cette relecture | l'Atelier Master : accord, avec trois précisions |
 | Journal commun (dans l'interface commune) | 2026-12-10 | 3 : ces précisions (tout passe au nettoyage ; fil mort ; anciens fichiers) et ses choix (§12) | — |
+| Journal commun (dans l'interface commune) | 2026-12-10 | 4 : les précisions venues du code du cœur (§2 : lettres invisibles, oubli d'une répétition, copies d'un fichier mis de côté, bornes du rapport) | à relire avec le code |
 
 ## 1. L'idée en trois phrases
 
@@ -32,7 +33,8 @@ trois blocs du bord (ils touchent à Windows ou au disque).
   de ce qui devait disparaître ne survit », « nettoyer deux fois ne change plus rien », « aucune
   ligne ne fait planter ni traîner »).
 
-Ce qu'il remplace, toujours dans cet ordre, **puis** seulement la ligne trop longue est coupée :
+Il retire d'abord les lettres qu'on ne voit pas (elles couperaient un nom en deux). Ce qu'il
+remplace, toujours dans cet ordre, **puis** seulement la ligne trop longue est coupée :
 
 | Reconnu | Devient | Vient de |
 |---|---|---|
@@ -66,7 +68,8 @@ n'est pas caché.
 - **Ne fait pas** : retenir une information ordinaire : attentions et erreurs seulement.
 - **Entrées / sorties** : message nettoyé, temps qui passe → écrire, compter, ou un bilan. Deux
   messages qui diffèrent d'un chiffre sont deux messages. 64 au plus : le plus vieux dit son compte
-  avant d'être oublié.
+  avant d'être oublié (celui qu'on n'a plus vu depuis le plus longtemps) ; un message muet pendant
+  6 h est oublié aussi : s'il revient, il est écrit de nouveau.
 - **Touche le système ?** : non (le temps lui est donné ; une heure qui recule ne le trouble pas).
 - **Test sans matériel** : une suite de messages à des temps inventés.
 
@@ -78,7 +81,8 @@ n'est pas caché.
 - **Ne fait pas** : toucher au disque ; changer le contrat.
 - **Entrées / sorties** : tailles, lignes reconnues ou non, détaillé ou non, installé ou non,
   déclaration déjà là → ce qu'il faut faire. Elle ne retire jamais la déclaration d'un autre
-  dossier ; elle la retire quand le détaillé est allumé, comme le contrat le dit.
+  dossier ; elle la retire quand le détaillé est allumé, comme le contrat le dit. Un fichier mis de
+  côté emporte ses copies (effacées) : elles n'ont pas été nettoyées non plus.
 - **Touche le système ?** : non.
 - **Test sans matériel** : un cas par ligne de tableau ; le lecteur strict de KVMSoft, repris comme
   essai croisé.
@@ -91,8 +95,9 @@ n'est pas caché.
   une ligne que Forme ne sait pas relire.
 - **Entrées / sorties** : lignes, description, versions, noms à cacher, sel → un texte. Chaque ligne
   repasse au nettoyage. **L'heure devient le temps écoulé** depuis la première ligne
-  (« +00:12:31 », jamais négatif), et les dates et heures citées dans un message sont masquées : ni
-  fuseau, ni horaires.
+  (« +00:12:31 », jamais négatif), et les dates et heures citées dans un message (ou dans la
+  description) sont masquées : ni fuseau, ni horaires. Une ligne est coupée à 2 000 caractères :
+  l'utilisateur doit pouvoir tout relire.
 - **Touche le système ?** : non.
 - **Test sans matériel** : un journal inventé, plein de données privées inventées : aucune ne sort.
 

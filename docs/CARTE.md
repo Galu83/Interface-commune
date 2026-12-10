@@ -26,6 +26,8 @@
 | `src/capture.rs` | captures PNG du volet (ouvert sur une alerte compris : `volet_alerte`), du petit menu et des Paramètres pour la documentation, sans fenêtre |
 | `src/menu_choix.rs` | le menu flottant de choix (logique pure : touches, placement, nom pour le lecteur d'écran ; puis le dessin dans une `Area`) |
 | `src/verification.rs` | contrôles des polices, pour les tests des logiciels |
+| `journal/coeur/src/` | le cœur du journal commun (paquet à part, sans dépendance ; `docs/ORGANIGRAMME-JOURNAL.md`) : `nettoyage.rs` et `nettoyage/` (une règle par fichier : `appareils`, `reseau`, `chemins`, `adresses`, `numeros`, `noms` ; `caches` : ce qu'il faut cacher, et le sel ; `marques` : ce qui est posé à la place ; `plantage`), `forme.rs`, `repetitions.rs`, `tenue.rs` (`tenue/declaration.rs`), `rapport.rs` (`rapport/horaires.rs`), `texte.rs` (lire un texte lettre à lettre) |
+| `journal/coeur/tests/essais/` | les essais du cœur, un fichier par règle ; `intact.rs` : ce que le nettoyage ne doit pas prendre ; `proprietes.rs` : des messages au hasard ; `lecteur_kvmsoft.rs` : le lecteur de KVMSoft, recopié pour l'essai croisé |
 | `tests/` | volet, menu et Paramètres sans fenêtre ; polices ; avis de licence à jour ; `palette_pastilles.rs` : les couleurs des pastilles (ΔE2000 d'au moins 12, lisibles, rangs gardés) |
 | `docs/LICENCES.md` | avis MIT des crates publiées sans fichier de licence (egui…) |
 | `docs/MIGRATION.md`, `ETAT.md` | ce que chaque projet change ; où en est la bibliothèque |
@@ -36,4 +38,4 @@
 | `examples/section_repliable.rs` | une section repliable dans une page des Paramètres, repliée puis ouverte par la recherche : deux captures sans fenêtre |
 | `examples/mesure_ouverture.rs` | mesure l'ouverture du volet et du petit menu, image par image, fenêtre voilée (rien à l'écran) |
 
-Tests : `cargo test -q` ; avant un envoi : `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo deny check`.
+Tests : `cargo test -q` ; avant un envoi : `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings`, `cargo deny check`.
