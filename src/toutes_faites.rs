@@ -24,7 +24,7 @@ use eframe::egui::{
 };
 
 use crate::apparence::couleur;
-use crate::autres_fenetres::{AutresFenetres, Cadre, Contenu, Ouverture};
+use crate::autres_fenetres::{AutresFenetres, Cadre, Contenu, Jeton, Ouverture};
 use crate::dessin::{self, Genre};
 use crate::place::Place;
 use crate::theme::{Palette, Rgb};
@@ -60,6 +60,8 @@ pub struct Poignee<T> {
     partage: Partagee<T>,
     autres: AutresFenetres,
     cle: String,
+    /// La fenêtre de cette poignée, et pas une autre ouverte plus tard sous la même clé.
+    jeton: Jeton,
 }
 
 impl<T> Clone for Poignee<T> {
@@ -68,6 +70,7 @@ impl<T> Clone for Poignee<T> {
             partage: self.partage.clone(),
             autres: self.autres.clone(),
             cle: self.cle.clone(),
+            jeton: self.jeton.clone(),
         }
     }
 }
@@ -84,10 +87,11 @@ impl<T> Poignee<T> {
         f(&verrou(&self.partage).donnees)
     }
 
-    /// Ferme la fenêtre (à sa prochaine image).
+    /// Ferme la fenêtre : plus ouverte dès maintenant (une ouverture de la même clé en fait une
+    /// neuve), elle disparaît à l'image suivante.
     pub fn fermer(&self) {
         verrou(&self.partage).fermer = true;
-        self.autres.redessiner();
+        self.autres.retirer(&self.cle, &self.jeton);
     }
 
     /// La fenêtre est-elle encore ouverte ?
@@ -100,15 +104,26 @@ impl<T> Poignee<T> {
     }
 }
 
-fn nouvelle<T>(autres: &AutresFenetres, cle: &str, donnees: T) -> Poignee<T> {
-    Poignee {
-        partage: Arc::new(Mutex::new(Partage {
-            donnees,
-            fermer: false,
-        })),
+/// Ouvre la fenêtre d'un contenu toute faite fait de `donnees`, et rend sa poignée ; `None` si
+/// une fenêtre de cette clé est déjà ouverte.
+fn ouvrir<T, C: Contenu>(
+    autres: &AutresFenetres,
+    cle: &str,
+    ouverture: Ouverture,
+    donnees: T,
+    contenu: impl FnOnce(Partagee<T>) -> C,
+) -> Option<Poignee<T>> {
+    let partage = Arc::new(Mutex::new(Partage {
+        donnees,
+        fermer: false,
+    }));
+    let jeton = autres.inscrire(cle, ouverture, Box::new(contenu(partage.clone())))?;
+    Some(Poignee {
+        partage,
         autres: autres.clone(),
         cle: cle.into(),
-    }
+        jeton,
+    })
 }
 
 // ======================================================================================
@@ -586,7 +601,8 @@ impl Contenu for ContenuSimple {
 
 /// Ouvre une fenêtre simple parmi les fenêtres de la boucle. `ouverture` donne son titre (la
 /// barre de titre) et son icône ; sa taille suit le contenu. `None` si une fenêtre de cette
-/// clé est déjà ouverte (elle passe devant, inchangée).
+/// clé est déjà ouverte (elle passe devant, inchangée) ; pas si sa poignée vient de la fermer
+/// ([`Poignee::fermer`]) : la neuve la remplace aussitôt (C-134).
 pub fn ouvrir_simple(
     autres: &AutresFenetres,
     cle: &str,
@@ -597,15 +613,13 @@ pub fn ouvrir_simple(
 ) -> Option<FenetreSimple> {
     let mut o = ouverture.fixe();
     o.taille = [simple.largeur_fenetre(), 160.0];
-    let poignee = nouvelle(autres, cle, simple);
-    let contenu = ContenuSimple {
-        partage: poignee.partage.clone(),
+    ouvrir(autres, cle, o, simple, |partage| ContenuSimple {
+        partage,
         textes: textes.clone(),
         etat: EtatSimple::default(),
         rappel: Box::new(rappel),
         hauteur_posee: 0.0,
-    };
-    autres.ouvrir(cle, o, contenu).then_some(poignee)
+    })
 }
 
 // ======================================================================================
@@ -924,7 +938,7 @@ impl Contenu for ContenuLecture {
 }
 
 /// Ouvre la fenêtre de lecture parmi les fenêtres de la boucle. `None` si une fenêtre de
-/// cette clé est déjà ouverte (elle passe devant, inchangée).
+/// cette clé est déjà ouverte (elle passe devant, inchangée), comme [`ouvrir_simple`].
 pub fn ouvrir_lecture(
     autres: &AutresFenetres,
     cle: &str,
@@ -933,14 +947,12 @@ pub fn ouvrir_lecture(
     barre: Option<BarreLecture>,
     rappel: impl FnMut(ReponseLecture) + Send + 'static,
 ) -> Option<FenetreLecture> {
-    let poignee = nouvelle(autres, cle, lecture);
-    let contenu = ContenuLecture {
-        partage: poignee.partage.clone(),
+    ouvrir(autres, cle, ouverture, lecture, |partage| ContenuLecture {
+        partage,
         etat: EtatLecture::default(),
         barre,
         rappel: Box::new(rappel),
-    };
-    autres.ouvrir(cle, ouverture, contenu).then_some(poignee)
+    })
 }
 
 #[cfg(test)]
@@ -1275,5 +1287,106 @@ mod tests {
         assert!(f.cles().is_empty());
         assert!(!lecture.ouverte());
         assert_eq!(*recu.lock().unwrap(), vec!["Fermee", "Fermee"]);
+    }
+
+    /// C-134 : fermée par sa poignée puis rouverte aussitôt (ici, avant toute image), une fenêtre
+    /// toute faite s'ouvre vraiment, avec son nouveau contenu, et rend sa poignée. Avant : « déjà
+    /// ouverte » (`None`), puis plus rien à l'écran. L'ancienne apprend sa fermeture une seule
+    /// fois, et son ancienne poignée ne ferme pas la neuve.
+    #[test]
+    fn rouverte_aussitot_apres_sa_poignee() {
+        let ctx = contexte();
+        let f = AutresFenetres::default();
+        let trace = Arc::new(Mutex::new(Vec::<String>::new()));
+        let ouvrir = |nom: &'static str| {
+            let (t1, t2) = (trace.clone(), trace.clone());
+            ouvrir_lecture(
+                &f,
+                "lecture",
+                Ouverture::new("Lecture", [500.0, 400.0]),
+                Lecture::de("Un texte inventé."),
+                Some(Box::new(move |_: &mut Ui, _: &Palette| {
+                    t1.lock().unwrap().push(format!("{nom} dessinée"));
+                })),
+                move |r| t2.lock().unwrap().push(format!("{nom} {r:?}")),
+            )
+        };
+        let une = ouvrir("une").expect("ouverte");
+        let _ = image(&ctx, &f);
+        une.fermer();
+        assert!(!f.ouverte("lecture"));
+        let deux = ouvrir("deux").expect("rouverte : la demande n'est pas perdue");
+        assert!(!une.ouverte() && deux.ouverte());
+        assert!(ouvrir("trois").is_none(), "la neuve est déjà ouverte");
+        for _ in 0..3 {
+            let _ = image(&ctx, &f);
+        }
+        assert_eq!(f.cles(), vec!["lecture".to_string()]);
+        assert!(deux.ouverte());
+        // L'ancienne apprend sa fermeture une fois, avant le premier dessin de la neuve.
+        let t = trace.lock().unwrap().clone();
+        assert_eq!(&t[..3], ["une dessinée", "une Fermee", "deux dessinée"]);
+        assert!(t[3..].iter().all(|l| l == "deux dessinée"), "{t:?}");
+        // L'ancienne poignée ne ferme ni ne change la neuve.
+        une.fermer();
+        une.changer(|l| l.mot = Some(1));
+        let _ = image(&ctx, &f);
+        assert!(deux.ouverte() && !une.ouverte());
+        assert_eq!(deux.lire(|l| l.mot), None);
+        // Ouverte et fermée plusieurs fois avant toute image : chacune apprend sa fermeture.
+        trace.lock().unwrap().clear();
+        deux.fermer();
+        let trois = ouvrir("trois").expect("ouverte");
+        trois.fermer();
+        let quatre = ouvrir("quatre").expect("ouverte");
+        quatre.fermer();
+        assert!(f.a_faire(), "des fenêtres attendent leur fermeture");
+        for _ in 0..3 {
+            let _ = image(&ctx, &f);
+        }
+        assert!(f.cles().is_empty());
+        assert!(!f.a_faire());
+        assert_eq!(
+            *trace.lock().unwrap(),
+            vec!["deux Fermee", "trois Fermee", "quatre Fermee"]
+        );
+    }
+
+    /// C-134, le cas d'un projet : une fenêtre simple remplacée par une autre de la même clé, avec
+    /// un autre contenu ; et `None` gardé pour une fenêtre ouverte qui va le rester.
+    #[test]
+    fn fenetre_simple_remplacee() {
+        let ctx = contexte();
+        let f = AutresFenetres::default();
+        let recu = Arc::new(Mutex::new(Vec::<String>::new()));
+        let ouvrir = |titre: &'static str| {
+            let r = recu.clone();
+            let mut s = simple();
+            s.titre = titre.into();
+            ouvrir_simple(
+                &f,
+                "simple",
+                Ouverture::new("Démo", [0.0, 0.0]),
+                &FRANCAIS,
+                s,
+                move |x| r.lock().unwrap().push(format!("{titre} {x:?}")),
+            )
+        };
+        let attente = ouvrir("Attente").expect("ouverte");
+        let _ = image(&ctx, &f);
+        assert!(ouvrir("Refusée").is_none(), "ouverte, et elle le reste");
+        attente.fermer();
+        let fini = ouvrir("Fini").expect("rouverte tout de suite");
+        assert!(fini.ouverte() && !attente.ouverte());
+        for _ in 0..3 {
+            let _ = image(&ctx, &f);
+        }
+        assert!(fini.ouverte());
+        assert_eq!(fini.lire(|s| s.titre.clone()), "Fini");
+        assert_eq!(*recu.lock().unwrap(), vec!["Attente Fermee"]);
+        fini.fermer();
+        let _ = image(&ctx, &f);
+        assert!(f.cles().is_empty());
+        assert_eq!(*recu.lock().unwrap(), vec!["Attente Fermee", "Fini Fermee"]);
     }
 }

@@ -116,6 +116,14 @@ pub fn fenetre_de_titre(titre: &str) -> Option<isize> {
     Some(h.0 as isize)
 }
 
+/// Un clic sur la croix de cette fenêtre.
+pub fn cliquer_la_croix(h: isize) {
+    use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
+    // SAFETY: un message sans pointeur, posté à une fenêtre de l'essai.
+    let _ = unsafe { PostMessageW(Some(HWND(h as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+}
+
 fn memoire() -> f64 {
     systeme::ressources().memoire_privee as f64
 }

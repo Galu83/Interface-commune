@@ -47,7 +47,7 @@
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
 use egui::{ViewportBuilder, ViewportClass, ViewportCommand, ViewportId};
 
@@ -374,7 +374,56 @@ struct Ouverte {
     /// [`AutresFenetres`] : il est tenu pendant que le contenu dessine, et le contenu peut
     /// appeler toutes les fonctions publiques d'[`AutresFenetres`], sur lui-même aussi.
     fenetre: Mutex<Fenetre>,
+    /// La même clé rouverte alors que cette fenêtre est encore là (C-134). Écrite et lue le temps
+    /// d'un échange, sous le registre ou seule ; ce qui en sort est lâché hors de tout verrou.
+    suite: Mutex<Option<Suite>>,
 }
+
+impl Ouverte {
+    /// Une fenêtre à ouvrir ; `gardee` : la fenêtre de Windows reprise (C-131) et son titre.
+    fn neuve(ouverture: Ouverture, contenu: Box<dyn Contenu>, gardee: Option<(isize, String)>) -> Partagee {
+        let marques = Marques::default();
+        let reprise = gardee.is_some();
+        let (titre, hwnd, voilee) = match gardee {
+            Some((h, titre)) => (titre, Some(h), Some(true)),
+            None => (ouverture.titre.clone(), None, None),
+        };
+        if reprise {
+            marques.reprise();
+        }
+        Arc::new(Ouverte {
+            marques,
+            fenetre: Mutex::new(Fenetre {
+                ouverture,
+                contenu,
+                titre,
+                images: 0,
+                montree: false,
+                hwnd,
+                sombre: None,
+                voilee,
+                consulte: false,
+                ratees: 0,
+                reprise,
+            }),
+            suite: Mutex::new(None),
+        })
+    }
+}
+
+/// La fenêtre demandée pendant qu'une autre, de la même clé, est encore là : elle prend sa place
+/// si l'autre se ferme à son image suivante, et elle est oubliée sinon (l'autre reste ouverte : la
+/// demande est servie). Sans elle, une ouverture arrivée pendant que l'autre se ferme (sa croix,
+/// son contenu) était perdue (C-134).
+struct Suite {
+    fenetre: Partagee,
+    /// Une image de l'autre fenêtre a commencé depuis la demande : c'est elle qui décide.
+    vue: bool,
+}
+
+/// Désigne une fenêtre ouverte, et pas une autre ouverte plus tard sous la même clé.
+#[derive(Clone)]
+pub(crate) struct Jeton(Weak<Ouverte>);
 
 /// Les créations ratées de suite après lesquelles une fenêtre est abandonnée (fermée).
 pub const CREATIONS_MAX: u32 = 3;
@@ -729,6 +778,24 @@ static PRISES: Mutex<Vec<isize>> = Mutex::new(Vec::new());
 #[derive(Default)]
 struct Registre {
     fenetres: BTreeMap<String, Partagee>,
+    /// Les fenêtres fermées par leur poignée ([`AutresFenetres::retirer`]), plus ouvertes pour
+    /// personne, qui attendent que le fil des fenêtres les range.
+    partantes: Vec<(String, Partagee)>,
+}
+
+impl Registre {
+    /// Ôte cette fenêtre ; celle demandée pendant qu'elle se fermait prend sa place (C-134), sous
+    /// le même verrou : aucune demande ne tombe entre les deux.
+    fn oter(&mut self, cle: &str, f: &Partagee) {
+        // Fermée aussi par sa poignée au même moment : rangée une seule fois.
+        self.partantes.retain(|(_, p)| !Arc::ptr_eq(p, f));
+        if self.fenetres.get(cle).is_some_and(|g| Arc::ptr_eq(g, f)) {
+            self.fenetres.remove(cle);
+            if let Some(s) = verrou(&f.suite).take() {
+                self.fenetres.insert(cle.into(), s.fenetre);
+            }
+        }
+    }
 }
 
 /// Les autres fenêtres du logiciel. Se clone et s'utilise depuis n'importe quel fil ; la
@@ -831,71 +898,91 @@ impl AutresFenetres {
     }
 
     /// Ouvre la fenêtre de cette clé (une seule à la fois par clé). Déjà ouverte : elle passe
-    /// devant, son contenu ne change pas, et la réponse est `false`.
+    /// devant, son contenu ne change pas, et la réponse est `false`. Si elle est justement en train
+    /// de se fermer (sa croix, son contenu), celle-ci s'ouvre à sa place (C-134).
     pub fn ouvrir(&self, cle: &str, ouverture: Ouverture, contenu: impl Contenu) -> bool {
         self.ouvrir_boite(cle, ouverture, Box::new(contenu))
     }
 
     /// Comme [`AutresFenetres::ouvrir`], pour un contenu déjà en boîte.
     pub fn ouvrir_boite(&self, cle: &str, ouverture: Ouverture, contenu: Box<dyn Contenu>) -> bool {
-        let nouvelle = {
+        self.inscrire(cle, ouverture, contenu).is_some()
+    }
+
+    /// Comme [`AutresFenetres::ouvrir_boite`] ; rend le jeton de la fenêtre neuve (`None` : déjà
+    /// ouverte).
+    pub(crate) fn inscrire(
+        &self,
+        cle: &str,
+        ouverture: Ouverture,
+        contenu: Box<dyn Contenu>,
+    ) -> Option<Jeton> {
+        // Le contenu d'une demande plus ancienne est lâché à la fin, hors du registre.
+        let (jeton, _remplacee) = {
             let mut r = verrou(&self.registre);
             if let Some(f) = r.fenetres.get(cle) {
                 // Fermée mais pas encore partie : elle reste ouverte.
                 f.marques.fermer.store(false, Ordering::Release);
                 f.marques.devant.store(true, Ordering::Release);
-                false
+                // Son contenu ou sa croix la ferme peut-être en ce moment : celle-ci la remplace
+                // alors.
+                let suite = Suite {
+                    fenetre: Ouverte::neuve(ouverture, contenu, None),
+                    vue: false,
+                };
+                (None, verrou(&f.suite).replace(suite))
             } else {
                 // Une fenêtre gardée de la même clé et de la même forme est reprise ; d'une
                 // autre forme, elle est détruite (la nouvelle attend sa disparition).
                 let gardee = self.reprendre(cle, &ouverture);
-                let (titre, hwnd, voilee, reprise) = match gardee {
-                    Some((h, titre)) => (titre, Some(h), Some(true), true),
-                    None => (ouverture.titre.clone(), None, None, false),
-                };
-                let marques = Marques::default();
-                if reprise {
-                    marques.reprise();
-                }
-                r.fenetres.insert(
-                    cle.into(),
-                    Arc::new(Ouverte {
-                        marques,
-                        fenetre: Mutex::new(Fenetre {
-                            ouverture,
-                            contenu,
-                            titre,
-                            images: 0,
-                            montree: false,
-                            hwnd,
-                            sombre: None,
-                            voilee,
-                            consulte: false,
-                            ratees: 0,
-                            reprise,
-                        }),
-                    }),
-                );
-                true
+                let f = Ouverte::neuve(ouverture, contenu, gardee);
+                let jeton = Jeton(Arc::downgrade(&f));
+                r.fenetres.insert(cle.into(), f);
+                (Some(jeton), None)
             }
         };
         self.reveiller();
-        nouvelle
+        jeton
     }
 
     /// Ferme la fenêtre de cette clé (rien si elle n'est pas ouverte).
     pub fn fermer(&self, cle: &str) {
-        if let Some(f) = verrou(&self.registre).fenetres.get(cle) {
+        let _suite = verrou(&self.registre).fenetres.get(cle).and_then(|f| {
             f.marques.fermer.store(true, Ordering::Release);
-        }
+            verrou(&f.suite).take()
+        });
         self.reveiller();
     }
 
     /// Ferme toutes les fenêtres.
     pub fn tout_fermer(&self) {
-        for f in verrou(&self.registre).fenetres.values() {
-            f.marques.fermer.store(true, Ordering::Release);
-        }
+        let _suites: Vec<Suite> = verrou(&self.registre)
+            .fenetres
+            .values()
+            .filter_map(|f| {
+                f.marques.fermer.store(true, Ordering::Release);
+                verrou(&f.suite).take()
+            })
+            .collect();
+        self.reveiller();
+    }
+
+    /// Ferme cette fenêtre-là, et elle seule (sa poignée le demande) : elle n'est tout de suite
+    /// plus ouverte pour personne, une ouverture de la même clé en fait une neuve (C-134) ; le fil
+    /// des fenêtres la range à l'image suivante.
+    pub(crate) fn retirer(&self, cle: &str, jeton: &Jeton) {
+        let _suite = {
+            let mut r = verrou(&self.registre);
+            let la_sienne = r
+                .fenetres
+                .get(cle)
+                .is_some_and(|f| Arc::as_ptr(f) == jeton.0.as_ptr());
+            la_sienne.then(|| r.fenetres.remove(cle)).flatten().and_then(|f| {
+                let suite = verrou(&f.suite).take();
+                r.partantes.push((cle.into(), f));
+                suite
+            })
+        };
         self.reveiller();
     }
 
@@ -939,8 +1026,11 @@ impl AutresFenetres {
     pub fn prochaine_image(&self) -> Option<std::time::Duration> {
         let maintenant = std::time::Instant::now();
         let destruction = self.attente_destruction();
-        verrou(&self.registre)
-            .fenetres
+        let r = verrou(&self.registre);
+        if !r.partantes.is_empty() {
+            return Some(std::time::Duration::ZERO);
+        }
+        r.fenetres
             .values()
             .filter_map(|f| {
                 let m = &f.marques;
@@ -1021,19 +1111,29 @@ impl AutresFenetres {
         }
         // Les fenêtres ouvertes et les fenêtres gardées, relevées ensemble : une ouverture venue
         // d'un autre fil est dans l'une ou dans l'autre (C-131).
-        let (liste, mut garees) = {
-            let r = verrou(&self.registre);
+        let (liste, mut garees, partantes) = {
+            let mut r = verrou(&self.registre);
             let liste: Vec<(String, Partagee)> =
                 r.fenetres.iter().map(|(c, f)| (c.clone(), f.clone())).collect();
             let garees: Vec<(String, ViewportBuilder, isize)> = verrou(&self.garage)
                 .iter()
                 .map(|g| (g.cle.clone(), g.ouverture.constructeur(), g.hwnd))
                 .collect();
-            (liste, garees)
+            (liste, garees, std::mem::take(&mut r.partantes))
         };
+        // Les fenêtres fermées par leur poignée sont rangées d'abord.
+        for (cle, f) in &partantes {
+            self.retiree(ctx, cle, f, false);
+            ctx.request_repaint_of(ViewportId::ROOT);
+        }
         // Les fenêtres montrées à egui dans cette image : jamais deux fois.
         let mut vues = Vec::new();
         for (cle, f) in liste {
+            if partantes.iter().any(|(c, _)| *c == cle) {
+                // Elle remplace une fenêtre rangée à l'instant, du même nom pour egui : dessinée à
+                // l'image suivante (déjà demandée).
+                continue;
+            }
             if self.oter_si_voulu(&cle, &f) {
                 self.retiree(ctx, &cle, &f, false);
                 ctx.request_repaint_of(ViewportId::ROOT);
@@ -1063,6 +1163,9 @@ impl AutresFenetres {
                     crate::sonde::creation(&titre)
                 });
                 vues.push(cle.clone());
+                if let Some(s) = verrou(&f.suite).as_mut() {
+                    s.vue = true;
+                }
                 let apres = self.image_ou_essai(ctx, &cle, &f, builder, palette);
                 // Le premier dessin après un changement d'affichage, mesuré (la reprise s'est
                 // bien passée, ou non).
@@ -1084,12 +1187,16 @@ impl AutresFenetres {
             };
             if apres == Apres::Fermer {
                 // Fermée par son contenu (ou jamais créée) : ôtée tout de suite, une ouverture de
-                // la même clé en fait une neuve.
+                // la même clé en fait une neuve, celle demandée entre-temps comprise (C-134).
                 self.oter(&cle, &f);
                 self.retiree(ctx, &cle, &f, true);
                 // La fenêtre principale refait une image : la fenêtre fermée y est gardée
                 // cachée (C-131), ou n'y est plus et egui la détruit.
                 ctx.request_repaint_of(ViewportId::ROOT);
+            } else {
+                // Elle reste : une ouverture demandée avant cette image est servie. Lâchée une fois
+                // le verrou rendu.
+                let _servie = verrou(&f.suite).take_if(|s| s.vue);
             }
         }
         garees.retain(|g| !vues.contains(&g.0));
@@ -1188,10 +1295,7 @@ impl AutresFenetres {
 
     /// Ôte la fenêtre de la liste des ouvertes.
     fn oter(&self, cle: &str, f: &Partagee) {
-        let mut r = verrou(&self.registre);
-        if r.fenetres.get(cle).is_some_and(|g| Arc::ptr_eq(g, f)) {
-            r.fenetres.remove(cle);
-        }
+        verrou(&self.registre).oter(cle, f);
     }
 
     /// Ôte la fenêtre de la liste des ouvertes si elle doit se fermer ; vrai si c'est fait.
@@ -1203,9 +1307,7 @@ impl AutresFenetres {
         if !f.marques.fermer.load(Ordering::Acquire) {
             return false;
         }
-        if r.fenetres.get(cle).is_some_and(|g| Arc::ptr_eq(g, f)) {
-            r.fenetres.remove(cle);
-        }
+        r.oter(cle, f);
         true
     }
 
@@ -1806,6 +1908,197 @@ mod tests {
                 !reprise,
                 "attend la destruction"
             );
+        }
+    }
+
+    /// Un contenu qui se ferme lui-même pendant l'image `fermer_a` et rouvre sa clé au même
+    /// moment ; ou seulement quand la croix le ferme (`fermer_a` : `None`).
+    struct Revient {
+        autres: AutresFenetres,
+        trace: Trace,
+        fermer_a: Option<u32>,
+    }
+
+    impl Revient {
+        fn revenir(&self) {
+            self.autres.ouvrir(
+                "x",
+                Ouverture::new("X", [100.0, 100.0]),
+                Essai {
+                    nom: "neuve",
+                    trace: self.trace.clone(),
+                    fermer_a: None,
+                },
+            );
+        }
+    }
+
+    impl Contenu for Revient {
+        fn dessiner(&mut self, _: &mut egui::Ui, cadre: &mut Cadre<'_>) {
+            if Some(cadre.image) == self.fermer_a {
+                cadre.fermer();
+                self.revenir();
+            }
+        }
+        fn peut_fermer(&mut self, imposee: bool) -> bool {
+            if !imposee {
+                self.revenir();
+            }
+            true
+        }
+        fn fermee(&mut self, _: Option<Place>) {
+            self.trace.0.lock().unwrap().push("ancienne fermée".into());
+        }
+    }
+
+    /// C-134 : une ouverture demandée pendant qu'une fenêtre de la même clé se ferme (sa croix,
+    /// son contenu) n'est jamais perdue : la neuve s'ouvre, avec le nouveau contenu. Avant : dite
+    /// « déjà ouverte », puis plus rien à l'écran.
+    #[test]
+    fn une_fenetre_qui_se_ferme_se_rouvre() {
+        for (nom, fermer_a, croix, du_dehors) in [
+            ("la croix, rouverte par son contenu", None, true, false),
+            ("son contenu", Some(3), false, false),
+            ("la croix, rouverte juste avant par le logiciel", None, true, true),
+        ] {
+            let ctx = contexte();
+            let f = AutresFenetres::default();
+            let trace = Trace::default();
+            let ancienne = Revient {
+                autres: f.clone(),
+                trace: trace.clone(),
+                fermer_a,
+            };
+            f.ouvrir("x", Ouverture::new("X", [100.0, 100.0]), ancienne);
+            let _ = image(&ctx, &f);
+            let _ = image(&ctx, &f);
+            if du_dehors {
+                let neuve = Essai {
+                    nom: "neuve",
+                    trace: trace.clone(),
+                    fermer_a: None,
+                };
+                f.ouvrir("x", Ouverture::new("X", [100.0, 100.0]), neuve);
+            }
+            if croix {
+                CROIX.with(|c| c.borrow_mut().push(id_de("x")));
+            }
+            let _ = image(&ctx, &f);
+            CROIX.with(|c| c.borrow_mut().clear());
+            assert!(f.ouverte("x"), "{nom} : ouverture perdue");
+            assert!(f.a_faire(), "{nom} : personne ne dessinera la neuve");
+            let _ = image(&ctx, &f);
+            let (dessinees, _) = image(&ctx, &f);
+            assert_eq!(dessinees, vec![id_de("x")], "{nom}");
+            let t = trace.0.lock().unwrap().clone();
+            assert_eq!(
+                t,
+                vec![
+                    "ancienne fermée",
+                    "neuve image 1 montrée false",
+                    "neuve image 2 montrée true"
+                ],
+                "{nom}"
+            );
+        }
+    }
+
+    /// C-134 : une fenêtre fermée par sa poignée et rouverte **pendant son propre dessin** (un
+    /// bouton qui la remplace ; un autre fil fait pareil au même moment), que ce dessin la ferme
+    /// aussi ou non : elle se ferme une seule fois, avant le premier dessin de la neuve.
+    #[test]
+    fn retiree_et_rouverte_pendant_son_dessin() {
+        struct Remplace {
+            autres: AutresFenetres,
+            jeton: Arc<Mutex<Option<Jeton>>>,
+            trace: Trace,
+            ferme_aussi: bool,
+        }
+        impl Contenu for Remplace {
+            fn dessiner(&mut self, _: &mut egui::Ui, cadre: &mut Cadre<'_>) {
+                let Some(j) = verrou(&self.jeton).clone().filter(|_| cadre.image == 2) else {
+                    return;
+                };
+                self.autres.retirer("x", &j);
+                assert!(!self.autres.ouverte("x"));
+                let neuve = Essai {
+                    nom: "neuve",
+                    trace: self.trace.clone(),
+                    fermer_a: None,
+                };
+                let o = Ouverture::new("X", [100.0, 100.0]);
+                assert!(self.autres.ouvrir("x", o, neuve), "une neuve");
+                // Sans effet sur la neuve.
+                self.autres.retirer("x", &j);
+                assert!(self.autres.ouverte("x"));
+                if self.ferme_aussi {
+                    cadre.fermer();
+                }
+            }
+            fn fermee(&mut self, _: Option<Place>) {
+                self.trace.0.lock().unwrap().push("ancienne fermée".into());
+            }
+        }
+        for ferme_aussi in [false, true] {
+            let ctx = contexte();
+            let f = AutresFenetres::default();
+            let (trace, jeton) = (Trace::default(), Arc::new(Mutex::new(None)));
+            *verrou(&jeton) = f.inscrire(
+                "x",
+                Ouverture::new("X", [100.0, 100.0]),
+                Box::new(Remplace {
+                    autres: f.clone(),
+                    jeton: jeton.clone(),
+                    trace: trace.clone(),
+                    ferme_aussi,
+                }),
+            );
+            for _ in 0..4 {
+                let _ = image(&ctx, &f);
+            }
+            let (dessinees, _) = image(&ctx, &f);
+            assert_eq!(dessinees, vec![id_de("x")]);
+            let t = trace.0.lock().unwrap().clone();
+            assert_eq!(t.iter().filter(|l| *l == "ancienne fermée").count(), 1, "{t:?}");
+            assert_eq!(t[0], "ancienne fermée", "{t:?}");
+            assert_eq!(t[1], "neuve image 1 montrée false", "{t:?}");
+        }
+    }
+
+    /// C-134 : l'ouverture d'une fenêtre qui reste ouverte n'est pas gardée : son contenu est lâché
+    /// à l'image suivante, et la fenêtre, fermée plus tard, ne se rouvre pas toute seule. Fermée
+    /// par le logiciel après l'ouverture : elle se ferme aussi, sans rien rouvrir.
+    #[test]
+    fn une_ouverture_refusee_ne_revient_pas_plus_tard() {
+        struct Compte(Arc<()>);
+        impl Contenu for Compte {
+            fn dessiner(&mut self, _: &mut egui::Ui, _: &mut Cadre<'_>) {
+                assert!(Arc::strong_count(&self.0) > 1);
+            }
+        }
+        let o = || Ouverture::new("X", [100.0, 100.0]);
+        for par_le_logiciel in [false, true] {
+            let ctx = contexte();
+            let f = AutresFenetres::default();
+            let vivant = Arc::new(());
+            f.ouvrir("x", o(), Vide);
+            let _ = image(&ctx, &f);
+            for _ in 0..3 {
+                assert!(!f.ouvrir("x", o(), Compte(vivant.clone())), "déjà ouverte");
+            }
+            if par_le_logiciel {
+                f.fermer("x");
+            } else {
+                let _ = image(&ctx, &f);
+                assert!(f.ouverte("x"));
+                assert_eq!(Arc::strong_count(&vivant), 1, "le contenu refusé est gardé");
+                CROIX.with(|c| c.borrow_mut().push(id_de("x")));
+            }
+            let _ = image(&ctx, &f);
+            CROIX.with(|c| c.borrow_mut().clear());
+            assert!(f.cles().is_empty(), "rouverte toute seule");
+            assert!(!f.ouverte("x"));
+            assert_eq!(Arc::strong_count(&vivant), 1);
         }
     }
 

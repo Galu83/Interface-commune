@@ -102,11 +102,14 @@
   travail attend (le filet perdu avec C-132). À reporter dans `refonte`, avec C-130 à C-132.
   Un projet qui ouvre sa propre boîte bloquante (message, sélecteur) sur le fil des fenêtres la
   déclare par `sonde::imbriquee`, sinon elle peut être dite « ne répond plus ».
+- **Fait sur `correctif/rouverture`** (10 déc., trouvé par la relecture de C-133 ; sous-agent) :
+  une fenêtre rouverte pendant qu'elle se ferme (croix, contenu, `Poignee`) n'est plus perdue
+  (C-134, `docs/MIGRATION.md`). À reporter dans `refonte`. **Pas vérifié** : en vraies fenêtres
+  montrées. Reste : les Paramètres redemandés dans l'instant où leur croix est cliquée (avant
+  l'image qui les ferme) passent par `devant`, pas par `ouvrir` : pas couverts, à peine possible
+  à la main.
 - **À examiner, trouvé par la relecture de C-133** (ancien, lu, pas reproduit) :
-  1. une fenêtre fermée par sa croix, son contenu ou sa `Poignee` est encore dite ouverte
-     jusqu'à la fin de l'image : `Poignee::fermer` puis `ouvrir_simple` de la même clé, aussitôt,
-     ne rouvre rien ;
-  2. si la boucle des fenêtres est perdue puis relancée (panique), les fenêtres gardées et les
+  1. si la boucle des fenêtres est perdue puis relancée (panique), les fenêtres gardées et les
      fenêtres ouvertes gardent leur ancien numéro de Windows : une fenêtre ouverte pourrait
      rester invisible.
 - **À faire après la bascule des outils communs : le lecteur d'écran** (C8, demandé par le Master

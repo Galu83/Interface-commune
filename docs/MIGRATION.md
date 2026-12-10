@@ -118,6 +118,13 @@ de travail par projet, sur sa branche.
 - **Licences** : copier `docs/LICENCES.md` (avis MIT d'egui et des crates sans fichier de
   licence) dans l'avis de licence livré avec le logiciel.
 
+## Une fenêtre remplacée aussitôt par une autre (branche `correctif/rouverture`, signalé par KVMSoft, pour tous)
+
+`poignee.fermer()` puis `ouvrir_simple` (ou `ouvrir_lecture`) de la même clé, aussitôt, rendait
+`None` et n'ouvrait rien. Maintenant la neuve s'ouvre, et l'appel rend sa poignée (C-134) : un
+logiciel qui attendait son passage suivant pour rouvrir peut retirer ce détour. `None` veut
+toujours dire « déjà ouverte, et elle le reste ».
+
 ## Une fenêtre ouverte n'est plus redessinée toutes les 5 s (branche `correctif/reveil-sans-image`, signalé par KVMSoft, pour tous)
 
 La sonde demandait une image au fil des fenêtres à chaque passage (5 s) dès qu'une fenêtre était
