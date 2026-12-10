@@ -3,7 +3,8 @@
 | Projet | Date | Version de l'organigramme | Relu par |
 |---|---|---|---|
 | Journal commun (dans l'interface commune) | 2026-12-10 | 1 | sous-agent neuf : validable après corrections |
-| Journal commun (dans l'interface commune) | 2026-12-10 | 2 : les corrections de cette relecture | à relire par l'Atelier Master, avant tout code |
+| Journal commun (dans l'interface commune) | 2026-12-10 | 2 : les corrections de cette relecture | l'Atelier Master : accord, avec trois précisions |
+| Journal commun (dans l'interface commune) | 2026-12-10 | 3 : ces précisions (tout passe au nettoyage ; fil mort ; anciens fichiers) et ses choix (§12) | — |
 
 ## 1. L'idée en trois phrases
 
@@ -109,11 +110,15 @@ n'est pas caché.
 |---|---|
 | trop de messages en attente (512) | comptés, puis « n lignes perdues » |
 | le fichier ne peut pas être tourné | on continue dedans jusqu'à 2 Mio en réessayant, puis on compte les pertes |
-| plantage | un crochet (un geste appelé par Rust au plantage, posé par la pièce **avant** celui de l'interface commune, qui garde le sien) écrit d'abord les messages en attente, puis « plantage, fichier:ligne, message » **sans les textes cités** (ils peuvent venir de l'utilisateur), en attendant un verrou 200 ms au plus |
-| le fil « journal » est mort | écriture sur place |
+| plantage | un crochet (un geste appelé par Rust au plantage, posé par la pièce **avant** celui de l'interface commune, qui garde le sien) écrit d'abord les messages en attente, puis « plantage, fichier:ligne, message » **sans les textes cités** (ils peuvent venir de l'utilisateur). Tout passe au nettoyage, comme le reste. Les noms à cacher pas obtenus en 200 ms : il n'écrit que « plantage, fichier:ligne », sans message ni messages en attente (comptés perdus) |
+| le fil « journal » est mort | relancé, une seule fois ; mort encore, les messages sont comptés perdus. Jamais d'écriture sur place : un disque qui traîne ferait attendre le logiciel |
 | arrêt | messages en attente et bilans écrits, 200 ms au plus |
 | second lancement, programme d'appoint | le journal s'ouvre toujours en « ajout seul » : il ajoute ses lignes, sans tourner, mettre de côté ni déclarer. Le logiciel l'élève au rang de principal une fois sûr d'être seul |
 | ancienne version relancée, qui écrit ses lignes à elle | vue à l'ouverture suivante : une seule ligne inconnue, et le fichier est mis de côté, jamais déclaré ni repris |
+
+**Aucune ligne n'atteint le disque sans passer au Nettoyage**, par quelque chemin que ce soit : la
+file, le plantage, l'arrêt, le mode détaillé, l'ajout seul. Dans le code, la seule fonction qui écrit
+n'accepte qu'un message nettoyé, un type que seul le Nettoyage sait fabriquer.
 
 ### Bord Windows
 - **Rôle** : donner l'heure, les dossiers et noms à cacher, la version de Windows, le sel, la
@@ -198,12 +203,17 @@ Dans le dossier de données du logiciel, aux noms qu'il donne (`log.txt` pour Po
 
 | Fichier | Rôle | Version du format | Écrit par | Si plus récent ou abîmé |
 |---|---|---|---|---|
-| `<nom>` | le journal ; première ligne : « Journal de <logiciel>, format 1 » | 1 | Écrivain | autre première ligne, ou une ligne inconnue : mis de côté en `<nom>-ancien`, jamais déclaré ni repris |
+| `<nom>` | le journal ; première ligne : « Journal de <logiciel>, format 1 » | 1 | Écrivain | autre première ligne, ou une ligne inconnue : mis de côté en `<nom>-ancien` (un seul : il remplace le précédent), jamais déclaré ni repris |
 | ses copies (1 ou 2) | les journaux d'avant | 1 | Écrivain | jamais lues par la pièce |
 | `<nom>-detaille` | mode détaillé : 1 Mio, sans copie, 24 h au plus | 1 | Écrivain | effacé à l'extinction, et à l'ouverture si le mode est éteint ; **jamais déclaré, jamais dans un rapport** |
 | `journal-sel` | le sel | 1 | Bord Windows | refait au hasard |
 | `JournauxPartages\<logiciel>.json` | la déclaration, si le logiciel en veut une | 1 (contrat KVMSoft) | Bord Windows | remplacée d'un coup |
 | le rapport | là où l'utilisateur le veut | — | Fenêtre | — |
+
+`<nom>-ancien`, et les copies d'avant l'adoption, peuvent contenir des lignes **jamais nettoyées** :
+ils restent sur le PC. `<nom>-ancien` est effacé 30 jours après sa mise de côté (à l'ouverture
+suivante) ; les copies d'avant l'adoption sont effacées à la première ouverture. « Effacer » emporte
+tout : journal, copies, `<nom>-ancien`, détaillé.
 
 Le détaillé a **son fichier et son entrée à part** : ses lignes n'entrent ni dans le journal, ni
 dans les dernières lignes. « Les lignes détaillées ne partent jamais » tient ainsi sans aucun tri.
@@ -260,15 +270,15 @@ Un programme sans fenêtre (service, moteur) prend `journal` seul, sans egui.
 
 | Doute | Mon avis | Qui tranche |
 |---|---|---|
-| Heure du fichier : KVMSoft écrit en UTC, les deux autres en heure locale | heure locale partout (l'utilisateur la lit) ; la sonde de l'interface commune n'écrira plus d'heure UTC, dont l'écart révélait le fuseau | l'Atelier Master |
-| KVMSoft note les noms donnés à ses PC, et son sel propre à chaque PC rend leurs empreintes différentes dans les deux journaux qu'on lit côte à côte | empreinte par défaut ; s'il en a besoin pour dépanner, un rôle à la place (« ce PC », « l'autre PC ») | KVMSoft, puis l'Atelier Master |
+| Heure du fichier | **tranché** : heure locale pour tous, KVMSoft compris ; temps écoulé seulement dans le rapport | l'Atelier Master (10 déc.) |
+| Noms des PC chez KVMSoft | **tranché** : un rôle (« ce PC », « l'autre PC ») plutôt qu'une empreinte, car ses deux journaux se lisent côte à côte ; lui demander quand il aura livré, il peut proposer mieux | l'Atelier Master (10 déc.) |
 | Le nettoyage cache trop et gêne un dépannage | on le verra au premier projet ; une règle se resserre avec son essai | l'Atelier |
 
 **L'ordre d'adoption**, quand KVMSoft aura livré ses journaux partagés : PowerPeek (le plus proche),
 Vocalis, KVMSoft ; chacun par son Atelier. Les branches en cours sur les journaux (PowerPeek,
 KVMSoft) entrent dans leur projet avant l'adoption. À prévoir chez chacun :
 - **PowerPeek** : ses 24 octets bruts d'appareil, en mode normal, passent en détaillé (un numéro de
-  série peut s'y trouver) ; son filtre de plantage Windows écrit par le chemin du fichier.
+  série peut s'y trouver), sans perdre leur usage : comprendre à distance un niveau faux ; son filtre de plantage Windows écrit par le chemin du fichier.
 - **Vocalis** : ses traces d'erreur tiennent sur une ligne ; les lignes de ses autres programmes
   entrent par « heure donnée » ; sa reconnaissance des anciennes lignes est reprise par la pièce.
 - **KVMSoft** : sa page des journaux cherche « UTC » dans la ligne ; son service garde son journal à
