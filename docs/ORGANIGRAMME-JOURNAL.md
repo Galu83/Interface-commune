@@ -6,7 +6,8 @@
 | Journal commun (dans l'interface commune) | 2026-12-10 | 2 : les corrections de cette relecture | l'Atelier Master : accord, avec trois précisions |
 | Journal commun (dans l'interface commune) | 2026-12-10 | 3 : ces précisions (tout passe au nettoyage ; fil mort ; anciens fichiers) et ses choix (§12) | — |
 | Journal commun (dans l'interface commune) | 2026-12-10 | 4 : les précisions venues du code du cœur (§2 : lettres invisibles, oubli d'une répétition, copies d'un fichier mis de côté, bornes du rapport) | à relire avec le code |
-| Journal commun (dans l'interface commune) | 2026-12-10 | 5 : les précisions venues du code de l'écrivain (§2 : plantage écrit par un fil à part ; noms demandés sur le fil « journal » ; liens ; §5) | à relire avec le code |
+| Journal commun (dans l'interface commune) | 2026-12-10 | 5 : les précisions venues du code de l'écrivain (§2 : plantage écrit par un fil à part ; noms demandés sur le fil « journal » ; liens ; §5) | relu avec le code (sécurité) : livrable après corrections |
+| Journal commun (dans l'interface commune) | 2026-12-10 | 6 : ces corrections (§2 : dernière ligne abîmée, fichier tenu ailleurs, droits plus grands, noms lents, rafale de plantages, rapport relu dans les fichiers ; §5 : deux verrous ; §7 : `journal-adopte`) | — |
 
 ## 1. L'idée en trois phrases
 
@@ -39,19 +40,20 @@ remplace, toujours dans cet ordre, **puis** seulement la ligne trop longue est c
 
 | Reconnu | Devient | Vient de |
 |---|---|---|
-| identifiants d'appareils Windows (`\\?\hid#…`, `usb#`, `bthenum`, `bthle`, `swd\`) | `VID:PID#empreinte`, ou `#empreinte` | PowerPeek |
+| identifiants d'appareils Windows (`\\?\hid#…`, `usb#`, `bthenum`, `bthle`, `swd\`, `display\`, `monitor\`, `acpi\`, `root\`… ; `\\.\DISPLAY1`, le même partout, reste) | `VID:PID#empreinte`, ou `#empreinte` | PowerPeek |
 | chemins réseau (`\\serveur\partage`, `//serveur/partage`) | `<réseau>` | PowerPeek, élargi |
 | dossiers du profil **et tout ce qui les suit**, toutes écritures (casse, `/`, `\\` doublés, noms courts, accents) | `%USERPROFILE%\…`, `%LOCALAPPDATA%\…` | Vocalis et PowerPeek |
-| tout autre chemin | `X:\…` | PowerPeek |
+| tout autre chemin ; un chemin sans lecteur (un mot à deux `\` ou plus, `~\`, `~/`, `/mnt/`) | `X:\…` ; `<chemin>` | PowerPeek ; nouveau |
 | adresses : Web, e-mail, IPv4, IPv6, matérielles (Bluetooth, réseau, toutes écritures) | `<adresse>` | PowerPeek, élargi |
 | numéros de série (`série`, `serial`, `SN`, `S/N`), numéro de compte Windows (SID), suites de 12 chiffres hexadécimaux et plus (sauf une empreinte déjà posée) | `#empreinte` | PowerPeek, élargi |
-| nom de session, nom du PC, noms donnés par le logiciel : mot entier (avant et après, ni lettre ni chiffre : `nom-pc` et `nom_x` comptent), dès 3 lettres | `<nom#empreinte>` : deux noms restent distincts | nouveau |
+| nom de session, nom du PC et de son domaine, noms donnés par le logiciel (256 au plus, ceux du PC à part), même aux accents mal lus (`\u00e9`, `%C3%A9`, `Ã©`, `�`) : mot entier (avant et après, ni lettre ni chiffre : `nom-pc` et `nom_x` comptent), dès 3 lettres | `<nom#empreinte>` : deux noms restent distincts | nouveau |
 
 L'**empreinte** est un court code à la place d'un nom ; le **sel**, un nombre tiré au hasard à
 l'installation, y entre. Grâce à lui, un nom ne se devine pas en l'essayant, et le même appareil
 n'a pas le même code sur deux PC. Dans le doute, le nettoyage remplace : un numéro de version à
 quatre nombres peut passer pour une adresse. Un nom trop courant (`user`, `admin`, `utilisateur`…)
-n'est pas caché.
+n'est pas caché. Ce qu'il ne voit pas, et qui reste à la discipline de chaque projet :
+`journal/LISEZ-MOI.md`.
 
 ### Forme (pur)
 - **Rôle** : composer la ligne, `AAAA-MM-JJ HH:MM:SS,mmm [NIVEAU] auteur : message`, sur une seule
@@ -70,13 +72,14 @@ n'est pas caché.
 - **Entrées / sorties** : message nettoyé, temps qui passe → écrire, compter, ou un bilan. Deux
   messages qui diffèrent d'un chiffre sont deux messages. 64 au plus : le plus vieux dit son compte
   avant d'être oublié (celui qu'on n'a plus vu depuis le plus longtemps) ; un message muet pendant
-  6 h est oublié aussi : s'il revient, il est écrit de nouveau.
+  6 h est oublié aussi : s'il revient, il est écrit de nouveau. Les plantages : dix par minute, les
+  suivants comptés.
 - **Touche le système ?** : non (le temps lui est donné ; une heure qui recule ne le trouble pas).
 - **Test sans matériel** : une suite de messages à des temps inventés.
 
 ### Tenue (pur)
 - **Rôle** : décider de ce qu'on fait des fichiers : tourner, continuer, compter les pertes, mettre
-  de côté un fichier qui n'est pas à nous, effacer le détaillé, déclarer ou retirer la déclaration
+  de côté un fichier qui n'est pas à nous, reprendre une dernière ligne abîmée, effacer le détaillé, déclarer ou retirer la déclaration
   (le contrat `JOURNAUX_PARTAGES` de KVMSoft, version 1, **tel quel** :
   `{"version":1,"journal":"<chemin complet>"}`).
 - **Ne fait pas** : toucher au disque ; changer le contrat.
@@ -94,10 +97,11 @@ n'est pas caché.
   200 dernières lignes ordinaires.
 - **Ne fait pas** : reprendre une ligne détaillée (il n'en reçoit jamais), une ancienne copie, ou
   une ligne que Forme ne sait pas relire.
-- **Entrées / sorties** : lignes, description, versions, noms à cacher, sel → un texte. Chaque ligne
-  repasse au nettoyage. **L'heure devient le temps écoulé** depuis la première ligne
-  (« +00:12:31 », jamais négatif), et les dates et heures citées dans un message (ou dans la
-  description) sont masquées : ni fuseau, ni horaires. Une ligne est coupée à 2 000 caractères :
+- **Entrées / sorties** : lignes (ou « le journal n'a pas pu être relu »), description, versions, noms
+  à cacher, sel → un texte. Chaque ligne repasse au nettoyage. **L'heure devient le temps écoulé**
+  depuis la première ligne (« +00:12:31 ») ; après plus d'une heure de silence, ou une heure qui
+  recule, il dit « (plus tard) » et repart de zéro : une nuit ne se chiffre pas. Les dates, les heures
+  et les fuseaux cités dans un message (ou dans la description) sont masqués. Une ligne est coupée à 2 000 caractères :
   l'utilisateur doit pouvoir tout relire.
 - **Touche le système ?** : non.
 - **Test sans matériel** : un journal inventé, plein de données privées inventées : aucune ne sort.
@@ -107,8 +111,9 @@ n'est pas caché.
   le nettoie et l'écrit. Au-delà de 1 Mio, le journal devient l'ancienne copie (1 ou 2 gardées) et
   un neuf commence.
 - **Ne fait pas** : faire attendre le logiciel ; décider (Tenue le fait).
-- **Entrées / sorties** : messages → fichiers ; les 200 dernières lignes ordinaires. À l'ouverture,
-  il les relit dans le fichier : après un plantage, « Signaler » a quelque chose à montrer.
+- **Entrées / sorties** : messages → fichiers ; les 200 dernières lignes ordinaires, relues dans le
+  journal (et sa première copie) au moment du rapport : celles d'avant un plantage y sont, celles
+  qu'un autre lancement vient d'effacer n'y sont plus.
 - **Touche le système ?** : oui, le disque.
 - **Test sans matériel** : un dossier d'essai ; un disque qui refuse ou qui traîne (imité).
 
@@ -116,14 +121,18 @@ n'est pas caché.
 |---|---|
 | trop de messages en attente (512) | comptés, puis « n lignes perdues » |
 | le fichier ne peut pas être tourné | on continue dedans jusqu'à 2 Mio en réessayant, puis on compte les pertes |
-| plantage | un crochet (un geste appelé par Rust au plantage, posé par la pièce **avant** celui de l'interface commune, qui garde le sien) fait écrire **par un fil à part**, attendu 1 s au plus (un disque bloqué ne retient pas le logiciel, et un défaut du journal pendant le plantage n'arrête pas tout net), d'abord les messages en attente, puis « plantage, fichier:ligne, message » **sans les textes cités** (ils peuvent venir de l'utilisateur). Tout passe au nettoyage, comme le reste. Les noms à cacher pas obtenus en 200 ms : il n'écrit que « plantage, fichier:ligne », sans message ni messages en attente (comptés perdus) |
+| plantage | un crochet (un geste appelé par Rust au plantage, posé par la pièce **avant** celui de l'interface commune, qui garde le sien) fait écrire **par un fil à part**, attendu 1 s au plus (un disque bloqué ne retient pas le logiciel, et un défaut du journal pendant le plantage n'arrête pas tout net), d'abord les messages en attente, puis « plantage, fichier:ligne, message » **sans les textes cités** (ils peuvent venir de l'utilisateur). Tout passe au nettoyage, comme le reste. Les noms à cacher pas obtenus en 200 ms : il n'écrit que « plantage, fichier:ligne », sans message ni messages en attente (comptés perdus). Au-delà de dix par minute, ils sont comptés, puis dits en une ligne |
+| coupure de courant : la dernière ligne est coupée, ou remplie de zéros | elle est ignorée à la lecture, et retirée avant la ligne suivante ; dans un fichier qui n'est pas à nous, elle est finie |
+| le journal ne peut pas être lu (tenu par un antivirus) | ni mis de côté, ni tourné, ni déclaré, et ses copies restent : on y ajoute ses lignes, et on réessaie chaque minute |
+| les noms à cacher se font attendre | rien ne s'écrit avant les premiers ; le nom affiché d'un compte de domaine, demandé en dernier, est attendu 2 s : au-delà, on écrit, on le note, et il est caché dès qu'il arrive. À l'arrêt, 100 ms, puis « n lignes perdues » seulement |
+| logiciel lancé en administrateur, ou service de Windows | le journal refuse de s'ouvrir : le logiciel continue sans lui |
 | le fil « journal » est mort | relancé, une seule fois ; mort encore, les messages sont comptés perdus. Jamais d'écriture sur place : un disque qui traîne ferait attendre le logiciel |
 | arrêt | messages en attente et bilans écrits, 200 ms au plus |
 | second lancement, programme d'appoint | le journal s'ouvre toujours en « ajout seul » : il ajoute ses lignes, sans tourner, mettre de côté ni déclarer. Le logiciel l'élève au rang de principal une fois sûr d'être seul |
 | le principal tourne le fichier pendant qu'un autre y écrit | l'autre le rouvre au plus tard 64 lignes après, et continue dans le neuf : ces lignes sont dans la copie, pas perdues |
 | deux lancements commencent le fichier en même temps | celui qui le commence le tient seul le temps de sa première ligne ; l'autre attend, 1 s au plus |
 | un lien à la place du dossier du logiciel ou d'un de ses fichiers | rien n'est écrit, lu ni effacé là où il mène ; les lignes sont comptées perdues. Un lien à la place du journal est mis de côté, lui |
-| ancienne version relancée, qui écrit ses lignes à elle | vue à l'ouverture suivante : une seule ligne inconnue, et le fichier est mis de côté, jamais déclaré ni repris |
+| ancienne version relancée, qui écrit ses lignes à elle | vue à l'ouverture suivante : une seule ligne **entière** inconnue, et le fichier est mis de côté, jamais déclaré ni repris |
 
 **Aucune ligne n'atteint le disque sans passer au Nettoyage**, par quelque chemin que ce soit : la
 file, le plantage, l'arrêt, le mode détaillé, l'ajout seul. Dans le code, la seule fonction qui écrit
@@ -131,8 +140,8 @@ n'accepte qu'un message nettoyé, un type que seul le Nettoyage sait fabriquer.
 
 ### Bord Windows
 - **Rôle** : donner l'heure, les dossiers et noms à cacher, la version de Windows, le hasard du
-  sel, le dossier des déclarations. Les noms sont demandés sur le fil « journal » : Windows peut
-  faire attendre le nom affiché d'un compte. Rien n'est écrit avant de les connaître.
+  sel, le dossier des déclarations, et si le programme a plus de droits que l'utilisateur. Les noms
+  sont demandés sur un fil passager : Windows peut faire attendre le nom affiché d'un compte.
 - **Ne fait pas** : décider. La désinstallation reste à l'installateur de chaque logiciel.
 - **Entrées / sorties** : questions → valeurs.
 - **Touche le système ?** : oui.
@@ -165,7 +174,7 @@ n'accepte qu'un message nettoyé, un type que seul le Nettoyage sait fabriquer.
 | Écrivain | Forme | heure, niveau, auteur, message → la ligne ; et l'inverse | chaque ligne écrite ; à l'ouverture |
 | Écrivain | Tenue | état des fichiers → que faire | à l'ouverture, avant chaque écriture, à chaque réglage |
 | Fenêtre | Logiciel | la description | fin du premier écran |
-| Logiciel | Rapport | description, versions, noms et sel (du bord), dernières lignes (de l'écrivain) → le texte | aussitôt |
+| Logiciel | Rapport | description, versions, noms et sel (du bord), dernières lignes (relues dans les fichiers) → le texte | aussitôt, jamais sur le fil des fenêtres |
 | Rapport | Nettoyage | chaque ligne, la description | pendant la préparation |
 | Rapport | Forme | chaque ligne → ses morceaux | pendant la préparation |
 | Logiciel | Fenêtre | le texte du rapport | second écran |
@@ -187,21 +196,21 @@ flowchart LR
     L -->|texte| S
 ```
 
-Le logiciel va chercher lui-même les dernières lignes chez l'écrivain, et les valeurs du bord, pour
-les donner au rapport.
+La façade relit elle-même les dernières lignes dans les fichiers, et prend les valeurs du bord,
+pour les donner au rapport.
 
 ## 5. Les fils
 
-Un seul fil de plus par logiciel, « journal » (et, le temps d'un plantage, celui qui l'écrit) : il nettoie, compose et écrit, et se réveille chaque
+Un seul fil de plus par logiciel, « journal » (et, un instant, celui qui demande à Windows les noms
+à cacher, ou celui qui écrit un plantage) : il nettoie, compose et écrit, et se réveille chaque
 minute pour les bilans. Les autres coupent un message trop long (64 Kio, à un espace), prennent
 l'heure et déposent. La file est une liste **sous un verrou** (et non un canal de messages), pour que
-le crochet de plantage puisse la vider. Trois verrous en tout, tenus le temps d'une copie, jamais
-pendant une écriture : la file, les noms à cacher, les dernières lignes.
+le crochet de plantage puisse la vider. Deux verrous en tout, tenus le temps d'une copie, jamais
+pendant une écriture : la file, les noms à cacher.
 
 ## 6. Où vit l'état
 
-Dans l'Écrivain seul : la file, les répétitions en cours, les dernières lignes, les lignes perdues,
-les noms à cacher. Aucun état global : le logiciel garde son `Journal` et le donne à qui en a
+Dans l'Écrivain seul : la file, les répétitions en cours, les lignes perdues, les noms à cacher. Aucun état global : le logiciel garde son `Journal` et le donne à qui en a
 besoin. Le logiciel garde l'heure d'allumage du détaillé dans ses réglages, comme aujourd'hui.
 
 ## 7. Les fichiers écrits
@@ -211,16 +220,17 @@ Dans le dossier de données du logiciel, aux noms qu'il donne (`log.txt` pour Po
 
 | Fichier | Rôle | Version du format | Écrit par | Si plus récent ou abîmé |
 |---|---|---|---|---|
-| `<nom>` | le journal ; première ligne : « Journal de <logiciel>, format 1 » | 1 | Écrivain | autre première ligne, ou une ligne inconnue : mis de côté en `<nom>-ancien` (un seul : il remplace le précédent), jamais déclaré ni repris |
-| ses copies (1 ou 2) | les journaux d'avant | 1 | Écrivain | jamais lues par la pièce |
+| `<nom>` | le journal ; première ligne : « Journal de <logiciel>, format 1 » | 1 | Écrivain | autre première ligne, ou une ligne entière inconnue : mis de côté en `<nom>-ancien` (un seul : il remplace le précédent), jamais déclaré ni repris |
+| ses copies (1 ou 2) | les journaux d'avant | 1 | Écrivain | la première, relue pour le rapport si elle est à nous ; sinon ignorée |
 | `<nom>-detaille` | mode détaillé : 1 Mio, sans copie, 24 h au plus | 1 | Écrivain | effacé à l'extinction, et à l'ouverture si le mode est éteint ; **jamais déclaré, jamais dans un rapport** |
-| `journal-sel` | le sel | 1 | Écrivain | refait au hasard |
+| `journal-sel` | le sel | 1 | Écrivain | refait au hasard (sauf tenu par un autre programme : un sel d'un jour) |
+| `journal-adopte` | les copies d'avant l'adoption sont effacées | 1 | Écrivain (principal) | jamais lu : seule sa présence compte |
 | `JournauxPartages\<logiciel>.json` | la déclaration, si le logiciel en veut une | 1 (contrat KVMSoft) | Écrivain | remplacée d'un coup |
 | le rapport | là où l'utilisateur le veut | — | Fenêtre | — |
 
 `<nom>-ancien`, et les copies d'avant l'adoption, peuvent contenir des lignes **jamais nettoyées** :
 ils restent sur le PC. `<nom>-ancien` est effacé 30 jours après sa mise de côté (à l'ouverture
-suivante) ; les copies d'avant l'adoption sont effacées à la première ouverture. « Effacer » emporte
+suivante) ; les copies d'avant l'adoption sont effacées par le premier lancement principal. « Effacer » emporte
 tout : journal, copies, `<nom>-ancien`, détaillé.
 
 Le détaillé a **son fichier et son entrée à part** : ses lignes n'entrent ni dans le journal, ni
@@ -244,7 +254,8 @@ programmes, jamais comme dépendance.
 | Écrivain, Bord Windows | `journal` | non | `journal/coeur`, `windows` |
 | Fenêtre « Signaler » | `interface-commune` (`src/signaler.rs`) | non | egui et `windows`, déjà là ; pas `journal` |
 
-Un programme sans fenêtre (service, moteur) prend `journal` seul, sans egui.
+Un programme sans fenêtre (un moteur) prend `journal` seul, sans egui. Jamais un service, ni un
+programme lancé en administrateur (§2).
 
 ## 10. Le vocabulaire
 
@@ -290,4 +301,4 @@ KVMSoft) entrent dans leur projet avant l'adoption. À prévoir chez chacun :
 - **Vocalis** : ses traces d'erreur tiennent sur une ligne ; les lignes de ses autres programmes
   entrent par « heure donnée » ; sa reconnaissance des anciennes lignes est reprise par la pièce.
 - **KVMSoft** : sa page des journaux cherche « UTC » dans la ligne ; son service garde son journal à
-  part.
+  part (la pièce refuse de s'y ouvrir).
