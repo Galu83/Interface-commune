@@ -102,14 +102,23 @@
   travail attend (le filet perdu avec C-132). À reporter dans `refonte`, avec C-130 à C-132.
   Un projet qui ouvre sa propre boîte bloquante (message, sélecteur) sur le fil des fenêtres la
   déclare par `sonde::imbriquee`, sinon elle peut être dite « ne répond plus ».
-- **Fait sur `correctif/rouverture`** (10 déc., trouvé par la relecture de C-133 ; sous-agent) :
+- **C-134, C-135 et la sonde sans heure, intégrés dans `main` (9c870ba)** (10 déc., accordés par le
+  Master ; trouvés par la relecture de C-133 ; sous-agent) :
   une fenêtre rouverte pendant qu'elle se ferme (croix, contenu, `Poignee`) n'est plus perdue
-  (C-134, `docs/MIGRATION.md`). À reporter dans `refonte`. **Pas vérifié** : en vraies fenêtres
+  (C-134, `docs/MIGRATION.md`). À reporter dans `refonte`, les trois, avec C-130 à C-133. **Pas vérifié** : en vraies fenêtres
   montrées. Reste : les Paramètres redemandés dans l'instant où leur croix est cliquée (avant
   l'image qui les ferme) passent par `devant`, pas par `ouvrir` : pas couverts, à peine possible
   à la main. Et, la boucle des fenêtres perdue puis relancée (panique), les fenêtres ouvertes
   sont remontrées et les gardées oubliées (C-135, `tests/boucle_relancee`) ; elles reviennent à
-  la place de leur ouverture, pas à celle où l'utilisateur les avait glissées.
+  la place de leur ouverture, pas à celle où l'utilisateur les avait glissées. La sonde n'écrit
+  plus d'heure UTC (à côté de l'heure locale du journal, elle disait le fuseau).
+- **À faire, remarque du Master sur C-135** (pas bloquant) : une fenêtre dont le dessin panique à
+  chaque fois revient montrée et prend le focus, jusqu'à la limite des pertes en rafale, puis à
+  chaque clic. Fermer la fenêtre dont le dessin a fait perdre la boucle deux fois de suite, et le
+  dire au journal.
+- **Journal commun** (10 déc., accord du Master sur l'organigramme, version 3) : branche
+  `journal-commun`, le cœur pur en cours (sous-agent) ; puis l'écrivain, la fenêtre « Signaler un
+  problème », une relecture de sécurité.
 - **À faire après la bascule des outils communs : le lecteur d'écran** (C8, demandé par le Master
   le 10 déc., venu de KVMSoft ; pas urgent) : activer la fonction `accesskit` d'eframe (le pont
   vers UI Automation), pour que les lecteurs d'écran lisent les fenêtres. Risque : avec UI
