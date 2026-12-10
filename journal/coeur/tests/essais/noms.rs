@@ -73,9 +73,10 @@ fn un_nom_accentue_mal_lu_est_cache() {
         assert_eq!(n(&format!("vu {ecrit}, vu")), "vu <nom#*>, vu", "{ecrit}");
     }
     // Ce qui n'en est pas.
-    for autre in ["���", "��� ���", "100 %, a%zz", r"\u \u{} \uzz", "Ã, Â", "�b�"] {
+    for autre in ["��", "�� ��", "100 %, a%zz", r"\u \u{} \uzz", "Ã, Â", "�b�"] {
         assert_eq!(n(autre), autre);
     }
+    assert_eq!(n("��� ����"), "�� ��", "une longue suite se ramène à deux");
     // Jamais long à chercher.
     let depart = std::time::Instant::now();
     n(&"�".repeat(30_000));
@@ -162,4 +163,13 @@ fn une_racine_de_disque_n_est_pas_un_dossier_a_cacher() {
     c.dossier("", journal_commun_coeur::nettoyage::DossierDuProfil::Profil);
     let lu = journal_commun_coeur::nettoyer(r"C: et C:\ sont pleins", &c, &sel());
     assert_eq!(lu.texte(), r"C: et C:\ sont pleins");
+}
+
+/// Une longue suite de lettres illisibles se ramène à deux : un nom n'y échappe pas pour autant.
+#[test]
+fn un_nom_au_bout_d_une_suite_illisible_est_cache() {
+    let suite = "\u{FFFD}".repeat(40);
+    let lu = propre(&format!("vu H{suite}l{suite}ne Inventée"));
+    assert!(!lu.contains("Inventée"), "{lu}");
+    assert_eq!(propre(&suite), "\u{FFFD}\u{FFFD}");
 }

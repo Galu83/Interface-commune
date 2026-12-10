@@ -53,8 +53,10 @@ pub(crate) fn ecrit(c: &[char], i: usize, modele: &str) -> bool {
 }
 
 /// Les lettres qu'on ne voit pas (caractères de contrôle, marques invisibles qui couperaient un
-/// nom en deux) retirées ; les retours à la ligne et les tabulations restent.
+/// nom en deux) retirées ; les retours à la ligne et les tabulations restent. Et une suite de `�`
+/// ramenée à deux : y chercher des noms traînerait, et elle ne dit rien de plus.
 pub(crate) fn visibles(texte: &str) -> String {
+    let mut illisibles = 0;
     texte
         .chars()
         .filter(|x| match x {
@@ -63,6 +65,10 @@ pub(crate) fn visibles(texte: &str) -> String {
             '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{206F}' => false,
             '\u{E0000}'..='\u{E007F}' => false,
             x => !x.is_control(),
+        })
+        .filter(|x| {
+            illisibles = if *x == mal_lu::INCONNUE { illisibles + 1 } else { 0 };
+            illisibles <= 2
         })
         .collect()
 }

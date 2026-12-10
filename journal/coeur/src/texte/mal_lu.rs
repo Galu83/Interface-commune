@@ -4,7 +4,7 @@
 use super::{JOINTURE, SEPARATEUR, a, accent_a_part, entre, jointure, lettre, plier, separe, tant_que};
 
 /// La lettre que personne n'a su lire.
-const INCONNUE: char = '\u{FFFD}';
+pub(super) const INCONNUE: char = '\u{FFFD}';
 
 /// Ce que Windows 1252 met entre 0x80 et 0x9F, dans l'ordre ; `\0` : rien.
 const MILIEU_1252: [char; 32] = [
@@ -24,7 +24,8 @@ pub(super) fn suit(c: &[char], i: usize, modele: &[char]) -> Option<usize> {
     let permis = modele.iter().filter(|x| x.is_alphanumeric()).count() / 2;
     // Les places possibles dans le modèle, chacune avec le moins de lettres inconnues.
     let mut places = vec![(0, 0)];
-    let (mut j, mut inconnue_avant) = (i, false);
+    // Combien d'inconnues se suivent, jusqu'ici.
+    let (mut j, mut suite) = (i, 0);
     let mut trouve = None;
     // Une lettre échappée prend douze signes au plus : au-delà, ce n'est plus le nom.
     let trop_loin = c.len().min(i + 12 * modele.len());
@@ -33,8 +34,9 @@ pub(super) fn suit(c: &[char], i: usize, modele: &[char]) -> Option<usize> {
         let mut suivantes: Vec<(usize, usize)> = Vec::new();
         for (place, inconnues) in places {
             let inconnues = inconnues + usize::from(lue.is_none());
-            // Une lettre mal lue laisse un ou deux signes.
-            if lue.is_none() && inconnue_avant {
+            // Une lettre mal lue laisse un ou deux signes ; pas davantage, pour ne jamais relire
+            // une longue suite à chaque lettre.
+            if lue.is_none() && suite % 2 == 1 {
                 ajouter(&mut suivantes, place, inconnues - 1);
             }
             if inconnues <= permis
@@ -54,7 +56,8 @@ pub(super) fn suit(c: &[char], i: usize, modele: &[char]) -> Option<usize> {
         if suivantes.is_empty() {
             break;
         }
-        (places, j, inconnue_avant) = (suivantes, fin, lue.is_none());
+        suite = if lue.is_none() { suite + 1 } else { 0 };
+        (places, j) = (suivantes, fin);
     }
     trouve
 }

@@ -157,3 +157,22 @@ fn un_plantage_au_texte_sans_fin_ne_traine_pas() {
     );
     assert!(depart.elapsed() < Duration::from_secs(20));
 }
+
+/// Une suite de lettres que personne n'a su lire (un fichier binaire cité dans un message), et 256
+/// noms à y chercher.
+#[test]
+fn une_suite_illisible_ne_fait_pas_trainer() {
+    let mut beaucoup = caches();
+    for n in 0.. {
+        if beaucoup.nom(&format!("appareil inventé {n}")).is_err() {
+            break;
+        }
+    }
+    let mele = "\u{FFFD}Ã\u{FFFD}\u{FFFD}a".repeat(500);
+    for texte in ["\u{FFFD}".repeat(ENTREE_MAX / 3), mele] {
+        let depart = Instant::now();
+        let _ = nettoyer(&texte, &beaucoup, &sel());
+        let duree = depart.elapsed();
+        assert!(duree < Duration::from_secs(40), "{duree:?}");
+    }
+}
