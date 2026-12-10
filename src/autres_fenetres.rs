@@ -938,16 +938,28 @@ impl AutresFenetres {
 
     /// Comme [`AutresFenetres::ouvrir`], pour un contenu déjà en boîte.
     pub fn ouvrir_boite(&self, cle: &str, ouverture: Ouverture, contenu: Box<dyn Contenu>) -> bool {
-        self.inscrire(cle, ouverture, contenu).is_some()
+        self.ajouter(cle, ouverture, contenu, true).is_some()
     }
 
-    /// Comme [`AutresFenetres::ouvrir_boite`] ; rend le jeton de la fenêtre neuve (`None` : déjà
-    /// ouverte).
+    /// Ouvre une fenêtre et rend son jeton. `None` : déjà ouverte, et **celle-ci ne s'ouvrira
+    /// pas**, même si l'autre se ferme au même moment : personne n'aurait de quoi la changer ni la
+    /// fermer (C-134). Son contenu est lâché tout de suite.
     pub(crate) fn inscrire(
         &self,
         cle: &str,
         ouverture: Ouverture,
         contenu: Box<dyn Contenu>,
+    ) -> Option<Jeton> {
+        self.ajouter(cle, ouverture, contenu, false)
+    }
+
+    /// `suivre` : si la fenêtre déjà ouverte se ferme en ce moment, celle-ci prend sa place.
+    fn ajouter(
+        &self,
+        cle: &str,
+        ouverture: Ouverture,
+        contenu: Box<dyn Contenu>,
+        suivre: bool,
     ) -> Option<Jeton> {
         // Le contenu d'une demande plus ancienne est lâché à la fin, hors du registre.
         let (jeton, _remplacee) = {
@@ -958,11 +970,11 @@ impl AutresFenetres {
                 f.marques.devant.store(true, Ordering::Release);
                 // Son contenu ou sa croix la ferme peut-être en ce moment : celle-ci la remplace
                 // alors.
-                let suite = Suite {
+                let suite = suivre.then(|| Suite {
                     fenetre: Ouverte::neuve(ouverture, contenu, None),
                     vue: false,
-                };
-                (None, verrou(&f.suite).replace(suite))
+                });
+                (None, suite.and_then(|s| verrou(&f.suite).replace(s)))
             } else {
                 // Une fenêtre gardée de la même clé et de la même forme est reprise ; d'une
                 // autre forme, elle est détruite (la nouvelle attend sa disparition).

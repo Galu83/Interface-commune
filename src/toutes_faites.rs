@@ -607,8 +607,9 @@ impl Contenu for ContenuSimple {
 /// Ouvre une fenêtre simple parmi les fenêtres de la boucle. `ouverture` donne son titre (la
 /// barre de titre) et son icône ; sa taille suit le contenu. `None` si une fenêtre de cette
 /// clé est déjà ouverte (elle passe devant, inchangée) ; pas si sa poignée vient de la fermer
-/// ([`Poignee::fermer`]) : la neuve la remplace aussitôt (C-134). Pendant l'image où sa croix la
-/// ferme, `None` aussi, mais la neuve s'ouvre, sans poignée.
+/// ([`Poignee::fermer`]) : la neuve la remplace aussitôt (C-134). `None` : la neuve ne s'ouvre
+/// jamais, même si l'autre se ferme au même moment (sa croix) ; une fenêtre ouverte ici a toujours
+/// sa poignée.
 pub fn ouvrir_simple(
     autres: &AutresFenetres,
     cle: &str,
@@ -1398,5 +1399,46 @@ mod tests {
         let _ = image(&ctx, &f);
         assert!(f.cles().is_empty());
         assert_eq!(*recu.lock().unwrap(), vec!["Attente Fermee", "Fini Fermee"]);
+    }
+
+    /// C-134 : une fenêtre toute faite qui s'ouvre a toujours sa poignée. Demandée au moment où
+    /// l'on clique la croix de celle de la même clé, elle est refusée (`None`) et ne s'ouvre pas.
+    /// Avant : `None`, puis une fenêtre que personne ne pouvait changer ni fermer.
+    #[test]
+    fn refusee_pendant_la_croix_elle_ne_s_ouvre_pas() {
+        let ctx = contexte();
+        let f = AutresFenetres::default();
+        let recu = Arc::new(Mutex::new(Vec::<String>::new()));
+        let ouvrir = |titre: &'static str| {
+            let r = recu.clone();
+            let mut s = simple();
+            s.titre = titre.into();
+            ouvrir_simple(
+                &f,
+                "simple",
+                Ouverture::new("Démo", [0.0, 0.0]),
+                &FRANCAIS,
+                s,
+                move |x| r.lock().unwrap().push(format!("{titre} {x:?}")),
+            )
+        };
+        let une = ouvrir("Une").expect("ouverte");
+        for _ in 0..2 {
+            let _ = image(&ctx, &f);
+        }
+        assert!(ouvrir("Deux").is_none(), "déjà ouverte");
+        CROIX.with(|c| c.borrow_mut().push(id_de("simple")));
+        let _ = image(&ctx, &f);
+        CROIX.with(|c| c.borrow_mut().clear());
+        for _ in 0..2 {
+            let _ = image(&ctx, &f);
+        }
+        assert!(f.cles().is_empty(), "ouverte sans poignée");
+        assert!(!une.ouverte());
+        assert_eq!(*recu.lock().unwrap(), vec!["Une Fermee"]);
+        // Redemandée, elle s'ouvre, avec sa poignée.
+        let deux = ouvrir("Deux").expect("ouverte");
+        let _ = image(&ctx, &f);
+        assert!(deux.ouverte());
     }
 }

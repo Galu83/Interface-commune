@@ -123,8 +123,9 @@ de travail par projet, sur sa branche.
 `poignee.fermer()` puis `ouvrir_simple` (ou `ouvrir_lecture`) de la même clé, aussitôt, rendait
 `None` et n'ouvrait rien. Maintenant la neuve s'ouvre, et l'appel rend sa poignée (C-134) : un
 logiciel qui attendait son passage suivant pour rouvrir peut retirer ce détour. `None` veut dire
-« déjà ouverte », et elle le reste, sauf pendant l'image où sa croix ou son contenu la ferme : la
-neuve s'ouvre alors quand même, sans poignée (son rappel, lui, marche).
+« déjà ouverte » : la neuve ne s'ouvre pas, même si l'autre se ferme à ce moment-là (sa croix) ;
+une fenêtre toute faite qui s'ouvre rend toujours sa poignée. Un logiciel qui doit montrer la
+neuve à tout prix la redemande quand l'autre lui dit « Fermee ».
 
 ## La sonde n'écrit plus d'heure (branche `correctif/sonde-sans-heure`, pour tous)
 
