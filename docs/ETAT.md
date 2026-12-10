@@ -87,6 +87,18 @@
   taille, sans éclair, avec son titre, son thème et le focus attendus, et la mémoire reste plate.
   À reporter dans `refonte` ; au report, corriger le commentaire de l’étape 3 de
   `tests/fuite_autres_fenetres.rs` (« avec le focus » : le code prend `hors_barre_des_taches`).
+- **À faire après la bascule des outils communs : le lecteur d'écran** (C8, demandé par le Master
+  le 10 déc., venu de KVMSoft ; pas urgent) : activer la fonction `accesskit` d'eframe (le pont
+  vers UI Automation), pour que les lecteurs d'écran lisent les fenêtres. Risque : avec UI
+  Automation, tout programme de la session peut « invoquer » un bouton sans clic, et nos gardes
+  contre les clics simulés (GARDE, 250 ms) ne voient pas ces actions. Dans cet ordre :
+  1. une garde commune : un bouton marqué « sensible » refuse l'action « clic » venue d'AccessKit
+     (ou ne l'expose pas) et la note au journal, sans donnée privée ; essais : un « clic »
+     AccessKit sur un bouton sensible ne fait rien, sur un bouton ordinaire il marche ;
+  2. alors seulement, la fonction activée ici ; cargo deny et licences vérifiés
+     (`accesskit_winit`, `accesskit_windows`), taille de l'exe mesurée avant et après ;
+  3. une relecture de sécurité (Opus), puis l'accord du Master.
+  **D'ici là, aucun projet n'active `accesskit`** : Cargo l'allumerait pour tout l'espace.
 - **Pas vérifié** : l'affichage dans de vraies fenêtres (interdit pendant les essais
   automatiques). À essayer à la main avec l'exemple (`cargo run --example demo`, petit menu :
   « Ouvrir une fenêtre », « Fenêtre simple », « Fenêtre de lecture », Paramètres).
