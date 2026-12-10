@@ -98,8 +98,10 @@ jobs:
           path: captures/
           if-no-files-found: ignore
           retention-days: 7
+      # Sans `--no-fail-fast`, cargo s'arrête au premier programme d'essai rouge : tous ceux
+      # d'après, ceux du journal commun compris, ne tourneraient jamais sans qu'on le voie.
       - name: Tests
-        run: cargo test
+        run: cargo test --no-fail-fast
       - name: L'exemple se compile
         run: cargo build --examples
 

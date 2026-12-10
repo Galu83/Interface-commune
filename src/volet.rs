@@ -195,13 +195,19 @@ pub struct MemoireEgui {
     pub octets_chargeurs: u64,
 }
 
-/// La mesure de [`MemoireEgui`] est reprise toutes les tant d'images (la première comprise).
+/// La mesure de [`MemoireEgui`] est reprise toutes les tant d'images.
 const MESURE_EGUI_TOUTES_LES: u64 = 60;
+
+/// Faut-il mesurer pendant cette image (la première porte le numéro 0) ? La première mesure
+/// se fait à la deuxième image : pendant la première, l'atlas des polices est encore vide.
+fn mesure_due(image: u64) -> bool {
+    image % MESURE_EGUI_TOUTES_LES == 1
+}
 
 static MEMOIRE_EGUI: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
 
-/// Voir [`MemoireEgui`] : la dernière mesure, prise dans le dessin du volet toutes les 60
-/// images. Sans image (fenêtre au repos), elle ne bouge plus.
+/// Voir [`MemoireEgui`] : la dernière mesure, prise dans le dessin du volet à sa deuxième
+/// image, puis toutes les 60. Sans image (fenêtre au repos), elle ne bouge plus.
 pub fn memoire_egui() -> MemoireEgui {
     MemoireEgui {
         image: MEMOIRE_EGUI[0].load(Ordering::Acquire),
@@ -1330,7 +1336,7 @@ impl eframe::App for Volet<'_> {
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let image = IMAGES_DESSINEES.fetch_add(1, Ordering::AcqRel);
-        if image.is_multiple_of(MESURE_EGUI_TOUTES_LES) {
+        if mesure_due(image) {
             mesurer_egui(ui.ctx());
         }
         // Une image complète suit la logique (qui a pu dire le fil au repos) : le dessin,
@@ -1511,6 +1517,23 @@ pub fn veiller(
 #[cfg(test)]
 mod essais {
     use super::*;
+
+    /// La toute première mesure compte déjà l'atlas des polices : un logiciel lent, ou qui
+    /// dessine peu, n'en aura pas d'autre avant longtemps.
+    #[test]
+    fn la_premiere_mesure_compte_les_polices() {
+        let ctx = egui::Context::default();
+        for image in 0..2 {
+            let mut sortie = ctx.run_ui(egui::RawInput::default(), |ui| {
+                if mesure_due(image) {
+                    mesurer_egui(ui.ctx());
+                }
+            });
+            sortie.textures_delta.clear();
+        }
+        let mesure = memoire_egui();
+        assert!(mesure.octets_textures > 0, "{mesure:?}");
+    }
 
     /// Le veilleur public, sans fenêtre : sans appui de souris dehors, `fermer` n'est jamais
     /// appelée ; une fenêtre qui n'existe pas n'est pas surveillée ; il se retire à sa

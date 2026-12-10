@@ -221,8 +221,8 @@ le dessin. Les images d'une ouverture ou d'une fermeture ne sont pas du repos et
 comptées : seul compte ce qui arrive après une seconde de calme depuis la dernière ouverture ou
 fermeture (et pas depuis la dernière image : des images rapprochées sont toutes comptées). Au
 repos, `images_au_repos()` doit donc rester à zéro ; un essai peut l'exiger.
-`volet::memoire_egui()` donne la mémoire tenue par egui, mesurée toutes les 60 images du volet
-(`image`, nombre de `textures`, `octets_textures`, `octets_chargeurs` des images chargées) : un
+`volet::memoire_egui()` donne la mémoire tenue par egui, mesurée à la deuxième image du
+volet, puis toutes les 60 (`image`, nombre de `textures`, `octets_textures`, `octets_chargeurs` des images chargées) : un
 essai d'endurance fenêtre ouverte peut ainsi dire si une croissance de la mémoire vient d'egui ou
 d'ailleurs (pilote, logiciel).
 

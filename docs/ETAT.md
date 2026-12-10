@@ -146,7 +146,8 @@
 - **Pas vérifié** : l'affichage dans de vraies fenêtres (interdit pendant les essais
   automatiques). À essayer à la main avec l'exemple (`cargo run --example demo`, petit menu :
   « Ouvrir une fenêtre », « Fenêtre simple », « Fenêtre de lecture », Paramètres).
-- **En attente** : les vérifications GitHub ne démarrent pas (limite de dépense des Actions du
-  compte atteinte) ; à relancer quand c'est réglé.
+- **GitHub** : les vérifications tournent. Rouges du 6 au 10 déc., mises à tort sur le compte de
+  la limite de dépense de novembre : un essai mesurait egui trop tôt, et cargo s'arrêtait là (les
+  essais d'après n'y tournaient plus). Un rouge se lit, il ne s'attribue pas à une vieille cause.
 - **Prochaine étape** : fusionner `manques-projets`, puis passer KVMSoft, Vocalis et PowerPeek
   (`docs/MIGRATION.md`).
