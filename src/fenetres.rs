@@ -196,6 +196,9 @@ pub struct Liens {
     /// principal la montre lui-même au clic, encore transparente, pour qu'elle se dessine
     /// tout de suite.
     pub surface_prete: AtomicIsize,
+    /// La fenêtre du volet qui répond aux demandes de signe de vie de la sonde (`crate::signe`,
+    /// C-132) ; valable seulement si c'est aussi [`Liens::surface_prete`].
+    pub(crate) surface_a_l_ecoute: AtomicIsize,
     /// Le logiciel se ferme : le fil des fenêtres ne prépare plus rien.
     pub quitter: AtomicBool,
     /// Le volet ou le petit menu montré doit se fermer.
@@ -560,8 +563,9 @@ impl Reception {
 }
 
 /// Inscrit le fil appelant, celui des fenêtres, à la sonde (`crate::sonde`), sous le nom
-/// « fenêtres ». Quand il n'est pas au repos et ne bat plus, la sonde le réveille par une image
-/// demandée à la fenêtre du volet (sa boucle ne tourne qu'à la demande). Au repos (volet et
+/// « fenêtres ». Quand il n'est pas au repos (une fenêtre ouverte), la sonde lui demande un signe
+/// de vie par un message vide, **sans aucune image** (C-132) ; par une image demandée à la
+/// fenêtre du volet si elle n'est pas prête, ou si une demande attend d'être lue. Au repos (volet et
 /// petit menu cachés, aucune autre fenêtre), la fenêtre le dit à chaque réveil
 /// (`sonde::au_repos`) : la sonde ne le réveille plus. Gardée tant que le fil vit.
 /// Pour les essais et le diagnostic : pas une promesse pour les projets (elle peut changer ou disparaître).
@@ -570,6 +574,17 @@ pub fn inscrire_le_fil_des_fenetres(liens: &Arc<Liens>) -> crate::sonde::Inscrip
     crate::sonde::inscrire(
         FIL_DES_FENETRES,
         Some(Box::new(move || {
+            #[cfg(windows)]
+            {
+                let h = pour_reveiller.surface_prete.load(Ordering::Acquire);
+                if h != 0
+                    && h == pour_reveiller.surface_a_l_ecoute.load(Ordering::Acquire)
+                    && !crate::sonde::fil_attendu(FIL_DES_FENETRES)
+                    && crate::signe::demander(h)
+                {
+                    return;
+                }
+            }
             if let Ok(c) = pour_reveiller.contexte.try_lock()
                 && let Some(c) = c.as_ref()
             {

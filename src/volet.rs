@@ -854,6 +854,9 @@ impl Volet<'_> {
         if self.transparente
             && let Some(h) = self.hwnd
         {
+            if crate::signe::ecouter(h) {
+                self.liens.surface_a_l_ecoute.store(h, Ordering::Release);
+            }
             self.liens.surface_prete.store(h, Ordering::Release);
             self.liens.autres.racine(h);
             self.demandes.racine(h);

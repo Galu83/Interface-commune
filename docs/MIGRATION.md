@@ -118,6 +118,19 @@ de travail par projet, sur sa branche.
 - **Licences** : copier `docs/LICENCES.md` (avis MIT d'egui et des crates sans fichier de
   licence) dans l'avis de licence livré avec le logiciel.
 
+## Une fenêtre ouverte n'est plus redessinée toutes les 5 s (branche `correctif/reveil-sans-image`, signalé par KVMSoft, pour tous)
+
+La sonde demandait une image au fil des fenêtres à chaque passage (5 s) dès qu'une fenêtre était
+ouverte : la fenêtre et la fenêtre principale cachée étaient redessinées sans fin, et le pilote
+OpenGL peut garder un peu de mémoire à chaque image. Elle poste maintenant un message vide
+(C-132) ; le chien de garde garde son but et ses délais.
+
+Rien à changer, il suffit d'épingler la nouvelle version, sauf ceci : **une fenêtre ouverte ne se
+redessine plus toute seule toutes les 5 s**. Un contenu qui change sans geste (une heure, un
+avancement, un état venu d'un autre fil) doit le demander : `Liens::redessiner` (ou
+`AutresFenetres::redessiner`) quand l'état change, ou `ctx.request_repaint_after` dans son dessin.
+C'était déjà la règle ; l'image de la sonde cachait un oubli.
+
 ## Les autres fenêtres gardées cachées : plus de fuite à chaque ouverture (branche `correctif/fuite-autres-fenetres`, signalé par KVMSoft, pour tous)
 
 Chaque autre fenêtre (une fenêtre du logiciel ouverte par `autres_fenetres`, les Paramètres, une

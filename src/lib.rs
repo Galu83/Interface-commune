@@ -62,6 +62,9 @@ pub mod echelle;
 pub mod horloge;
 #[cfg(windows)]
 #[allow(unsafe_code)]
+mod signe;
+#[cfg(windows)]
+#[allow(unsafe_code)]
 pub mod systeme;
 #[cfg(windows)]
 pub mod volet;

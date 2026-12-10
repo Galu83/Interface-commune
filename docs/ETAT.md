@@ -87,6 +87,18 @@
   taille, sans éclair, avec son titre, son thème et le focus attendus, et la mémoire reste plate.
   À reporter dans `refonte` ; au report, corriger le commentaire de l’étape 3 de
   `tests/fuite_autres_fenetres.rs` (« avec le focus » : le code prend `hors_barre_des_taches`).
+- **Fait sur `correctif/reveil-sans-image`** (10 déc., signalé par KVMSoft : environ 130 Mo
+  perdus en 17 min, une petite fenêtre ouverte) : la sonde demandait une image au fil des
+  fenêtres toutes les 5 s dès qu'une fenêtre était ouverte. Elle poste maintenant un message vide
+  (C-132, `src/signe.rs`, `tests/fenetre_ouverte_sans_image`). Le lien avec la perte de mémoire
+  n'est pas prouvé : à confirmer par KVMSoft en vrai. Pas retenu : ne plus dessiner la fenêtre
+  principale quand une autre est ouverte (c'est son image qui dessine les autres : elles se
+  figeraient). À reporter dans `refonte`.
+- **À examiner : un interblocage possible** (vu en lisant, pas reproduit ; ancien) : pendant
+  l'image d'une autre fenêtre, son verrou est tenu et son contenu peut appeler
+  `AutresFenetres::ouvrir` (qui prend le registre) ; un autre fil dans `ouverte`, `fermer`,
+  `devant` ou `tout_fermer` tient le registre et attend ce verrou. Piste : sortir les fenêtres du
+  registre avant de prendre leur verrou.
 - **À faire après la bascule des outils communs : le lecteur d'écran** (C8, demandé par le Master
   le 10 déc., venu de KVMSoft ; pas urgent) : activer la fonction `accesskit` d'eframe (le pont
   vers UI Automation), pour que les lecteurs d'écran lisent les fenêtres. Risque : avec UI

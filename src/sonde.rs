@@ -135,6 +135,9 @@ pub struct Fil {
     /// Le fil attend son prochain message ([`au_repos`]) : ni surveillé ni réveillé jusqu'à
     /// son prochain battement.
     au_repos: AtomicBool,
+    /// Du travail l'attend ([`attendre_le_fil`]) : jusqu'à son prochain battement, un simple
+    /// signe de vie ([`signe_de_vie`]) ne compte pas.
+    attendu: AtomicBool,
     etat: Mutex<EtatDuFil>,
     /// Le signal qui réveille le fil s'il dort (un fil à l'arrêt entre deux messages ne bat pas
     /// tout seul). Le réveil lui-même tourne sur un petit fil à part : la surveillance envoie
@@ -161,6 +164,7 @@ impl Fil {
             nom,
             battements: AtomicU64::new(0),
             au_repos: AtomicBool::new(false),
+            attendu: AtomicBool::new(false),
             etat: Mutex::new(EtatDuFil::default()),
             reveil,
         })
@@ -169,7 +173,17 @@ impl Fil {
     /// Un tour de la boucle : le fil travaille (il n'est plus au repos).
     fn battre(&self) {
         self.au_repos.store(false, Ordering::Release);
+        self.attendu.store(false, Ordering::Release);
         self.battements.fetch_add(1, Ordering::Release);
+    }
+
+    /// Le fil traite ses messages, sans faire un tour de sa boucle : il n'est pas bloqué. Sans
+    /// effet sur son repos ; ne compte pas si du travail l'attend (il doit le faire, pas
+    /// seulement répondre).
+    fn signe(&self) {
+        if !self.attendu.load(Ordering::Acquire) {
+            self.battements.fetch_add(1, Ordering::Release);
+        }
     }
 
     /// Le fil va attendre son prochain message : c'est aussi un signe de vie (il compte comme
@@ -182,6 +196,7 @@ impl Fil {
     /// Du travail l'attend (une demande lui est envoyée) : il n'est plus au repos, sans battre
     /// pour autant (ce n'est pas un signe de vie) ; il y retourne à sa prochaine attente.
     fn attendu(&self) {
+        self.attendu.store(true, Ordering::Release);
         self.au_repos.store(false, Ordering::Release);
     }
 
@@ -250,6 +265,29 @@ pub fn battement() {
             f.battre();
         }
     });
+}
+
+/// Le fil appelant répond à ses messages (un message vide de la surveillance) : il n'est pas
+/// bloqué, sans avoir fait un tour de sa boucle. Ne change pas son repos ; ne compte pas si du
+/// travail l'attend ([`attendre_le_fil`]). Sans effet pour un fil non inscrit.
+pub(crate) fn signe_de_vie() {
+    // `try_with` : appelé par Windows, peut-être pendant la fin du fil.
+    let _ = COURANT.try_with(|c| {
+        if let Ok(c) = c.try_borrow()
+            && let Some(f) = c.as_ref()
+        {
+            f.signe();
+        }
+    });
+}
+
+/// Du travail attend-il le fil inscrit sous ce nom ([`attendre_le_fil`]), pas encore repris ?
+pub(crate) fn fil_attendu(nom: &str) -> bool {
+    FILS.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .find(|f| f.nom == nom)
+        .is_some_and(|f| f.attendu.load(Ordering::Acquire))
 }
 
 /// Le fil appelant va attendre son prochain message (`GetMessageW`, la boucle d'eframe au
@@ -915,6 +953,32 @@ mod essais {
                 && lignes[0].contains("SwapBuffers"),
             "{lignes:?}"
         );
+    }
+
+    /// C-132 : répondre à un message vide dit que le fil n'est pas bloqué, rien de plus.
+    #[test]
+    fn un_signe_de_vie_ne_change_pas_le_repos_et_ne_cache_pas_un_travail_en_attente() {
+        let fil = Fil::nouveau("essai", None);
+        let lu = || fil.battements.load(Ordering::Acquire);
+        // Au travail (une fenêtre ouverte) : le signe compte comme un battement.
+        fil.battre();
+        let n = lu();
+        fil.signe();
+        assert_eq!(lu(), n + 1);
+        assert!(!fil.est_au_repos());
+        // Au repos : il y reste (sinon la surveillance le réveillerait sans fin).
+        fil.reposer();
+        fil.signe();
+        assert!(fil.est_au_repos());
+        // Une demande l'attend : répondre ne suffit plus, il doit faire un tour de sa boucle.
+        fil.attendu();
+        let n = lu();
+        fil.signe();
+        assert_eq!(lu(), n, "un signe de vie a caché une demande pas lue");
+        fil.battre();
+        let n = lu();
+        fil.signe();
+        assert_eq!(lu(), n + 1);
     }
 
     /// C-130 : un fil au repos à qui une demande est envoyée (`attendu`) est de nouveau

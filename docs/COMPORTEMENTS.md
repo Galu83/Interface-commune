@@ -219,6 +219,7 @@ propriétaire pendant les essais) ; ils tournent sur GitHub.
 | C-109 | Le lieu d'une panique est noté sans le chemin du PC. | auto : `sonde::lieu_de_panique_sans_le_chemin_du_pc` |
 | C-110 | Le journal du logiciel est branché sur celui de la bibliothèque (`brancher_le_journal`). | auto : `tests/comportements::c110_le_journal_est_branche` |
 | C-126 | La sonde ne réveille pas un fil au repos : la boucle de l'icône (avant `GetMessageW`) et la fenêtre du volet au repos le disent (`sonde::au_repos`) ; un fil au repos n'est ni réveillé ni dit bloqué ; dès qu'il repart puis reste pris, il est réveillé à chaque tour et dit bloqué après le délai ; un message envoyé par un autre fil et traité pendant l'attente est surveillé ; un fil qui ne dit jamais son repos est réveillé comme avant. | auto : `sonde::un_fil_au_repos_n_est_ni_reveille_ni_dit_bloque`, `sonde::le_repos_apres_un_blocage_et_les_fils_d_avant`, `sonde::un_message_traite_pendant_l_attente_est_surveille`, `tests/repos_sans_reveil` ; la boucle de l'icône en vrai : manuel (pas fait : `Horloge` pose une icône visible) |
+| C-132 | Une fenêtre ouverte et immobile (une fenêtre du logiciel, les Paramètres, le volet) ne fait aucune image : la sonde demande son signe de vie au fil des fenêtres par un message vide (`WM_NULL`, `crate::signe`), plus par une image à chaque passage (toutes les 5 s : deux images, la fenêtre et la fenêtre principale cachée). Le fil pris dans un dessin est toujours dit bloqué ; une demande pas lue (C-130) ne compte pas comme un signe de vie, et la sonde réveille alors par une image, comme avant. | auto : `tests/fenetre_ouverte_sans_image` (une fenêtre ouverte 10 s, la sonde passant toutes les 100 ms : 0 image, jamais dit bloqué ; puis pris dans un dessin : dit bloqué et reparti ; un clic ouvre le volet ; fermée : retour au repos), `sonde::un_signe_de_vie_ne_change_pas_le_repos_et_ne_cache_pas_un_travail_en_attente` ; manuel : la mémoire en vrai, une fenêtre laissée ouverte (pas fait) |
 
 ## 14. Le système
 
@@ -238,8 +239,8 @@ propriétaire pendant les essais) ; ils tournent sur GitHub.
 
 ## Bilan
 
-- **125 comportements** relevés.
-- **119 vérifiés par un test automatique** qui tourne sur le PC (C-64 en partie à la main ;
+- **126 comportements** relevés.
+- **120 vérifiés par un test automatique** qui tourne sur le PC (C-64 en partie à la main ;
   C-17 et C-79 en partie, le reste sur GitHub).
 - **4 vérifiés seulement sur GitHub** (vraies fenêtres ou faux clics).
 - **2 vérifiés seulement à la main** (C-06, C-84).
