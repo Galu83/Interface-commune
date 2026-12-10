@@ -185,6 +185,11 @@ propriétaire pendant les essais) ; ils tournent sur GitHub.
 | C-87 | La fenêtre « version prête » (mise à jour) toute faite. | auto : `toutes_faites::version_prete_toute_faite` |
 | C-88 | La fenêtre de lecture : le mot lu est surligné et suivi ; un clic entre deux mots ou sur un mot le rend au logiciel. | auto : `toutes_faites::mots_et_clic_entre_deux_mots`, `toutes_faites::mot_surligne_suivi_et_clique` |
 | C-89 | Ces fenêtres tournent dans la boucle commune. | auto : `toutes_faites::fenetres_toutes_faites_dans_la_boucle` |
+| C-136 | « Signaler un problème » (`signaler::ouvrir`) : deux écrans. Le premier demande ce qui s'est passé (4 000 caractères au plus, rien n'est obligatoire) ; le second montre le rapport en entier, modifiable. Le logiciel prépare le rapport sur un fil à part : jamais de gel ; s'il échoue ou plante, la fenêtre le dit sous ses boutons et garde ce qui était écrit. Une seule fenêtre à la fois ; rien n'est envoyé, aucune page ouverte. | auto : `signaler::essais::de_la_description_au_rapport`, `signaler::essais::une_description_vide_suffit`, `signaler::essais::quatre_mille_caracteres_au_plus`, `signaler::essais::l_echec_du_logiciel_se_dit_et_se_reessaie`, `signaler::essais::un_fil_refuse_se_dit`, `signaler::essais::un_long_rapport_se_montre`, `signaler::essais::une_seule_fenetre_a_la_fois` |
+| C-137 | Dans cette fenêtre, toute copie (« Copier », Ctrl+C, Ctrl+X, dans les deux écrans) porte les trois marques qui l'excluent de l'historique du presse-papiers et du presse-papiers en ligne, posées avant le texte, en un seul passage ; une marque refusée : rien n'est copié, et la fenêtre le dit. Jamais par la copie ordinaire d'egui. Un Ctrl+X refusé rend le morceau coupé. | auto, presse-papiers imité : `signaler::essais::la_copie_porte_ses_trois_marques`, `signaler::essais::une_marque_refusee_et_rien_n_est_copie`, `signaler::essais::ctrl_c_ne_passe_jamais_par_egui`, `signaler::essais::un_morceau_coupe_n_est_jamais_perdu`, `signaler::essais::la_derniere_copie_gagne`, `signaler::essais::le_bouton_copie_le_rapport_de_l_ecran` ; le vrai presse-papiers (Win+V n'a rien gardé) : manuel (pas fait) |
+| C-138 | « Enregistrer… » écrit le rapport tel qu'à l'écran (UTF-8 avec BOM, lignes de Windows) là où la boîte « Enregistrer sous » le dit, sous le nom proposé « Signalement <logiciel>.txt » ; un refus se dit sous les boutons, annuler ne dit rien ; la boîte et l'écriture sont hors du fil des fenêtres. | auto, boîte imitée : `signaler::essais::le_fichier_enregistre_octet_par_octet`, `signaler::essais::un_refus_se_dit_et_annuler_ne_dit_rien`, `signaler::essais::le_nom_propose_est_un_nom_de_fichier` ; la vraie boîte : manuel (pas fait) |
+| C-139 | Au clavier : Entrée écrit une ligne dans le texte et ne valide que sur un bouton ; Tab va du texte aux boutons, dans leur ordre ; Échap ferme, sans rien demander (dans le rapport, il quitte d'abord le texte). Fermée, la fenêtre ne laisse rien du texte dans la mémoire d'egui (Ctrl+Z, à l'ouverture suivante, ne le rend pas). | auto : `signaler::essais::entree_ecrit_une_ligne_et_tab_mene_aux_boutons`, `signaler::essais::annuler_ou_echap_ferment_sans_rien_demander`, `signaler::essais::echap_quitte_d_abord_le_texte_du_rapport`, `signaler::essais::rien_ne_reste_a_la_fermeture` |
+| C-140 | Rien n'est coupé, en français comme en anglais, jusqu'à un texte deux fois plus grand ; les boutons ne bougent pas sous la souris quand un avis vient ou s'en va. | auto : `signaler::essais::rien_n_est_coupe_quand_le_texte_est_agrandi`, `signaler::essais::les_boutons_sont_a_droite_et_ne_bougent_pas`, `tests/references` (8 images `signaler-*`) |
 
 ## 11. Le thème, les polices, les couleurs
 
@@ -238,13 +243,13 @@ propriétaire pendant les essais) ; ils tournent sur GitHub.
 | N° | Comportement | Essai |
 |---|---|---|
 | C-114 | Un logiciel compile en changeant seulement le `rev` de la bibliothèque dans son `Cargo.toml` (tant qu'aucun changement n'est annoncé dans `MIGRATION.md`). | auto : `tests/compatibilite` (un module par logiciel : ses imports, ses méthodes de traits, ses signatures) |
-| C-115 | Le rendu ne change pas sans être annoncé : volet, petit menu, Paramètres gardent leurs mesures (`mesures`). | auto : `tests/references` (40 images comparées, à 6 près par couleur et 1 pixel sur 5 000 ; sautées si les polices du PC diffèrent de celles des références) |
+| C-115 | Le rendu ne change pas sans être annoncé : volet, petit menu, Paramètres gardent leurs mesures (`mesures`). | auto : `tests/references` (48 images comparées, à 6 près par couleur et 1 pixel sur 5 000 ; sautées si les polices du PC diffèrent de celles des références) |
 | C-116 | Les licences des dépendances sont à jour dans l'avis MIT. | auto : `tests/licences::avis_mit_a_jour` |
 
 ## Bilan
 
-- **129 comportements** relevés.
-- **123 vérifiés par un test automatique** qui tourne sur le PC (C-64 en partie à la main ;
+- **134 comportements** relevés.
+- **128 vérifiés par un test automatique** qui tourne sur le PC (C-64 en partie à la main ;
   C-17 et C-79 en partie, le reste sur GitHub).
 - **4 vérifiés seulement sur GitHub** (vraies fenêtres ou faux clics).
 - **2 vérifiés seulement à la main** (C-06, C-84).
@@ -259,4 +264,5 @@ propriétaire pendant les essais) ; ils tournent sur GitHub.
 Les deux promesses faites à PowerPeek et KVMSoft sont gardées : **C-114** (l'API ne bouge pas,
 `tests/compatibilite`) et **C-115** (le rendu ne bouge pas, `tests/references`). Une image de
 référence ne se refait que sur décision écrite : `REFERENCES=refaire cargo test --test
-references`, puis regarder chaque image changée avant de la committer.
+references`, puis regarder chaque image changée avant de la committer. Une surface nouvelle :
+`REFERENCES=ajouter` n'écrit que les images qui manquent.

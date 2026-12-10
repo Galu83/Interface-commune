@@ -16,6 +16,8 @@
 | `src/bandeau.rs` | le bandeau du volet (`Logiciel::bandeau`) : une bande pleine largeur selon son ton, titre et phrase |
 | `src/alerte.rs` | l'alerte du volet : un choix illustré à confirmer montre titre, phrase et deux boutons à la place des briques ; seul « confirmer » rend la clé ; boutons jamais sous la souris |
 | `src/toutes_faites.rs` | la fenêtre simple et la fenêtre de lecture |
+| `src/signaler.rs` et `src/signaler/` | la fenêtre « Signaler un problème » : `signaler.rs` l'ouvre et fait le lien avec le logiciel et Windows (trait `Bord`) ; `page.rs` dessine ses deux écrans ; `sortie.rs` (pur) : les octets du fichier et du presse-papiers, les marques « ni historique ni en ligne » ; `essais.rs` |
+| `src/systeme/` | `presse_papiers.rs` (le vrai presse-papiers) et `enregistrer_sous.rs` (la boîte de Windows), pour `signaler` ; jamais sur le fil des fenêtres |
 | `src/menu.rs` | l'ordre du petit menu |
 | `src/parametres/` | les Paramètres : modèle (pages, Annuler, « Conserver ces modifications ? »), dessin, fenêtre |
 | `src/nuancier.rs` | le nuancier : pastille de couleur, grille, bouton qui ouvre la grille (choisir une couleur sans taper de code) |
@@ -33,7 +35,7 @@
 | `tests/` | volet, menu et Paramètres sans fenêtre ; polices ; avis de licence à jour ; `palette_pastilles.rs` : les couleurs des pastilles (ΔE2000 d'au moins 12, lisibles, rangs gardés) |
 | `docs/LICENCES.md` | avis MIT des crates publiées sans fichier de licence (egui…) |
 | `docs/MIGRATION.md`, `ETAT.md` | ce que chaque projet change ; où en est la bibliothèque |
-| `examples/demo.rs` | un logiciel d'exemple, avec une fenêtre principale (double-clic, « Ouvrir Exemple » en gras, roue dentée, interrupteur écrit), un bandeau, un choix à confirmer, « Revoir l'alerte » (`ouvrir_volet`) et une fenêtre ouverte loin de la souris |
+| `examples/demo.rs` | un logiciel d'exemple, avec une fenêtre principale (double-clic, « Ouvrir Exemple » en gras, roue dentée, interrupteur écrit), un bandeau, un choix à confirmer, « Revoir l'alerte » (`ouvrir_volet`), une fenêtre ouverte loin de la souris et « Signaler un problème » (rapport inventé) |
 | `examples/conserver.rs` | « Conserver ces modifications ? » : un réglage à confirmer, deux captures sans fenêtre |
 | `examples/couleurs.rs` | la pastille et le choix de couleur dans une carte, « Annuler » compris : quatre captures sans fenêtre (clair, sombre, avant et après un choix) |
 | `examples/menu_choix.rs` | le menu flottant de choix et les logos des pastilles : cinq captures sans fenêtre (clair, sombre, 150 %, menu au-dessus) |

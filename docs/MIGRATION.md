@@ -118,6 +118,32 @@ de travail par projet, sur sa branche.
 - **Licences** : copier `docs/LICENCES.md` (avis MIT d'egui et des crates sans fichier de
   licence) dans l'avis de licence livré avec le logiciel.
 
+## « Signaler un problème » (branche `journal-signaler`, pour tous, en option)
+
+Une fenêtre toute faite de plus (`signaler`, C-136 à C-140) : « Que s'est-il passé ? », puis le
+rapport en entier, que l'utilisateur retouche, copie ou enregistre. Rien n'est envoyé. Le logiciel
+l'ouvre d'un appel, depuis n'importe quel fil (une ligne du petit menu, un bouton des Paramètres) :
+
+```rust
+signaler::ouvrir(&poste.fenetres(), reglages, move |description| {
+    // Sur un fil à part : lire le journal, composer le rapport (`journal`), prendre son temps.
+    rapport(&description).map_err(|e| e.to_string())
+});
+```
+
+- `reglages` : son trait `Reglages` (les textes, le nom du logiciel, l'icône de la fenêtre).
+- La fonction reçoit ce que l'utilisateur a décrit (peut-être rien) et rend le texte du rapport, ou
+  la raison de l'échec, montrée telle quelle sous les boutons : une phrase, dans la langue du
+  logiciel, sans donnée privée. Elle est rappelée si l'utilisateur réessaie ; un plantage est
+  rattrapé. Elle ne doit pas attendre l'utilisateur.
+- **Le rapport se nettoie avant d'arriver ici** : la fenêtre montre et copie le texte tel quel.
+- Déjà ouverte : elle passe devant, et la réponse est `false`. La fermer : `fermer(signaler::CLE)`.
+- Le mot du bouton ou de la ligne de menu : `textes().signaler_titre`.
+- `Textes` a 19 champs de plus : un logiciel qui en écrit un en entier (sans `..textes::FRANCAIS`)
+  doit les ajouter.
+- Copier, Ctrl+C et Ctrl+X dans cette fenêtre ne laissent rien dans l'historique du presse-papiers
+  ni en ligne. Les autres champs de la bibliothèque gardent la copie ordinaire d'egui.
+
 ## Une fenêtre remplacée aussitôt par une autre (branche `correctif/rouverture`, signalé par KVMSoft, pour tous)
 
 `poignee.fermer()` puis `ouvrir_simple` (ou `ouvrir_lecture`) de la même clé, aussitôt, rendait
