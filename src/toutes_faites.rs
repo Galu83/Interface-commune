@@ -106,7 +106,9 @@ impl<T> Poignee<T> {
     /// vient de passer devant les autres (une même clé rouverte la fait passer devant).
     ///
     /// Se lit de n'importe quel fil, et pendant un rappel (celui d'un clic). Une fenêtre couverte
-    /// par celle d'un autre programme compte comme étant à l'écran : Windows ne le dit pas.
+    /// par celle d'un autre programme compte comme étant à l'écran : Windows ne le dit pas. Et un
+    /// clic fait pendant que le fil des fenêtres est figé n'arrive qu'après : si le gel commence
+    /// juste après l'affichage, ce clic trop tôt paraît assez tardif.
     pub fn montree_depuis(&self) -> Option<std::time::Instant> {
         self.jeton.montree_depuis()
     }

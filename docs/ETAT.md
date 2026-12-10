@@ -119,6 +119,9 @@
 - **C-134 complété, intégré (1042ff2)** (10 déc., signalé par KVMSoft, accordé par le Master) : une
   fenêtre toute faite qui s'ouvre a toujours sa poignée ; un contenu refusé est lâché hors des
   verrous. À reporter dans `refonte`. Pas essayé en vraies fenêtres.
+- **C-141, intégré** (10 déc., demandé par KVMSoft pour l'association, accordé par le Master) :
+  `Poignee::montree_depuis`. À reporter dans `refonte`. L'essai en vraie fenêtre se fait chez
+  KVMSoft.
 - **Journal commun** (10 déc., accord du Master sur l'organigramme) : branche `journal-signaler`,
   tout codé, vérifié, relu pour la sécurité ; corrections en cours, puis l'accord du Master.
 - **Ensuite, coller dans nos champs** (accord du Master sous conditions) : `eframe` est pris sans
