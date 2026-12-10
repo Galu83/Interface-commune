@@ -317,6 +317,7 @@ pub fn ouvrir_seuls(
     let place = o.place;
     let mut options = crate::volet::options(o.constructeur());
     options.centered = place.is_none();
+    crate::presse_papiers::laisser_les_raccourcis(&mut options);
     let _imbriquee = crate::sonde::imbriquee("fenêtre des Paramètres (seule)");
     eframe::run_native(
         &nom,
@@ -324,6 +325,7 @@ pub fn ouvrir_seuls(
         Box::new(move |cc| {
             cc.egui_ctx.set_fonts(polices);
             apparence.appliquer(&cc.egui_ctx);
+            crate::presse_papiers::brancher(&cc.egui_ctx);
             let voulue = match &liens {
                 Some(l) => {
                     if let Ok(mut c) = l.contexte.lock() {

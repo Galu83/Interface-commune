@@ -128,9 +128,10 @@
   premier et fait ces essais avant de livrer (`journal/LISEZ-MOI.md`) ; puis Vocalis et KVMSoft. Le
   service de KVMSoft reste sans. À revoir avant tout envoi en ligne : les lignes brutes d'une
   ancienne version relancée seule.
-- **Ensuite, coller dans nos champs** (accord du Master sous conditions) : `eframe` est pris sans
-  `clipboard`. Jamais le vrai presse-papiers dans un essai sur ce PC ; mesurer le gel (un programme
-  qui répond en 2 s, une image 4K) ; licences et poids ; revenir vers le Master avant d'intégrer.
+- **Coller dans nos champs** (C-142, branche `coller`, accord du Master sur la voie) : notre propre
+  lecture, sur un fil à part, sans `arboard`. Essai du vrai presse-papiers sur GitHub seulement,
+  dans une station de fenêtres à part ; jamais ici. Revenir vers le Master, avec les mesures,
+  avant d'intégrer.
 - **À faire après la bascule des outils communs : le lecteur d'écran** (C8, demandé par le Master
   le 10 déc., venu de KVMSoft ; pas urgent) : activer la fonction `accesskit` d'eframe (le pont
   vers UI Automation), pour que les lecteurs d'écran lisent les fenêtres. Risque : avec UI

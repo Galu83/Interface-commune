@@ -61,6 +61,8 @@ pub mod echelle;
 #[allow(unsafe_code)]
 pub mod horloge;
 #[cfg(windows)]
+pub mod presse_papiers;
+#[cfg(windows)]
 pub mod signaler;
 #[cfg(windows)]
 #[allow(unsafe_code)]

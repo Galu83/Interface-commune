@@ -142,7 +142,7 @@ signaler::ouvrir(&poste.fenetres(), reglages, move |description| {
 - `Textes` a 19 champs de plus : un logiciel qui en écrit un en entier (sans `..textes::FRANCAIS`)
   doit les ajouter.
 - Copier, Ctrl+C et Ctrl+X dans cette fenêtre ne laissent rien dans l'historique du presse-papiers
-  ni en ligne. Les autres champs de la bibliothèque gardent la copie ordinaire d'egui.
+  ni en ligne. Les autres champs copient comme tous les logiciels (C-142).
 
 ## Une fenêtre remplacée aussitôt par une autre (branche `correctif/rouverture`, signalé par KVMSoft, pour tous)
 
@@ -159,6 +159,16 @@ neuve à tout prix la redemande quand l'autre lui dit « Fermee ».
 `None` avant, ou réduite, ou fermée. Pour un bouton qui ne doit pas accepter un clic destiné à autre
 chose : refuser le clic quand elle rend `None`, ou un instant trop proche. `ouvrir_simple` ne fait
 que demander la fenêtre : compter depuis cet appel ne protège pas.
+
+## Copier et coller dans les champs (branche `coller`, pour tous)
+
+Rien à faire : le volet, le petit menu, les Paramètres et les autres fenêtres copient, coupent et
+collent avec les autres logiciels (C-142). Aucune bibliothèque de plus. Un logiciel qui ouvre sa
+propre fenêtre par eframe appelle les deux, jamais un seul :
+`presse_papiers::laisser_les_raccourcis(&mut options)` avant de l'ouvrir, et
+`presse_papiers::brancher(&cc.egui_ctx)` à sa création ; **jamais dans un essai**, qui toucherait au
+vrai presse-papiers. Ne pas activer la fonctionnalité `clipboard` d'eframe : elle figerait les
+fenêtres quand un autre programme est lent.
 
 ## La sonde n'écrit plus d'heure (branche `correctif/sonde-sans-heure`, pour tous)
 

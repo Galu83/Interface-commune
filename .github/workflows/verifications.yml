@@ -102,6 +102,12 @@ jobs:
       # d'après, ceux du journal commun compris, ne tourneraient jamais sans qu'on le voie.
       - name: Tests
         run: cargo test --no-fail-fast
+      # Le copier-coller avec un vrai presse-papiers, celui d'une station de fenêtres à part.
+      # Seulement ici : sans cette variable, l'essai ne fait rien.
+      - name: Essai du presse-papiers (station de fenêtres à part)
+        env:
+          ESSAI_PRESSE_PAPIERS: "oui"
+        run: cargo test --test presse_papiers_station
       - name: L'exemple se compile
         run: cargo build --examples
 

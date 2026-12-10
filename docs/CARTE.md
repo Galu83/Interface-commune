@@ -17,7 +17,8 @@
 | `src/alerte.rs` | l'alerte du volet : un choix illustré à confirmer montre titre, phrase et deux boutons à la place des briques ; seul « confirmer » rend la clé ; boutons jamais sous la souris |
 | `src/toutes_faites.rs` | la fenêtre simple et la fenêtre de lecture |
 | `src/signaler.rs` et `src/signaler/` | la fenêtre « Signaler un problème » : `signaler.rs` l'ouvre et fait le lien avec le logiciel et Windows (trait `Bord`) ; `page.rs` dessine ses deux écrans ; `sortie.rs` (pur) : les octets du fichier et du presse-papiers, les marques « ni historique ni en ligne » ; `essais.rs` |
-| `src/systeme/` | `presse_papiers.rs` (le vrai presse-papiers) et `enregistrer_sous.rs` (la boîte de Windows), pour `signaler` ; jamais sur le fil des fenêtres |
+| `src/presse_papiers.rs` | copier, couper et coller dans les champs : un greffon d'egui reconnaît les raccourcis et confie tout à un fil à part ; la réponse n'est collée qu'à temps, dans la même fenêtre et le même champ |
+| `src/systeme/` | `presse_papiers.rs` (le vrai presse-papiers) et `enregistrer_sous.rs` (la boîte de Windows), pour `signaler` et `src/presse_papiers.rs` ; jamais sur le fil des fenêtres |
 | `src/menu.rs` | l'ordre du petit menu |
 | `src/parametres/` | les Paramètres : modèle (pages, Annuler, « Conserver ces modifications ? »), dessin, fenêtre |
 | `src/nuancier.rs` | le nuancier : pastille de couleur, grille, bouton qui ouvre la grille (choisir une couleur sans taper de code) |

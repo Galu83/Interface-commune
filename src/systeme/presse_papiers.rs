@@ -1,16 +1,18 @@
-//! Le presse-papiers de Windows, pour `signaler` : transporte, ne décide rien (ce qu'on y pose et
-//! dans quel ordre est dans `signaler/sortie.rs`). Jamais sur le fil des fenêtres : vider le
+//! Le presse-papiers de Windows, pour `signaler` et pour les champs (`presse_papiers.rs` de la
+//! racine) : transporte, ne décide rien (ce qu'on y pose et dans quel ordre est dans
+//! `signaler/sortie.rs`). Jamais sur le fil des fenêtres : vider le
 //! presse-papiers attend le programme qui le tenait.
 
 use std::time::Duration;
 
-use windows::Win32::Foundation::{GlobalFree, HANDLE, HWND};
+use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND};
 use windows::Win32::System::DataExchange::{
-    CloseClipboard, EmptyClipboard, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
+    CloseClipboard, EmptyClipboard, GetClipboardData, GetClipboardOwner, IsClipboardFormatAvailable,
+    OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
 };
-use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
+use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DestroyWindow, HWND_MESSAGE, WINDOW_EX_STYLE, WINDOW_STYLE,
+    CreateWindowExW, DestroyWindow, HWND_MESSAGE, IsHungAppWindow, WINDOW_EX_STYLE, WINDOW_STYLE,
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
@@ -25,6 +27,64 @@ const ENTRE_DEUX_ESSAIS: Duration = Duration::from_millis(30);
 /// Copie ce texte, marqué « ni historique ni en ligne » ; `false` : rien n'est copié.
 pub(crate) fn copier(texte: &str) -> bool {
     Windows::new().is_some_and(|mut presse| sortie::copier(&mut presse, texte))
+}
+
+/// Copie ce texte comme tous les logiciels ; `false` : rien n'est copié.
+pub(crate) fn copier_simplement(texte: &str) -> bool {
+    Windows::new().is_some_and(|mut presse| sortie::copier_simplement(&mut presse, texte))
+}
+
+/// Le texte du presse-papiers, coupé à `max` unités de Windows ; rien s'il n'y en a pas, ou si le
+/// programme qui l'y a mis ne répond plus.
+///
+/// Peut attendre longtemps : un programme peut ne fournir son texte qu'au moment où on le lit, et
+/// Windows l'attend alors sans limite, le presse-papiers ouvert (donc fermé à tout le PC). Le
+/// contrôle d'avant évite seulement celui qui est déjà figé.
+pub(crate) fn lire(max: usize) -> Option<String> {
+    // SAFETY: simples questions à Windows, sans rien ouvrir. Une fenêtre disparue entre-temps
+    // n'est pas « figée » : la lecture se fait, et n'attend personne.
+    let possible = unsafe {
+        IsClipboardFormatAvailable(CF_UNICODETEXT).is_ok()
+            && !GetClipboardOwner().is_ok_and(|tient| IsHungAppWindow(tient).as_bool())
+    };
+    if !possible {
+        return None;
+    }
+    let mut presse = Windows::new()?;
+    if !presse.ouvrir() {
+        return None;
+    }
+    let texte = texte_ouvert(max);
+    presse.fermer();
+    texte
+}
+
+/// Le texte, le presse-papiers étant ouvert par ce fil.
+fn texte_ouvert(max: usize) -> Option<String> {
+    // SAFETY: le bloc est à Windows et vit tant que le presse-papiers reste ouvert ; verrouillé
+    // le temps d'en copier au plus `GlobalSize` octets, jamais libéré ici.
+    let unites = unsafe {
+        let bloc = HGLOBAL(GetClipboardData(CF_UNICODETEXT).ok()?.0);
+        let place = GlobalLock(bloc);
+        if place.is_null() {
+            return None;
+        }
+        let combien = (GlobalSize(bloc) / size_of::<u16>()).min(max);
+        let unites = std::slice::from_raw_parts(place.cast::<u16>(), combien).to_vec();
+        let _ = GlobalUnlock(bloc);
+        unites
+    };
+    Some(texte_des_unites(&unites))
+}
+
+/// Jusqu'au premier zéro ; un caractère coupé en deux par la limite est retiré.
+fn texte_des_unites(unites: &[u16]) -> String {
+    let fin = unites.iter().position(|u| *u == 0).unwrap_or(unites.len());
+    let entier = match unites[..fin].last() {
+        Some(0xD800..=0xDBFF) => fin - 1,
+        _ => fin,
+    };
+    String::from_utf16_lossy(&unites[..entier])
 }
 
 /// Le vrai presse-papiers. Windows veut une fenêtre pour en être le propriétaire (sans elle, il
@@ -121,5 +181,19 @@ fn poser(numero: u32, octets: &[u8]) -> bool {
             let _ = GlobalFree(Some(bloc));
         }
         posee
+    }
+}
+
+#[cfg(test)]
+mod essais {
+    use super::texte_des_unites;
+
+    #[test]
+    fn le_texte_s_arrete_au_zero_et_jamais_au_milieu_d_un_caractere() {
+        let unites: Vec<u16> = "aé😀".encode_utf16().collect();
+        assert_eq!(texte_des_unites(&unites), "aé😀");
+        assert_eq!(texte_des_unites(&unites[..3]), "aé");
+        assert_eq!(texte_des_unites(&[97, 0, 98]), "a");
+        assert_eq!(texte_des_unites(&[]), "");
     }
 }
