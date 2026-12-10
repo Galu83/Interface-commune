@@ -3,6 +3,9 @@
 //! réveil du fil des fenêtres, le sélecteur de dossier, `DisableProcessWindowsGhosting`.
 //! Chaque `unsafe` est commenté.
 
+pub(crate) mod enregistrer_sous;
+pub(crate) mod presse_papiers;
+
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 

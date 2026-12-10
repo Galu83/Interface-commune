@@ -126,6 +126,34 @@ pub struct Textes {
     pub prete_titre: &'static str,
     pub prete_explication: &'static str,
     pub plus_tard: &'static str,
+
+    // Fenêtre « Signaler un problème »
+    /// Sa barre de titre.
+    pub signaler_titre: &'static str,
+    /// Premier écran : la question, la phrase, l'aide écrite dans le champ vide, la ligne qui dit
+    /// que le champ est plein, et les deux boutons.
+    pub signaler_question: &'static str,
+    pub signaler_rien_envoye: &'static str,
+    pub signaler_indice: &'static str,
+    pub signaler_limite: &'static str,
+    pub signaler_continuer: &'static str,
+    pub signaler_annuler: &'static str,
+    /// Pendant que le logiciel prépare le rapport, et quand il n'y arrive pas.
+    pub signaler_preparation: &'static str,
+    pub signaler_echec: &'static str,
+    /// Second écran : le titre, la phrase, les boutons et ce qu'ils répondent.
+    pub signaler_rapport: &'static str,
+    pub signaler_relire: &'static str,
+    pub signaler_copier: &'static str,
+    pub signaler_copie: &'static str,
+    pub signaler_copie_refusee: &'static str,
+    pub signaler_enregistrer: &'static str,
+    pub signaler_enregistre: &'static str,
+    pub signaler_enregistrement_refuse: &'static str,
+    /// Le nom proposé pour le fichier, sans « .txt » : « Signalement {} » (le nom du logiciel), et
+    /// ce que la boîte « Enregistrer sous » appelle un fichier texte.
+    pub signaler_fichier: &'static str,
+    pub signaler_genre_fichier: &'static str,
 }
 
 pub const FRANCAIS: Textes = Textes {
@@ -203,6 +231,25 @@ pub const FRANCAIS: Textes = Textes {
     prete_explication: "L'installation prend quelques secondes ; le logiciel se rouvre tout seul.",
     plus_tard: "Plus tard",
     credits: "Crédits",
+    signaler_titre: "Signaler un problème",
+    signaler_question: "Que s'est-il passé ?",
+    signaler_rien_envoye: "Rien n'est envoyé : un rapport est préparé sur ce PC, à relire ensuite en entier.",
+    signaler_indice: "Décrire le problème (facultatif)",
+    signaler_limite: "4\u{a0}000 caractères au plus.",
+    signaler_continuer: "Continuer",
+    signaler_annuler: "Annuler",
+    signaler_preparation: "Préparation du rapport…",
+    signaler_echec: "Le rapport n'a pas pu être préparé.",
+    signaler_rapport: "Relire le rapport",
+    signaler_relire: "Voici tout le rapport : y retirer ce qui ne doit pas être partagé, puis le copier ou l'enregistrer. Rien n'est envoyé.",
+    signaler_copier: "Copier",
+    signaler_copie: "Copié.",
+    signaler_copie_refusee: "Rien n'a été copié : Windows l'a refusé.",
+    signaler_enregistrer: "Enregistrer…",
+    signaler_enregistre: "Rapport enregistré.",
+    signaler_enregistrement_refuse: "Le rapport n'a pas pu être enregistré à cet endroit.",
+    signaler_fichier: "Signalement {}",
+    signaler_genre_fichier: "Fichier texte",
 };
 
 pub const ANGLAIS: Textes = Textes {
@@ -280,6 +327,25 @@ pub const ANGLAIS: Textes = Textes {
     prete_explication: "Installing takes a few seconds; the app opens again by itself.",
     plus_tard: "Later",
     credits: "Credits",
+    signaler_titre: "Report a problem",
+    signaler_question: "What happened?",
+    signaler_rien_envoye: "Nothing is sent: a report is prepared on this PC, for you to read in full.",
+    signaler_indice: "Describe the problem (optional)",
+    signaler_limite: "4,000 characters at most.",
+    signaler_continuer: "Continue",
+    signaler_annuler: "Cancel",
+    signaler_preparation: "Preparing the report…",
+    signaler_echec: "The report could not be prepared.",
+    signaler_rapport: "Review the report",
+    signaler_relire: "This is the whole report: remove anything that should not be shared, then copy or save it. Nothing is sent.",
+    signaler_copier: "Copy",
+    signaler_copie: "Copied.",
+    signaler_copie_refusee: "Nothing was copied: Windows refused it.",
+    signaler_enregistrer: "Save…",
+    signaler_enregistre: "Report saved.",
+    signaler_enregistrement_refuse: "The report could not be saved there.",
+    signaler_fichier: "Problem report {}",
+    signaler_genre_fichier: "Text file",
 };
 
 impl Textes {
@@ -409,6 +475,25 @@ mod tests {
                 t.prete_titre,
                 t.prete_explication,
                 t.plus_tard,
+                t.signaler_titre,
+                t.signaler_question,
+                t.signaler_rien_envoye,
+                t.signaler_indice,
+                t.signaler_limite,
+                t.signaler_continuer,
+                t.signaler_annuler,
+                t.signaler_preparation,
+                t.signaler_echec,
+                t.signaler_rapport,
+                t.signaler_relire,
+                t.signaler_copier,
+                t.signaler_copie,
+                t.signaler_copie_refusee,
+                t.signaler_enregistrer,
+                t.signaler_enregistre,
+                t.signaler_enregistrement_refuse,
+                t.signaler_fichier,
+                t.signaler_genre_fichier,
             ]
         };
         let (fr, en) = (champs(&FRANCAIS), champs(&ANGLAIS));
