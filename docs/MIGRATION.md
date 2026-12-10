@@ -170,6 +170,10 @@ propre fenêtre par eframe appelle les deux, jamais un seul :
 vrai presse-papiers. Ne pas activer la fonctionnalité `clipboard` d'eframe : elle figerait les
 fenêtres quand un autre programme est lent.
 
+**KVMSoft, avant de livrer** : essayer en vrai, dans un de ses champs, le collage d'un texte copié
+sur l'autre PC (son propre texte promis) ; ici, ce cas n'est qu'imité. Pas d'essai automatique sur
+le presse-papiers de l'utilisateur.
+
 ## La sonde n'écrit plus d'heure (branche `correctif/sonde-sans-heure`, pour tous)
 
 Ses lignes (clic sur l'icône, création de fenêtre qui dure) donnaient une heure UTC : à côté de

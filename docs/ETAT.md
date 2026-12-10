@@ -128,10 +128,11 @@
   premier et fait ces essais avant de livrer (`journal/LISEZ-MOI.md`) ; puis Vocalis et KVMSoft. Le
   service de KVMSoft reste sans. À revoir avant tout envoi en ligne : les lignes brutes d'une
   ancienne version relancée seule.
-- **Coller dans nos champs** (C-142, branche `coller`, accord du Master sur la voie) : notre propre
-  lecture, sur un fil à part, sans `arboard`. Essai du vrai presse-papiers sur GitHub seulement,
-  dans une station de fenêtres à part ; jamais ici. Revenir vers le Master, avec les mesures,
-  avant d'intégrer.
+- **Copier et coller dans nos champs, intégré** (C-142, 10 déc., accordé par le Master) : notre
+  propre lecture, sur un fil à part, sans `arboard` ; essayé sur GitHub, avec un vrai
+  presse-papiers (station de fenêtres à part) et au clavier dans une vraie fenêtre. Avant sa
+  livraison, KVMSoft essaie en vrai son propre texte promis (`docs/MIGRATION.md`). À reporter dans
+  `refonte`.
 - **À faire après la bascule des outils communs : le lecteur d'écran** (C8, demandé par le Master
   le 10 déc., venu de KVMSoft ; pas urgent) : activer la fonction `accesskit` d'eframe (le pont
   vers UI Automation), pour que les lecteurs d'écran lisent les fenêtres. Risque : avec UI
