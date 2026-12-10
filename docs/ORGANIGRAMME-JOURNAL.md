@@ -8,7 +8,7 @@
 | Journal commun (dans l'interface commune) | 2026-12-10 | 4 : les précisions venues du code du cœur (§2 : lettres invisibles, oubli d'une répétition, copies d'un fichier mis de côté, bornes du rapport) | à relire avec le code |
 | Journal commun (dans l'interface commune) | 2026-12-10 | 5 : les précisions venues du code de l'écrivain (§2 : plantage écrit par un fil à part ; noms demandés sur le fil « journal » ; liens ; §5) | relu avec le code (sécurité) : livrable après corrections |
 | Journal commun (dans l'interface commune) | 2026-12-10 | 6 : ces corrections (§2 : dernière ligne abîmée, fichier tenu ailleurs, droits plus grands, noms lents, rafale de plantages, rapport relu dans les fichiers ; §5 : deux verrous ; §7 : `journal-adopte`) | contre-vérification (sécurité) : livrable, un dernier passage |
-| Journal commun (dans l'interface commune) | 2026-12-10 | 7 : ce passage (§2 : erreurs sur plusieurs lignes, registre, petit recul de l'heure, noms jamais connus, arrêt pendant l'attente d'un nom lent, fin abîmée tenue ailleurs) | — |
+| Journal commun (dans l'interface commune) | 2026-12-10 | 7 : ce passage (§2 : erreurs sur plusieurs lignes, registre, petit recul de l'heure, noms jamais connus, arrêt pendant l'attente d'un nom lent, fin abîmée tenue ailleurs) | l'Atelier Master : accord |
 
 ## 1. L'idée en trois phrases
 

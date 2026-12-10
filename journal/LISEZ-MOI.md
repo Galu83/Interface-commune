@@ -39,8 +39,10 @@ journal-commun = { git = "…", rev = "…" }
    **Jamais dans un service de Windows, ni dans un programme lancé en administrateur** : le journal
    refuse de s'ouvrir (`Refus::Service`, `Refus::Eleve`), et le logiciel continue sans lui. Il
    écrirait et effacerait, avec des droits plus grands que ceux de l'utilisateur, dans un dossier
-   que tout programme de l'utilisateur peut changer. (Un PC où la question « Voulez-vous
-   autoriser… » de Windows est coupée n'est pas concerné.) Les autres refus sont un réglage écrit
+   que tout programme de l'utilisateur peut changer. Deux cas ne se voient pas, et c'est assumé : sur
+   un PC où la question « Voulez-vous autoriser… » de Windows est coupée, et sous le compte
+   Administrateur fourni par Windows, un programme a tous les droits mais compte comme celui d'un
+   utilisateur ordinaire : le journal s'ouvre. Les autres refus sont un réglage écrit
    de travers, qui se voit au premier essai. Un disque qui refuse n'est pas une erreur.
 2. **Une fois sûr d'être seul** (le contrôle de la seconde copie) : `journal.devenir_principal()`.
    Un programme d'appoint ne l'appelle jamais.
@@ -71,7 +73,9 @@ journal-commun = { git = "…", rev = "…" }
   temps. Si Windows ne le dit jamais (un plantage), aucun message ne s'écrit, mais « Effacer »,
   éteindre le mode détaillé et la déclaration marchent encore. Le nom affiché d'un compte de domaine,
   que Windows va chercher sur le réseau, n'est attendu que 2 s : au-delà, le journal s'écrit sans le
-  cacher, le note, et le cache dès qu'il arrive.
+  cacher, le note, et le cache dès qu'il arrive. Tant qu'il n'est pas arrivé, **le rapport de
+  « Signaler un problème » ne le cache pas non plus** : l'utilisateur le relit avant d'en faire
+  quoi que ce soit.
 - Une ancienne version du logiciel, relancée après l'adoption, écrit ses lignes à elle, **pas
   nettoyées**, dans un fichier encore déclaré. Le prochain lancement principal les voit et met le
   fichier de côté ; jusque-là, KVMSoft peut les lire.
@@ -83,6 +87,15 @@ journal-commun = { git = "…", rev = "…" }
   `[dev-dependencies]` :
   `journal-commun = { git = "…", rev = "…", features = ["essais"] }`.
 - La désinstallation retire la déclaration et le dossier de données : c'est à l'installateur.
+
+## Avant de livrer un logiciel qui l'adopte
+
+- Après une mise à jour, l'installateur relance le logiciel **sans droits élevés** ; sinon, il
+  tourne sans journal. À vérifier en vrai.
+- Quand le journal est refusé, « Signaler un problème » le dit, au lieu de montrer un rapport vide.
+- Le premier à l'adopter l'essaie en vrai avant de livrer : la fenêtre à l'écran, « Enregistrer
+  sous », un programme élevé ; un domaine, si un PC le permet. Le presse-papiers de l'utilisateur
+  n'est jamais touché par un essai automatique. Ce qui n'a pas pu être essayé est écrit comme tel.
 
 ## Ce que le nettoyage ne voit pas
 

@@ -122,8 +122,12 @@
 - **C-141, intégré** (10 déc., demandé par KVMSoft pour l'association, accordé par le Master) :
   `Poignee::montree_depuis`. À reporter dans `refonte`. L'essai en vraie fenêtre se fait chez
   KVMSoft.
-- **Journal commun** (10 déc., accord du Master sur l'organigramme) : branche `journal-signaler`,
-  tout codé, vérifié, relu pour la sécurité ; corrections en cours, puis l'accord du Master.
+- **Journal commun et « Signaler un problème », intégrés** (10 déc., accordés par le Master) :
+  `journal/`, `src/signaler.rs` ; relus deux fois pour la sécurité. **Pas essayé en vrai** :
+  fenêtre, « Enregistrer sous », presse-papiers, programme élevé, domaine. PowerPeek l'adopte en
+  premier et fait ces essais avant de livrer (`journal/LISEZ-MOI.md`) ; puis Vocalis et KVMSoft. Le
+  service de KVMSoft reste sans. À revoir avant tout envoi en ligne : les lignes brutes d'une
+  ancienne version relancée seule.
 - **Ensuite, coller dans nos champs** (accord du Master sous conditions) : `eframe` est pris sans
   `clipboard`. Jamais le vrai presse-papiers dans un essai sur ce PC ; mesurer le gel (un programme
   qui répond en 2 s, une image 4K) ; licences et poids ; revenir vers le Master avant d'intégrer.
