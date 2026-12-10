@@ -128,9 +128,13 @@
   premier et fait ces essais avant de livrer (`journal/LISEZ-MOI.md`) ; puis Vocalis et KVMSoft. Le
   service de KVMSoft reste sans. À revoir avant tout envoi en ligne : les lignes brutes d'une
   ancienne version relancée seule.
-- **Journal commun, plantage rattrapé** (11 déc., signalé par PowerPeek, pas encore intégré) : le
-  crochet ne vide plus la file tant qu'on ne sait pas quoi cacher, ni au-delà d'un ordre ; un
-  numéro de six chiffres se cache. PowerPeek ne livre pas avant.
+- **Journal commun, plantage rattrapé, intégré** (11 déc., signalé par PowerPeek, accordé par le
+  Master) : le crochet ne vide plus la file tant qu'on ne sait pas quoi cacher, ni au-delà d'un
+  ordre ; un nom ou un numéro de six signes se cache, même derrière « # ».
+- **À faire avant que Vocalis et KVMSoft prennent le journal commun** (remarque du Master, règle
+  n° 1) : « série : #481516 » reste en clair, pris pour notre propre empreinte. Une marque que rien
+  d'extérieur n'imite (`<numéro#…>`), à la place de « #… » ; essai rouge d'abord. Au passage, la
+  phrase « commencé, non plus » de `Partage::reprendre`.
 - **Copier et coller dans nos champs, intégré** (C-142, 10 déc., accordé par le Master) : notre
   propre lecture, sur un fil à part, sans `arboard` ; essayé sur GitHub, avec un vrai
   presse-papiers (station de fenêtres à part) et au clavier dans une vraie fenêtre. Avant sa
