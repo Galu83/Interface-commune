@@ -208,6 +208,7 @@ impl Ecrivain {
     }
 
     fn ordre(&mut self, o: &Ordre) {
+        self.partage.attendre_le_secours(plantage::ATTENTE);
         match o {
             Ordre::Principal => {
                 self.principal = true;

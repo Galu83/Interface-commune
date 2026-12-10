@@ -128,6 +128,9 @@
   premier et fait ces essais avant de livrer (`journal/LISEZ-MOI.md`) ; puis Vocalis et KVMSoft. Le
   service de KVMSoft reste sans. À revoir avant tout envoi en ligne : les lignes brutes d'une
   ancienne version relancée seule.
+- **Journal commun, plantage rattrapé** (11 déc., signalé par PowerPeek, pas encore intégré) : le
+  crochet ne vide plus la file tant qu'on ne sait pas quoi cacher, ni au-delà d'un ordre ; un
+  numéro de six chiffres se cache. PowerPeek ne livre pas avant.
 - **Copier et coller dans nos champs, intégré** (C-142, 10 déc., accordé par le Master) : notre
   propre lecture, sur un fil à part, sans `arboard` ; essayé sur GitHub, avec un vrai
   presse-papiers (station de fenêtres à part) et au clavier dans une vraie fenêtre. Avant sa

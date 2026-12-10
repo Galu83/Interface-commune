@@ -29,6 +29,26 @@ fn un_fil_qui_plante_est_note() {
     // Les noms à cacher peuvent ne pas être prêts au tout début : son lieu seulement.
     let place = lignes.iter().position(|l| l.starts_with(PLANTAGE)).unwrap();
     assert!(lignes[place + 1..].iter().any(|l| l.ends_with("la suite")));
+    // Même alors, la ligne d'avant n'est pas perdue.
+    assert!(lignes.iter().any(|l| l.contains("%USERPROFILE%")), "{lignes:?}");
+    assert!(!lignes.concat().contains("perdue"), "{lignes:?}");
+    rien_de_prive(&d);
+}
+
+/// Un plantage rattrapé pendant que le journal s'ouvre : rien n'est perdu, l'ordre est gardé.
+#[test]
+fn un_plantage_rattrape_ne_perd_rien() {
+    let d = Dossier::new("rattrape");
+    assert!(d.lancer(&["rattrape"]));
+    let lignes = d.journal();
+    assert_eq!(
+        lignes[0],
+        "[ATTENTION] journal : 2 lignes attendent encore d'être écrites"
+    );
+    assert!(lignes[1].starts_with(PLANTAGE), "{lignes:?}");
+    assert_eq!(lignes[2], "[INFO] essai : un");
+    assert!(lignes[3].contains("%USERPROFILE%"), "{lignes:?}");
+    assert_eq!(lignes[4..], ["[INFO] essai : la suite"]);
     rien_de_prive(&d);
 }
 
@@ -54,8 +74,16 @@ fn sans_les_noms_a_cacher_le_lieu_seulement() {
     let d = Dossier::new("sans-noms");
     assert!(!d.lancer(&["sans-noms"]));
     let lignes = d.journal();
-    assert_eq!(lignes.len(), 2, "{lignes:?}");
-    assert_eq!(lignes[0], "[ATTENTION] journal : 2 lignes perdues");
+    assert_eq!(
+        lignes[0],
+        "[ATTENTION] journal : 2 lignes attendent encore d'être écrites"
+    );
+    // L'arrêt, lui, n'a pas toujours le temps de dire qu'elles sont perdues.
+    let reste = lignes.get(2..).unwrap_or_default();
+    assert!(
+        reste.is_empty() || reste == ["[ATTENTION] journal : 2 lignes perdues"],
+        "{lignes:?}"
+    );
     let lieu = lignes[1].strip_prefix(PLANTAGE).unwrap();
     assert!(lieu.parse::<u32>().is_ok(), "{lieu}");
 }

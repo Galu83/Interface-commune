@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use journal_commun_coeur::forme::Niveau;
-use journal_commun_coeur::nettoyage::{Nettoye, borner, nettoyer, plantage};
+use journal_commun_coeur::nettoyage::{Caches, Nettoye, Sel, borner, nettoyer, plantage};
 use journal_commun_coeur::tenue::Pertes;
 
 use crate::ecrivain::AUTEUR;
@@ -22,8 +22,8 @@ use crate::plume::{Cahier, Note};
 
 /// Ce qu'on attend un verrou, au plus.
 pub(crate) const PATIENCE: Duration = Duration::from_millis(200);
-/// Ce que le fil qui plante attend, en tout, au plus.
-const ATTENTE: Duration = Duration::from_secs(1);
+/// Ce que le fil qui plante attend, en tout, au plus ; un ordre aussi.
+pub(crate) const ATTENTE: Duration = Duration::from_secs(1);
 
 /// Ce que fait un fil, pour le crochet.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -102,12 +102,13 @@ fn noter(partage: &Arc<Partage>, info: &PanicHookInfo<'_>, le_sien: bool) {
 }
 
 /// Écrit les messages en attente, puis le plantage. Sans ce qu'il faut cacher, rien d'autre que
-/// son lieu.
+/// son lieu : les messages attendent.
 pub(crate) fn secourir(partage: &Partage, accident: &Accident) {
     let heure = partage.bord().heure();
-    let (messages, perdus) = partage.tout_prendre(accident.le_sien, PATIENCE);
+    let secrets = partage.secrets_patients(accident.le_sien, PATIENCE);
+    let mut reprise = partage.reprendre(secrets.is_some(), accident.le_sien, PATIENCE);
     let mut pertes = Pertes::default();
-    pertes.perdre(perdus);
+    pertes.perdre(reprise.perdus);
     let mut plume = partage.plume();
     let mut ecrire = |cahier, heure, niveau, auteur, message: &Nettoye| {
         let note = Note {
@@ -119,9 +120,9 @@ pub(crate) fn secourir(partage: &Partage, accident: &Accident) {
         // Jamais en principal : tourner n'est pas urgent.
         plume.ecrire(cahier, false, &note)
     };
-    let dit = match partage.secrets_patients(PATIENCE) {
+    let dit = match secrets {
         Some((caches, sel)) => {
-            for m in messages {
+            for m in std::mem::take(&mut reprise.messages) {
                 let propre = nettoyer(&m.texte, &caches, &sel);
                 if !ecrire(m.cahier, m.heure, m.niveau, m.auteur, &propre) {
                     pertes.perdre(1);
@@ -130,13 +131,24 @@ pub(crate) fn secourir(partage: &Partage, accident: &Accident) {
             let dit = plantage(&accident.fichier, accident.ligne, &accident.message);
             nettoyer(&dit, &caches, &sel)
         }
-        None => {
-            pertes.perdre(u64::try_from(messages.len()).unwrap_or(u64::MAX));
-            Nettoye::plantage_seul(&accident.fichier, accident.ligne)
-        }
+        None => Nettoye::plantage_seul(&accident.fichier, accident.ligne),
     };
-    if let Some(perdues) = pertes.a_dire() {
-        ecrire(Cahier::Ordinaire, heure, Niveau::Attention, AUTEUR, &perdues);
+    for dit in [pertes.a_dire(), ils_attendent(reprise.restent)]
+        .into_iter()
+        .flatten()
+    {
+        ecrire(Cahier::Ordinaire, heure, Niveau::Attention, AUTEUR, &dit);
     }
     ecrire(Cahier::Ordinaire, heure, Niveau::Erreur, AUTEUR, &dit);
+}
+
+/// La ligne qui dit combien de messages restent dans la file : un texte d'ici, qui n'a rien à
+/// cacher.
+fn ils_attendent(combien: usize) -> Option<Nettoye> {
+    let dit = match combien {
+        0 => return None,
+        1 => "1 ligne attend encore d'être écrite".to_string(),
+        n => format!("{n} lignes attendent encore d'être écrites"),
+    };
+    Some(nettoyer(&dit, &Caches::default(), &Sel::new([0; 16])))
 }

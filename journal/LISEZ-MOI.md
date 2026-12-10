@@ -68,7 +68,8 @@ journal-commun = { git = "…", rev = "…" }
   effacées : elles n'ont pas été nettoyées. C'est le premier lancement **principal** qui le fait ; le
   fichier `journal-adopte` le retient.
 - Dans la première seconde, avant que Windows ait dit quoi cacher, un plantage n'est noté que par
-  son lieu (« plantage, fichier:ligne »). De même, un programme très court (moins d'une seconde) qui
+  son lieu (« plantage, fichier:ligne ») ; les lignes déjà notées attendent : elles s'écrivent si le
+  logiciel survit (un plantage rattrapé), et sont perdues sinon. De même, un programme très court (moins d'une seconde) qui
   finit avant cela perd ses lignes ; il en reste « n lignes perdues », si l'arrêt lui en laisse le
   temps. Si Windows ne le dit jamais (un plantage), aucun message ne s'écrit, mais « Effacer »,
   éteindre le mode détaillé et la déclaration marchent encore. Le nom affiché d'un compte de domaine,
@@ -112,7 +113,8 @@ plusieurs lignes.
   ligne pas nettoyée ne se compile pas.
 - L'appelant coupe un texte trop long (`borner`) avant de le déposer ; le nettoyage, lui, coupe
   toujours **après** avoir remplacé.
-- `Caches` : les dossiers et les noms à cacher. Un nom en plusieurs mots est cherché entier : qui
+- `Caches` : les dossiers et les noms à cacher. Un nombre seul (un numéro de série) se cache à
+  partir de six chiffres. Un nom en plusieurs mots est cherché entier : qui
   veut cacher aussi chaque mot les donne un par un.
 - Un nom refusé (`NomRefuse` : trop court, trop courant) n'est pas une panne ; `TropNombreux`
   (plus de 256) doit se voir. Ceux du PC (`nom_du_pc`) ne comptent pas.

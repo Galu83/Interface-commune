@@ -183,7 +183,8 @@ impl Journal {
         rapport.texte(&caches, &sel)
     }
 
-    /// Attend, `au_plus` ce temps, que tout ce qui est noté soit écrit ; l'est-il ?
+    /// Attend, `au_plus` ce temps, que plus rien n'attende d'être écrit ; est-ce fait ? Ce que le
+    /// disque a refusé est compté perdu, et n'attend plus.
     pub fn vider(&self, au_plus: Duration) -> bool {
         self.partage().vider(au_plus)
     }

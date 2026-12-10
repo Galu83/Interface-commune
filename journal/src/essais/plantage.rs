@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::thread::spawn;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::outils::*;
 use crate::plantage::{Accident, secourir};
@@ -64,14 +64,82 @@ fn sans_les_noms_a_cacher_le_lieu_seulement() {
     assert_eq!(
         b.lignes(JOURNAL),
         [
-            "[ATTENTION] journal : 2 lignes perdues",
+            "[ATTENTION] journal : 2 lignes attendent encore d'être écrites",
             "[ERREUR] journal : plantage, moteur.rs:12",
         ]
     );
+    // Le plantage était rattrapé : rien n'est perdu, ni l'ordre changé.
     b.bord.0.noms.ouvrir();
     j.info("essai", "la suite");
     vider(&j);
-    assert_eq!(b.lignes(JOURNAL)[2..], ["[INFO] essai : la suite"]);
+    assert_eq!(
+        b.lignes(JOURNAL)[2..],
+        [
+            "[INFO] essai : qui attend",
+            "[INFO] essai : qui attend aussi",
+            "[INFO] essai : la suite",
+        ]
+    );
+}
+
+/// Les noms arrivent pendant le plantage : il les attend un instant, et dit tout.
+#[test]
+fn les_noms_a_cacher_s_attendent_un_instant() {
+    let b = Banc::new();
+    b.bord.0.noms.fermer();
+    let j = b.ouvrir();
+    b.bord.0.noms.attendre();
+    j.info("essai", "qui attend");
+    let partage = Arc::clone(j.partage());
+    let secours = spawn(move || partage.secrets_patients(false, LONGTEMPS).is_some());
+    b.bord.0.noms.ouvrir();
+    assert!(secours.join().unwrap());
+    // Le fil « journal » qui plante, lui, n'attend que le verrou : c'est lui qui les apprend.
+    let b = Banc::new();
+    b.bord.0.noms.fermer();
+    let j = b.ouvrir();
+    assert!(j.partage().secrets_patients(true, LONGTEMPS).is_none());
+    b.bord.0.noms.ouvrir();
+}
+
+/// Rien ne passe devant un ordre : une ligne notée après « Effacer » ne part pas avec le plantage,
+/// pour être effacée ensuite.
+#[test]
+fn rien_ne_passe_devant_un_ordre() {
+    let b = Banc::new();
+    let j = b.ouvrir();
+    b.disque.porte.fermer();
+    j.info("essai", "celui qui bloque");
+    b.disque.porte.attendre();
+    j.allumer_detaille(ALLUME);
+    j.info("essai", "après un ordre");
+    let reprise = j.partage().reprendre(true, true, LONGTEMPS);
+    assert!(reprise.messages.is_empty());
+    assert_eq!(reprise.restent, 1);
+    drop(reprise);
+    assert!(j.effacer());
+    j.info("essai", "après l'effacement");
+    assert!(j.partage().reprendre(true, true, LONGTEMPS).messages.is_empty());
+    b.disque.porte.ouvrir();
+    vider(&j);
+    assert_eq!(b.lignes(JOURNAL), ["[INFO] essai : après l'effacement"]);
+}
+
+/// Pendant qu'un plantage écrit ce qu'il a repris : le journal n'est pas vidé, et un ordre attend.
+#[test]
+fn le_secours_s_attend() {
+    let b = Banc::new();
+    let j = b.ouvrir();
+    j.info("essai", "avant");
+    vider(&j);
+    let reprise = j.partage().reprendre(true, false, LONGTEMPS);
+    assert!(!j.vider(Duration::from_millis(20)));
+    assert!(j.effacer());
+    assert!(!j.vider(Duration::from_millis(100)));
+    assert_eq!(b.lignes(JOURNAL).len(), 1, "l'ordre n'a pas attendu");
+    drop(reprise);
+    vider(&j);
+    assert_eq!(b.lignes(JOURNAL), [""; 0]);
 }
 
 /// La file est prise par le fil qui plante : on n'attend pas sans fin, et le plantage s'écrit.
@@ -133,9 +201,9 @@ fn le_fil_journal_qui_plante_ne_s_attend_pas_lui_meme() {
     j.info("essai", "qui attend");
     // L'attendre serait sans fin : il est retenu par la porte.
     let depart = Instant::now();
-    let (messages, _) = j.partage().tout_prendre(true, LONGTEMPS);
+    let reprise = j.partage().reprendre(true, true, LONGTEMPS);
     assert!(depart.elapsed() < LONGTEMPS);
-    assert_eq!(messages.len(), 1);
+    assert_eq!(reprise.messages.len(), 1);
     b.disque.porte.ouvrir();
 }
 

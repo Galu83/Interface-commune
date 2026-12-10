@@ -66,6 +66,8 @@ pub(crate) struct File {
     pub(crate) perdus: u64,
     /// Le fil « journal » a retiré une chose de la file et ne l'a pas finie.
     pub(crate) en_cours: bool,
+    /// Les plantages en train d'écrire ce qu'ils ont repris de la file.
+    secours: u32,
     /// L'arrêt est demandé : plus rien n'entre.
     arret: bool,
     /// Le fil « journal » ne tourne plus.
@@ -222,9 +224,9 @@ impl Partage {
     /// Attend que tout ce qui est déposé soit écrit, `au_plus` ce temps ; l'est-il ?
     pub(crate) fn vider(&self, au_plus: Duration) -> bool {
         let f = verrou(&self.file);
-        let occupe = |f: &mut File| !f.finie && (f.en_cours || !f.attente.is_empty());
+        let occupe = |f: &mut File| f.secours > 0 || !f.finie && (f.en_cours || !f.attente.is_empty());
         let f = attendre(&self.calme, f, au_plus, occupe);
-        f.attente.is_empty() && !f.en_cours
+        f.attente.is_empty() && !f.en_cours && f.secours == 0
     }
 
     /// Demande l'arrêt, et l'attend `au_plus` ce temps.
@@ -311,24 +313,45 @@ impl Partage {
         verrou_patient(&self.file, au_plus).is_none_or(|mut f| f.plantages.admettre(maintenant))
     }
 
-    /// Tous les messages en attente, et le nombre de ceux déjà perdus. Attend d'abord que le fil
-    /// « journal » ait fini le sien (`le_sien` : c'est lui qui plante). `au_plus` ce temps pour le
-    /// verrou, autant pour le fil.
-    pub(crate) fn tout_prendre(&self, le_sien: bool, au_plus: Duration) -> (Vec<Message>, u64) {
+    /// Reprend les messages en attente, pour les écrire à la place du fil « journal » : ceux d'avant
+    /// le premier ordre, qui ne doit pas être doublé (un effacement). Sans ce qu'il faut cacher
+    /// (`sait_cacher`), ils restent tous : le fil les écrira, si le logiciel survit.
+    ///
+    /// Attend d'abord que le fil ait fini le sien (`le_sien` : c'est lui qui plante). `au_plus` ce
+    /// temps pour le verrou, autant pour le fil.
+    pub(crate) fn reprendre(&self, sait_cacher: bool, le_sien: bool, au_plus: Duration) -> Reprise<'_> {
+        let mut reprise = Reprise {
+            partage: None,
+            messages: Vec::new(),
+            restent: 0,
+            perdus: 0,
+        };
         let Some(f) = verrou_patient(&self.file, au_plus) else {
-            return (Vec::new(), 0);
+            return reprise;
         };
         let mut f = attendre(&self.calme, f, au_plus, |f| f.en_cours && !le_sien);
-        let mut messages = Vec::new();
-        let mut ordres = VecDeque::new();
-        for depot in f.attente.drain(..) {
-            match depot {
-                Depot::Message(m) => messages.push(m),
-                Depot::Ordre(_) => ordres.push_back(depot),
+        while sait_cacher && matches!(f.attente.front(), Some(Depot::Message(_))) {
+            if let Some(Depot::Message(m)) = f.attente.pop_front() {
+                reprise.messages.push(m);
             }
         }
-        f.attente = ordres;
-        (messages, std::mem::take(&mut f.perdus))
+        reprise.restent = f
+            .attente
+            .iter()
+            .filter(|d| matches!(d, Depot::Message(_)))
+            .count();
+        reprise.perdus = std::mem::take(&mut f.perdus);
+        f.secours = f.secours.saturating_add(1);
+        reprise.partage = Some(self);
+        reprise
+    }
+
+    /// Un ordre ne double pas ce qu'un plantage est en train d'écrire : attend qu'il ait fini,
+    /// `au_plus` ce temps.
+    pub(crate) fn attendre_le_secours(&self, au_plus: Duration) {
+        drop(attendre(&self.calme, verrou(&self.file), au_plus, |f| {
+            f.secours > 0
+        }));
     }
 
     // ----- Ce qu'il faut cacher.
@@ -395,14 +418,46 @@ impl Partage {
         verrou(&self.secrets).copier()
     }
 
-    /// [`Partage::secrets`], sans attendre son verrou plus que cela.
-    pub(crate) fn secrets_patients(&self, au_plus: Duration) -> Option<(Arc<Caches>, Sel)> {
-        verrou_patient(&self.secrets, au_plus)?.copier()
+    /// [`Partage::secrets`], qu'on attend `au_plus` ce temps (`le_sien` : le fil « journal », qui
+    /// les apprend, est celui qui plante ; seul le verrou s'attend).
+    pub(crate) fn secrets_patients(&self, le_sien: bool, au_plus: Duration) -> Option<(Arc<Caches>, Sel)> {
+        let depart = Instant::now();
+        loop {
+            let reste = au_plus.saturating_sub(depart.elapsed());
+            let secrets = verrou_patient(&self.secrets, reste)?.copier();
+            if secrets.is_some() || le_sien || reste.is_zero() {
+                return secrets;
+            }
+            sleep(ENTRE_DEUX);
+        }
     }
 
     /// Les noms donnés par le logiciel, que ceux de ce PC soient connus ou non.
     pub(crate) fn caches(&self) -> Arc<Caches> {
         Arc::clone(&verrou(&self.secrets).caches)
+    }
+}
+
+/// Ce qu'un plantage a repris de la file, et qu'il écrit ; tant qu'il le tient, le journal n'est
+/// pas vidé.
+pub(crate) struct Reprise<'a> {
+    /// À prévenir à la fin ; `None` : rien n'a pu être repris.
+    partage: Option<&'a Partage>,
+    pub(crate) messages: Vec<Message>,
+    /// Les messages laissés dans la file.
+    pub(crate) restent: usize,
+    /// Les messages perdus, pas encore dits.
+    pub(crate) perdus: u64,
+}
+
+impl Drop for Reprise<'_> {
+    fn drop(&mut self) {
+        if let Some(partage) = self.partage {
+            let mut f = verrou(&partage.file);
+            f.secours = f.secours.saturating_sub(1);
+            drop(f);
+            partage.calme.notify_all();
+        }
     }
 }
 

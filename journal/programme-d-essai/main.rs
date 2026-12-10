@@ -14,7 +14,7 @@
 
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Barrier};
 use std::thread::spawn;
 use std::time::{Duration, Instant};
@@ -29,6 +29,9 @@ const PRIVE: &str = r"Exemple sur POSTE-INVENTE, C:\Users\exemple\lettre.txt";
 
 /// Combien de fois le secours a planté.
 static SECOURS: AtomicU32 = AtomicU32::new(0);
+
+/// Le plantage de la scène « rattrape » est passé.
+static RATTRAPE: AtomicBool = AtomicBool::new(false);
 
 /// Le PC inventé.
 struct Pc {
@@ -61,6 +64,9 @@ impl Bord for Pc {
             loop {
                 std::thread::park();
             }
+        }
+        while self.scene == "rattrape" && !RATTRAPE.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(2));
         }
         vec!["Exemple".into(), "POSTE-INVENTE".into()]
     }
@@ -115,6 +121,7 @@ fn main() {
             assert!(fil.join().is_err());
             journal.info("essai", "la suite");
         }
+        "rattrape" => rattrape(&journal),
         "deux-fils" => deux_fils(),
         "rafale" => {
             for _ in 0..47 {
@@ -191,6 +198,16 @@ fn a_la_demande(journal: &Journal) {
         println!("fait");
         std::io::stdout().flush().unwrap();
     }
+}
+
+/// Un plantage rattrapé pendant que le journal s'ouvre : les noms à cacher n'arrivent qu'après.
+fn rattrape(journal: &Journal) {
+    journal.info("essai", "un");
+    journal.devenir_principal();
+    journal.info("essai", PRIVE);
+    assert!(std::panic::catch_unwind(|| panic!("plantage rattrapé")).is_err());
+    RATTRAPE.store(true, Ordering::SeqCst);
+    journal.info("essai", "la suite");
 }
 
 /// Deux fils qui plantent en même temps.

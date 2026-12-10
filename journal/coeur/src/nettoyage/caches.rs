@@ -14,6 +14,10 @@ use crate::texte::{modele_de_dossier, modele_de_nom, plier};
 /// Les noms donnés par le logiciel, au plus ; ceux du PC ont leur place à part.
 pub const NOMS_MAX: usize = 256;
 
+/// Un nombre (un numéro de série) se cache à partir de tant de chiffres : plus court, ce serait
+/// aussi bien une taille ou une durée.
+const CHIFFRES_MIN: usize = 6;
+
 /// Trop courants pour désigner quelqu'un (pliés, sans blanc) : les cacher rendrait le journal
 /// illisible.
 const COURANTS: [&str; 34] = [
@@ -113,7 +117,7 @@ impl DossierDuProfil {
 /// Pourquoi un nom n'est pas caché.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NomRefuse {
-    /// Moins de trois lettres ou chiffres, ou des chiffres seulement.
+    /// Moins de trois lettres ou chiffres ; moins de six, s'il n'y a que des chiffres.
     TropCourt,
     /// Un mot trop courant (`user`, `admin`…).
     TropCourant,
@@ -178,7 +182,8 @@ impl Caches {
     fn ajouter(&mut self, nom: &str, du_pc: bool) -> Result<(), NomRefuse> {
         let modele = modele_de_nom(nom);
         let signes = modele.iter().filter(|x| x.is_alphanumeric()).count();
-        if signes < 3 || !modele.iter().any(|x| x.is_alphabetic()) {
+        let des_lettres = modele.iter().any(|x| x.is_alphabetic());
+        if signes < if des_lettres { 3 } else { CHIFFRES_MIN } {
             return Err(NomRefuse::TropCourt);
         }
         let colle: String = modele.iter().filter(|x| x.is_alphanumeric()).collect();

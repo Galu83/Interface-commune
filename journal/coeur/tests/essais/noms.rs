@@ -117,7 +117,7 @@ fn un_nom_qui_ressemble_a_une_marque_ne_boucle_pas() {
 #[test]
 fn les_noms_trop_courts_ou_trop_courants_ne_sont_pas_caches() {
     let mut c = Caches::default();
-    for court in ["", "ab", "  a ", "1234", "_-_"] {
+    for court in ["", "ab", "  a ", "1234", "12345", "12-34", "_-_"] {
         assert_eq!(c.nom(court), Err(NomRefuse::TropCourt), "{court}");
     }
     for courant in [
@@ -133,6 +133,21 @@ fn les_noms_trop_courts_ou_trop_courants_ne_sont_pas_caches() {
     }
     assert_eq!(c.nom("zoé"), Ok(()));
     assert_eq!(c.nom("ZOE"), Ok(()), "déjà caché");
+}
+
+/// Un numéro de série tout en chiffres, donné par le logiciel.
+#[test]
+fn un_nombre_assez_long_se_cache() {
+    let mut c = Caches::default();
+    assert_eq!(c.nom("481516"), Ok(()));
+    let n = |t: &str| journal_commun_coeur::nettoyer(t, &c, &sel()).texte().to_string();
+    let une = n("le casque 481516 répond, 481516.");
+    assert_eq!(sans_codes(&une), "le casque <nom#*> répond, <nom#*>.");
+    assert_eq!(n(&une), une);
+    // Un mot entier, comme les autres noms ; et jamais dans nos propres marques.
+    for intact in ["4815162", "x481516", "<nom#481516>", "#481516"] {
+        assert_eq!(n(intact), intact);
+    }
 }
 
 #[test]
