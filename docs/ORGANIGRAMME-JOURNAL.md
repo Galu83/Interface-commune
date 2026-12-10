@@ -6,6 +6,7 @@
 | Journal commun (dans l'interface commune) | 2026-12-10 | 2 : les corrections de cette relecture | l'Atelier Master : accord, avec trois précisions |
 | Journal commun (dans l'interface commune) | 2026-12-10 | 3 : ces précisions (tout passe au nettoyage ; fil mort ; anciens fichiers) et ses choix (§12) | — |
 | Journal commun (dans l'interface commune) | 2026-12-10 | 4 : les précisions venues du code du cœur (§2 : lettres invisibles, oubli d'une répétition, copies d'un fichier mis de côté, bornes du rapport) | à relire avec le code |
+| Journal commun (dans l'interface commune) | 2026-12-10 | 5 : les précisions venues du code de l'écrivain (§2 : plantage écrit par un fil à part ; noms demandés sur le fil « journal » ; liens ; §5) | à relire avec le code |
 
 ## 1. L'idée en trois phrases
 
@@ -102,7 +103,7 @@ n'est pas caché.
 - **Test sans matériel** : un journal inventé, plein de données privées inventées : aucune ne sort.
 
 ### Écrivain (bord : le disque)
-- **Rôle** : tenir les fichiers. Le logiciel dépose son message et repart aussitôt ; un fil à part
+- **Rôle** : tenir les fichiers, le sel et la déclaration. Le logiciel dépose son message et repart aussitôt ; un fil à part
   le nettoie et l'écrit. Au-delà de 1 Mio, le journal devient l'ancienne copie (1 ou 2 gardées) et
   un neuf commence.
 - **Ne fait pas** : faire attendre le logiciel ; décider (Tenue le fait).
@@ -115,10 +116,13 @@ n'est pas caché.
 |---|---|
 | trop de messages en attente (512) | comptés, puis « n lignes perdues » |
 | le fichier ne peut pas être tourné | on continue dedans jusqu'à 2 Mio en réessayant, puis on compte les pertes |
-| plantage | un crochet (un geste appelé par Rust au plantage, posé par la pièce **avant** celui de l'interface commune, qui garde le sien) écrit d'abord les messages en attente, puis « plantage, fichier:ligne, message » **sans les textes cités** (ils peuvent venir de l'utilisateur). Tout passe au nettoyage, comme le reste. Les noms à cacher pas obtenus en 200 ms : il n'écrit que « plantage, fichier:ligne », sans message ni messages en attente (comptés perdus) |
+| plantage | un crochet (un geste appelé par Rust au plantage, posé par la pièce **avant** celui de l'interface commune, qui garde le sien) fait écrire **par un fil à part**, attendu 1 s au plus (un disque bloqué ne retient pas le logiciel, et un défaut du journal pendant le plantage n'arrête pas tout net), d'abord les messages en attente, puis « plantage, fichier:ligne, message » **sans les textes cités** (ils peuvent venir de l'utilisateur). Tout passe au nettoyage, comme le reste. Les noms à cacher pas obtenus en 200 ms : il n'écrit que « plantage, fichier:ligne », sans message ni messages en attente (comptés perdus) |
 | le fil « journal » est mort | relancé, une seule fois ; mort encore, les messages sont comptés perdus. Jamais d'écriture sur place : un disque qui traîne ferait attendre le logiciel |
 | arrêt | messages en attente et bilans écrits, 200 ms au plus |
 | second lancement, programme d'appoint | le journal s'ouvre toujours en « ajout seul » : il ajoute ses lignes, sans tourner, mettre de côté ni déclarer. Le logiciel l'élève au rang de principal une fois sûr d'être seul |
+| le principal tourne le fichier pendant qu'un autre y écrit | l'autre le rouvre au plus tard 64 lignes après, et continue dans le neuf : ces lignes sont dans la copie, pas perdues |
+| deux lancements commencent le fichier en même temps | celui qui le commence le tient seul le temps de sa première ligne ; l'autre attend, 1 s au plus |
+| un lien à la place du dossier du logiciel ou d'un de ses fichiers | rien n'est écrit, lu ni effacé là où il mène ; les lignes sont comptées perdues. Un lien à la place du journal est mis de côté, lui |
 | ancienne version relancée, qui écrit ses lignes à elle | vue à l'ouverture suivante : une seule ligne inconnue, et le fichier est mis de côté, jamais déclaré ni repris |
 
 **Aucune ligne n'atteint le disque sans passer au Nettoyage**, par quelque chemin que ce soit : la
@@ -126,8 +130,9 @@ file, le plantage, l'arrêt, le mode détaillé, l'ajout seul. Dans le code, la 
 n'accepte qu'un message nettoyé, un type que seul le Nettoyage sait fabriquer.
 
 ### Bord Windows
-- **Rôle** : donner l'heure, les dossiers et noms à cacher, la version de Windows, le sel, la
-  déclaration déjà là ; poser ou retirer la déclaration.
+- **Rôle** : donner l'heure, les dossiers et noms à cacher, la version de Windows, le hasard du
+  sel, le dossier des déclarations. Les noms sont demandés sur le fil « journal » : Windows peut
+  faire attendre le nom affiché d'un compte. Rien n'est écrit avant de les connaître.
 - **Ne fait pas** : décider. La désinstallation reste à l'installateur de chaque logiciel.
 - **Entrées / sorties** : questions → valeurs.
 - **Touche le système ?** : oui.
@@ -154,12 +159,11 @@ n'accepte qu'un message nettoyé, un type que seul le Nettoyage sait fabriquer.
 | Logiciel | Écrivain | message détaillé, par une entrée à part | en mode détaillé seulement |
 | Logiciel | Écrivain | noms à cacher en plus (la liste ne fait que s'allonger) | à l'ouverture, puis à chaque nouveau nom |
 | Logiciel | Écrivain | principal, détaillé (jusqu'à quelle heure), effacer, arrêt | démarrage, réglages, fin |
-| Bord Windows | Écrivain | heure, dossiers et noms, sel | à l'ouverture ; l'heure à chaque message |
+| Bord Windows | Écrivain | heure, dossiers et noms, hasard du sel | à l'ouverture ; l'heure à chaque message |
 | Écrivain | Nettoyage | message, noms, sel → message nettoyé | chaque message, sur le fil « journal » |
 | Écrivain | Répétitions | message nettoyé, temps → écrire, compter, bilan | chaque attention ou erreur ; chaque minute ; à l'arrêt |
 | Écrivain | Forme | heure, niveau, auteur, message → la ligne ; et l'inverse | chaque ligne écrite ; à l'ouverture |
 | Écrivain | Tenue | état des fichiers → que faire | à l'ouverture, avant chaque écriture, à chaque réglage |
-| Écrivain | Bord Windows | déclaration à poser ou à retirer | quand Tenue le dit |
 | Fenêtre | Logiciel | la description | fin du premier écran |
 | Logiciel | Rapport | description, versions, noms et sel (du bord), dernières lignes (de l'écrivain) → le texte | aussitôt |
 | Rapport | Nettoyage | chaque ligne, la description | pendant la préparation |
@@ -171,8 +175,7 @@ n'accepte qu'un message nettoyé, un type que seul le Nettoyage sait fabriquer.
 ```mermaid
 flowchart LR
     L[Logiciel] -->|message, réglages| E[Écrivain]
-    W[Bord Windows] -->|heure, noms, sel| E
-    E -->|déclaration| W
+    W[Bord Windows] -->|heure, noms, hasard| E
     E <--> N[Nettoyage]
     E <--> R[Répétitions]
     E <--> F[Forme]
@@ -189,7 +192,7 @@ les donner au rapport.
 
 ## 5. Les fils
 
-Un seul fil de plus par logiciel, « journal » : il nettoie, compose et écrit, et se réveille chaque
+Un seul fil de plus par logiciel, « journal » (et, le temps d'un plantage, celui qui l'écrit) : il nettoie, compose et écrit, et se réveille chaque
 minute pour les bilans. Les autres coupent un message trop long (64 Kio, à un espace), prennent
 l'heure et déposent. La file est une liste **sous un verrou** (et non un canal de messages), pour que
 le crochet de plantage puisse la vider. Trois verrous en tout, tenus le temps d'une copie, jamais
@@ -211,8 +214,8 @@ Dans le dossier de données du logiciel, aux noms qu'il donne (`log.txt` pour Po
 | `<nom>` | le journal ; première ligne : « Journal de <logiciel>, format 1 » | 1 | Écrivain | autre première ligne, ou une ligne inconnue : mis de côté en `<nom>-ancien` (un seul : il remplace le précédent), jamais déclaré ni repris |
 | ses copies (1 ou 2) | les journaux d'avant | 1 | Écrivain | jamais lues par la pièce |
 | `<nom>-detaille` | mode détaillé : 1 Mio, sans copie, 24 h au plus | 1 | Écrivain | effacé à l'extinction, et à l'ouverture si le mode est éteint ; **jamais déclaré, jamais dans un rapport** |
-| `journal-sel` | le sel | 1 | Bord Windows | refait au hasard |
-| `JournauxPartages\<logiciel>.json` | la déclaration, si le logiciel en veut une | 1 (contrat KVMSoft) | Bord Windows | remplacée d'un coup |
+| `journal-sel` | le sel | 1 | Écrivain | refait au hasard |
+| `JournauxPartages\<logiciel>.json` | la déclaration, si le logiciel en veut une | 1 (contrat KVMSoft) | Écrivain | remplacée d'un coup |
 | le rapport | là où l'utilisateur le veut | — | Fenêtre | — |
 
 `<nom>-ancien`, et les copies d'avant l'adoption, peuvent contenir des lignes **jamais nettoyées** :
