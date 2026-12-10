@@ -87,7 +87,7 @@
   taille, sans éclair, avec son titre, son thème et le focus attendus, et la mémoire reste plate.
   À reporter dans `refonte` ; au report, corriger le commentaire de l’étape 3 de
   `tests/fuite_autres_fenetres.rs` (« avec le focus » : le code prend `hors_barre_des_taches`).
-- **Fait sur `correctif/reveil-sans-image`** (10 déc., signalé par KVMSoft : environ 130 Mo
+- **C-132, intégré dans `main` (9b13dd4)** (10 déc., accordé par le Master, signalé par KVMSoft : environ 130 Mo
   perdus en 17 min, une petite fenêtre ouverte) : la sonde demandait une image au fil des
   fenêtres toutes les 5 s dès qu'une fenêtre était ouverte. Elle poste maintenant un message vide
   (C-132, `src/signe.rs`, `tests/fenetre_ouverte_sans_image`). Le lien avec la perte de mémoire
