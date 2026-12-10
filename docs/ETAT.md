@@ -94,11 +94,12 @@
   n'est pas prouvé : à confirmer par KVMSoft en vrai. Pas retenu : ne plus dessiner la fenêtre
   principale quand une autre est ouverte (c'est son image qui dessine les autres : elles se
   figeraient). À reporter dans `refonte`.
-- **À examiner : un interblocage possible** (vu en lisant, pas reproduit ; ancien) : pendant
-  l'image d'une autre fenêtre, son verrou est tenu et son contenu peut appeler
-  `AutresFenetres::ouvrir` (qui prend le registre) ; un autre fil dans `ouverte`, `fermer`,
-  `devant` ou `tout_fermer` tient le registre et attend ce verrou. Piste : sortir les fenêtres du
-  registre avant de prendre leur verrou.
+- **Fait sur `correctif/interblocage`** (10 déc., demandé par le Master) : les autres fenêtres
+  ne peuvent plus figer le logiciel (C-133). Le verrou d'un contenu est tenu pendant tout son
+  dessin ; `ouvrir`, `ouverte`, `fermer`, `devant` le prenaient aussi, en tenant le registre.
+  Elles ne lisent et n'écrivent plus que des marques, hors de ce verrou. Avec lui : une ouverture
+  pendant une fermeture n'est plus perdue, et `AutresFenetres::reveiller` dit à la sonde que du
+  travail attend (le filet perdu avec C-132). À reporter dans `refonte`, avec C-130 à C-132.
 - **À faire après la bascule des outils communs : le lecteur d'écran** (C8, demandé par le Master
   le 10 déc., venu de KVMSoft ; pas urgent) : activer la fonction `accesskit` d'eframe (le pont
   vers UI Automation), pour que les lecteurs d'écran lisent les fenêtres. Risque : avec UI

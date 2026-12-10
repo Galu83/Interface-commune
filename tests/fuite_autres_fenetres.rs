@@ -26,8 +26,73 @@
 mod fuite;
 
 use fuite::{Boucle, GARDEES_MAX, ouverture_vide};
-use interface_commune::autres_fenetres::Ouverture;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
+
+use interface_commune::autres_fenetres::{AutresFenetres, Cadre, Contenu, Ouverture};
 use interface_commune::systeme;
+
+/// C-133 : un contenu qui rouvre sa propre clé pendant qu'on le ferme (avant que sa fenêtre de
+/// Windows soit gardée), puis la fenêtre rouverte : ses images et sa fenêtre de Windows.
+struct Rouvre {
+    autres: AutresFenetres,
+    suite: Option<Ouverture>,
+    images: Arc<AtomicU32>,
+    hwnd: Arc<AtomicIsize>,
+}
+
+impl Contenu for Rouvre {
+    fn dessiner(&mut self, _: &mut egui::Ui, cadre: &mut Cadre<'_>) {
+        if let Some(h) = cadre.hwnd {
+            self.hwnd.store(h, Ordering::Release);
+            self.images.fetch_add(1, Ordering::AcqRel);
+        }
+    }
+
+    fn peut_fermer(&mut self, _: bool) -> bool {
+        if let Some(o) = self.suite.take() {
+            self.images.store(0, Ordering::Release);
+            self.hwnd.store(0, Ordering::Release);
+            self.autres.clone().ouvrir(
+                "rouvre",
+                o,
+                Rouvre {
+                    autres: self.autres.clone(),
+                    suite: None,
+                    images: self.images.clone(),
+                    hwnd: self.hwnd.clone(),
+                },
+            );
+        }
+        true
+    }
+}
+
+/// Rouvre la fenêtre pendant qu'on la ferme, avec `suite` ; rend les deux fenêtres de Windows.
+fn rouvrir_pendant_la_fermeture(boucle: &Boucle, suite: Ouverture) -> (isize, isize) {
+    let (images, hwnd) = (Arc::<AtomicU32>::default(), Arc::<AtomicIsize>::default());
+    let dessinee = || {
+        fuite::attendre(|| images.load(Ordering::Acquire) >= 4);
+        hwnd.load(Ordering::Acquire)
+    };
+    boucle.autres().ouvrir(
+        "rouvre",
+        ouverture_vide(),
+        Rouvre {
+            autres: boucle.autres().clone(),
+            suite: Some(suite),
+            images: images.clone(),
+            hwnd: hwnd.clone(),
+        },
+    );
+    let avant = dessinee();
+    images.store(0, Ordering::Release);
+    boucle.autres().fermer("rouvre");
+    fuite::attendre(|| hwnd.load(Ordering::Acquire) == 0);
+    let apres = dessinee();
+    boucle.fermer("rouvre");
+    (avant, apres)
+}
 
 #[test]
 fn une_fenetre_rouverte_reprend_sa_fenetre_de_windows() {
@@ -63,6 +128,12 @@ fn une_fenetre_rouverte_reprend_sa_fenetre_de_windows() {
     let plus_ancienne_detruite = fuite::attendre(|| !systeme::fenetre_existe(premieres[0]));
     let la_derniere_reste = premieres.last().is_some_and(|h| systeme::fenetre_existe(*h));
 
+    // 5. Rouverte pendant qu'elle se ferme (C-133) : de la même forme, elle est reprise ; d'une
+    //    autre, une neuve la remplace.
+    let (a1, a2) = rouvrir_pendant_la_fermeture(&boucle, ouverture_vide());
+    let (b1, b2) = rouvrir_pendant_la_fermeture(&boucle, ouverture_vide().fixe());
+    let b1_detruite = fuite::attendre(|| !systeme::fenetre_existe(b1));
+
     let journal = boucle.journal();
     boucle.quitter();
 
@@ -84,6 +155,15 @@ fn une_fenetre_rouverte_reprend_sa_fenetre_de_windows() {
     assert_eq!(au_plus, GARDEES_MAX, "fenêtres gardées");
     assert!(plus_ancienne_detruite, "la plus ancienne fenêtre gardée reste");
     assert!(la_derniere_reste, "la dernière fenêtre fermée n'est pas gardée");
+    assert!(
+        a1 != 0 && a1 == a2,
+        "rouverte pendant sa fermeture : {a1} puis {a2}"
+    );
+    assert!(
+        b1 != 0 && b2 != 0 && b1 != b2,
+        "rouverte d'une autre forme : {b1} puis {b2}"
+    );
+    assert!(b1_detruite, "celle d'avant, d'une autre forme, reste");
     assert!(
         journal.iter().all(|l| !l.contains("pas pu la créer")),
         "{journal:?}"

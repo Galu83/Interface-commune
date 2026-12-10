@@ -367,7 +367,7 @@ impl Reveil {
 type Lecteur = Arc<Mutex<Option<egui::Context>>>;
 
 /// Le nom du fil des fenêtres pour la sonde ([`inscrire_le_fil_des_fenetres`]).
-const FIL_DES_FENETRES: &str = "fenêtres";
+pub(crate) const FIL_DES_FENETRES: &str = "fenêtres";
 
 /// Une demande envoyée et toujours pas lue par le fil des fenêtres après ce temps est notée au
 /// journal, une fois, au plus tard à l'envoi suivant (un nouveau clic sur l'icône). Une

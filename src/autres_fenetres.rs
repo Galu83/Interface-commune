@@ -42,6 +42,7 @@
 //! ouverture. Le contenu, lui, est toujours neuf : seul le cadre de Windows est repris.
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use egui::{ViewportBuilder, ViewportClass, ViewportCommand, ViewportId};
@@ -302,18 +303,73 @@ struct Fenetre {
     sombre: Option<bool>,
     /// Voilée (`systeme::voiler`) tant qu'elle n'est pas montrée.
     voilee: Option<bool>,
-    devant: bool,
-    fermer: bool,
     /// Le contenu a déjà été consulté sur cette fermeture (`Contenu::peut_fermer`).
     consulte: bool,
     /// Les créations ratées de suite (eframe n'a pas pu créer la fenêtre de Windows ou son
     /// contexte OpenGL) : voir [`CREATIONS_MAX`].
     ratees: u32,
-    /// Pas de nouvel essai de création avant cet instant (après une création ratée).
-    pas_avant: Option<std::time::Instant>,
     /// La fenêtre de Windows est une fenêtre gardée, reprise (C-131) : elle existe déjà, rien
     /// n'est créé, et elle doit être dessinée à chaque image (egui la détruirait sinon).
     reprise: bool,
+}
+
+/// Ce que tout fil demande à une fenêtre ouverte ou lit d'elle, **hors du verrou de son
+/// contenu** (C-133). Ce verrou-là est tenu pendant tout le dessin : le prendre ailleurs, en
+/// tenant le registre, figeait deux fils (l'un dessine et ouvre une fenêtre, l'autre demande si
+/// elle est ouverte), ou un seul (un contenu qui agit sur sa propre fenêtre pendant son dessin).
+#[derive(Default)]
+struct Marques {
+    /// Elle doit se fermer, quoi qu'en dise son contenu. Changée sous le registre seulement.
+    fermer: AtomicBool,
+    /// Elle doit passer devant.
+    devant: AtomicBool,
+    /// Elle est montrée.
+    montree: AtomicBool,
+    /// Déjà dessinée, ou fenêtre gardée reprise : sa création n'attend plus rien.
+    creee: AtomicBool,
+    /// Fenêtre gardée reprise (C-131), pas encore dessinée.
+    a_reprendre: AtomicBool,
+    /// Pas de nouvel essai de création avant cet instant (après une création ratée). Verrou tenu
+    /// le temps de lire ou d'écrire l'heure, jamais plus.
+    pas_avant: Mutex<Option<std::time::Instant>>,
+}
+
+impl Marques {
+    /// Combien de temps la création attend encore avant son nouvel essai (`None` : elle peut
+    /// être tentée). Seule une fenêtre jamais dessinée attend : une fenêtre déjà créée est
+    /// dessinée à chaque image, egui détruirait celle qui ne l'est pas.
+    fn attente(
+        &self,
+        maintenant: std::time::Instant,
+        destruction: Option<std::time::Duration>,
+    ) -> Option<std::time::Duration> {
+        if self.creee.load(Ordering::Acquire) {
+            return None;
+        }
+        let essai = verrou(&self.pas_avant).and_then(|t| t.checked_duration_since(maintenant));
+        attente_avant_creation(depuis_le_changement(), essai, destruction)
+    }
+
+    /// Sa fenêtre de Windows est une fenêtre gardée, reprise.
+    fn reprise(&self) {
+        self.creee.store(true, Ordering::Release);
+        self.a_reprendre.store(true, Ordering::Release);
+    }
+
+    /// Elle est dessinée.
+    fn dessinee(&self) {
+        self.creee.store(true, Ordering::Release);
+        self.a_reprendre.store(false, Ordering::Release);
+    }
+}
+
+/// Une fenêtre ouverte, dans le registre.
+struct Ouverte {
+    marques: Marques,
+    /// Pris par le fil des fenêtres seulement, **jamais en tenant un autre verrou** de
+    /// [`AutresFenetres`] : il est tenu pendant que le contenu dessine, et le contenu peut
+    /// appeler toutes les fonctions publiques d'[`AutresFenetres`], sur lui-même aussi.
+    fenetre: Mutex<Fenetre>,
 }
 
 /// Les créations ratées de suite après lesquelles une fenêtre est abandonnée (fermée).
@@ -484,26 +540,14 @@ pub fn garder_cachees(oui: bool) {
 pub const IMAGES_CACHEES: u32 = 2;
 
 impl Fenetre {
-    /// Combien de temps la création attend encore avant son nouvel essai (`None` : elle peut
-    /// être tentée). Seule une fenêtre jamais dessinée attend : une fenêtre déjà créée est
-    /// dessinée à chaque image, egui détruirait celle qui ne l'est pas.
-    fn attente(
-        &self,
-        maintenant: std::time::Instant,
-        destruction: Option<std::time::Duration>,
-    ) -> Option<std::time::Duration> {
-        if self.images > 0 || self.montree || self.reprise {
-            return None;
-        }
-        let essai = self.pas_avant.and_then(|t| t.checked_duration_since(maintenant));
-        attente_avant_creation(depuis_le_changement(), essai, destruction)
-    }
-
-    fn image(&mut self, ui: &mut egui::Ui, classe: ViewportClass, palette: &Palette) -> Apres {
+    fn image(
+        &mut self,
+        ui: &mut egui::Ui,
+        classe: ViewportClass,
+        palette: &Palette,
+        marques: &Marques,
+    ) -> Apres {
         let ctx = ui.ctx().clone();
-        if self.fermer {
-            return Apres::Fermer;
-        }
         if ui.input(|i| i.viewport().close_requested()) {
             // La croix, Alt+F4, la barre des tâches : le contenu enregistre, ou refuse.
             if self.contenu.peut_fermer(false) {
@@ -513,6 +557,7 @@ impl Fenetre {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
         }
         self.images = self.images.saturating_add(1);
+        marques.dessinee();
         if self.reprise && self.images == 1 {
             // Gardée, elle était marquée réduite (`montrer_vide`) : la marque est retirée avant
             // tout (montrée marquée, elle le serait en icône).
@@ -545,6 +590,7 @@ impl Fenetre {
                 ctx.request_repaint();
             } else {
                 self.montree = true;
+                marques.montree.store(true, Ordering::Release);
                 #[cfg(windows)]
                 self.voiler(false);
                 #[cfg(windows)]
@@ -565,7 +611,7 @@ impl Fenetre {
                 }
             }
         }
-        if std::mem::take(&mut self.devant) {
+        if marques.devant.swap(false, Ordering::AcqRel) {
             ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
             ctx.send_viewport_cmd(ViewportCommand::Focus);
             #[cfg(windows)]
@@ -670,7 +716,7 @@ impl Fenetre {
     }
 }
 
-type Partagee = Arc<Mutex<Fenetre>>;
+type Partagee = Arc<Ouverte>;
 
 /// Les fenêtres de Windows déjà attribuées à une fenêtre du logiciel (deux fenêtres du même titre
 /// ne se confondent pas).
@@ -764,7 +810,12 @@ impl AutresFenetres {
     /// Pendant un réveil de Windows ([`crate::reprise`]), elle n'est pas montrée : le réveil
     /// est remis à plus tard.
     pub fn reveiller(&self) {
-        if let Some(c) = verrou(&self.contexte).as_ref() {
+        // Du travail attend le fil des fenêtres : si ce réveil se perd, la sonde le refait par une
+        // image (C-132 : une fenêtre ouverte, elle ne demande sinon qu'un signe de vie).
+        crate::sonde::attendre_le_fil(crate::fenetres::FIL_DES_FENETRES);
+        // Le verrou rendu avant d'appeler egui.
+        let contexte = verrou(&self.contexte).clone();
+        if let Some(c) = contexte {
             c.request_repaint_of(ViewportId::ROOT);
         }
         if let Some(d) = crate::reprise::attente_avant_dessin() {
@@ -786,12 +837,9 @@ impl AutresFenetres {
         let nouvelle = {
             let mut r = verrou(&self.registre);
             if let Some(f) = r.fenetres.get(cle) {
-                let mut f = verrou(f);
-                if f.fermer {
-                    // Fermée mais pas encore partie : elle reste ouverte.
-                    f.fermer = false;
-                }
-                f.devant = true;
+                // Fermée mais pas encore partie : elle reste ouverte.
+                f.marques.fermer.store(false, Ordering::Release);
+                f.marques.devant.store(true, Ordering::Release);
                 false
             } else {
                 // Une fenêtre gardée de la même clé et de la même forme est reprise ; d'une
@@ -801,24 +849,28 @@ impl AutresFenetres {
                     Some((h, titre)) => (titre, Some(h), Some(true), true),
                     None => (ouverture.titre.clone(), None, None, false),
                 };
+                let marques = Marques::default();
+                if reprise {
+                    marques.reprise();
+                }
                 r.fenetres.insert(
                     cle.into(),
-                    Arc::new(Mutex::new(Fenetre {
-                        ouverture,
-                        contenu,
-                        titre,
-                        images: 0,
-                        montree: false,
-                        hwnd,
-                        sombre: None,
-                        voilee,
-                        devant: false,
-                        fermer: false,
-                        consulte: false,
-                        ratees: 0,
-                        pas_avant: None,
-                        reprise,
-                    })),
+                    Arc::new(Ouverte {
+                        marques,
+                        fenetre: Mutex::new(Fenetre {
+                            ouverture,
+                            contenu,
+                            titre,
+                            images: 0,
+                            montree: false,
+                            hwnd,
+                            sombre: None,
+                            voilee,
+                            consulte: false,
+                            ratees: 0,
+                            reprise,
+                        }),
+                    }),
                 );
                 true
             }
@@ -830,7 +882,7 @@ impl AutresFenetres {
     /// Ferme la fenêtre de cette clé (rien si elle n'est pas ouverte).
     pub fn fermer(&self, cle: &str) {
         if let Some(f) = verrou(&self.registre).fenetres.get(cle) {
-            verrou(f).fermer = true;
+            f.marques.fermer.store(true, Ordering::Release);
         }
         self.reveiller();
     }
@@ -838,7 +890,7 @@ impl AutresFenetres {
     /// Ferme toutes les fenêtres.
     pub fn tout_fermer(&self) {
         for f in verrou(&self.registre).fenetres.values() {
-            verrou(f).fermer = true;
+            f.marques.fermer.store(true, Ordering::Release);
         }
         self.reveiller();
     }
@@ -847,7 +899,7 @@ impl AutresFenetres {
         verrou(&self.registre)
             .fenetres
             .get(cle)
-            .is_some_and(|f| !verrou(f).fermer)
+            .is_some_and(|f| !f.marques.fermer.load(Ordering::Acquire))
     }
 
     /// Les clés des fenêtres ouvertes.
@@ -859,7 +911,7 @@ impl AutresFenetres {
     /// réduite).
     pub fn devant(&self, cle: &str) {
         if let Some(f) = verrou(&self.registre).fenetres.get(cle) {
-            verrou(f).devant = true;
+            f.marques.devant.store(true, Ordering::Release);
         }
         self.reveiller();
     }
@@ -887,14 +939,15 @@ impl AutresFenetres {
             .fenetres
             .values()
             .filter_map(|f| {
-                let f = verrou(f);
-                if f.fermer {
+                let m = &f.marques;
+                if m.fermer.load(Ordering::Acquire) {
                     return Some(std::time::Duration::ZERO);
                 }
-                if let Some(d) = f.attente(maintenant, destruction) {
+                if let Some(d) = m.attente(maintenant, destruction) {
                     return Some(d);
                 }
-                (!f.montree || f.devant).then_some(std::time::Duration::ZERO)
+                (!m.montree.load(Ordering::Acquire) || m.devant.load(Ordering::Acquire))
+                    .then_some(std::time::Duration::ZERO)
             })
             .min()
     }
@@ -948,7 +1001,7 @@ impl AutresFenetres {
     #[cfg(test)]
     fn sans_attente(&self) {
         for f in verrou(&self.registre).fenetres.values() {
-            verrou(f).pas_avant = None;
+            *verrou(&f.marques.pas_avant) = None;
         }
     }
 
@@ -975,11 +1028,14 @@ impl AutresFenetres {
             (liste, garees)
         };
         for (cle, f) in liste {
-            let builder = verrou(&f).ouverture.constructeur();
-            // `vue` : la fenêtre a été montrée à egui dans cette image.
-            let (apres, vue) = if verrou(&f).fermer {
-                (Apres::Fermer, false)
-            } else if let Some(d) = verrou(&f).attente(std::time::Instant::now(), destruction) {
+            if self.oter_si_voulu(&cle, &f) {
+                self.retiree(ctx, &cle, &f, false);
+                ctx.request_repaint_of(ViewportId::ROOT);
+                continue;
+            }
+            let destruction = self.raccorder(&cle, &f).unwrap_or(destruction);
+            let builder = verrou(&f.fenetre).ouverture.constructeur();
+            let apres = if let Some(d) = f.marques.attente(std::time::Instant::now(), destruction) {
                 // Création différée (nouvel essai, destruction en cours, changement
                 // d'affichage) : `show_viewport_immediate` n'est PAS appelée pour cette
                 // fenêtre dans cette image (une fenêtre jamais dessinée n'existe pas encore
@@ -988,14 +1044,14 @@ impl AutresFenetres {
                 continue;
             } else {
                 let premiere = {
-                    let g = verrou(&f);
+                    let g = verrou(&f.fenetre);
                     g.images == 0 && !g.montree
                 };
                 let debut = std::time::Instant::now();
                 // La création de la fenêtre se passe dans cet appel : le chien de garde écrit
                 // au journal celle qui ne finit pas.
                 let _creation = premiere.then(|| {
-                    let titre = verrou(&f).titre.clone();
+                    let titre = verrou(&f.fenetre).titre.clone();
                     crate::sonde::creation(&titre)
                 });
                 let apres = self.image_ou_essai(ctx, &cle, &f, builder, palette);
@@ -1005,7 +1061,7 @@ impl AutresFenetres {
                     && let Some(depuis) = depuis_le_changement()
                     && depuis < SUIVI_DE_LA_REPRISE
                 {
-                    let g = verrou(&f);
+                    let g = verrou(&f.fenetre);
                     if g.images > 0 {
                         crate::sonde::noter(format!(
                             "Fenêtre « {} » : premier dessin après le changement d'affichage de Windows : {} ms (le changement date de {} ms).",
@@ -1015,10 +1071,13 @@ impl AutresFenetres {
                         ));
                     }
                 }
-                (apres, true)
+                apres
             };
             if apres == Apres::Fermer {
-                self.retirer(ctx, &cle, &f, vue);
+                // Fermée par son contenu (ou jamais créée) : ôtée tout de suite, une ouverture de
+                // la même clé en fait une neuve.
+                self.oter(&cle, &f);
+                self.retiree(ctx, &cle, &f, true);
                 // La fenêtre principale refait une image : la fenêtre fermée y est gardée
                 // cachée (C-131), ou n'y est plus et egui la détruit.
                 ctx.request_repaint_of(ViewportId::ROOT);
@@ -1048,14 +1107,13 @@ impl AutresFenetres {
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             ctx.show_viewport_immediate(id_de(cle), builder, |ui, classe| {
                 dessinee.set(true);
-                verrou(f).image(ui, classe, palette)
+                verrou(&f.fenetre).image(ui, classe, palette, &f.marques)
             })
         }));
         match r {
             Ok(apres) => {
-                let mut g = verrou(f);
-                g.ratees = 0;
-                g.pas_avant = None;
+                verrou(&f.fenetre).ratees = 0;
+                *verrou(&f.marques.pas_avant) = None;
                 apres
             }
             Err(p) if dessinee.get() => std::panic::resume_unwind(p),
@@ -1064,9 +1122,9 @@ impl AutresFenetres {
                 // d'une autre panique (la sonde le garde pour le journal).
                 let _ = crate::sonde::lieu_de_la_derniere_panique();
                 let (n, titre) = {
-                    let mut g = verrou(f);
+                    *verrou(&f.marques.pas_avant) = Some(std::time::Instant::now() + NOUVEL_ESSAI);
+                    let mut g = verrou(&f.fenetre);
                     g.ratees = g.ratees.saturating_add(1);
-                    g.pas_avant = Some(std::time::Instant::now() + NOUVEL_ESSAI);
                     (g.ratees, g.titre.clone())
                 };
                 if n >= CREATIONS_MAX {
@@ -1095,10 +1153,10 @@ impl AutresFenetres {
         for (cle, builder, h) in garees {
             let au_garage = verrou(&self.garage).iter().any(|g| g.cle == cle);
             let reprise = || {
-                verrou(&self.registre).fenetres.get(&cle).is_some_and(|f| {
-                    let f = verrou(f);
-                    f.reprise && f.images == 0
-                })
+                verrou(&self.registre)
+                    .fenetres
+                    .get(&cle)
+                    .is_some_and(|f| f.marques.a_reprendre.load(Ordering::Acquire))
             };
             if !au_garage && !reprise() {
                 continue;
@@ -1118,17 +1176,60 @@ impl AutresFenetres {
         }
     }
 
-    /// Retire la fenêtre de la liste des ouvertes ; sa fenêtre de Windows est gardée cachée
-    /// (C-131) ou laissée à egui, qui la détruit. `vue` : elle a été montrée à egui dans cette
-    /// image.
-    fn retirer(&self, ctx: &egui::Context, cle: &str, f: &Partagee, vue: bool) {
-        {
-            let mut r = verrou(&self.registre);
-            if r.fenetres.get(cle).is_some_and(|g| Arc::ptr_eq(g, f)) {
-                r.fenetres.remove(cle);
-            }
+    /// Ôte la fenêtre de la liste des ouvertes.
+    fn oter(&self, cle: &str, f: &Partagee) {
+        let mut r = verrou(&self.registre);
+        if r.fenetres.get(cle).is_some_and(|g| Arc::ptr_eq(g, f)) {
+            r.fenetres.remove(cle);
         }
-        let mut f = verrou(f);
+    }
+
+    /// Ôte la fenêtre de la liste des ouvertes si elle doit se fermer ; vrai si c'est fait.
+    /// Décidé et fait sous le même verrou : une ouverture de la même clé vient avant (elle la
+    /// garde ouverte) ou après (elle en fait une neuve), jamais entre les deux, où elle était
+    /// perdue (C-133).
+    fn oter_si_voulu(&self, cle: &str, f: &Partagee) -> bool {
+        let mut r = verrou(&self.registre);
+        if !f.marques.fermer.load(Ordering::Acquire) {
+            return false;
+        }
+        if r.fenetres.get(cle).is_some_and(|g| Arc::ptr_eq(g, f)) {
+            r.fenetres.remove(cle);
+        }
+        true
+    }
+
+    /// Une fenêtre jamais dessinée, ouverte pendant que celle d'avant, de la même clé, se
+    /// fermait : la fenêtre de Windows d'avant a pu être gardée (C-131) après cette ouverture. Les
+    /// deux ont le même nom pour egui : reprise maintenant, ou détruite si elle est d'une autre
+    /// forme. Rend alors la nouvelle attente due aux destructions (`None` : rien de changé).
+    fn raccorder(&self, cle: &str, f: &Partagee) -> Option<Option<std::time::Duration>> {
+        let ouverture = {
+            let g = verrou(&f.fenetre);
+            if g.images > 0 || g.hwnd.is_some() {
+                return None;
+            }
+            g.ouverture.clone()
+        };
+        if !verrou(&self.garage).iter().any(|g| g.cle == cle) {
+            return None;
+        }
+        if let Some((h, titre)) = self.reprendre(cle, &ouverture) {
+            let mut g = verrou(&f.fenetre);
+            g.hwnd = Some(h);
+            g.titre = titre;
+            g.voilee = Some(true);
+            g.reprise = true;
+            f.marques.reprise();
+        }
+        Some(self.attente_destruction())
+    }
+
+    /// Une fenêtre ôtée de la liste des ouvertes : son contenu l'apprend ; sa fenêtre de Windows
+    /// est gardée cachée (C-131) ou laissée à egui, qui la détruit. `vue` : elle a été montrée à
+    /// egui dans cette image.
+    fn retiree(&self, ctx: &egui::Context, cle: &str, f: &Partagee, vue: bool) {
+        let mut f = verrou(&f.fenetre);
         if !f.consulte {
             // Fermée par le logiciel ou par son contenu : le refus ne compte pas.
             let _ = f.contenu.peut_fermer(true);
@@ -1487,6 +1588,208 @@ mod tests {
     struct Vide;
     impl Contenu for Vide {
         fn dessiner(&mut self, _: &mut egui::Ui, _: &mut Cadre<'_>) {}
+    }
+
+    /// Le plus long qu'on attend un essai de verrous : au-delà, il est figé (son fil est laissé).
+    const FIGE: std::time::Duration = std::time::Duration::from_secs(10);
+
+    /// Fait `quoi` sur un fil à part ; l'essai échoue, au lieu de rester pris, s'il se fige.
+    fn sans_se_figer(nom: &str, quoi: impl FnOnce() + Send + 'static) {
+        let (fini, fin) = std::sync::mpsc::channel();
+        let fil = std::thread::spawn(move || {
+            quoi();
+            let _ = fini.send(());
+        });
+        match fin.recv_timeout(FIGE) {
+            Ok(()) => fil.join().expect("le fil de l'essai"),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => panic!("{nom} : figé"),
+            // Il a paniqué avant la fin : sa panique est celle de l'essai.
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                std::panic::resume_unwind(fil.join().expect_err("le fil de l'essai a paniqué"))
+            }
+        }
+    }
+
+    /// Un contenu qui agit sur les fenêtres pendant qu'il dessine, et pendant qu'il se ferme.
+    struct Agit<D: FnMut(&AutresFenetres) + Send + 'static> {
+        autres: AutresFenetres,
+        agir: D,
+    }
+
+    impl<D: FnMut(&AutresFenetres) + Send + 'static> Contenu for Agit<D> {
+        fn dessiner(&mut self, _: &mut egui::Ui, _: &mut Cadre<'_>) {
+            (self.agir)(&self.autres);
+        }
+        fn peut_fermer(&mut self, _: bool) -> bool {
+            (self.agir)(&self.autres);
+            true
+        }
+        fn fermee(&mut self, _: Option<Place>) {
+            (self.agir)(&self.autres);
+        }
+    }
+
+    /// C-133, un seul fil : un contenu agit sur **sa propre** fenêtre pendant son dessin, quand
+    /// on lui demande de se fermer, et quand il est fermé. Avant : figé à coup sûr.
+    #[test]
+    fn un_contenu_agit_sur_sa_propre_fenetre() {
+        type Geste = fn(&AutresFenetres);
+        let gestes: [(&str, Geste); 8] = [
+            ("ouverte", |f| {
+                let _ = f.ouverte("moi");
+            }),
+            ("devant", |f| f.devant("moi")),
+            ("ouvrir", |f| {
+                if f.ouverte("moi") {
+                    f.ouvrir("moi", Ouverture::new("Moi", [100.0, 100.0]), Vide);
+                }
+            }),
+            ("fermer", |f| f.fermer("moi")),
+            ("tout_fermer", AutresFenetres::tout_fermer),
+            ("a_faire", |f| {
+                let _ = f.a_faire();
+            }),
+            ("cles", |f| {
+                let _ = f.cles();
+            }),
+            ("redessiner", AutresFenetres::redessiner),
+        ];
+        for (nom, geste) in gestes {
+            sans_se_figer(nom, move || {
+                let ctx = contexte();
+                let f = AutresFenetres::default();
+                f.lier(Some(ctx.clone()));
+                f.ouvrir(
+                    "moi",
+                    Ouverture::new("Moi", [100.0, 100.0]),
+                    Agit {
+                        autres: f.clone(),
+                        agir: geste,
+                    },
+                );
+                let _ = image(&ctx, &f);
+                let _ = image(&ctx, &f);
+                f.fermer("moi");
+                let _ = image(&ctx, &f);
+                let _ = image(&ctx, &f);
+                assert!(!f.ouverte("moi"), "{nom} : pas fermée");
+            });
+        }
+    }
+
+    /// C-133, deux fils : un contenu ouvre une fenêtre pendant son dessin, un autre fil (l'icône,
+    /// le logiciel) agit sur la sienne au même moment. Avant : chacun tenait le verrou que
+    /// l'autre attendait.
+    #[test]
+    fn un_autre_fil_agit_pendant_le_dessin() {
+        type Geste = fn(&AutresFenetres);
+        let gestes: [(&str, Geste); 6] = [
+            ("ouverte", |f| {
+                let _ = f.ouverte("moi");
+            }),
+            ("devant", |f| f.devant("moi")),
+            ("ouvrir", |f| {
+                f.ouvrir("moi", Ouverture::new("Moi", [100.0, 100.0]), Vide);
+            }),
+            ("fermer", |f| f.fermer("moi")),
+            ("tout_fermer", AutresFenetres::tout_fermer),
+            ("a_faire", |f| {
+                let _ = f.a_faire();
+            }),
+        ];
+        for (nom, geste) in gestes {
+            sans_se_figer(nom, move || {
+                let ctx = contexte();
+                let f = AutresFenetres::default();
+                let (dessine, en_dessin) = std::sync::mpsc::channel();
+                f.ouvrir(
+                    "moi",
+                    Ouverture::new("Moi", [100.0, 100.0]),
+                    Agit {
+                        autres: f.clone(),
+                        agir: move |f: &AutresFenetres| {
+                            let _ = dessine.send(());
+                            // Le temps que l'autre fil soit dans son geste.
+                            std::thread::sleep(std::time::Duration::from_millis(100));
+                            f.ouvrir("autre", Ouverture::new("Autre", [100.0, 100.0]), Vide);
+                        },
+                    },
+                );
+                let f2 = f.clone();
+                let autre = std::thread::spawn(move || {
+                    en_dessin.recv().expect("le dessin a commencé");
+                    let debut = std::time::Instant::now();
+                    geste(&f2);
+                    debut.elapsed()
+                });
+                let _ = image(&ctx, &f);
+                let attendu = autre.join().expect("l'autre fil");
+                assert!(
+                    attendu < std::time::Duration::from_millis(90),
+                    "{nom} : a attendu la fin du dessin ({attendu:?})"
+                );
+            });
+        }
+    }
+
+    /// C-133 : fermer puis ouvrir la même clé avant que la fenêtre soit partie la garde ouverte ;
+    /// une fois ôtée, l'ouverture en fait une neuve. Jamais « déjà ouverte » pour une fenêtre
+    /// qui part.
+    #[test]
+    fn une_ouverture_pendant_la_fermeture_n_est_pas_perdue() {
+        let ctx = contexte();
+        let f = AutresFenetres::default();
+        let o = || Ouverture::new("X", [100.0, 100.0]);
+        f.ouvrir("x", o(), Vide);
+        let _ = image(&ctx, &f);
+        let partagee = verrou(&f.registre).fenetres.get("x").cloned().unwrap();
+        // Fermée, puis rouverte avant d'être ôtée : elle reste, et reste dessinée.
+        f.fermer("x");
+        assert!(!f.ouvrir("x", o(), Vide), "encore là : pas neuve");
+        assert!(!f.oter_si_voulu("x", &partagee), "ôtée malgré l'ouverture");
+        let (dessinees, gardees) = image(&ctx, &f);
+        assert_eq!(dessinees, vec![id_de("x")]);
+        assert_eq!(gardees, vec![id_de("x")]);
+        // Fermée et ôtée : l'ouverture suivante en fait une neuve.
+        f.fermer("x");
+        assert!(f.oter_si_voulu("x", &partagee));
+        assert!(f.ouvrir("x", o(), Vide), "perdue : dite déjà ouverte");
+        assert!(f.ouverte("x"));
+        // Une fenêtre déjà remplacée n'emporte pas la neuve.
+        f.oter("x", &partagee);
+        assert!(f.ouverte("x"));
+    }
+
+    /// C-133 : la même clé rouverte pendant que la fenêtre d'avant se ferme : sa fenêtre de
+    /// Windows, gardée (C-131) après cette ouverture, est reprise quand même (les deux ont le
+    /// même nom pour egui) ; d'une autre forme, elle est détruite et la neuve attend.
+    #[test]
+    fn la_fenetre_gardee_pendant_l_ouverture_est_reprise() {
+        let o = Ouverture::new("X", [100.0, 100.0]);
+        let gardee = |ouverture: Ouverture| Garee {
+            cle: "x".into(),
+            hwnd: 1,
+            ouverture,
+            titre: "Avant".into(),
+        };
+        for (forme, reprise) in [(o.clone(), true), (o.clone().fixe(), false)] {
+            let f = AutresFenetres::default();
+            f.ouvrir("x", o.clone(), Vide);
+            let partagee = verrou(&f.registre).fenetres.get("x").cloned().unwrap();
+            assert_eq!(f.raccorder("x", &partagee), None, "rien au garage");
+            verrou(&f.garage).push(gardee(forme));
+            let attente = f.raccorder("x", &partagee).expect("raccordée");
+            assert_eq!(f.gardees(), 0);
+            let g = verrou(&partagee.fenetre);
+            assert_eq!(g.hwnd, reprise.then_some(1));
+            assert_eq!(g.reprise, reprise);
+            assert_eq!(
+                partagee.marques.a_reprendre.load(Ordering::Acquire),
+                reprise,
+                "à montrer à egui avant sa première image"
+            );
+            assert_eq!(attente.is_some(), !reprise, "attend la destruction");
+        }
     }
 
     /// Une panique du contenu lui-même (son dessin a commencé) n'est pas prise pour une

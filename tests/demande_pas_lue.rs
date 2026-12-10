@@ -15,7 +15,7 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use interface_commune::fenetres::{DEMANDE_OUBLIEE, Demande, canal};
+use interface_commune::fenetres::{DEMANDE_OUBLIEE, Demande, Liens, canal};
 use interface_commune::sonde;
 
 fn volet() -> Demande {
@@ -59,6 +59,11 @@ fn une_demande_pas_lue_est_notee() {
         "{:?}",
         lignes()
     );
+
+    // C-133 : une fenêtre à ouvrir, fermer ou redessiner est aussi du travail (avant : si ce
+    // réveil se perdait, la sonde ne demandait plus qu'un signe de vie, C-132).
+    Liens::default().autres.redessiner();
+    assert_eq!(sonde::fil_au_repos("fenêtres"), Some(false));
 
     // Un clic : la demande part, et n'est jamais lue.
     let envoi = Instant::now();
