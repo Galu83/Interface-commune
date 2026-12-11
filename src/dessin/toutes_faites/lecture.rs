@@ -15,6 +15,7 @@ use crate::theme::{Palette, Rgb};
 /// Ce que montre la fenêtre de lecture.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Lecture {
+    /// Le texte lu, en entier.
     pub texte: String,
     /// Chaque mot : [premier caractère, fin] (en caractères, pas en octets).
     pub mots: Vec<[u32; 2]>,
@@ -22,8 +23,9 @@ pub struct Lecture {
     pub mot: Option<usize>,
     /// Taille du texte (points).
     pub taille: f32,
-    /// Couleur et opacité (0 à 1) du surlignage.
+    /// Couleur du surlignage.
     pub surlignage: Rgb,
+    /// L'opacité du surlignage, de 0 à 1.
     pub opacite: f32,
 }
 

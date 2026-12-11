@@ -32,10 +32,12 @@ const PAS_HACHURES: f32 = 4.0;
 /// Une case de l'illustration d'un choix : un écran.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Case {
+    /// La lettre au centre de la case.
     pub lettre: Option<char>,
     /// Un glyphe de Segoe Fluent Icons à la place de la lettre (le logo du PC). `None` par
     /// défaut : la lettre. Absent de la police d'icônes : la lettre revient.
     pub logo: Option<char>,
+    /// La couleur de la case ; `None` : le fond neutre des contrôles.
     pub couleur: Option<Rgb>,
     /// Écran en veille : case sombre, lune, bordure en tirets.
     pub veille: bool,

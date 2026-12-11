@@ -11,6 +11,7 @@ use crate::theme::Palette;
 /// Ce que fait un champ de raccourci clavier à cette image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Saisie {
+    /// Rien de neuf à cette image.
     Rien,
     /// La saisie commence : le logiciel suspend ses propres raccourcis jusqu'à la fin.
     Commencee,

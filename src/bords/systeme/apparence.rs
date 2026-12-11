@@ -38,7 +38,9 @@ pub fn choix_windows() -> ChoixWindows {
 
 /// Le thème suivi.
 pub struct Apparence {
+    /// Le thème et l'accent de Windows, au dernier relevé (clair ou sombre imposé compris).
     pub choix: ChoixWindows,
+    /// Les couleurs qui vont avec `choix`.
     pub palette: Palette,
     /// Pour les captures et les essais : clair (`Some(false)`) ou sombre (`Some(true)`)
     /// imposé.
@@ -53,6 +55,8 @@ pub struct Apparence {
 }
 
 impl Apparence {
+    /// Le thème de Windows, lu maintenant ; `force` impose le clair (`Some(false)`) ou le sombre
+    /// (`Some(true)`), pour les captures et les essais.
     pub fn new(force: Option<bool>) -> Apparence {
         Apparence::de(choix_windows(), force)
     }

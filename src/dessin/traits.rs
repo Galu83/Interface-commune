@@ -11,6 +11,7 @@ use crate::{
 /// déjà en mémoire, sans disque, réseau ni attente. Celles qui agissent (`action`,
 /// `changer`…) envoient l'ordre au logiciel et rendent la main tout de suite.
 pub trait Reglages: Send + Sync + 'static {
+    /// Qui est le logiciel : son nom, sa version, son icône, son logo.
     fn identite(&self) -> &Identite;
 
     /// Les mots communs écrits par la bibliothèque : le français par défaut ;

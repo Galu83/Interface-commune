@@ -24,8 +24,11 @@ use principal::boucle;
 pub struct MessageWindows {
     /// La fenêtre cachée (son adresse).
     pub fenetre: isize,
+    /// Le numéro du message (`WM_HOTKEY`, `WM_POWERBROADCAST`…).
     pub message: u32,
+    /// Son premier paramètre, tel que Windows le donne.
     pub wparam: usize,
+    /// Son second paramètre, tel que Windows le donne.
     pub lparam: isize,
 }
 
@@ -102,6 +105,8 @@ impl Horloge {
         self
     }
 
+    /// De quoi parler à l'icône depuis n'importe quel fil ; à prendre avant [`Horloge::lancer`], qui
+    /// ne rend la main qu'à « Quitter ».
     pub fn poste(&self) -> Poste {
         self.poste.clone()
     }

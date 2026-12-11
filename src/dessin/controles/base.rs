@@ -179,9 +179,12 @@ pub fn bouton_icone(ui: &mut Ui, p: &Palette, glyphe: char, nom: &str) -> Respon
     r
 }
 
+/// L'allure d'un [`bouton`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Genre {
+    /// Un bouton ordinaire, à fond neutre.
     Normal,
+    /// Le bouton principal, à la couleur d'accent.
     Accent,
     /// Action qui détruit : texte rouge.
     Danger,

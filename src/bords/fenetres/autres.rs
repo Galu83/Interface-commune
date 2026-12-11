@@ -165,6 +165,7 @@ impl AutresFenetres {
         self.reveiller();
     }
 
+    /// Une fenêtre de cette clé est-elle ouverte ? Non dès que sa fermeture est demandée.
     pub fn ouverte(&self, cle: &str) -> bool {
         verrou(&self.registre)
             .fenetres

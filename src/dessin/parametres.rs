@@ -36,10 +36,15 @@ struct Logo {
 
 /// Ce que la fenêtre des Paramètres retient entre deux images.
 pub struct Parametres {
+    /// La navigation, de haut en bas.
     pub pages: Vec<Page>,
+    /// Le rang, dans `pages`, de la page montrée.
     pub page: usize,
+    /// Le titre de la sous-page montrée dans la page, s'il y en a une.
     pub sous_page: Option<String>,
+    /// Ce qui est écrit dans « Rechercher un paramètre ».
     pub recherche: String,
+    /// Les changements que « Annuler » peut encore défaire.
     pub annulation: Annulation,
     /// « Conserver ces modifications ? » : ce qui attend la réponse.
     pub confirmation: Confirmation,
@@ -84,6 +89,7 @@ fn navigation_de(l: &dyn Reglages, textes: &Textes, accueil: bool, propres: &[Pa
 }
 
 impl Parametres {
+    /// Les Paramètres de ce logiciel, à la page de cette clé (`None` ou inconnue : la première).
     pub fn new(l: &dyn Reglages, page: Option<&str>) -> Parametres {
         let textes = l.textes().clone();
         let accueil = l.accueil();

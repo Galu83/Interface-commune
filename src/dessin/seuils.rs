@@ -34,7 +34,9 @@ const REPERES: f32 = 20.0;
 /// Une zone de la barre : son nom (dit par un lecteur d'écran) et sa couleur.
 #[derive(Debug, Clone, Copy)]
 pub struct Zone<'a> {
+    /// Dit par un lecteur d'écran, avec celui de la zone voisine.
     pub nom: &'a str,
+    /// La couleur de cette partie de la barre.
     pub couleur: Rgb,
 }
 

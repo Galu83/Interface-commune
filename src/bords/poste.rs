@@ -230,6 +230,7 @@ impl Poste {
         self.envoyer(Commande::Quitter);
     }
 
+    /// Ce que partagent l'icône, le fil des fenêtres et le logiciel.
     pub fn liens(&self) -> &Arc<Liens> {
         &self.liens
     }

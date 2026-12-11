@@ -31,35 +31,51 @@ pub enum Brique {
     /// Un réglage oui/non : un clic le change (`Reglages::changer`, `Valeur::Booleen`) sans
     /// fermer le volet.
     Interrupteur {
+        /// La clé du réglage que le clic change.
         cle: String,
+        /// Une icône à gauche (Segoe Fluent Icons).
         glyphe: Option<char>,
+        /// Le nom du réglage.
         texte: String,
+        /// Le réglage est sur « oui ».
         actif: bool,
     },
     /// Un choix parmi d'autres : coché ou non, un raccourci à droite ; un clic ferme le volet
     /// et rend `cle` (`Reglages::action`).
     Choix {
+        /// L'action rendue au clic.
         cle: String,
+        /// Une icône à gauche, remplacée par la coche quand il est choisi.
         glyphe: Option<char>,
+        /// Ce qui s'affiche.
         texte: String,
+        /// C'est le choix en cours : une coche en accent.
         coche: bool,
+        /// Au format « ctrl+alt+k » ; il s'affiche en toutes lettres.
         raccourci: Option<String>,
     },
     /// Un choix segmenté (2 à 4 options) : un clic change `cle` (`Valeur::Texte`, la clé de
     /// l'option) sans fermer le volet.
     Segments {
+        /// La clé du réglage que le clic change.
         cle: String,
         /// (clé, texte) de chaque option.
         options: Vec<(String, String)>,
+        /// La clé de l'option en cours.
         choisie: String,
     },
     /// Un appareil : icône, nom, pourcentage et sa barre, une sous-ligne. Avec une clé, un
     /// clic ferme le volet et la rend.
     Appareil {
+        /// L'action rendue au clic ; `None` : la ligne ne se clique pas.
         cle: Option<String>,
+        /// L'icône (Segoe Fluent Icons), sauf si `plus` donne une image.
         glyphe: char,
+        /// Le nom de l'appareil.
         nom: String,
+        /// Son niveau, de 0 à 1 ; `None` : inconnu.
         pourcentage: Option<f32>,
+        /// Une précision en petit, sous le nom.
         sous_ligne: Option<String>,
         /// Ce qui s'ajoute au besoin (image, couleur du niveau, charge, éteint, bouton) ;
         /// `Default` : l'appareil simple, un glyphe et la barre à la couleur d'accent.
@@ -71,15 +87,20 @@ pub enum Brique {
     Raccourcis(Vec<(String, String)>),
     /// Une action : un clic ferme le volet et rend `cle`.
     Action {
+        /// L'action rendue au clic.
         cle: String,
+        /// L'icône à gauche (Segoe Fluent Icons).
         glyphe: char,
+        /// Ce qui s'affiche.
         texte: String,
     },
     /// Une rangée d'appareils (ordinateurs, claviers…) en pastilles colorées, sur 2 colonnes
     /// (retour à la ligne à partir de 3), sous un titre facultatif. Une pastille avec `cle` :
     /// un clic ferme le volet et rend la clé. Couleurs : [`crate::apparence::couleurs_pastilles`].
     Pastilles {
+        /// Le titre au-dessus de la rangée.
         titre: Option<String>,
+        /// De gauche à droite, puis de haut en bas.
         pastilles: Vec<Pastille>,
     },
     /// Un choix à deux lignes avec l'illustration de ce qu'il fait (une case par écran, de 1 à
@@ -87,12 +108,19 @@ pub enum Brique {
     /// en accent, une barre d'accent à gauche. Un clic ferme le volet et rend `cle` ; avec
     /// `confirmer`, il montre d'abord l'alerte ([`crate::alerte`]).
     ChoixIllustre {
+        /// L'action rendue au clic (ou par l'alerte, voir `confirmer`).
         cle: String,
+        /// Le nom du choix.
         texte: String,
+        /// Une précision en petit, sous le nom.
         sous_ligne: Option<String>,
+        /// Les écrans, dans l'ordre de la rangée quand ils n'ont pas tous une place.
         illustration: Vec<Case>,
+        /// Au format « ctrl+alt+k » ; il s'affiche en toutes lettres.
         raccourci: Option<String>,
+        /// C'est le choix en cours.
         actif: bool,
+        /// Un mot à côté de la coche (« Actif »), montré seulement s'il est en cours.
         etiquette_active: Option<String>,
         /// Le ton de la sous-ligne (`Ton::Attention` : jaune foncé en clair, jaune en sombre,
         /// avec le triangle devant) ; `None` : le gris d'avant.
@@ -107,6 +135,7 @@ pub enum Brique {
 /// exemple l'icône de l'appareil dans le style choisi par l'utilisateur).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ImageAppareil {
+    /// La texture à dessiner, tenue en vie par le logiciel.
     pub texture: egui::TextureId,
     /// Son côté, en points : dessinée à sa taille réelle (pixels / pixels par point), jamais
     /// agrandie, au plus [`VOLET_TUILE`](crate::mesures::VOLET_TUILE) moins 6.

@@ -31,11 +31,13 @@ pub struct Reveil {
 
 #[cfg(not(windows))]
 impl Reveil {
+    /// Réveille le fil qui attend, ou fera rendre la main tout de suite à sa prochaine attente.
     pub fn sonner(&self) {
         *verrou(&self.sonne) = true;
         self.cv.notify_all();
     }
 
+    /// Attend d'être réveillé, `ms` millisecondes au plus.
     pub fn attendre(&self, ms: u32) {
         let attente = Duration::from_millis(u64::from(ms));
         let (mut s, _) = sans_poison(self.cv.wait_timeout_while(verrou(&self.sonne), attente, |s| !*s));
@@ -60,6 +62,8 @@ pub struct Demandes {
 }
 
 impl Demandes {
+    /// Envoie la demande et réveille le fil des fenêtres, sans attendre qu'il la lise. `Err` (avec la
+    /// demande) : ce fil ne lira plus jamais rien.
     pub fn send(&self, d: Demande) -> Result<(), SendError<Demande>> {
         self.compter_l_envoi();
         let r = self.envoi.send(d);

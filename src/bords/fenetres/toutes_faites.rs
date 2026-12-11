@@ -87,6 +87,7 @@ impl<T> Poignee<T> {
         self.jeton.montree_depuis()
     }
 
+    /// La clé donnée à l'ouverture.
     pub fn cle(&self) -> &str {
         &self.cle
     }
@@ -121,11 +122,13 @@ fn ouvrir<T, C: Contenu>(
 /// Ce que l'utilisateur fait d'une fenêtre simple.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Reponse {
+    /// Un bouton est validé, sa confirmation comprise s'il en demande une.
     Clic(Clic),
     /// La fenêtre s'est fermée (croix, Échap, ou la poignée).
     Fermee,
 }
 
+/// La poignée d'une fenêtre simple, rendue par [`ouvrir_simple`].
 pub type FenetreSimple = Poignee<Simple>;
 
 struct ContenuSimple {
@@ -218,6 +221,7 @@ pub enum ReponseLecture {
     Fermee,
 }
 
+/// La poignée d'une fenêtre de lecture, rendue par [`ouvrir_lecture`].
 pub type FenetreLecture = Poignee<Lecture>;
 
 /// Une barre au-dessus du texte, dessinée par le logiciel (pause, vitesse, voix…).

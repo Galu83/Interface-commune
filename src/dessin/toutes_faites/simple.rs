@@ -28,9 +28,13 @@ pub use crate::theme::Ton;
 pub struct Bouton {
     /// Ce que le rappel reçoit quand on le clique.
     pub cle: String,
+    /// Ce qui s'affiche sur le bouton.
     pub texte: String,
+    /// Une icône devant le texte (Segoe Fluent Icons).
     pub glyphe: Option<char>,
+    /// Son allure ; Entrée valide le premier bouton d'accent actif.
     pub genre: Genre,
+    /// Faux : grisé, il ne se clique pas.
     pub actif: bool,
     /// Non vide : un premier clic demande confirmation (ce texte, en rouge ; le bouton devient
     /// « Confirmer »), le second valide.
@@ -38,6 +42,7 @@ pub struct Bouton {
 }
 
 impl Bouton {
+    /// Un bouton ordinaire, sans icône ni confirmation.
     pub fn new(cle: &str, texte: &str) -> Bouton {
         Bouton {
             cle: cle.into(),
@@ -61,16 +66,19 @@ impl Bouton {
         self
     }
 
+    /// Cette icône devant le texte.
     pub fn glyphe(mut self, g: char) -> Bouton {
         self.glyphe = Some(g);
         self
     }
 
+    /// Grisé : il ne se clique pas.
     pub fn inactif(mut self) -> Bouton {
         self.actif = false;
         self
     }
 
+    /// Ne valide qu'au second clic, après cette question.
     pub fn confirmer(mut self, question: &str) -> Bouton {
         self.confirmer = question.into();
         self
@@ -82,14 +90,18 @@ impl Bouton {
 pub struct Champ {
     /// Changer de clé remet le champ à `valeur` ; sinon ce que l'utilisateur écrit reste.
     pub cle: String,
+    /// Le texte au-dessus du champ ; vide : aucun.
     pub libelle: String,
+    /// Ce que le champ contient au départ.
     pub valeur: String,
 }
 
 /// Un choix parmi quelques options (boutons ronds).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Choix {
+    /// Changer de clé remet le choix à `valeur` ; sinon celui de l'utilisateur reste.
     pub cle: String,
+    /// Le texte au-dessus des options ; vide : aucun.
     pub libelle: String,
     /// La clé de l'option choisie au départ.
     pub valeur: String,
@@ -100,19 +112,25 @@ pub struct Choix {
 /// Ce que montre une fenêtre simple ; un texte vide n'est pas dessiné.
 #[derive(Debug, Clone, Default)]
 pub struct Simple {
+    /// En gros, en haut (pas celui de la barre de titre).
     pub titre: String,
+    /// Sous le titre, en texte secondaire.
     pub sous_titre: String,
     /// Le logo du logiciel à gauche du titre (`Identite::logo`).
     pub logo: Option<FaireLogo>,
     /// Une carte « Nouveautés » (elle défile au-delà de 180 points).
     pub nouveautes: String,
+    /// Où en est le travail, à la couleur de `ton`.
     pub statut: String,
+    /// Le ton du statut (réussite, attention, erreur…).
     pub ton: Ton,
     /// La barre d'avancement, de 0 à 1.
     pub barre: Option<f32>,
     /// Une précision en petit, sous la barre.
     pub detail: String,
+    /// Un champ à remplir ; il prend le clavier à l'ouverture.
     pub champ: Option<Champ>,
+    /// Un choix à faire.
     pub choix: Option<Choix>,
     /// De gauche à droite, alignés à droite.
     pub boutons: Vec<Bouton>,
@@ -121,6 +139,7 @@ pub struct Simple {
 }
 
 impl Simple {
+    /// La largeur du contenu (points), sans les marges, entre 240 et 900.
     pub fn largeur(&self) -> f32 {
         if self.largeur > 0.0 {
             self.largeur.clamp(240.0, 900.0)
@@ -138,8 +157,11 @@ impl Simple {
 /// Un bouton cliqué, avec ce que contiennent le champ et le choix.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Clic {
+    /// La clé du bouton.
     pub cle: String,
+    /// Ce qui est écrit dans le champ ; `None` : la fenêtre n'en a pas.
     pub champ: Option<String>,
+    /// La clé de l'option choisie ; `None` : la fenêtre n'a pas de choix.
     pub choix: Option<String>,
 }
 

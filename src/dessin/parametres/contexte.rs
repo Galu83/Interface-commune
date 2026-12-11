@@ -14,6 +14,7 @@ use ic_coeur::parametres::envois;
 /// Ce qu'une page reçoit pour se dessiner : la palette, et de quoi signaler un changement,
 /// un redémarrage nécessaire ou une sous-page.
 pub struct Contexte<'a> {
+    /// Les couleurs du thème en cours.
     pub palette: &'a Palette,
     /// Les mots communs, dans la langue du logiciel.
     pub textes: &'a Textes,

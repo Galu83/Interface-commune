@@ -15,8 +15,11 @@ use windows::Win32::System::Threading::{
 pub struct Ressources {
     /// La mémoire privée (octets) : `PROCESS_MEMORY_COUNTERS_EX::PrivateUsage`.
     pub memoire_privee: u64,
+    /// Le nombre d'objets USER.
     pub objets_user: u32,
+    /// Le nombre d'objets GDI.
     pub objets_gdi: u32,
+    /// Le nombre de poignées ouvertes.
     pub poignees: u32,
 }
 

@@ -63,7 +63,9 @@ pub struct Ligne {
     pub lettre: Option<char>,
     /// La couleur du carré. `None` : un carré neutre (le fond des contrôles).
     pub couleur: Option<Rgb>,
+    /// Ce qui s'affiche.
     pub texte: String,
+    /// Une seconde ligne, en petit ; la ligne du menu est alors plus haute.
     pub sous_texte: Option<String>,
     /// La ligne choisie : une coche dessinée à droite.
     pub coche: bool,
@@ -164,6 +166,7 @@ pub struct MenuChoix {
 }
 
 impl MenuChoix {
+    /// Le menu est montré.
     pub fn est_ouvert(&self) -> bool {
         self.ouvert
     }
@@ -183,6 +186,7 @@ impl MenuChoix {
         };
     }
 
+    /// Ferme le menu, sans choix.
     pub fn fermer(&mut self) {
         *self = MenuChoix::default();
     }

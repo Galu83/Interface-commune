@@ -48,8 +48,11 @@ impl Default for Options {
 /// Une image : pixels RVBA, opaques, lignes de haut en bas.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Image {
+    /// En pixels.
     pub largeur: u32,
+    /// En pixels.
     pub hauteur: u32,
+    /// Quatre octets par pixel : rouge, vert, bleu, opacité.
     pub rvba: Vec<u8>,
 }
 

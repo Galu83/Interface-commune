@@ -50,7 +50,9 @@ pub struct Pastille {
     /// (le logo de l'appareil). `None` : la lettre, comme avant. Si la police d'icônes n'a pas
     /// ce glyphe (Windows 10 : Segoe MDL2 Assets), la lettre s'affiche : jamais un carré vide.
     pub logo: Option<char>,
+    /// La couleur du carré.
     pub couleur: Rgb,
+    /// Le nom de l'appareil, à droite du carré.
     pub nom: String,
     /// Une mention en secondaire après le nom (« ce PC »).
     pub mention: Option<String>,

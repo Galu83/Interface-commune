@@ -72,6 +72,8 @@ pub struct ContenuParametres {
 }
 
 impl ContenuParametres {
+    /// Le contenu, ouvert à la page de cette clé (`None` : la première) ; `voulue` lui fait changer
+    /// de page une fois ouvert.
     pub fn new(reglages: Arc<dyn Reglages>, voulue: PageVoulue, page: Option<&str>) -> Self {
         let parametres = Parametres::new(&*reglages, page);
         ContenuParametres {

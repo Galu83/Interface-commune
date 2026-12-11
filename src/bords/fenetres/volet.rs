@@ -99,6 +99,7 @@ fn noter(logiciel: &Arc<dyn Logiciel>, texte: String) {
 /// ([`observer`]).
 #[derive(Debug, Clone, Copy)]
 pub struct ImageVue {
+    /// Le volet ou le petit menu.
     pub surface: Surface,
     /// Du clic sur l'icône à la fin du dessin de cette image (avant l'échange des tampons).
     pub depuis_clic: Duration,

@@ -24,7 +24,12 @@ pub enum SuiteDuGeste {
     Rien,
     /// Les fenêtres modernes sont impossibles : le menu de secours de Windows
     /// ([`Zone::menu_windows`]) au point `point` (pixels réels), pour l'icône `icone`.
-    Secours { icone: String, point: [i32; 2] },
+    Secours {
+        /// L'identifiant de l'icône du geste.
+        icone: String,
+        /// Où ouvrir le menu (pixels réels de l'écran).
+        point: [i32; 2],
+    },
     /// Un clic sur la notification de cette icône : au logiciel de faire ce qu'elle annonçait.
     Notification(String),
 }
@@ -43,6 +48,8 @@ pub struct Aiguilleur {
 }
 
 impl Aiguilleur {
+    /// Les clics passent par `liens` (ce qui est ouvert) et partent dans `demandes`. Sans logiciel :
+    /// voir [`Aiguilleur::avec_logiciel`].
     pub fn new(liens: Arc<Liens>, demandes: Demandes) -> Aiguilleur {
         Aiguilleur {
             liens,

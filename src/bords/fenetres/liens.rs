@@ -21,18 +21,24 @@ pub enum Demande {
     /// Ouvrir le volet contre l'icône (rectangle de l'icône, en pixels) : clic gauche,
     /// Entrée ou Espace. `clic` : quand l'icône a été cliquée (le temps d'ouverture).
     Volet {
+        /// Le rectangle de l'icône cliquée (pixels de l'écran).
         icone: Rect,
+        /// L'instant du clic.
         clic: Instant,
     },
     /// Ouvrir le petit menu au point `ancre` (pixels) : clic droit, touche menu, Maj+F10.
     Menu {
+        /// Le rectangle de l'icône cliquée (pixels de l'écran).
         icone: Rect,
+        /// Le point d'où le menu s'ouvre (pixels de l'écran).
         ancre: [i32; 2],
+        /// L'instant du clic.
         clic: Instant,
     },
     /// Les Paramètres, à cette page (sa clé) ou à la première : une fenêtre de plus de la
     /// boucle, à côté de la fenêtre du volet.
     Parametres(Option<String>),
+    /// Le logiciel se ferme : le fil des fenêtres s'arrête.
     Quitter,
 }
 
@@ -169,6 +175,7 @@ impl Liens {
         }
     }
 
+    /// Retient ce qui est montré, pour [`Liens::ouvert`].
     pub fn mettre(&self, o: Ouvert) {
         *verrou(&self.ouvert) = o;
     }
@@ -228,6 +235,7 @@ impl Liens {
         }
     }
 
+    /// Ferme le volet ou le petit menu montré, à l'image suivante.
     pub fn fermer_la_fenetre(&self) {
         self.fermer.store(true, Ordering::Release);
         self.redessiner();

@@ -12,6 +12,7 @@ use crate::bords::systeme::polices;
 /// Un caractère absent d'une police.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Absent {
+    /// Le caractère qui manque.
     pub caractere: char,
     /// Le fichier de la police où il manque.
     pub police: &'static str,

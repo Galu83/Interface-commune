@@ -17,13 +17,16 @@ pub struct Ouverture {
     pub taille: [f32; 2],
     /// La taille minimale (points), si elle se redimensionne.
     pub taille_min: Option<[f32; 2]>,
+    /// L'utilisateur peut changer sa taille.
     pub redimensionnable: bool,
     /// L'icône de la barre de titre et de la barre des tâches.
     pub icone: Option<Arc<egui::IconData>>,
     /// La place (gauche, haut, largeur, hauteur, en pixels) ; sans elle, la fenêtre est
     /// centrée sur l'écran de la souris.
     pub place: Option<Place>,
+    /// Elle reste au-dessus des fenêtres des autres programmes.
     pub toujours_devant: bool,
+    /// Elle a son bouton dans la barre des tâches.
     pub barre_des_taches: bool,
     /// La barre de titre et le cadre de Windows.
     pub cadre: bool,
@@ -57,16 +60,19 @@ impl Ouverture {
         }
     }
 
+    /// Jamais plus petite que cette taille intérieure (points).
     pub fn taille_min(mut self, t: [f32; 2]) -> Ouverture {
         self.taille_min = Some(t);
         self
     }
 
+    /// L'utilisateur ne peut pas changer sa taille.
     pub fn fixe(mut self) -> Ouverture {
         self.redimensionnable = false;
         self
     }
 
+    /// Cette image dans la barre de titre et la barre des tâches.
     pub fn icone(mut self, icone: egui::IconData) -> Ouverture {
         self.icone = Some(Arc::new(icone));
         self
@@ -78,11 +84,13 @@ impl Ouverture {
         self
     }
 
+    /// Au-dessus des fenêtres des autres programmes.
     pub fn toujours_devant(mut self) -> Ouverture {
         self.toujours_devant = true;
         self
     }
 
+    /// Sans bouton dans la barre des tâches.
     pub fn hors_barre_des_taches(mut self) -> Ouverture {
         self.barre_des_taches = false;
         self
@@ -189,6 +197,7 @@ pub trait Contenu: Send + 'static {
 
 /// Ce qu'une fenêtre reçoit à chaque image, et ce qu'elle peut demander.
 pub struct Cadre<'a> {
+    /// Les couleurs du thème en cours.
     pub palette: &'a Palette,
     /// La fenêtre de Windows (HWND), dès qu'elle est trouvée.
     pub hwnd: Option<isize>,

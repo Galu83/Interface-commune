@@ -14,7 +14,9 @@ use crate::Logiciel;
 /// de haut en bas.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Image {
+    /// Le côté, en pixels.
     pub taille: u32,
+    /// Les pixels : `taille` × `taille` × 4 octets.
     pub bgra: Vec<u8>,
 }
 

@@ -43,6 +43,7 @@ pub struct EtatSignaler {
     largeur_boutons: f32,
     /// Les boutons dessinés à la dernière image et leur place, puis celle du champ.
     pub boutons_dessines: Vec<(BoutonSignaler, Rect)>,
+    /// La place du champ de l'écran montré.
     pub champ_dessine: Rect,
 }
 

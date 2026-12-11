@@ -109,8 +109,11 @@ pub(crate) fn alimentation(pbt: u32, ecran: Option<u32>) -> Option<Alimentation>
 /// Un bouton de la souris.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Bouton {
+    /// Le bouton principal.
     Gauche,
+    /// Le bouton secondaire, celui des menus.
     Droit,
+    /// La molette, appuyée.
     Milieu,
 }
 
@@ -187,6 +190,7 @@ impl Message {
 pub struct Evenement {
     /// L'identifiant de l'icône, tel que donné à [`crate::zone::Zone::poser`].
     pub icone: String,
+    /// Ce que Windows en dit.
     pub message: Message,
     /// Le point du geste (pixels réels de l'écran) : la souris, ou l'icône au clavier.
     pub ancre: [i32; 2],
@@ -288,15 +292,22 @@ pub enum LigneMenu {
     /// Une ligne à choisir : `cle` revient si elle est choisie. `actif: false` : grisée
     /// (une ligne d'état, par exemple).
     Choix {
+        /// Ce que le logiciel reçoit si la ligne est choisie.
         cle: String,
+        /// Ce qui s'affiche (un « & » s'y écrit tel quel).
         texte: String,
+        /// Une coche devant le texte.
         coche: bool,
+        /// Faux : grisée, impossible à choisir.
         actif: bool,
     },
     /// Un sous-menu.
     Sous {
+        /// Ce qui s'affiche sur la ligne qui l'ouvre.
         texte: String,
+        /// Faux : grisé, il ne s'ouvre pas.
         actif: bool,
+        /// Ses lignes, de haut en bas.
         lignes: Vec<LigneMenu>,
     },
     /// Un trait.
