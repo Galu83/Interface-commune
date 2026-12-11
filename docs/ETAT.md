@@ -8,6 +8,8 @@
 
 ## Points ouverts
 
+- **Le report de `main` dans la refonte** (11 déc., demandé par l'Atelier Master) : 54 commits sur
+  70 à reporter, en 9 lots ; la liste, l'ordre, les pièges et les choix faits : `docs/REPORT.md`.
 - **Seuils dépassés, à régler au découpage de la refonte** (6 déc., accord de l'Atelier Master
   à cette condition : le découpage n'est fini que quand l'essai est sous 80 lignes et
   `fenetre.rs` sous 600) :
