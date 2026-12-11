@@ -36,3 +36,7 @@ par `verifier-branche`.
 5. **Lot 5, les autres fenêtres, II** (11 déc.) : rien de neuf ; dans `tests/fuite/mod.rs`, les
    deux `#[allow]` du lot 4 couvrent un peu plus : `unsafe_code`, un clic posté sur la croix d'une
    fenêtre de l'essai (`PostMessageW`) ; `dead_code`, tout le module, partagé par trois essais.
+6. **Les noms rendus internes** (11 déc.) : aucune dérogation neuve. Les essais de la racine
+   passent de 487 à 485 : les filets de `tests/compatibilite/api/` qui ne retenaient que des noms
+   devenus internes (constantes, types, variantes) sont retirés, vides ; aucun essai de
+   comportement ne part.
