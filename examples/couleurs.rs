@@ -75,7 +75,10 @@ impl Reglages for Exemple {
                 cle: None,
                 lettre: lettre.chars().next().unwrap_or('?'),
                 logo: None,
-                couleur: palette().get(self.rang(i)).copied().unwrap_or(interface_commune::Rgb(0, 0, 0)),
+                couleur: palette()
+                    .get(self.rang(i))
+                    .copied()
+                    .unwrap_or(interface_commune::Rgb(0, 0, 0)),
                 nom: nom.into(),
                 mention: None,
                 badge: None,
