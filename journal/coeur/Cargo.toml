@@ -1,0 +1,22 @@
+[package]
+name = "journal-commun-coeur"
+description = "Le cœur du journal commun : nettoyage, forme, répétitions, tenue et rapport (sans disque, sans horloge, sans Windows)"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+name = "journal_commun_coeur"
+
+[dependencies]
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "essais"
+path = "tests/essais/main.rs"

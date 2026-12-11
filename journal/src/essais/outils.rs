@@ -1,0 +1,458 @@
+//! Le disque et le PC imités.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::{self, ErrorKind};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
+
+use journal_commun_coeur::forme::{Heure, en_tete};
+use journal_commun_coeur::nettoyage::DossierDuProfil;
+use journal_commun_coeur::rapport::Windows;
+use journal_commun_coeur::tenue::{Reprise, reprendre};
+
+use crate::bord::{Bord, Compte};
+use crate::disque::{Disque, Lu, Ouvert};
+use crate::journal::Journal;
+use crate::partage::verrou;
+use crate::plume::LignePrete;
+use crate::reglages::Reglages;
+use crate::relecture;
+
+/// Le temps laissé à ce qui doit arriver, quelle que soit la vitesse du PC.
+pub const LONGTEMPS: Duration = Duration::from_secs(120);
+
+/// Une porte : qui arrive attend qu'elle s'ouvre, et on sait qu'il est là.
+pub struct Porte {
+    /// Ouverte, et le nombre de ceux arrivés depuis qu'elle est fermée.
+    etat: Mutex<(bool, u32)>,
+    change: Condvar,
+}
+
+impl Porte {
+    pub fn ouverte() -> Self {
+        Self {
+            etat: Mutex::new((true, 0)),
+            change: Condvar::new(),
+        }
+    }
+
+    pub fn fermer(&self) {
+        *self.etat.lock().unwrap() = (false, 0);
+    }
+
+    pub fn ouvrir(&self) {
+        self.etat.lock().unwrap().0 = true;
+        self.change.notify_all();
+    }
+
+    pub fn passer(&self) {
+        let mut e = self.etat.lock().unwrap();
+        e.1 += 1;
+        self.change.notify_all();
+        drop(self.change.wait_while(e, |e| !e.0).unwrap());
+    }
+
+    /// Attend que quelqu'un soit arrivé.
+    pub fn attendre(&self) {
+        self.attendre_les(1);
+    }
+
+    /// Attend qu'ils soient tant à être arrivés.
+    pub fn attendre_les(&self, combien: u32) {
+        let e = self.etat.lock().unwrap();
+        let attente = self.change.wait_timeout_while(e, LONGTEMPS, |e| e.1 < combien);
+        assert!(!attente.unwrap().1.timed_out(), "personne n'est arrivé");
+    }
+}
+
+/// Le PC imité : une heure fixe, un temps qu'on fait avancer.
+pub struct Pc {
+    secondes: AtomicU64,
+    ecoule: AtomicU64,
+    /// Devant les noms à cacher, qui peuvent se faire attendre.
+    pub noms: Porte,
+    /// Devant le plus lent.
+    pub lents: Porte,
+    pub compte: Mutex<Compte>,
+    /// Demander les noms plante.
+    pub noms_plantent: AtomicBool,
+}
+
+#[derive(Clone)]
+pub struct BordImpose(pub Arc<Pc>);
+
+/// L'heure d'allumage du mode détaillé dans ces essais.
+pub const ALLUME: u64 = 1_000_000;
+
+impl BordImpose {
+    pub fn new() -> Self {
+        Self(Arc::new(Pc {
+            secondes: AtomicU64::new(ALLUME),
+            ecoule: AtomicU64::new(0),
+            noms: Porte::ouverte(),
+            lents: Porte::ouverte(),
+            compte: Mutex::new(Compte::Utilisateur),
+            noms_plantent: AtomicBool::new(false),
+        }))
+    }
+
+    pub fn avancer(&self, minutes: u64) {
+        self.0.secondes.fetch_add(minutes * 60, Ordering::SeqCst);
+        self.0.ecoule.fetch_add(minutes * 60, Ordering::SeqCst);
+    }
+}
+
+impl Bord for BordImpose {
+    fn heure(&self) -> Heure {
+        Heure::new(2001, 2, 3, 4, 5, 6, 7).unwrap()
+    }
+    fn secondes(&self) -> u64 {
+        self.0.secondes.load(Ordering::SeqCst)
+    }
+    fn ecoule(&self) -> Duration {
+        Duration::from_secs(self.0.ecoule.load(Ordering::SeqCst))
+    }
+    fn dossiers(&self) -> Vec<(PathBuf, DossierDuProfil)> {
+        vec![(PathBuf::from(r"C:\Users\exemple"), DossierDuProfil::Profil)]
+    }
+    fn noms(&self) -> Vec<String> {
+        self.0.noms.passer();
+        let plante = self.0.noms_plantent.load(Ordering::SeqCst);
+        assert!(!plante, "des noms qui plantent (voulu par l'essai)");
+        vec!["Exemple".into(), "POSTE-INVENTE".into()]
+    }
+    fn noms_lents(&self) -> Vec<String> {
+        self.0.lents.passer();
+        vec!["Hélène Durand".into()]
+    }
+    fn compte(&self) -> Compte {
+        *self.0.compte.lock().unwrap()
+    }
+    fn declarations(&self) -> Option<PathBuf> {
+        None
+    }
+    fn windows(&self) -> Windows {
+        Windows::Onze
+    }
+    fn hasard(&self) -> Option<[u8; 16]> {
+        Some(*b"un sel d'essai !")
+    }
+}
+
+/// Le contenu d'un fichier : qui l'a ouvert le garde, même renommé ou effacé.
+type Contenu = Arc<Mutex<String>>;
+
+/// Ce que le disque imité peut refuser.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Action {
+    Ajouter,
+    Renommer,
+    Effacer,
+    Declarer,
+    Reprendre,
+}
+
+/// Le disque imité.
+pub struct DisqueImite {
+    fichiers: Mutex<BTreeMap<String, Contenu>>,
+    ages: Mutex<BTreeMap<String, Duration>>,
+    refus: Mutex<BTreeSet<Action>>,
+    pub sel: Mutex<Option<String>>,
+    pub declaration: Mutex<Option<String>>,
+    pub adopte: Mutex<bool>,
+    /// Les fichiers qu'un autre programme tient : on ne peut pas les lire.
+    pub tenus: Mutex<BTreeSet<&'static str>>,
+    /// Devant chaque écriture : un disque qui traîne.
+    pub porte: Porte,
+    /// Les prochaines écritures qui plantent.
+    pub plante: AtomicU32,
+    /// Combien de fois on a voulu reprendre une fin abîmée.
+    pub reprises: AtomicU32,
+}
+
+impl DisqueImite {
+    pub fn new() -> Arc<Self> {
+        Arc::new(Self {
+            fichiers: Mutex::default(),
+            ages: Mutex::default(),
+            refus: Mutex::default(),
+            sel: Mutex::default(),
+            declaration: Mutex::default(),
+            adopte: Mutex::default(),
+            tenus: Mutex::default(),
+            porte: Porte::ouverte(),
+            plante: AtomicU32::new(0),
+            reprises: AtomicU32::new(0),
+        })
+    }
+
+    pub fn refuser(&self, action: Action) {
+        self.refus.lock().unwrap().insert(action);
+    }
+
+    pub fn accepter(&self, action: Action) {
+        self.refus.lock().unwrap().remove(&action);
+    }
+
+    fn essayer(&self, action: Action) -> io::Result<()> {
+        if self.refus.lock().unwrap().contains(&action) {
+            return Err(io::Error::new(ErrorKind::PermissionDenied, "refusé"));
+        }
+        Ok(())
+    }
+
+    pub fn poser(&self, nom: &str, texte: &str) {
+        let contenu = Arc::new(Mutex::new(texte.to_string()));
+        self.fichiers.lock().unwrap().insert(nom.to_string(), contenu);
+    }
+
+    /// Pose un fichier qui date d'il y a ce temps.
+    pub fn poser_vieux(&self, nom: &str, texte: &str, age: Duration) {
+        self.poser(nom, texte);
+        self.ages.lock().unwrap().insert(nom.to_string(), age);
+    }
+
+    pub fn texte(&self, nom: &str) -> Option<String> {
+        let f = self.fichiers.lock().unwrap().get(nom).cloned()?;
+        let texte = f.lock().unwrap().clone();
+        Some(texte)
+    }
+
+    pub fn noms(&self) -> Vec<String> {
+        self.fichiers.lock().unwrap().keys().cloned().collect()
+    }
+
+    /// Tout ce qui est sur le disque, bout à bout.
+    pub fn tout(&self) -> String {
+        self.noms().iter().filter_map(|n| self.texte(n)).collect()
+    }
+}
+
+struct OuvertImite {
+    disque: Arc<DisqueImite>,
+    contenu: Contenu,
+}
+
+/// Un exemplaire du disque imité, à donner au journal.
+pub struct Le(pub Arc<DisqueImite>);
+
+impl Disque for Le {
+    fn lire(&self, nom: &str) -> Lu {
+        if self.0.tenus.lock().unwrap().contains(nom) {
+            return Lu::Illisible;
+        }
+        self.0.texte(nom).map_or(Lu::Absent, Lu::Texte)
+    }
+
+    fn ouvrir(&self, nom: &str) -> io::Result<Box<dyn Ouvert>> {
+        let contenu = self.0.fichiers.lock().unwrap().get(nom).cloned();
+        let contenu = contenu.ok_or_else(|| io::Error::new(ErrorKind::NotFound, "absent"))?;
+        Ok(Box::new(OuvertImite {
+            disque: Arc::clone(&self.0),
+            contenu,
+        }))
+    }
+
+    fn commencer(&self, nom: &str, logiciel: &'static str) -> io::Result<()> {
+        self.0.essayer(Action::Ajouter)?;
+        if self.0.texte(nom).is_none_or(|t| t.is_empty()) {
+            self.0.poser(nom, &format!("{}\n", en_tete(logiciel)));
+        }
+        Ok(())
+    }
+
+    fn reprendre(&self, nom: &str, logiciel: &'static str) -> io::Result<()> {
+        self.0.reprises.fetch_add(1, Ordering::SeqCst);
+        self.0.essayer(Action::Reprendre)?;
+        let f = self.0.fichiers.lock().unwrap().get(nom).cloned().unwrap();
+        let mut texte = f.lock().unwrap();
+        match reprendre(texte.as_bytes(), logiciel) {
+            Reprise::Continuer => {}
+            Reprise::Couper(taille) => texte.truncate(taille as usize),
+            Reprise::Finir => texte.push('\n'),
+        }
+        Ok(())
+    }
+
+    fn effacer(&self, nom: &str) -> io::Result<()> {
+        self.0.essayer(Action::Effacer)?;
+        self.0.fichiers.lock().unwrap().remove(nom);
+        Ok(())
+    }
+
+    fn renommer(&self, de: &str, vers: &str) -> io::Result<()> {
+        self.0.essayer(Action::Renommer)?;
+        let mut fichiers = self.0.fichiers.lock().unwrap();
+        if let Some(f) = fichiers.remove(de) {
+            fichiers.insert(vers.to_string(), f);
+        }
+        Ok(())
+    }
+
+    fn dater(&self, nom: &str) -> io::Result<()> {
+        let mut ages = self.0.ages.lock().unwrap();
+        ages.insert(nom.to_string(), Duration::ZERO);
+        Ok(())
+    }
+
+    fn depuis(&self, nom: &str) -> Option<Duration> {
+        self.0.texte(nom)?;
+        let ages = self.0.ages.lock().unwrap();
+        Some(ages.get(nom).copied().unwrap_or_default())
+    }
+
+    fn lire_sel(&self) -> Lu {
+        if self.0.tenus.lock().unwrap().contains("journal-sel") {
+            return Lu::Illisible;
+        }
+        let sel = self.0.sel.lock().unwrap().clone();
+        sel.map_or(Lu::Absent, Lu::Texte)
+    }
+
+    fn garder_sel(&self, texte: &str) -> io::Result<()> {
+        *self.0.sel.lock().unwrap() = Some(texte.to_string());
+        Ok(())
+    }
+
+    fn adopte(&self) -> bool {
+        *self.0.adopte.lock().unwrap()
+    }
+
+    fn adopter(&self) -> io::Result<()> {
+        *self.0.adopte.lock().unwrap() = true;
+        Ok(())
+    }
+
+    fn lire_declaration(&self) -> Lu {
+        let d = self.0.declaration.lock().unwrap().clone();
+        d.map_or(Lu::Absent, Lu::Texte)
+    }
+
+    fn poser_declaration(&self, texte: &str) -> io::Result<()> {
+        self.0.essayer(Action::Declarer)?;
+        *self.0.declaration.lock().unwrap() = Some(texte.to_string());
+        Ok(())
+    }
+
+    fn retirer_declaration(&self) -> io::Result<()> {
+        self.0.essayer(Action::Declarer)?;
+        *self.0.declaration.lock().unwrap() = None;
+        Ok(())
+    }
+
+    fn chemin_du_journal(&self) -> Option<&str> {
+        Some(r"C:\Exemple\essai.log")
+    }
+}
+
+impl Ouvert for OuvertImite {
+    fn taille(&self) -> io::Result<u64> {
+        Ok(self.contenu.lock().unwrap().len() as u64)
+    }
+
+    fn bien_fini(&self) -> io::Result<bool> {
+        let texte = self.contenu.lock().unwrap();
+        Ok(texte.is_empty() || texte.ends_with('\n'))
+    }
+
+    fn ajouter(&mut self, ligne: &LignePrete) -> io::Result<()> {
+        self.disque.porte.passer();
+        let plante = &self.disque.plante;
+        if plante.load(Ordering::SeqCst) > 0 {
+            plante.fetch_sub(1, Ordering::SeqCst);
+            panic!("un disque qui plante (voulu par l'essai)");
+        }
+        self.disque.essayer(Action::Ajouter)?;
+        let ligne = std::str::from_utf8(ligne.octets()).unwrap();
+        self.contenu.lock().unwrap().push_str(ligne);
+        Ok(())
+    }
+}
+
+/// Le nom du logiciel de ces essais, et la première ligne de son journal.
+pub const LOGICIEL: &str = "Essai";
+pub const EN_TETE: &str = "Journal de Essai, format 1\n";
+/// Les noms de ses fichiers.
+pub const JOURNAL: &str = "essai.log";
+pub const COPIES: &[&str] = &["essai.log.1", "essai.log.2"];
+pub const ANCIEN: &str = "essai.log-ancien";
+pub const DETAILLE: &str = "essai.log-detaille";
+
+/// Un banc d'essai : un disque, un PC, et les réglages d'un journal.
+pub struct Banc {
+    pub disque: Arc<DisqueImite>,
+    pub bord: BordImpose,
+}
+
+impl Banc {
+    pub fn new() -> Self {
+        Self {
+            disque: DisqueImite::new(),
+            bord: BordImpose::new(),
+        }
+    }
+
+    pub fn reglages(&self) -> Reglages {
+        Reglages::new(LOGICIEL, "1.2.3", r"C:\Exemple", JOURNAL)
+            .copies(COPIES)
+            .declarer("essai", true)
+            .bord(self.bord.clone())
+    }
+
+    pub fn ouvrir(&self) -> Journal {
+        self.ouvrir_avec(self.reglages())
+    }
+
+    pub fn ouvrir_avec(&self, reglages: Reglages) -> Journal {
+        Journal::monter(reglages, Arc::new(Le(Arc::clone(&self.disque)))).unwrap()
+    }
+
+    pub fn principal(&self) -> Journal {
+        let j = self.ouvrir();
+        j.devenir_principal();
+        j
+    }
+
+    pub fn declare(&self) -> Option<String> {
+        self.disque.declaration.lock().unwrap().clone()
+    }
+
+    /// Les lignes qu'un rapport relirait.
+    pub fn relues(&self) -> Vec<String> {
+        let noms = self.reglages().accepter().unwrap();
+        relecture::dernieres(&Le(Arc::clone(&self.disque)), &noms, LOGICIEL).unwrap()
+    }
+
+    /// Ce que disent les lignes d'un fichier, sans leur heure ; la première ligne à part.
+    pub fn lignes(&self, nom: &str) -> Vec<String> {
+        let texte = self.disque.texte(nom).unwrap_or(EN_TETE.into());
+        let reste = texte.strip_prefix(EN_TETE).expect("la première ligne");
+        reste.lines().map(|l| l.chars().skip(24).collect()).collect()
+    }
+}
+
+/// Attend que tout soit écrit.
+pub fn vider(j: &Journal) {
+    assert!(j.vider(LONGTEMPS), "le journal ne se vide pas");
+}
+
+/// Attend que ce soit vrai.
+pub fn attendre(quoi: &str, mut vrai: impl FnMut() -> bool) {
+    let depart = Instant::now();
+    while !vrai() {
+        assert!(depart.elapsed() < LONGTEMPS, "jamais arrivé : {quoi}");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+/// Attend que la file soit vide.
+pub fn attendre_la_file(j: &Journal) {
+    attendre("la file vidée", || j.partage().vide());
+}
+
+/// Attend que le fil « journal » ait fini.
+pub fn attendre_la_fin(j: &Journal) {
+    attendre("la fin du fil", || verrou(&j.partage().file).finie);
+}

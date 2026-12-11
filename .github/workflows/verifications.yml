@@ -50,8 +50,8 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: .
-      # Espace de travail (docs/ORGANIGRAMME.md, §10) : les deux crates, `interface-commune`
-      # et le cœur `ic-coeur`, à chaque étape.
+      # Espace de travail (docs/ORGANIGRAMME.md, §10) : `interface-commune`, le cœur `ic-coeur`
+      # et le journal commun, à chaque étape.
       - name: Mise en forme
         run: cargo fmt --all -- --check
       - name: Contrôle du code
@@ -101,8 +101,10 @@ jobs:
           path: captures/
           if-no-files-found: ignore
           retention-days: 7
+      # Sans `--no-fail-fast`, cargo s'arrête au premier programme d'essai rouge : tous ceux
+      # d'après, ceux du journal commun compris, ne tourneraient jamais sans qu'on le voie.
       - name: Tests
-        run: cargo test --workspace
+        run: cargo test --workspace --no-fail-fast
       - name: L'exemple se compile
         run: cargo build --examples
 

@@ -865,6 +865,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "journal-commun"
+version = "0.1.0"
+dependencies = [
+ "journal-commun",
+ "journal-commun-coeur",
+ "windows",
+]
+
+[[package]]
+name = "journal-commun-coeur"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "js-sys"
 version = "0.3.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"

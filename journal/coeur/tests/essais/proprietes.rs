@@ -1,0 +1,216 @@
+//! Des messages tirés au hasard : rien de ce qui devait disparaître ne survit, nettoyer deux
+//! fois ne change plus rien, aucun message ne fait planter.
+
+use journal_commun_coeur::nettoyage::{plantage, sans_citations};
+use journal_commun_coeur::rapport::Windows;
+use journal_commun_coeur::{Rapport, Sel, borner, nettoyer};
+use proptest::prelude::*;
+
+use super::{caches, propre, sel};
+
+/// De quoi composer des messages pièges : des morceaux que les règles reconnaissent, en entier ou
+/// en partie, collés de toutes les façons.
+fn piege() -> impl Strategy<Value = String> {
+    let signes = prop::sample::select(vec![
+        r"\\", r"\", "/", "//", "?", ".", "…", ":", "::", "://", "@", "#", "%", "<", ">", "-", "_", "'",
+        "\"", "`", " ", "\n", "\t", ",", ";", "=", "~", "(", ")", "é", "e\u{301}", "\u{200B}", "\u{7}", "😀",
+        "İ", "ß",
+    ]);
+    let mots = prop::sample::select(vec![
+        "exemple",
+        "Exemple",
+        "POSTE",
+        "poste-invente",
+        "helene",
+        "exempl~1",
+        "nom",
+        "adresse",
+        "a",
+        "x",
+        "n",
+        "0",
+        "12",
+        "f0",
+        "abcd",
+        "0123456789ab",
+        "a1b2c3",
+        "com",
+        "local",
+        "www.",
+        "http",
+        "users",
+        "home",
+        "device",
+        "unc",
+        "hid",
+        "usb",
+        "vid_1b1c",
+        "pid_0a51",
+        "série",
+        "sn",
+        "s/n",
+        "serial",
+        "number",
+        "s-1",
+        "-5",
+        "192.0.2.1",
+        "fe80::1",
+        "02:00:00:aa:bb:cc",
+    ]);
+    let marques = prop::sample::select(vec![
+        "<adresse>",
+        "<réseau>",
+        "<nom#",
+        "<nom#a1b2c3>",
+        "#a1b2c3",
+        "#numéro-",
+        "#numéro-a1b2c3",
+        "%USERPROFILE%",
+        "%LOCALAPPDATA%",
+        r"\…",
+        r"C:\…",
+        r"C:\",
+        "C:/",
+        r"\\?\",
+        r"\??\",
+        r"C:\Users\",
+        r"C:\Users\exemple",
+        "(os error 5)",
+        "%X%",
+    ]);
+    prop::collection::vec(prop_oneof![signes, mots, marques], 0..14).prop_map(|m| m.concat())
+}
+
+/// Ce qui n'est ni une lettre, ni un chiffre, ni un accent.
+const PAS_UNE_LETTRE: &str = "[^\\p{L}\\p{N}\\p{M}]{0,6}";
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 2048, ..ProptestConfig::default() })]
+
+    /// Nettoyer deux fois ne change plus rien, même un message fait de morceaux pièges.
+    #[test]
+    fn nettoyer_deux_fois_ne_change_rien(texte in piege()) {
+        let une = propre(&texte);
+        prop_assert_eq!(propre(&une), une);
+    }
+
+    /// Aucun message ne fait planter, et le message reste borné.
+    #[test]
+    fn aucun_message_ne_fait_planter(texte in "(?s).{0,120}") {
+        let une = propre(&texte);
+        prop_assert_eq!(propre(&une), une.clone());
+        let _ = sans_citations(&texte);
+        let _ = plantage(&texte, 1, &texte);
+        prop_assert!(une.chars().count() <= 16_000);
+    }
+
+    /// Les noms à cacher ne survivent pas, quoi qui les entoure (hors d'un mot plus long).
+    #[test]
+    fn un_nom_ne_survit_pas(
+        avant in PAS_UNE_LETTRE,
+        apres in PAS_UNE_LETTRE,
+        nom in prop::sample::select(vec![
+            "Exemple", "EXEMPLE", "Poste-Invente", "Helene Inventee", "HÉLÈNE_INVENTÉE",
+        ]),
+        autour in piege(),
+    ) {
+        // Les lettres les plus récentes ne sont pas encore connues du tirage.
+        prop_assume!(!avant.contains(char::is_alphanumeric) && !apres.contains(char::is_alphanumeric));
+        for texte in [format!("{avant}{nom}{apres}"), format!("{autour} {nom} ")] {
+            // Le piège peut lui-même finir par un nom collé à un mot : seul celui-ci compte.
+            let lu = propre(&texte);
+            let reste = propre(&format!("{autour} ")).matches(nom).count();
+            prop_assert!(lu.matches(nom).count() <= reste, "{:?} → {:?}", texte, lu);
+        }
+    }
+
+    /// Le nom d'un dossier ou d'un fichier ne survit pas, sous aucune écriture.
+    #[test]
+    fn un_chemin_ne_survit_pas(
+        debut in prop::sample::select(vec![
+            r"C:\", "d:/", r"C:\\", r"\\?\C:\", r"C:\Users\exemple\", "c:/users/EXEMPLE/", concat!(r"D:\Users", r"\autre\"),
+            r"\\serveur\partage\", r"\\?\UNC\serveur\p\", r"%APPDATA%\", "/home/autre/",
+            r"D:\Comptes\Helene Inventee\",
+        ]),
+        secret in "qz[a-z]{4,10}( qz[a-z]{3,6}){0,2}",
+        avant in prop::sample::select(vec!["", "lu ", "« ", "\"", "(", "=", ": ", "[x] ", "'", "\n"]),
+        apres in prop::sample::select(vec![
+            "", " : lu", "\"", " »", "\nfin", ":12:5", " (os error 5)", "|", ".txt", "\\",
+        ]),
+    ) {
+        let texte = format!("{avant}{debut}{secret}{apres}");
+        let lu = propre(&texte);
+        let bas = lu.to_lowercase();
+        let parti = ["qz", "autre", "serveur", "exemple", "helene"].iter().all(|s| !bas.contains(s));
+        prop_assert!(parti, "{:?} → {:?}", texte, lu);
+    }
+
+    /// Une adresse ne survit pas.
+    #[test]
+    fn une_adresse_ne_survit_pas(
+        (a, b, c, d) in (1u8..=255, 100u8..=255, 100u8..=255, 1u8..=255),
+        octets in prop::array::uniform6(0x10u8..=0xFF),
+        signe in prop::sample::select(vec![":", "-"]),
+        hexa in "[0-9a-fA-F]{12,40}",
+        groupes in prop::array::uniform8(0x1000u16..=0xFFFF),
+        avant in prop::sample::select(vec!["", "vu ", "(", "=", "[", "\"", "\n", "« "]),
+        apres in prop::sample::select(vec!["", " vu", ")", ", ", "]", "\"", ".", " : x", "\n", " »"]),
+    ) {
+        let materielle = octets.map(|o| format!("{o:02X}")).join(signe);
+        let ipv6 = groupes.map(|g| format!("{g:x}")).join(":");
+        let courte = format!("{:x}:{:x}::{:x}", groupes[0], groupes[1], groupes[2]);
+        for secret in [
+            format!("{a}.{b}.{c}.{d}"),
+            materielle,
+            hexa,
+            ipv6,
+            courte,
+            format!("nom{a}@example.com"),
+            format!("https://exemple{a}.example/{b}"),
+            format!("S-1-5-21-{b}{c}-{d}"),
+        ] {
+            let texte = format!("{avant}{secret}{apres}");
+            let lu = propre(&texte);
+            prop_assert!(!lu.contains(&secret), "{:?} → {:?}", texte, lu);
+        }
+    }
+
+    /// Un numéro de série annoncé ne survit pas.
+    #[test]
+    fn un_numero_de_serie_ne_survit_pas(
+        cle in prop::sample::select(vec![
+            "série", "SÉRIE", "serie", "serial", "Serial Number", "serial_number", "serialNumber", "SN", "S/N",
+            "numéro de série",
+        ]),
+        signe in prop::sample::select(vec![": ", " : ", "=", ":", " = ", ":\"", "='", "\":\""]),
+        numero in "[G-Z]{2}[0-9]{3}[G-Z0-9]{0,8}",
+    ) {
+        let texte = format!("{cle}{signe}{numero}, vu");
+        let lu = propre(&texte);
+        prop_assert!(!lu.contains(&numero) && lu.contains('#'), "{:?} → {:?}", texte, lu);
+    }
+
+    /// Le sel change les codes, jamais le reste.
+    #[test]
+    fn le_sel_ne_change_que_les_codes(texte in piege(), octets in any::<[u8; 16]>()) {
+        let autre = nettoyer(&texte, &caches(), &Sel::new(octets));
+        prop_assert_eq!(autre.texte().chars().count(), propre(&texte).chars().count());
+    }
+}
+
+proptest! {
+    /// Aucun texte ne fait planter le rapport, ni la coupe d'un texte trop long.
+    #[test]
+    fn aucun_texte_ne_fait_planter_le_rapport(texte in piege(), autre in "(?s).{0,60}", fois in 0usize..3000) {
+        let _ = borner(&texte.repeat(fois));
+        let lignes = vec![format!("2031-02-03 04:05:06,007 [INFO] essai : {autre}"), texte];
+        let rapport = Rapport {
+            logiciel: "Invente",
+            version: "1.0.0",
+            windows: Windows::Autre,
+            description: &autre,
+            lignes: Some(&lignes),
+        };
+        let _ = rapport.texte(&caches(), &sel());
+    }
+}

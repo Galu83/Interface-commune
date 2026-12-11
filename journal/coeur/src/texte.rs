@@ -1,0 +1,228 @@
+//! Lire et transformer un texte lettre à lettre, sans jamais pouvoir planter : une position hors
+//! du texte rend la lettre nulle, que [`visibles`] a retirée d'avance.
+
+use crate::nettoyage::marques;
+
+pub(crate) mod mal_lu;
+
+/// La lettre à `i`, ou `'\0'` au-delà de la fin.
+pub(crate) fn a(c: &[char], i: usize) -> char {
+    c.get(i).copied().unwrap_or('\0')
+}
+
+/// La lettre avant `i`, ou `'\0'` au début.
+pub(crate) fn avant(c: &[char], i: usize) -> char {
+    i.checked_sub(1).map_or('\0', |j| a(c, j))
+}
+
+/// Les lettres de `debut` à `fin`.
+pub(crate) fn entre(c: &[char], debut: usize, fin: usize) -> &[char] {
+    c.get(debut..fin).unwrap_or_default()
+}
+
+/// Un accent écrit à part de sa lettre (`e` puis l'accent).
+fn accent_a_part(x: char) -> bool {
+    ('\u{300}'..='\u{36F}').contains(&x)
+}
+
+/// Une lettre ou un chiffre : ce qui fait un mot.
+pub(crate) fn lettre(x: char) -> bool {
+    x.is_alphanumeric() || accent_a_part(x)
+}
+
+/// Un mot peut-il commencer à `i` ? Après `\n`, `\r` ou `\t` écrits en toutes lettres (le texte
+/// d'une erreur cité par Rust), oui aussi.
+pub(crate) fn debut_de_mot(c: &[char], i: usize) -> bool {
+    let x = avant(c, i);
+    !lettre(x) || (matches!(x, 'n' | 'r' | 't') && i >= 2 && avant(c, i - 1) == '\\')
+}
+
+/// Un séparateur de dossiers.
+pub(crate) fn separe(x: char) -> bool {
+    matches!(x, '\\' | '/')
+}
+
+/// Où finit, à partir de `i`, la suite de lettres qui répondent `oui`.
+pub(crate) fn tant_que(c: &[char], i: usize, oui: impl Fn(char) -> bool) -> usize {
+    i + c.iter().skip(i).take_while(|x| oui(**x)).count()
+}
+
+/// `modele` est-il écrit tel quel à `i` ?
+pub(crate) fn ecrit(c: &[char], i: usize, modele: &str) -> bool {
+    modele.chars().enumerate().all(|(n, m)| c.get(i + n) == Some(&m))
+}
+
+/// Les lettres qu'on ne voit pas (caractères de contrôle, marques invisibles qui couperaient un
+/// nom en deux) retirées ; les retours à la ligne et les tabulations restent. Et une suite de `�`
+/// ramenée à deux : y chercher des noms traînerait, et elle ne dit rien de plus.
+pub(crate) fn visibles(texte: &str) -> String {
+    let mut illisibles = 0;
+    texte
+        .chars()
+        .filter(|x| match x {
+            '\n' | '\r' | '\t' => true,
+            '\u{AD}' | '\u{34F}' | '\u{61C}' | '\u{180E}' | '\u{FEFF}' => false,
+            '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{206F}' => false,
+            '\u{E0000}'..='\u{E007F}' => false,
+            x => !x.is_control(),
+        })
+        .filter(|x| {
+            illisibles = if *x == mal_lu::INCONNUE { illisibles + 1 } else { 0 };
+            illisibles <= 2
+        })
+        .collect()
+}
+
+/// Le texte, où chaque endroit que `regle` reconnaît est remplacé : elle reçoit les lettres et
+/// une position, et rend où finit ce qu'elle remplace, et par quoi. Une marque déjà posée
+/// (`<adresse>`, `#numéro-1a2b3c`…) passe telle quelle.
+pub(crate) fn remplacer(
+    texte: &str,
+    mut regle: impl FnMut(&[char], usize) -> Option<(usize, String)>,
+) -> String {
+    let c: Vec<char> = texte.chars().collect();
+    let mut sortie = String::with_capacity(texte.len());
+    let mut i = 0;
+    while let Some(&x) = c.get(i) {
+        if let Some(n) = marques::longueur(&c, i) {
+            sortie.extend(entre(&c, i, i + n));
+            i += n;
+            continue;
+        }
+        match regle(&c, i) {
+            Some((fin, neuf)) if fin > i => {
+                sortie.push_str(&neuf);
+                i = fin;
+            }
+            Some(_) | None => {
+                sortie.push(x);
+                i += 1;
+            }
+        }
+    }
+    sortie
+}
+
+/// Le texte, `max` caractères au plus ; coupé, il finit par `…`.
+pub(crate) fn couper(texte: &str, max: usize) -> String {
+    match texte.char_indices().nth(max) {
+        None => texte.to_string(),
+        Some(_) => texte.chars().take(max.saturating_sub(1)).chain(['…']).collect(),
+    }
+}
+
+/// Une lettre pliée : minuscule et sans accent (une ou deux lettres ; aucune pour un accent
+/// écrit à part). Deux écritures d'un même nom se plient pareil.
+pub(crate) fn plier(x: char) -> impl Iterator<Item = char> {
+    let x = x.to_lowercase().next().unwrap_or(x);
+    let (un, deux) = match x {
+        'à'..='å' | 'ā' | 'ă' | 'ą' => ('a', None),
+        'ç' | 'ć' | 'ĉ' | 'ċ' | 'č' => ('c', None),
+        'ď' | 'đ' => ('d', None),
+        'è'..='ë' | 'ē' | 'ĕ' | 'ė' | 'ę' | 'ě' => ('e', None),
+        'ĝ' | 'ğ' | 'ġ' | 'ģ' => ('g', None),
+        'ì'..='ï' | 'ĩ' | 'ī' | 'ĭ' | 'į' | 'ı' => ('i', None),
+        'ł' | 'ĺ' | 'ļ' | 'ľ' => ('l', None),
+        'ñ' | 'ń' | 'ņ' | 'ň' => ('n', None),
+        'ò'..='ö' | 'ø' | 'ō' | 'ŏ' | 'ő' => ('o', None),
+        'ŕ' | 'ŗ' | 'ř' => ('r', None),
+        'ś' | 'ŝ' | 'ş' | 'š' | 'ș' => ('s', None),
+        'ţ' | 'ť' | 'ț' => ('t', None),
+        'ù'..='ü' | 'ũ' | 'ū' | 'ŭ' | 'ů' | 'ű' | 'ų' => ('u', None),
+        'ý' | 'ÿ' => ('y', None),
+        'ź' | 'ż' | 'ž' => ('z', None),
+        'æ' => ('a', Some('e')),
+        'œ' => ('o', Some('e')),
+        'ß' => ('s', Some('s')),
+        x => (x, None),
+    };
+    let visible = !accent_a_part(x);
+    visible.then_some(un).into_iter().chain(deux)
+}
+
+/// Dans un modèle plié : un ou plusieurs séparateurs de dossiers.
+pub(crate) const SEPARATEUR: char = '\\';
+/// Dans un modèle plié : un blanc, un tiret, un point, un souligné (ou le `+` d'une adresse Web).
+pub(crate) const JOINTURE: char = ' ';
+
+fn jointure(x: char) -> bool {
+    x.is_whitespace() || matches!(x, '_' | '-' | '.' | '+')
+}
+
+/// Le modèle plié d'un dossier : les séparateurs, seuls ou doublés, deviennent [`SEPARATEUR`].
+pub(crate) fn modele_de_dossier(dossier: &str) -> Vec<char> {
+    let mut modele: Vec<char> = Vec::new();
+    for x in dossier.trim().chars() {
+        if !separe(x) {
+            modele.extend(plier(x));
+        } else if modele.last() != Some(&SEPARATEUR) {
+            modele.push(SEPARATEUR);
+        }
+    }
+    while modele.last() == Some(&SEPARATEUR) {
+        modele.pop();
+    }
+    modele
+}
+
+/// Le modèle plié d'un nom : ses blancs, tirets, points et soulignés deviennent [`JOINTURE`].
+pub(crate) fn modele_de_nom(nom: &str) -> Vec<char> {
+    let nom = nom.trim_matches(|x: char| !lettre(x));
+    nom.chars()
+        .flat_map(plier)
+        .map(|x| if jointure(x) { JOINTURE } else { x })
+        .collect()
+}
+
+/// Où finit ce qui est écrit comme `modele` (plié) à partir de `i`, accents mal lus compris ;
+/// `None` s'il n'y est pas.
+pub(crate) fn suit(c: &[char], i: usize, modele: &[char]) -> Option<usize> {
+    match tel_quel(c, i, modele) {
+        Ok(fin) => Some(fin),
+        // Là où il cesse de ressembler, ou juste avant, une lettre est peut-être mal lue.
+        Err(j) if mal_lu::ici(c, j) || (j > i && mal_lu::ici(c, j - 1)) => mal_lu::suit(c, i, modele),
+        Err(_) => None,
+    }
+}
+
+/// Où finit ce qui est écrit comme `modele` à partir de `i`, ou bien où il cesse d'y ressembler.
+fn tel_quel(c: &[char], i: usize, modele: &[char]) -> Result<usize, usize> {
+    let mut j = i;
+    let mut m = modele.iter().peekable();
+    while let Some(&&attendu) = m.peek() {
+        let x = *c.get(j).ok_or(j)?;
+        if separe(x) && attendu == SEPARATEUR {
+            m.next();
+            j = tant_que(c, j, separe);
+            continue;
+        }
+        for p in plier(x) {
+            let voulu = *m.next().ok_or(j)?;
+            if p != voulu && !(voulu == JOINTURE && jointure(p)) {
+                return Err(j);
+            }
+        }
+        j += 1;
+    }
+    Ok(tant_que(c, j, accent_a_part))
+}
+
+/// [`suit`] pour un mot du code, en minuscules et sans accent.
+pub(crate) fn suit_mot(c: &[char], i: usize, mot: &str) -> Option<usize> {
+    let mut j = i;
+    let mut m = mot.chars().peekable();
+    while m.peek().is_some() {
+        for p in plier(*c.get(j)?) {
+            if m.next() != Some(p) {
+                return None;
+            }
+        }
+        j += 1;
+    }
+    Some(tant_que(c, j, accent_a_part))
+}
+
+/// Où s'arrête une valeur dans une phrase.
+pub(crate) fn fin_de_valeur(c: &[char], i: usize) -> usize {
+    tant_que(c, i, |x| !x.is_whitespace() && !r#""'`)],;<>|»«"#.contains(x))
+}

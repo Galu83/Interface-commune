@@ -5,3 +5,4 @@ target/
 .claude/historique-accepte.txt
 .claude/fichiers-acceptes.txt
 captures/
+.local/

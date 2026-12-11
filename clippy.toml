@@ -1,3 +1,6 @@
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+# Une fonction : 80 lignes au plus (contrôle `too_many_lines`, paquets de l'espace de travail).
+too-many-lines-threshold = 80
