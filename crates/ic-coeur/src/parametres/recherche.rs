@@ -4,22 +4,27 @@
 
 use crate::contrat::Page;
 
-/// Minuscules sans accents, pour comparer ce qui est tapé à ce qui est écrit.
+/// Minuscules sans accents ni lettres liées (« œ » : « oe »), pour comparer ce qui est tapé à ce
+/// qui est écrit.
 pub(crate) fn simplifier(texte: &str) -> String {
-    texte
-        .chars()
-        .flat_map(char::to_lowercase)
-        .map(|c| match c {
-            'à' | 'â' | 'ä' | 'á' | 'ã' => 'a',
-            'ç' => 'c',
-            'é' | 'è' | 'ê' | 'ë' => 'e',
-            'î' | 'ï' | 'í' => 'i',
-            'ô' | 'ö' | 'ó' | 'õ' => 'o',
-            'ù' | 'û' | 'ü' | 'ú' => 'u',
-            '\u{a0}' | '\u{202f}' | '’' | '\'' | '-' => ' ',
-            c => c,
-        })
-        .collect()
+    let mut simple = String::with_capacity(texte.len());
+    for c in texte.chars().flat_map(char::to_lowercase) {
+        match c {
+            'à' | 'â' | 'ä' | 'á' | 'ã' | 'å' => simple.push('a'),
+            'æ' => simple.push_str("ae"),
+            'ç' => simple.push('c'),
+            'é' | 'è' | 'ê' | 'ë' => simple.push('e'),
+            'î' | 'ï' | 'í' | 'ì' => simple.push('i'),
+            'ñ' => simple.push('n'),
+            'ô' | 'ö' | 'ó' | 'õ' | 'ò' => simple.push('o'),
+            'œ' => simple.push_str("oe"),
+            'ù' | 'û' | 'ü' | 'ú' => simple.push('u'),
+            'ÿ' => simple.push('y'),
+            '\u{a0}' | '\u{202f}' | '’' | '\'' | '-' => simple.push(' '),
+            c => simple.push(c),
+        }
+    }
+    simple
 }
 
 /// Les rangs des pages dont le titre ou un mot contient tous les mots tapés. Rien de tapé :

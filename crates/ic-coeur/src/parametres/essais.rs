@@ -77,6 +77,9 @@ fn recherche_sans_accents() {
     assert_eq!(chercher(&n, "  "), Vec::<usize>::new());
     assert_eq!(chercher(&n, "introuvable"), Vec::<usize>::new());
     assert_eq!(simplifier("Écran Évolué"), "ecran evolue");
+    assert_eq!(simplifier("Œuvre, Cæsar, España"), "oeuvre, caesar, espana");
+    assert!(section_trouvee("oeuvre", "L’œuvre en cours", &[]));
+    assert!(section_trouvee("œuvre", "Oeuvre en cours", &[]));
 }
 
 /// La recherche ouvre une section : accents, plusieurs mots, rien de tapé.

@@ -1,9 +1,9 @@
 # État
 
 - **Bascule : où on en est** (11 déc. 2026) : le report de `main` est complet
-  (`docs/REPORT.md`), la condition 1 est remplie ; **la condition 2 est à refaire** (Vocalis, puis
-  KVMSoft, puis PowerPeek : leurs essais datent d'avant le report), et la condition 4 (retour à
-  l'ancienne version) se vérifie au même moment ; **la condition 5 (semaine d'essai du
+  (`docs/REPORT.md`), la condition 1 est remplie ; **la condition 2 se refait** (Vocalis : fait le
+  11 déc. sur c1d6d3e, tout passe, aucune ligne à changer ; puis KVMSoft, puis PowerPeek), et la
+  condition 4 (retour à l'ancienne version) se vérifie au même moment (Vocalis : fait) ; **la condition 5 (semaine d'essai du
   propriétaire) est retirée par décision du propriétaire** (`PLAN-REFONTE.md` §6) ; **le socle est
   fini** (11 déc.) ; restent les tests de mutation sur `ic-coeur`, puis l'audit indépendant complet
   (méthode, §4 bis), qui doit dire « à la hauteur ».
@@ -39,6 +39,8 @@
 
 ## Journal des travaux
 
+- **Recherche d'un paramètre : « œ », « æ » et « ñ »** valent « oe », « ae » et « n » (11 déc.,
+  signalé par Vocalis, C-68).
 - **Au journal, la clé d'une fenêtre à la place de son titre** (11 déc., accord de l'Atelier
   Master) ; **un champ rouvert oublie tout** et reprend le clavier ; **un collage abandonné** parce
   que le presse-papiers a trop tardé est noté, sans son texte (tous deux signalés par KVMSoft,
