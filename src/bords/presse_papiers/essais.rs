@@ -13,6 +13,7 @@ struct Imite {
     attente: Duration,
     copies: Arc<Mutex<Vec<String>>>,
     lectures: Arc<Mutex<u32>>,
+    notes: Arc<Mutex<Vec<String>>>,
 }
 
 impl Acces for Imite {
@@ -26,6 +27,10 @@ impl Acces for Imite {
         self.copies.lock().expect("copies").push(texte.into());
         true
     }
+
+    fn noter(&self, ligne: &str) {
+        self.notes.lock().expect("notes").push(ligne.into());
+    }
 }
 
 /// Une fenêtre à deux champs, dont le second est un mot de passe.
@@ -34,6 +39,7 @@ struct Banc {
     textes: [String; 2],
     copies: Arc<Mutex<Vec<String>>>,
     lectures: Arc<Mutex<u32>>,
+    notes: Arc<Mutex<Vec<String>>>,
     /// Le plus long des dessins.
     pire: Duration,
 }
@@ -42,12 +48,14 @@ impl Banc {
     fn new(imite: Imite) -> Banc {
         let ctx = Context::default();
         let (copies, lectures) = (imite.copies.clone(), imite.lectures.clone());
+        let notes = imite.notes.clone();
         ctx.add_plugin(Greffon::new(Box::new(imite)));
         let mut banc = Banc {
             ctx,
             textes: Default::default(),
             copies,
             lectures,
+            notes,
             pire: Duration::ZERO,
         };
         banc.image(vec![]);
@@ -175,15 +183,24 @@ fn le_texte_se_colle_dans_le_champ() {
     b.image(vec![Event::Text("a".into())]);
     b.image(coller());
     assert!(b.attendre(|b| b.textes[0] == "acollé"), "{:?}", b.textes);
+    assert!(b.notes.lock().expect("notes").is_empty());
 }
 
-/// Un programme qui met longtemps à répondre ne fige rien, et rien ne se colle après coup.
+/// Un programme qui met longtemps à répondre ne fige rien, et rien ne se colle après coup : le
+/// journal le dit, une fois, sans le texte.
 #[test]
 fn un_programme_lent_ne_fige_rien() {
     let mut b = Banc::avec("tard", 2_200);
     b.image(coller());
-    b.laisser(2_400);
+    b.laisser(2_050);
+    // Le suivant est refusé, tant que le premier n'est pas revenu.
+    b.image(coller());
+    b.laisser(350);
     assert_eq!(b.textes[0], "");
+    assert_eq!(
+        *b.notes.lock().expect("notes"),
+        ["coller : le presse-papiers de Windows a trop tardé, rien n'est collé"]
+    );
     assert!(b.pire < Duration::from_millis(500), "{:?}", b.pire);
     // Le suivant part quand même.
     b.image(coller());

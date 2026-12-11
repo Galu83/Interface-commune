@@ -175,9 +175,9 @@ impl<T: Horodatage> Fautes<T> {
     }
 }
 
-/// La ligne du journal pour une fenêtre fermée ([`Relance::Fermer`]), avec son titre.
-pub fn phrase_fenetre_fautive(titre: &str) -> String {
-    format!("Fenêtre « {titre} » : son dessin a fait perdre les fenêtres deux fois de suite ; fermée.")
+/// La ligne du journal pour une fenêtre fermée ([`Relance::Fermer`]), nommée par sa clé.
+pub fn phrase_fenetre_fautive(cle: &str) -> String {
+    format!("Fenêtre « {cle} » : son dessin a fait perdre les fenêtres deux fois de suite ; fermée.")
 }
 
 /// Comment finit la supervision.

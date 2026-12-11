@@ -26,12 +26,6 @@
      (`accesskit_winit`, `accesskit_windows`), taille de l'exe mesurée avant et après ;
   3. une relecture de sécurité, puis l'accord de l'Atelier Master.
   **D'ici là, aucun projet n'active `accesskit`** : Cargo l'allumerait pour tout l'espace.
-- **Le journal, à changer** : écrire la clé d'une fenêtre à la place de son titre (accord de
-  l'Atelier Master, 11 déc.) ; noter un collage abandonné parce qu'il a pris plus de 2 s, sans son
-  texte (signalé par KVMSoft).
-- **Un champ rouvert** (signalé par KVMSoft, 11 déc.) : une fenêtre fermée puis reprise garde
-  l'état de son champ ; Ctrl+Z y ramène ce qu'on avait tapé avant, et il ne prend plus le curseur
-  seul.
 - **Des noms qui n'ont plus d'usage hors de leurs essais** (relevé du 11 déc., en rendant internes
   les noms que personne ne prend, `REPORT.md` §7) ; à garder ou à retirer :
   - dans le cœur : `gestes::aiguilleur::SuiviDesIcones::nombre`, `gestes::clics::evenement`,
@@ -45,6 +39,10 @@
 
 ## Journal des travaux
 
+- **Au journal, la clé d'une fenêtre à la place de son titre** (11 déc., accord de l'Atelier
+  Master) ; **un champ rouvert oublie tout** et reprend le clavier ; **un collage abandonné** parce
+  que le presse-papiers a trop tardé est noté, sans son texte (tous deux signalés par KVMSoft,
+  C-85 et C-142). Les deux défauts sont aussi dans `main`, laissés jusqu'à la bascule.
 - **Le socle, fini** (11 déc.) : les gros fichiers et les longues fonctions découpés, les noms que
   personne ne prend rendus internes, les contrôles de `[workspace.lints]` allumés pour tous les
   paquets (`DECISIONS.md` n° 8). Plus aucun seuil dépassé.

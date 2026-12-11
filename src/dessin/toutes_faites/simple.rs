@@ -3,6 +3,7 @@
 //! jusqu'à un plafond ([`HAUTEUR_MAX`]) au-delà duquel on défile. Reprise de Vocalis
 //! (`interface/src/simples.rs`).
 
+use egui::text_edit::TextEditState;
 use egui::{Align, RichText, Sense, TextureHandle, Ui, vec2};
 
 use crate::apparence::couleur;
@@ -171,6 +172,8 @@ pub struct Clic {
 pub struct EtatSimple {
     /// (clé du champ, texte écrit).
     champ: Option<(String, String)>,
+    /// Ce champ a été dessiné : il a pris le clavier, egui n'en retient rien d'avant.
+    champ_pret: bool,
     /// (clé du choix, option choisie).
     choix: Option<(String, String)>,
     logo: Option<TextureHandle>,
@@ -184,9 +187,11 @@ pub struct EtatSimple {
 }
 
 impl EtatSimple {
-    /// Le logo est à refaire (sa texture est morte avec la boucle des fenêtres, C-135).
-    pub(crate) fn oublier_le_logo(&mut self) {
+    /// Une fenêtre de Windows neuve : le champ y prend le clavier, et le logo est à refaire (sa
+    /// texture est morte avec la boucle des fenêtres, C-135).
+    pub(crate) fn fenetre_neuve(&mut self) {
         self.logo = None;
+        self.champ_pret = false;
     }
 
     fn synchroniser(&mut self, s: &Simple) {
@@ -382,10 +387,12 @@ fn champ(ui: &mut Ui, s: &Simple, e: &mut EtatSimple) {
             .desired_width(f32::INFINITY)
             .char_limit(200),
     );
-    // Le champ prend le focus à l'ouverture, une seule fois.
-    if !ui.memory(|m| m.data.get_temp::<bool>(r.id).unwrap_or(false)) {
+    // À l'ouverture seulement : le champ prend le focus, et egui oublie ce qu'il en retient. Une
+    // fenêtre fermée puis reprise (C-131) garde ses identifiants : Ctrl+Z y ramènerait ce qu'on
+    // avait tapé à l'ouverture d'avant.
+    if !std::mem::replace(&mut e.champ_pret, true) {
+        TextEditState::default().store(ui.ctx(), r.id);
         r.request_focus();
-        ui.memory_mut(|m| m.data.insert_temp(r.id, true));
     }
 }
 
@@ -525,6 +532,38 @@ mod tests {
             rendu,
             vec![attendu("garder"), attendu("effacer"), attendu("garder")]
         );
+    }
+
+    /// Une fenêtre fermée puis rouverte : son champ reprend le clavier, et Ctrl+Z n'y ramène rien
+    /// de ce qu'on y avait tapé la première fois.
+    #[test]
+    fn un_champ_rouvert_a_tout_oublie() {
+        let ctx = egui::Context::default();
+        let (p, s) = (palette(), simple());
+        let ouvrir = |geste: egui::Event| {
+            // Fermée, personne ne dessine plus le champ.
+            une_image(&ctx, vec![], |_| {});
+            let mut e = EtatSimple::default();
+            for mut gestes in [vec![], vec![geste]] {
+                // Plus d'une seconde : egui retient alors le texte pour Ctrl+Z.
+                for _ in 0..15 {
+                    une_image(&ctx, std::mem::take(&mut gestes), |ui| {
+                        dessiner_simple(ui, &p, &FRANCAIS, &s, &mut e);
+                    });
+                }
+            }
+            e.champ().expect("un champ").to_string()
+        };
+        assert!(ouvrir(egui::Event::Text("secret".into())).contains("secret"));
+        let annuler = egui::Event::Key {
+            key: egui::Key::Z,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::CTRL | egui::Modifiers::COMMAND,
+        };
+        assert_eq!(ouvrir(annuler), "Lecture du matin");
+        assert!(ouvrir(egui::Event::Text("encore".into())).contains("encore"));
     }
 
     /// La hauteur suit le contenu, jusqu'au plafond.

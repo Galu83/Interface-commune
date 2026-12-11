@@ -144,9 +144,9 @@ impl Contenu for ContenuSimple {
     fn dessiner(&mut self, ui: &mut Ui, cadre: &mut Cadre<'_>) {
         let p = cadre.palette;
         if cadre.image == 1 {
-            // Une fenêtre de Windows neuve : sa taille est à poser, son logo à refaire.
+            // Une fenêtre de Windows neuve : sa taille aussi est à poser.
             self.hauteur_posee = 0.0;
-            self.etat.oublier_le_logo();
+            self.etat.fenetre_neuve();
         }
         let echap = ui.input(|i| i.key_pressed(egui::Key::Escape));
         let (clic, largeur) = {
@@ -188,7 +188,7 @@ impl Contenu for ContenuSimple {
 /// clé est déjà ouverte (elle passe devant, inchangée) ; pas si sa poignée vient de la fermer
 /// ([`Poignee::fermer`]) : la neuve la remplace aussitôt (C-134). `None` : la neuve ne s'ouvre
 /// jamais, même si l'autre se ferme au même moment (sa croix) ; une fenêtre ouverte ici a toujours
-/// sa poignée.
+/// sa poignée. **La clé va au journal** ([`AutresFenetres::ouvrir`]).
 pub fn ouvrir_simple(
     autres: &AutresFenetres,
     cle: &str,

@@ -192,9 +192,11 @@ fn une_fenetre_fautive_est_fermee(boucle: &Boucle, survit: &Survit) {
         1,
         "son contenu l'apprend"
     );
+    assert_eq!(boucle.lignes("Fenêtre « fautive » : son dessin a fait perdre"), 1);
     assert_eq!(
-        boucle.lignes(&format!("Fenêtre « {FAUTIVE} » : son dessin a fait perdre")),
-        1
+        boucle.lignes(FAUTIVE),
+        0,
+        "jamais le titre d'une fenêtre au journal"
     );
     assert_eq!(boucle.lignes(RELANCEE), 3, "une perte de plus par sa fermeture");
     assert_eq!(boucle.autres().cles(), ["survit"], "l'autre fenêtre reste");

@@ -119,6 +119,15 @@ de travail par projet, sur sa branche.
 - **Licences** : copier `docs/LICENCES.md` (avis MIT d'egui et des crates sans fichier de
   licence) dans l'avis de licence livré avec le logiciel.
 
+## La clé d'une fenêtre va au journal (refonte, pour tous)
+
+- Les lignes du journal qui parlent d'une fenêtre la nomment par **sa clé**
+  (`AutresFenetres::ouvrir`, `ouvrir_simple`, `ouvrir_lecture`), plus par son titre, qui peut être
+  un texte de l'utilisateur.
+- **À vérifier dans chaque logiciel** : ses clés sont des noms fixes du code, jamais un texte de
+  l'utilisateur ni le nom d'un appareil. Un essai qui cherche un titre dans le journal cherche
+  maintenant la clé.
+
 ## Une fenêtre dont le dessin plante deux fois de suite (refonte, C-143, pour tous)
 
 Une fenêtre du logiciel (ou les Paramètres) dont le dessin fait perdre la boucle des fenêtres deux

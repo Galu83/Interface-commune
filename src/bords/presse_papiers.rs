@@ -45,6 +45,10 @@ trait Acces: Send + Sync {
     /// Le texte seul, ou rien (une image, un programme figé, rien du tout).
     fn lire(&self) -> Option<String>;
     fn ecrire(&self, texte: &str) -> bool;
+    /// Une ligne au journal, jamais le texte (aussi appelé par le fil des fenêtres).
+    fn noter(&self, ligne: &str) {
+        crate::sonde::noter(ligne.into());
+    }
 }
 
 struct Windows;
@@ -119,9 +123,7 @@ fn fil(acces: &dyn Acces, ordres: &mpsc::Receiver<Ordre>) {
             }
             Ordre::Ecrire { depuis, texte } => {
                 if coeur::trop_tard(depuis, Instant::now()) || !acces.ecrire(&texte) {
-                    crate::sonde::noter(
-                        "copier : le presse-papiers de Windows est occupé, rien n'est copié".into(),
-                    );
+                    acces.noter("copier : le presse-papiers de Windows est occupé, rien n'est copié");
                 }
             }
         }
@@ -133,6 +135,18 @@ struct Attente {
     collage: Collage<ViewportId, Id, Instant>,
     /// Sous verrou parce qu'egui veut un greffon partageable ; jamais attendu (`get_mut`).
     reponse: Mutex<mpsc::Receiver<Option<String>>>,
+    /// Le journal sait déjà qu'elle a trop tardé.
+    notee: bool,
+}
+
+impl Attente {
+    /// Note, une seule fois, que ce collage est abandonné s'il a trop tardé.
+    fn noter_le_retard(&mut self, acces: &dyn Acces, maintenant: Instant) {
+        if !self.notee && coeur::trop_tard(self.collage.depuis, maintenant) {
+            self.notee = true;
+            acces.noter("coller : le presse-papiers de Windows a trop tardé, rien n'est collé");
+        }
+    }
 }
 
 struct Greffon {
@@ -171,7 +185,8 @@ impl Greffon {
 
     /// Demande un collage dans ce champ ; rien si un autre n'est pas revenu.
     fn demander(&mut self, ctx: &Context, fenetre: ViewportId, champ: Id) {
-        if self.attente.is_some() {
+        if let Some(attente) = &mut self.attente {
+            attente.noter_le_retard(&*self.acces, Instant::now());
             return;
         }
         let (envoi, reponse) = mpsc::channel();
@@ -188,6 +203,7 @@ impl Greffon {
                 depuis,
             },
             reponse: Mutex::new(reponse),
+            notee: false,
         });
     }
 
@@ -204,6 +220,7 @@ impl Greffon {
             Err(mpsc::TryRecvError::Empty) => return None,
             Err(mpsc::TryRecvError::Disconnected) => None,
         };
+        attente.noter_le_retard(&*self.acces, maintenant);
         self.attente = None;
         texte
             .filter(|_| collage.se_colle(fenetre, champ, maintenant))

@@ -98,23 +98,21 @@ impl AutresFenetres {
 
     /// Dessine la fenêtre ; sa création surveillée, son premier dessin mesuré.
     fn dessiner(&self, ctx: &egui::Context, cle: &str, f: &Partagee, palette: &Palette) -> Apres {
-        let premiere = f
-            .avec(|g| (g.images == 0 && !g.montree).then(|| g.titre.clone()))
-            .flatten();
+        let premiere = f.avec(|g| g.images == 0 && !g.montree).unwrap_or(false);
         let debut = Instant::now();
         // La création de la fenêtre se passe dans cet appel : le chien de garde écrit
         // au journal celle qui ne finit pas.
-        let _creation = premiere.as_deref().map(crate::sonde::creation);
+        let _creation = premiere.then(|| crate::sonde::creation(cle));
         let apres = self.image_ou_essai(ctx, cle, f, palette);
         // Le premier dessin après un changement d'affichage, mesuré (la reprise s'est
         // bien passée, ou non).
-        if premiere.is_some()
+        if premiere
             && let Some(depuis) = depuis_le_changement()
             && depuis < SUIVI_DE_LA_REPRISE
-            && let Some(titre) = f.avec(|g| (g.images > 0).then(|| g.titre.clone())).flatten()
+            && f.avec(|g| g.images > 0) == Some(true)
         {
             crate::sonde::noter(format!(
-                "Fenêtre « {titre} » : premier dessin après le changement d'affichage de Windows : {} ms (le changement date de {} ms).",
+                "Fenêtre « {cle} » : premier dessin après le changement d'affichage de Windows : {} ms (le changement date de {} ms).",
                 debut.elapsed().as_millis(),
                 depuis.as_millis()
             ));
@@ -156,32 +154,32 @@ impl AutresFenetres {
                 f.marques.fautive();
                 resume_unwind(p)
             }
-            Err(_) => self.creation_ratee(f),
+            Err(_) => self.creation_ratee(cle, f),
         }
     }
 
     /// eframe n'a pas pu créer la fenêtre : un nouvel essai plus tard, ou fermée.
-    fn creation_ratee(&self, f: &Partagee) -> Apres {
+    fn creation_ratee(&self, cle: &str, f: &Partagee) -> Apres {
         // Panique rattrapée : son lieu ne doit pas être pris, plus tard, pour celui
         // d'une autre panique (la sonde le garde pour le journal).
         let _ = crate::sonde::lieu_de_la_derniere_panique();
         let compter = f.avec(|g| {
             g.ratees = g.ratees.saturating_add(1);
-            (g.ratees, g.titre.clone())
+            g.ratees
         });
-        let Some((n, titre)) = compter else {
+        let Some(n) = compter else {
             return Apres::Garder;
         };
         let attente = attente_du_nouvel_essai(n);
         *verrou(&f.marques.pas_avant) = Some(Instant::now() + attente);
         if n >= CREATIONS_MAX {
             crate::sonde::noter(format!(
-                "Fenêtre « {titre} » : Windows n'a pas pu la créer ({n} essais de suite) ; fermée."
+                "Fenêtre « {cle} » : Windows n'a pas pu la créer ({n} essais de suite) ; fermée."
             ));
             Apres::Fermer
         } else {
             crate::sonde::noter(format!(
-                "Fenêtre « {titre} » : Windows n'a pas pu la créer (essai {n} sur {CREATIONS_MAX}) ; nouvel essai dans {} ms.",
+                "Fenêtre « {cle} » : Windows n'a pas pu la créer (essai {n} sur {CREATIONS_MAX}) ; nouvel essai dans {} ms.",
                 attente.as_millis()
             ));
             self.reveiller_dans(attente);

@@ -78,6 +78,9 @@ impl AutresFenetres {
     /// `false` quand même. Le contenu d'une ouverture refusée est lâché à l'image suivante, sur
     /// le fil des fenêtres (tout de suite, par l'appelant, si la même clé est rouverte ou
     /// fermée avant).
+    ///
+    /// **La clé va au journal**, à la place du titre : un nom fixe du code, jamais un texte de
+    /// l'utilisateur ni le nom d'un appareil.
     pub fn ouvrir(&self, cle: &str, ouverture: Ouverture, contenu: impl Contenu) -> bool {
         self.ouvrir_boite(cle, ouverture, Box::new(contenu))
     }

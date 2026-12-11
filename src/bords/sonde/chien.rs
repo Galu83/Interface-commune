@@ -132,7 +132,8 @@ static PROCHAINE_CREATION: AtomicU64 = AtomicU64::new(1);
 /// Si l'appel dure plus de [`coeur::SEUIL_DE_CREATION`] (il ne rend jamais la main : un
 /// blocage dans la création de la fenêtre ou de son contexte OpenGL, sans panique ni erreur),
 /// un fil à part écrit au journal le nom de la fenêtre et depuis quand elle dure ; puis une ligne
-/// quand l'appel finit, avec la durée. Le nom est celui que le logiciel a donné à sa fenêtre.
+/// quand l'appel finit, avec la durée. Le nom est la clé de la fenêtre,
+/// jamais son titre.
 pub(crate) struct Creation {
     id: u64,
 }

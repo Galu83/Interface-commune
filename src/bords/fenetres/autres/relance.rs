@@ -67,23 +67,22 @@ impl AutresFenetres {
     /// est rattrapé, une panique de plus n'emporte pas la relance.
     fn fermer_la_fautive(&self, cle: &str, f: Partagee) {
         verrou(&self.registre).oter(cle, &f);
-        let titre = f.avec(|g| g.titre.clone()).unwrap_or_else(|| cle.into());
-        crate::sonde::noter(phrase_fenetre_fautive(&titre));
+        crate::sonde::noter(phrase_fenetre_fautive(cle));
         let _ = f.avec(|g| {
-            rattraper(&titre, || {
+            rattraper(cle, || {
                 // Fermée sans lui demander son avis : le refus ne compte pas.
                 let _ = g.contenu.peut_fermer(true);
             });
-            rattraper(&titre, || g.contenu.fermee(None));
+            rattraper(cle, || g.contenu.fermee(None));
         });
-        rattraper(&titre, || drop(f));
+        rattraper(cle, || drop(f));
     }
 }
 
-/// Fait `quoi` ; une panique est rattrapée et écrite au journal, avec le titre de la fenêtre.
-fn rattraper(titre: &str, quoi: impl FnOnce()) {
+/// Fait `quoi` ; une panique est rattrapée et écrite au journal, avec la clé de la fenêtre.
+fn rattraper(cle: &str, quoi: impl FnOnce()) {
     if let Err(p) = catch_unwind(AssertUnwindSafe(quoi)) {
         let cause = cause_de_panique(&*p);
-        crate::sonde::noter(format!("Fenêtre « {titre} », en se fermant : {cause}."));
+        crate::sonde::noter(format!("Fenêtre « {cle} », en se fermant : {cause}."));
     }
 }
