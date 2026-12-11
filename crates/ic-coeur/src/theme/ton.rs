@@ -9,6 +9,7 @@ use super::icones;
 /// simple, la sous-ligne d'un choix illustré, le bandeau du volet).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Ton {
+    /// Rien à signaler : la couleur du texte courant.
     #[default]
     Normal,
     /// Bien fini (vert).

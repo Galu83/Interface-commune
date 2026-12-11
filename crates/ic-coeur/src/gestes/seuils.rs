@@ -29,7 +29,9 @@ pub fn deplacer(seuils: &mut [u8], i: usize, voulu: i32, ecart: u8, max: u8) -> 
 /// Une borne demandée au clavier : Début (la plus basse) ou Fin (la plus haute).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Borne {
+    /// Au plus bas : contre la limite d'avant, ou 0.
     Debut,
+    /// Au plus haut : contre la limite d'après, ou le bout de la barre.
     Fin,
 }
 

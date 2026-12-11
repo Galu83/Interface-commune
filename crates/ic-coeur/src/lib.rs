@@ -28,9 +28,6 @@ pub mod contrat;
 
 // Bloc B, les textes : chaque mot de la bibliothèque, en français et en anglais ; les
 // raccourcis en toutes lettres ; l'espace insécable avant chaque unité (C-98). Voie 1.
-// Une ligne de leur documentation écrit « <Logiciel> » sans guillemets de code ; les textes ne
-// se touchent pas dans ce bloc (le bloc des textes les tient), d'où cette seule tolérance.
-#[allow(rustdoc::invalid_html_tags)]
 pub mod textes;
 
 // Bloc C, le thème et les mesures : palette, couleurs d'état et des pastilles, glyphes,

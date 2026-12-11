@@ -37,13 +37,16 @@ pub fn ralenti_a_l_arrivee(x: f32) -> f32 {
 /// Ce qui s'ouvre près de l'horloge : le volet (clic gauche) ou le petit menu (clic droit).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Surface {
+    /// Le volet, au clic gauche.
     Volet,
+    /// Le petit menu, au clic droit.
     Menu,
 }
 
 /// Une image de l'animation : l'opacité (0 à 255).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Image {
+    /// 0 : invisible ; 255 : opaque.
     pub opacite: u8,
     /// L'animation est finie.
     pub finie: bool,

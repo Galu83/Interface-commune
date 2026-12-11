@@ -16,8 +16,11 @@ use crate::theme::icones;
 /// Une ligne du petit menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ligne {
+    /// Son icône : un caractère de Segoe Fluent Icons.
     pub icone: char,
+    /// Ce qui est écrit, dans la langue de l'utilisateur.
     pub texte: String,
+    /// Ce qu'elle demande quand elle est choisie.
     pub quoi: Choix,
 }
 
@@ -35,8 +38,11 @@ pub enum Choix {
     Action(String),
     /// « Ouvrir `<logiciel>` » : la fenêtre principale. En gras, toujours la première ligne.
     Ouvrir,
+    /// « Paramètres » : les ouvrir.
     Parametres,
+    /// « Rechercher une mise à jour » : lancer la recherche.
     RechercherMiseAJour,
+    /// « Quitter » : arrêter le logiciel. Toujours la dernière ligne.
     Quitter,
 }
 
@@ -45,11 +51,14 @@ pub enum Choix {
 pub struct Action {
     /// La clé rendue au logiciel quand l'action est choisie.
     pub cle: String,
+    /// Son icône : un caractère de Segoe Fluent Icons.
     pub icone: char,
+    /// Ce qui est écrit, dans la langue de l'utilisateur.
     pub texte: String,
 }
 
 impl Action {
+    /// Une ligne qui rend `cle` au logiciel quand elle est choisie.
     pub fn new(cle: &str, icone: char, texte: &str) -> Action {
         Action {
             cle: cle.into(),

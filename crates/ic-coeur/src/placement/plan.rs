@@ -8,7 +8,9 @@
 /// (`[x, y]`). Une largeur ou une hauteur peut être négative (rectangle vide).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Rectangle {
+    /// Le coin haut gauche, `[x, y]`.
     pub min: [f32; 2],
+    /// Le coin bas droit, `[x, y]`.
     pub max: [f32; 2],
 }
 
@@ -19,6 +21,7 @@ impl Rectangle {
         max: [f32::NEG_INFINITY, f32::NEG_INFINITY],
     };
 
+    /// Le rectangle de ces deux coins, pris tels quels.
     pub fn de_min_max(min: [f32; 2], max: [f32; 2]) -> Rectangle {
         Rectangle { min, max }
     }
@@ -30,14 +33,17 @@ impl Rectangle {
         }
     }
 
+    /// La largeur, en points ; négative si le rectangle est vide.
     pub fn largeur(&self) -> f32 {
         self.max[0] - self.min[0]
     }
 
+    /// La hauteur, en points ; négative si le rectangle est vide.
     pub fn hauteur(&self) -> f32 {
         self.max[1] - self.min[1]
     }
 
+    /// `[largeur, hauteur]`, en points.
     pub fn taille(&self) -> [f32; 2] {
         [self.largeur(), self.hauteur()]
     }
@@ -58,6 +64,7 @@ impl Rectangle {
         self.max[1]
     }
 
+    /// Le point du milieu, `[x, y]`.
     pub fn centre(&self) -> [f32; 2] {
         [
             (self.min[0] + self.max[0]) / 2.0,

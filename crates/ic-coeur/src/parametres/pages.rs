@@ -6,10 +6,13 @@ use crate::contrat::Page;
 use crate::textes::Textes;
 use crate::theme::icones;
 
-/// Les clés des pages communes.
+/// La clé de la page « Accueil », que le logiciel a ou non.
 pub const ACCUEIL: &str = "accueil";
+/// La clé de la page « Général ».
 pub const GENERAL: &str = "general";
+/// La clé de la page « Mise à jour ».
 pub const MISE_A_JOUR: &str = "mise_a_jour";
+/// La clé de la page « À propos ».
 pub const A_PROPOS: &str = "a_propos";
 
 /// Les trois pages communes, toujours en bas, dans cet ordre, avec ces noms (dans la langue

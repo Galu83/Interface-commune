@@ -11,10 +11,15 @@ use crate::theme::{Palette, Rgb, icones};
 /// La couleur d'une icône d'état de la mise à jour, avant de choisir dans la palette.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TonMiseAJour {
+    /// Le gris du texte secondaire : pas encore cherché, recherches coupées, information.
     Neutre,
+    /// Le vert : à jour.
     Bon,
+    /// L'orange : une recherche est en cours.
     Occupe,
+    /// L'accent de Windows : une version est prête.
     Accent,
+    /// Le rouge : la recherche a échoué.
     Probleme,
 }
 

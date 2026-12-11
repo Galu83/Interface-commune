@@ -98,9 +98,11 @@ pub fn decider_la_reprise<T: Horodatage>(
 /// Une perte des fenêtres, telle que la supervision la donne au logiciel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Evenement {
+    /// Pourquoi les fenêtres se sont arrêtées.
     pub perte: Perte,
     /// Le nombre de pertes dans la dernière [`RAFALE`], celle-ci comprise.
     pub nombre: usize,
+    /// Quand les fenêtres sont recréées.
     pub reprise: Reprise,
 }
 

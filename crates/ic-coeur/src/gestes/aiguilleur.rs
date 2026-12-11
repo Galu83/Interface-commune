@@ -57,6 +57,7 @@ impl<T: Horodatage> SuiviDesIcones<T> {
 /// Ce que l'icône doit faire d'un geste.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ordre {
+    /// Ne rien faire ([`Suite::Rien`]).
     Rien,
     /// Les Paramètres, à leur première page (double-clic sans fenêtre principale) : le volet
     /// ouvert par le premier clic lit la demande, se cache, puis leur laisse la place.
@@ -66,7 +67,9 @@ pub enum Ordre {
     FenetrePrincipale,
     /// Ouvrir (ou refermer) le volet, ou le petit menu à son point `ancre` (pixels).
     Surface {
+        /// Le volet ou le petit menu.
         surface: Surface,
+        /// Le point du geste, pour le petit menu ; `None` pour le volet.
         ancre: Option<[i32; 2]>,
     },
 }

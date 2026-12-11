@@ -48,6 +48,7 @@ pub fn est_une_veille(ecart: Duration, pas: Duration) -> bool {
 /// l'instant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Releve<K, T> {
+    /// Ce qui reconnaît ce fil d'un tour à l'autre.
     pub cle: K,
     /// Le nom du fil, écrit dans le code.
     pub nom: &'static str,
@@ -68,10 +69,15 @@ pub struct Releve<K, T> {
 pub enum Constat {
     /// La boucle de surveillance elle-même n'a pas tourné pendant `ecart` : le PC dormait. Les
     /// mesures repartent de zéro.
-    Veille { ecart: Duration },
+    Veille {
+        /// Le temps passé depuis le tour précédent.
+        ecart: Duration,
+    },
     /// Le fil ne bat plus depuis `depuis` (une seule fois par blocage).
     Bloque {
+        /// Le nom du fil.
         fil: &'static str,
+        /// Le temps passé sans battement.
         depuis: Duration,
         /// Sa dernière étape ; vide s'il n'en a posé aucune.
         etape: &'static str,
@@ -79,7 +85,12 @@ pub enum Constat {
         imbriquee: Option<(&'static str, Duration)>,
     },
     /// Le fil, dit bloqué, bat de nouveau ; `apres` : la durée totale du blocage.
-    Repart { fil: &'static str, apres: Duration },
+    Repart {
+        /// Le nom du fil.
+        fil: &'static str,
+        /// Le temps passé sans battement, en tout.
+        apres: Duration,
+    },
 }
 
 impl Constat {
@@ -243,9 +254,11 @@ pub fn pas_des_creations(seuil: Duration) -> Duration {
 /// Une création de fenêtre en cours, vue par le chien de garde.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EnCreation<T> {
+    /// Son numéro, pour la retrouver quand elle finit.
     pub id: u64,
     /// Le nom que le logiciel a donné à sa fenêtre.
     pub nom: String,
+    /// L'instant où elle a commencé ; celui du réveil, si le PC a dormi depuis.
     pub debut: T,
     /// Déjà écrite au journal ?
     pub signalee: bool,

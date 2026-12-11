@@ -27,10 +27,15 @@ pub enum Ecran {
 /// Les boutons des deux écrans.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BoutonSignaler {
+    /// Premier écran : préparer le rapport.
     Continuer,
+    /// Premier écran : fermer la fenêtre.
     Annuler,
+    /// Second écran : copier tout le rapport.
     Copier,
+    /// Second écran : enregistrer le rapport dans un fichier.
     Enregistrer,
+    /// Second écran : fermer la fenêtre.
     Fermer,
 }
 
@@ -41,26 +46,35 @@ pub enum Geste {
     Continuer,
     /// Copier ce texte : tout le rapport (le bouton), ou le morceau choisi (Ctrl+C, Ctrl+X).
     Copier(String),
+    /// Enregistrer le rapport dans un fichier.
     Enregistrer,
+    /// Fermer la fenêtre.
     Fermer,
 }
 
 /// Un travail en cours, hors du fil des fenêtres.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Attente {
+    /// Le logiciel prépare le rapport.
     Preparation,
+    /// L'utilisateur choisit un fichier, où le rapport est écrit.
     Enregistrement,
 }
 
 /// Ce que la fenêtre dit sous ses boutons.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Avis {
+    /// Le rapport se prépare.
     Preparation,
     /// Le logiciel n'a pas pu préparer le rapport : sa raison, vide s'il n'en donne pas.
     Echec(String),
+    /// Le texte est copié.
     Copie,
+    /// Windows a refusé la copie : rien n'est copié.
     CopieRefusee,
+    /// Le rapport est écrit dans le fichier choisi.
     Enregistre,
+    /// Le rapport n'a pas pu être écrit dans le fichier choisi.
     EnregistrementRefuse,
 }
 
@@ -73,6 +87,7 @@ impl Avis {
         }
     }
 
+    /// La phrase à montrer, dans la langue de `t` ; après un échec, sa raison suit.
     pub fn texte(&self, t: &Textes) -> String {
         match self {
             Avis::Preparation => t.signaler_preparation.into(),
@@ -117,6 +132,7 @@ impl Default for Suivi {
 }
 
 impl Suivi {
+    /// L'écran montré.
     pub fn ecran(&self) -> Ecran {
         self.ecran
     }

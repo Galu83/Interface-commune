@@ -43,8 +43,11 @@ pub fn nom(evenement: Evenement) -> &'static str {
 /// Le geste reconnu, avant de savoir ce que le logiciel a ([`suite`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Geste {
+    /// Rien à faire : le début d'un double-clic, ou un signal en double.
     Rien,
+    /// Clic gauche, Entrée ou Espace.
     Volet,
+    /// Clic droit, touche menu ou Maj+F10.
     Menu,
     /// Double-clic : ouvrir le logiciel.
     Ouvrir,
@@ -53,10 +56,15 @@ pub enum Geste {
 /// Ce que le logiciel fait du geste, selon qu'il a une fenêtre principale ou non.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Suite {
+    /// Ne rien faire.
     Rien,
+    /// Le volet.
     Volet,
+    /// Le petit menu.
     Menu,
+    /// Les Paramètres : un double-clic, sans fenêtre principale.
     Parametres,
+    /// La fenêtre principale du logiciel.
     FenetrePrincipale,
 }
 
@@ -104,6 +112,8 @@ impl<T> Default for Clics<T> {
 const MEME_TOUCHE: Duration = Duration::from_millis(300);
 
 impl<T: Horodatage> Clics<T> {
+    /// Le geste que fait l'événement `e`, reçu à `maintenant`. `double` : le temps du double-clic de
+    /// Windows ; un clic gauche reçu moins de ce temps après un double-clic ne compte pas.
     pub fn recevoir(&mut self, e: Evenement, maintenant: T, double: Duration) -> Geste {
         let recent = |t: Option<T>, d: Duration| t.is_some_and(|t| maintenant.depuis_ou_zero(t) < d);
         match e {

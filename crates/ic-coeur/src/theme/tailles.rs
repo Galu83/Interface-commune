@@ -13,6 +13,7 @@ pub const TAILLE_PETIT: f32 = 12.0;
 /// L'explication et la valeur d'une carte : 14 px comme le texte courant, en gris (audit
 /// KVMSoft, C2 : le 12 px est réservé aux légendes et précisions).
 pub const TAILLE_EXPLICATION: f32 = 14.0;
-/// L'arrondi des cartes, et celui des contrôles.
+/// L'arrondi des cartes, en points.
 pub const ARRONDI_CARTE: u8 = 8;
+/// L'arrondi des contrôles, en points.
 pub const ARRONDI_CONTROLE: u8 = 4;

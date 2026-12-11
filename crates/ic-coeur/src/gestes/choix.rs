@@ -5,11 +5,17 @@
 /// Les touches que le menu comprend.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Touche {
+    /// La flèche haut : la ligne libre d'avant.
     Haut,
+    /// La flèche bas : la ligne libre d'après.
     Bas,
+    /// La touche Début : la première ligne libre.
     Debut,
+    /// La touche Fin : la dernière ligne libre.
     Fin,
+    /// La touche Entrée : choisit la ligne active.
     Entree,
+    /// La touche Échap : ferme le menu sans rien choisir.
     Echap,
 }
 

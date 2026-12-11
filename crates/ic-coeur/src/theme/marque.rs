@@ -8,7 +8,9 @@ use super::couleurs::{Palette, Rgb, contraste};
 /// Ce qu'un carré montre : le logo (glyphe), ou la lettre.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Marque {
+    /// Un caractère de la police d'icônes.
     Logo(char),
+    /// Une lettre ordinaire.
     Lettre(char),
 }
 

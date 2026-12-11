@@ -6,13 +6,16 @@
 /// Une flèche verticale du clavier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Fleche {
+    /// Vers la ligne d'avant.
     Haut,
+    /// Vers la ligne d'après.
     Bas,
 }
 
 /// La touche Tab qui remplace une flèche : `arriere` pour Maj+Tab.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Tab {
+    /// Maj+Tab, qui recule ; sinon Tab, qui avance.
     pub arriere: bool,
 }
 

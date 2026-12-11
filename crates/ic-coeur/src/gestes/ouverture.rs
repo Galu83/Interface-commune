@@ -12,10 +12,12 @@ use crate::theme::Surface;
 /// Ce qui est ouvert.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Ouvert {
+    /// Ni le volet, ni le petit menu, ni les Paramètres.
     #[default]
     Rien,
     /// Le volet (clic gauche) ou le petit menu (clic droit) est montré.
     Surface(Surface),
+    /// La fenêtre des Paramètres.
     Parametres,
 }
 
@@ -75,6 +77,7 @@ pub struct Garde {
 }
 
 impl Garde {
+    /// Les clics et les touches comptent-ils maintenant ?
     pub fn levee(&self) -> bool {
         self.levee
     }

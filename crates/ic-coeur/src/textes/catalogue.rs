@@ -6,6 +6,7 @@
 
 use super::Textes;
 
+/// Les textes en français, ceux par défaut.
 pub const FRANCAIS: Textes = Textes {
     parametres: "Paramètres",
     parametres_de: "Paramètres de {}",
@@ -103,6 +104,7 @@ pub const FRANCAIS: Textes = Textes {
     signaler_genre_fichier: "Fichier texte",
 };
 
+/// Les textes en anglais.
 pub const ANGLAIS: Textes = Textes {
     parametres: "Settings",
     parametres_de: "{} Settings",

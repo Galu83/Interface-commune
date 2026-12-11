@@ -16,7 +16,9 @@ pub const GARAGE_MAX: usize = 4;
 pub struct AuDepart {
     /// Windows la connaît encore.
     pub existe: bool,
+    /// Réduite dans la barre des tâches.
     pub reduite: bool,
+    /// Agrandie à tout l'écran.
     pub agrandie: bool,
 }
 
@@ -88,6 +90,7 @@ impl<F> Garage<F> {
         self.gardees.iter().map(|(c, f)| (c.as_str(), f))
     }
 
+    /// Le nombre de fenêtres gardées.
     pub fn nombre(&self) -> usize {
         self.gardees.len()
     }

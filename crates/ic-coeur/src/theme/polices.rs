@@ -10,11 +10,15 @@
 //! Chaque famille retombe sur une autre pour un caractère qu'elle n'a pas : le texte sur les
 //! icônes, les icônes sur le texte.
 
-/// Les fichiers de polices, dans le dossier des polices de Windows.
+/// Le fichier de Segoe UI Variable (le texte de Windows 11), dans le dossier des polices.
 pub const SEGOE_VARIABLE: &str = "SegUIVar.ttf";
+/// Le fichier de Segoe UI (le texte de Windows 10).
 pub const SEGOE: &str = "segoeui.ttf";
+/// Le fichier de Segoe UI Semibold (les titres de Windows 10).
 pub const SEGOE_SEMIBOLD: &str = "seguisb.ttf";
+/// Le fichier de Segoe Fluent Icons (les icônes de Windows 11).
 pub const ICONES_FLUENT: &str = "SegoeIcons.ttf";
+/// Le fichier de Segoe MDL2 Assets (les icônes de Windows 10).
 pub const ICONES_MDL2: &str = "segmdl2.ttf";
 
 /// Les graisses de Segoe UI Variable : texte courant et titres (Semibold).
@@ -25,24 +29,39 @@ pub(crate) const GRAISSE_SEMIBOLD: f32 = 600.0;
 pub(crate) const OPTIQUE_TEXTE: f32 = 10.5;
 pub(crate) const OPTIQUE_TITRE: f32 = 36.0;
 
-/// Les noms des polices posées (les clés que le dessin connaît).
+/// Le nom, pour le dessin, de la police du texte courant.
 pub const TEXTE: &str = "texte";
+/// Le nom de la police en demi-gras (titres de section, noms).
 pub const SEMIBOLD: &str = "semibold";
+/// Le nom de la police des grands titres.
 pub const TITRE: &str = "titre";
+/// Le nom de la police des icônes.
 pub const ICONES: &str = "icones";
 
 /// Une police posée : un fichier tel quel, ou Segoe UI Variable réglée sur ses axes.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Police<T> {
+    /// Un fichier tel quel.
     Telle(T),
-    Reglee { donnees: T, graisse: f32, optique: f32 },
+    /// Segoe UI Variable, réglée sur ses axes.
+    Reglee {
+        /// Le contenu du fichier.
+        donnees: T,
+        /// La graisse : 400, le texte courant ; 600, le demi-gras.
+        graisse: f32,
+        /// La taille optique : petite pour le texte, grande pour les titres.
+        optique: f32,
+    },
 }
 
 /// Une famille de polices : celle du texte courant, à chasse fixe, ou nommée.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Famille {
+    /// Celle du texte courant.
     Proportionnelle,
+    /// Celle du texte à chasse fixe ; la bibliothèque y met la même police.
     ChasseFixe,
+    /// Une autre, désignée par le nom de sa police ([`SEMIBOLD`], [`TITRE`], [`ICONES`]).
     Nommee(&'static str),
 }
 

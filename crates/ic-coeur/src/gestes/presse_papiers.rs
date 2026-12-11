@@ -17,8 +17,11 @@ pub const TEXTE_MAX: usize = 100_000;
 /// Ce que demande un raccourci.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Geste {
+    /// Copier le texte choisi et le retirer du champ.
     Couper,
+    /// Copier le texte choisi.
     Copier,
+    /// Écrire dans le champ le texte du presse-papiers.
     Coller,
 }
 
@@ -26,22 +29,32 @@ pub enum Geste {
 /// la touche à sa place sur un clavier qui n'a pas nos lettres.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Touche {
+    /// Coupe, avec Ctrl.
     X,
+    /// Copie, avec Ctrl.
     C,
+    /// Colle, avec Ctrl.
     V,
+    /// Coupe, avec Maj.
     Suppr,
+    /// Copie avec Ctrl, colle avec Maj.
     Inser,
-    /// Les touches « Couper », « Copier » et « Coller » de certains claviers.
+    /// La touche « Couper » de certains claviers.
     Couper,
+    /// La touche « Copier » de certains claviers.
     Copier,
+    /// La touche « Coller » de certains claviers.
     Coller,
 }
 
 /// Les touches tenues pendant l'appui.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Tenues {
+    /// Ctrl est tenue.
     pub ctrl: bool,
+    /// Maj est tenue.
     pub maj: bool,
+    /// Alt est tenue.
     pub alt: bool,
 }
 
@@ -75,8 +88,11 @@ pub fn trop_tard<I: Horodatage>(demandee: I, maintenant: I) -> bool {
 /// l'attendent, et depuis quand.
 #[derive(Debug, Clone, Copy)]
 pub struct Collage<F, C, I> {
+    /// La fenêtre où le collage a été demandé.
     pub fenetre: F,
+    /// Le champ où le texte doit arriver.
     pub champ: C,
+    /// L'instant de la demande.
     pub depuis: I,
 }
 

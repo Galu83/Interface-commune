@@ -65,9 +65,13 @@ pub enum Format {
 
 /// Le presse-papiers de Windows, ou son imitation. Chaque geste dit s'il a réussi.
 pub trait PressePapiers {
+    /// Le réserve à ce logiciel, avant tout le reste ; `false` si un autre le tient.
     fn ouvrir(&mut self) -> bool;
+    /// Retire tout ce qu'il contient.
     fn vider(&mut self) -> bool;
+    /// Y met `octets` sous ce format, en plus de ce qui y est déjà posé.
     fn poser(&mut self, format: Format, octets: &[u8]) -> bool;
+    /// Le rend aux autres logiciels.
     fn fermer(&mut self);
 }
 

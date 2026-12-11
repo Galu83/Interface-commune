@@ -34,7 +34,9 @@ pub struct AConfirmer<T = Instant> {
 /// par `Reglages::changer` (le même chemin que « Annuler ») ; voir [`super::Envoi`].
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Retour {
+    /// Les réglages à remettre (clé, valeur d'avant).
     pub valeurs: Vec<(String, Valeur)>,
+    /// Le brouillon à remettre, s'il y en a un.
     pub brouillon: Option<Instantane>,
 }
 

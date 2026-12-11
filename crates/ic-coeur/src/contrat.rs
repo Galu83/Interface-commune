@@ -89,8 +89,10 @@ pub fn icone_et_couleur(genre: GenreEtat, p: &Palette) -> (char, Rgb) {
     }
 }
 
+/// Ce que le logiciel dit de lui en haut du volet (`Logiciel::etat`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Etat {
+    /// Choisit l'icône et la couleur de la ligne d'état.
     pub genre: GenreEtat,
     /// Le gros titre du volet : le nom du logiciel (la version s'écrit petite, à sa droite).
     /// Un état (« Prêt », la disposition active, « Changement en cours… ») ne va pas ici mais
@@ -106,9 +108,12 @@ pub struct Etat {
 /// L'état de la mise à jour (page « Mise à jour »).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum EtatMiseAJour {
+    /// Aucune recherche n'a encore été faite.
     #[default]
     Inconnu,
+    /// La dernière recherche n'a trouvé aucune version plus récente.
     AJour,
+    /// Une recherche est en cours.
     Recherche,
     /// Une version plus récente est prête : son numéro.
     Prete(String),
@@ -124,7 +129,9 @@ pub enum EtatMiseAJour {
 /// Une pièce empruntée, pour les crédits de la page « À propos ».
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Credit {
+    /// Le nom de la pièce.
     pub nom: String,
+    /// Sa licence, écrite en gris à côté du nom.
     pub licence: String,
 }
 
@@ -150,6 +157,7 @@ pub struct Communs {
     pub journal_detaille: Option<bool>,
     /// « Effacer le journal » (action `journal.effacer`, après confirmation) est montré.
     pub journal_effacable: bool,
+    /// Où en est la recherche d'une version plus récente (page « Mise à jour »).
     pub mise_a_jour: EtatMiseAJour,
     /// Quand le logiciel a cherché une mise à jour pour la dernière fois, écrit par lui dans
     /// la langue de l'utilisateur (« 20 nov. 2026, 14:05 ») ; `None` : pas encore cherché, rien
@@ -170,13 +178,17 @@ pub struct Communs {
     pub fichier_licences: bool,
     /// Les nouveautés de la version prête, une par ligne.
     pub nouveautes: Vec<String>,
+    /// Les pièces empruntées, en bas de la page « À propos » ; vide : rien n'est montré.
     pub credits: Vec<Credit>,
 }
 
 /// Les clés des réglages et des actions communs, rendues au logiciel.
 pub mod cles {
+    /// « Démarrer avec Windows » (interrupteur, page Général).
     pub const DEMARRAGE: &str = "general.demarrage";
+    /// « Langue » (liste, page Général) ; la valeur rendue est le nom choisi.
     pub const LANGUE: &str = "general.langue";
+    /// « Notifications » (interrupteur, page Général).
     pub const NOTIFICATIONS: &str = "general.notifications";
     /// « Essayer » : le logiciel envoie une bulle d'essai (carte « Notifications »).
     pub const NOTIFICATIONS_ESSAYER: &str = "general.notifications_essayer";
@@ -216,13 +228,16 @@ pub struct FenetrePrincipale {
 pub struct Page {
     /// La clé de la page (`--parametres <clé>`) : minuscules, sans espace.
     pub cle: String,
+    /// Son nom, dans la navigation et en haut de la page.
     pub titre: String,
+    /// Son icône dans la navigation : un caractère de Segoe Fluent Icons.
     pub icone: char,
     /// Des mots de plus pour « Rechercher un paramètre » (les titres de ses cartes…).
     pub mots: Vec<String>,
 }
 
 impl Page {
+    /// Une page sans mots de plus pour la recherche ([`Page::avec_mots`] en ajoute).
     pub fn new(cle: &str, titre: &str, icone: char) -> Page {
         Page {
             cle: cle.into(),
@@ -242,8 +257,11 @@ impl Page {
 /// La valeur d'un réglage, telle que la bulle « Annuler » la rend au logiciel.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Valeur {
+    /// Un interrupteur : activé ou non.
     Booleen(bool),
+    /// Un nombre, dans l'unité du logiciel.
     Nombre(f64),
+    /// Un texte, ou le choix fait dans une liste.
     Texte(String),
 }
 
@@ -257,6 +275,7 @@ pub enum Valeur {
 pub struct Instantane(Arc<dyn Any + Send + Sync>);
 
 impl Instantane {
+    /// Garde `valeur` ; le logiciel la relit par [`Instantane::get`], avec le même type.
     pub fn new<T: Any + Send + Sync>(valeur: T) -> Instantane {
         Instantane(Arc::new(valeur))
     }
@@ -300,8 +319,11 @@ pub enum Reveil {
 /// Le niveau d'une notification : son icône dans la bulle de Windows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Niveau {
+    /// Une nouvelle : l'icône « i » de Windows.
     #[default]
     Information,
+    /// À regarder : le triangle de Windows.
     Avertissement,
+    /// Quelque chose a échoué : la croix de Windows.
     Erreur,
 }

@@ -49,41 +49,54 @@ pub(super) const NOIR: Rgb = Rgb(0, 0, 0);
 /// (la palette de 7 nuances, de la plus claire à la plus foncée, si Windows la donne).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ChoixWindows {
+    /// Les applications sont en mode sombre.
     pub sombre: bool,
     /// Barre des tâches sombre (pour l'icône près de l'horloge).
     pub barre_sombre: bool,
+    /// La couleur d'accent ; `None` si Windows ne la donne pas.
     pub accent: Option<Rgb>,
+    /// Les 7 nuances de l'accent, de la plus claire à la plus foncée ; elles passent avant `accent`.
     pub nuances: Option<[Rgb; 7]>,
 }
 
 /// La palette complète d'un mode.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Palette {
+    /// C'est la palette du mode sombre.
     pub sombre: bool,
     /// Fond des fenêtres.
     pub fond: Rgb,
     /// Fond du menu de l'icône.
     pub fond_menu: Rgb,
-    /// Fond et bord des cartes de réglage.
+    /// Fond des cartes de réglage.
     pub carte: Rgb,
+    /// Bord des cartes de réglage et des menus.
     pub bord_carte: Rgb,
-    /// Fond d'un élément survolé, et appuyé.
+    /// Fond d'un élément survolé.
     pub survol: Rgb,
+    /// Fond d'un élément appuyé.
     pub appui: Rgb,
     /// Fond des contrôles (boutons, listes, champs).
     pub controle: Rgb,
+    /// Bord des contrôles.
     pub bord_controle: Rgb,
+    /// Trait entre deux groupes du petit menu ou du volet.
     pub separateur: Rgb,
+    /// Texte courant.
     pub texte: Rgb,
     /// Texte secondaire : bien contrasté (jamais gris pâle).
     pub texte_secondaire: Rgb,
+    /// Texte d'un élément grisé.
     pub texte_desactive: Rgb,
-    /// L'accent de Windows, adapté au mode, et le texte posé dessus.
+    /// L'accent de Windows, adapté au mode.
     pub accent: Rgb,
+    /// Texte posé sur l'accent : noir ou blanc, le plus lisible des deux.
     pub sur_accent: Rgb,
-    /// États : prêt, en cours, problème (et actions qui détruisent).
+    /// État : prêt.
     pub vert: Rgb,
+    /// État : en cours ou à regarder (jaune en mode sombre).
     pub orange: Rgb,
+    /// État : problème ; aussi les actions qui détruisent.
     pub rouge: Rgb,
 }
 
@@ -92,6 +105,7 @@ const ACCENT_CLAIR: Rgb = Rgb::hex(0x005FB8);
 const ACCENT_SOMBRE: Rgb = Rgb::hex(0x60CDFF);
 
 impl Palette {
+    /// La palette qui suit ce choix de Windows.
     pub fn de(choix: &ChoixWindows) -> Palette {
         let sombre = choix.sombre;
         let accent = accent(choix);

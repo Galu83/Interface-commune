@@ -18,9 +18,11 @@ pub const DUREE_ANNULER: Duration = Duration::from_secs(6);
 /// Le dernier changement, que la bulle « Annuler » peut défaire.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Annulable<T = Instant> {
+    /// La clé du réglage changé.
     pub cle: String,
     /// Le nom du réglage, montré dans la bulle (« Thème changé »).
     pub titre: String,
+    /// La valeur que « Annuler » remet : celle d'avant le premier de ces changements.
     pub avant: Valeur,
     /// Les autres réglages d'un groupe de changements (clé, valeur d'avant), défaits avec lui.
     pub autres: Vec<(String, Valeur)>,
