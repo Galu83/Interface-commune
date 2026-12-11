@@ -65,115 +65,13 @@ impl Logiciel for Partage {
 
     fn briques(&self) -> Vec<Brique> {
         let pas_vus = self.pas_vus.load(Ordering::Acquire);
-        let couleurs = couleurs_pastilles();
-        let noms = [("F", "Fixe"), ("P", "Portable"), ("T", "Tour"), ("B", "Bureau")];
         let n = self.ordinateurs.load(Ordering::Acquire);
-        let pastilles = (0..n)
-            .map(|i| Pastille {
-                cle: Some(format!("pc{i}")),
-                lettre: noms[i].0.chars().next().unwrap_or('?'),
-                logo: None,
-                couleur: couleurs[i],
-                nom: noms[i].1.into(),
-                mention: (i == 0).then(|| "ce PC".into()),
-                badge: (pas_vus && i == 1).then_some(Badge::Attention),
-                glyphe: (i == 0).then_some('\u{E962}'),
-                absent: n == 4 && i == 3,
-            })
-            .collect();
-        let case = |i: usize| Case {
-            lettre: noms[i].0.chars().next(),
-            logo: None,
-            couleur: Some(couleurs[i]),
-            // Les écrans du Portable (le second) : pas vus quand il ne les voit plus.
-            etat: if pas_vus && i == 1 {
-                EtatCase::PasVue
-            } else {
-                EtatCase::Normal
-            },
-            ..Default::default()
-        };
-        let veille = Case {
-            veille: true,
-            ..Default::default()
-        };
-        // Le plan des écrans (valeurs inventées) : le fixe, 2560 × 1440, à gauche ; à droite le
-        // portable, 2560 × 1440 ; sous lui, son écran intégré, plus petit, 1920 × 1200.
-        let sur_le_bureau = |i: usize, place: [i32; 4]| Case {
-            place: Some(place),
-            ..case(i)
-        };
-        let choix = |cle: &str, texte: &str, sous: &str, rac: &str, actif: bool, cases: Vec<Case>| {
-            Brique::ChoixIllustre {
-                cle: cle.into(),
-                texte: texte.into(),
-                sous_ligne: Some(sous.into()),
-                illustration: cases,
-                raccourci: Some(rac.into()),
-                actif,
-                etiquette_active: Some("Affiché".into()),
-                ton_sous_ligne: None,
-                confirmer: None,
-            }
-        };
         let mut v = vec![
-            Brique::Pastilles {
-                titre: Some("Ordinateurs".into()),
-                pastilles,
-            },
+            ordinateurs(n, pas_vus),
             Brique::Section("Ce qu'affichent tes écrans".into()),
-            choix(
-                "bureau",
-                "Bureau",
-                "Fixe à gauche · Portable à droite",
-                "Ctrl+Alt+Maj+F1",
-                true,
-                vec![case(0), case(1)],
-            ),
-            choix(
-                "tout-fixe",
-                "Tout sur le fixe",
-                "Fixe sur les 2 écrans",
-                "Ctrl+Alt+Maj+F2",
-                false,
-                vec![case(0), case(0)],
-            ),
-            choix(
-                "soiree",
-                "Soirée",
-                "Fixe à gauche · droite en veille",
-                "Ctrl+Alt+Maj+F3",
-                false,
-                vec![case(0), veille],
-            ),
-            choix(
-                "plan",
-                "Trois écrans",
-                "Fixe à gauche · Portable à droite et dessous",
-                "Ctrl+Alt+Maj+F5",
-                false,
-                vec![
-                    sur_le_bureau(0, [0, 0, 2560, 1440]),
-                    sur_le_bureau(1, [2560, 0, 2560, 1440]),
-                    sur_le_bureau(1, [2560, 1440, 1920, 1200]),
-                ],
-            ),
-            choix(
-                "debranche",
-                "Portable seul",
-                "L'écran de droite est débranché",
-                "Ctrl+Alt+Maj+F6",
-                false,
-                vec![
-                    sur_le_bureau(0, [0, 0, 2560, 1440]),
-                    Case {
-                        etat: EtatCase::Debranche,
-                        ..sur_le_bureau(1, [2560, 0, 2560, 1440])
-                    },
-                    sur_le_bureau(1, [2560, 1440, 1920, 1200]),
-                ],
-            ),
         ];
+        v.extend(choix_a_deux_ecrans(pas_vus));
+        v.extend(choix_sur_le_plan(pas_vus));
         if pas_vus {
             a_confirmer(&mut v[2]);
         }
@@ -184,7 +82,7 @@ impl Logiciel for Partage {
                 "Un écran par ordinateur",
                 "Ctrl+Alt+Maj+F4",
                 false,
-                vec![case(0), case(1), case(2), case(3)],
+                (0..4).map(|i| ecran(i, pas_vus)).collect(),
             ));
         }
         v
@@ -193,6 +91,134 @@ impl Logiciel for Partage {
     fn quitter(&self) {}
 
     fn noter(&self, _: String) {}
+}
+
+/// Les ordinateurs inventés : leur lettre et leur nom.
+const ORDINATEURS: [(char, &str); 4] = [('F', "Fixe"), ('P', "Portable"), ('T', "Tour"), ('B', "Bureau")];
+
+/// La rangée des `n` premiers ordinateurs, en pastilles.
+fn ordinateurs(n: usize, pas_vus: bool) -> Brique {
+    let couleurs = couleurs_pastilles();
+    let pastilles = (0..n)
+        .map(|i| Pastille {
+            cle: Some(format!("pc{i}")),
+            lettre: ORDINATEURS[i].0,
+            logo: None,
+            couleur: couleurs[i],
+            nom: ORDINATEURS[i].1.into(),
+            mention: (i == 0).then(|| "ce PC".into()),
+            badge: (pas_vus && i == 1).then_some(Badge::Attention),
+            glyphe: (i == 0).then_some('\u{E962}'),
+            absent: n == 4 && i == 3,
+        })
+        .collect();
+    Brique::Pastilles {
+        titre: Some("Ordinateurs".into()),
+        pastilles,
+    }
+}
+
+/// Un écran de l'ordinateur `i`. Ceux du Portable (le second) : pas vus quand il ne les voit plus.
+fn ecran(i: usize, pas_vus: bool) -> Case {
+    Case {
+        lettre: Some(ORDINATEURS[i].0),
+        logo: None,
+        couleur: Some(couleurs_pastilles()[i]),
+        etat: if pas_vus && i == 1 {
+            EtatCase::PasVue
+        } else {
+            EtatCase::Normal
+        },
+        ..Default::default()
+    }
+}
+
+/// Un choix illustré du volet.
+fn choix(cle: &str, texte: &str, sous: &str, rac: &str, actif: bool, cases: Vec<Case>) -> Brique {
+    Brique::ChoixIllustre {
+        cle: cle.into(),
+        texte: texte.into(),
+        sous_ligne: Some(sous.into()),
+        illustration: cases,
+        raccourci: Some(rac.into()),
+        actif,
+        etiquette_active: Some("Affiché".into()),
+        ton_sous_ligne: None,
+        confirmer: None,
+    }
+}
+
+/// Les choix à deux écrans, en rangée.
+fn choix_a_deux_ecrans(pas_vus: bool) -> Vec<Brique> {
+    let case = |i: usize| ecran(i, pas_vus);
+    let veille = Case {
+        veille: true,
+        ..Default::default()
+    };
+    vec![
+        choix(
+            "bureau",
+            "Bureau",
+            "Fixe à gauche · Portable à droite",
+            "Ctrl+Alt+Maj+F1",
+            true,
+            vec![case(0), case(1)],
+        ),
+        choix(
+            "tout-fixe",
+            "Tout sur le fixe",
+            "Fixe sur les 2 écrans",
+            "Ctrl+Alt+Maj+F2",
+            false,
+            vec![case(0), case(0)],
+        ),
+        choix(
+            "soiree",
+            "Soirée",
+            "Fixe à gauche · droite en veille",
+            "Ctrl+Alt+Maj+F3",
+            false,
+            vec![case(0), veille],
+        ),
+    ]
+}
+
+/// Les choix sur le plan des écrans (valeurs inventées) : le fixe, 2560 × 1440, à gauche ; à
+/// droite le portable, 2560 × 1440 ; sous lui, son écran intégré, plus petit, 1920 × 1200.
+fn choix_sur_le_plan(pas_vus: bool) -> Vec<Brique> {
+    let sur_le_bureau = |i: usize, place: [i32; 4]| Case {
+        place: Some(place),
+        ..ecran(i, pas_vus)
+    };
+    vec![
+        choix(
+            "plan",
+            "Trois écrans",
+            "Fixe à gauche · Portable à droite et dessous",
+            "Ctrl+Alt+Maj+F5",
+            false,
+            vec![
+                sur_le_bureau(0, [0, 0, 2560, 1440]),
+                sur_le_bureau(1, [2560, 0, 2560, 1440]),
+                sur_le_bureau(1, [2560, 1440, 1920, 1200]),
+            ],
+        ),
+        choix(
+            "debranche",
+            "Portable seul",
+            "L'écran de droite est débranché",
+            "Ctrl+Alt+Maj+F6",
+            false,
+            vec![
+                sur_le_bureau(0, [0, 0, 2560, 1440]),
+                Case {
+                    etat: EtatCase::Debranche,
+                    ..sur_le_bureau(1, [2560, 0, 2560, 1440])
+                },
+                sur_le_bureau(1, [2560, 1440, 1920, 1200]),
+            ],
+        ),
+    ]
 }
 
 /// « Bureau » utilise les écrans que le Portable ne voit pas : sa sous-ligne le dit en jaune,
