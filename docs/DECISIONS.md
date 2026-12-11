@@ -21,3 +21,9 @@ par `verifier-branche`.
      par une fonction publique sans poignée, comme `IMAGES_DESSINEES` ;
    - un `#[allow]` : `unsafe_code` dans `tests/theme_sur_message.rs`, qui envoie un vrai message de
      Windows à la fenêtre cachée de l'essai.
+3. **Lot 7, le presse-papiers** (11 déc.) ; rien dans la bibliothèque, tout dans l'essai que seul
+   GitHub lance, `tests/presse_papiers_station.rs` :
+   - deux `#[allow]` : `expect_used` et `panic`, parce que cet essai n'a pas de `#[test]` où clippy
+     les permet ; `unsafe_code`, parce que la station et son presse-papiers passent par Windows ;
+   - un état global, `ATTENTE` (`presse_papiers_station/fournisseur.rs`) : ce que la procédure d'une
+     fenêtre attend avant de répondre, et Windows l'appelle sans rien lui passer qui soit à nous.

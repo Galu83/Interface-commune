@@ -19,14 +19,23 @@
 //! 6. Paramètres : Tab, Tab, Entrée change de page (navigation), puis Tab jusqu'à l'interrupteur
 //!    « Démarrer avec Windows » et Espace → le réglage change ;
 //! 7. Paramètres : Alt+F4 les ferme ;
-//! 8. petit menu : clic sur « Paramètres » → ils se rouvrent.
+//! 8. petit menu : clic sur « Paramètres » → ils se rouvrent ;
+//! 9. Paramètres, sur GitHub seulement (l'essai se sert du presse-papiers de Windows) : dans un
+//!    champ, Ctrl+V, Maj+Inser, Ctrl+C et Maj+Suppr échangent avec les autres logiciels (C-142).
 
 #![cfg(windows)]
-// Dans un essai, un échec doit arrêter l'essai : `unwrap`, `expect` et `panic!` y sont voulus.
-#![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "tout échec doit arrêter l'essai, aussi hors du `#[test]`"
+)]
 // Pourquoi c'est sûr : les appels Windows de ce fichier ne reçoivent que des structures
 // locales bien remplies (SendInput, GetWindowRect…) et des poignées lues juste avant.
-#![allow(unsafe_code)]
+#![allow(
+    unsafe_code,
+    reason = "les entrées fabriquées et les fenêtres passent par Windows"
+)]
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
@@ -42,20 +51,21 @@ use interface_commune::{
     Communs, Etat, EtatMiseAJour, GenreEtat, Identite, Logiciel, Page, Reglages, Valeur, cles, polices,
 };
 
-use windows::Win32::Foundation::{HWND, LPARAM, RECT};
-use windows::Win32::System::Threading::GetCurrentProcessId;
-use windows::Win32::UI::HiDpi::GetDpiForWindow;
+use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY,
-    KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, MOUSE_EVENT_FLAGS, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN,
-    MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEINPUT, MapVirtualKeyW, SendInput, VIRTUAL_KEY, VK_DOWN,
-    VK_ESCAPE, VK_F4, VK_MENU, VK_RETURN, VK_SPACE, VK_TAB,
+    VK_A, VK_C, VK_CONTROL, VK_DELETE, VK_DOWN, VK_ESCAPE, VK_F4, VK_INSERT, VK_MENU, VK_RETURN, VK_SHIFT,
+    VK_SPACE, VK_TAB, VK_V,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetForegroundWindow, GetSystemMetrics, GetWindowRect, GetWindowTextW,
-    GetWindowThreadProcessId, SM_CXSCREEN, SM_CYSCREEN, SetForegroundWindow,
+    GetForegroundWindow, GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN, SetForegroundWindow,
 };
-use windows::core::BOOL;
+
+#[path = "entrees_fabriquees/gestes.rs"]
+mod gestes;
+use gestes::*;
+
+/// Le titre de la fenêtre des Paramètres du logiciel inventé.
+const TITRE: &str = "Paramètres de Essai";
 
 fn icone(t: u32, _: bool) -> Vec<u8> {
     vec![255; (t * t * 4) as usize]
@@ -71,6 +81,30 @@ struct Essai {
     demarrage: AtomicBool,
     /// La dernière image de la page « Exemple » des Paramètres (pour savoir si on l'a quittée).
     vue_exemple: Mutex<Option<Instant>>,
+    /// L'étape 9 : la page « Exemple » montre un champ, qui a le clavier.
+    champ_montre: AtomicBool,
+    champ: Mutex<String>,
+}
+
+impl Essai {
+    fn new() -> Essai {
+        Essai {
+            identite: Identite {
+                nom: "Essai".into(),
+                version: "0.0.0".into(),
+                licence: "MIT".into(),
+                description: "Entrées fabriquées.".into(),
+                icone,
+                logo: None,
+            },
+            actions: Mutex::default(),
+            changements: Mutex::default(),
+            demarrage: AtomicBool::new(false),
+            vue_exemple: Mutex::default(),
+            champ_montre: AtomicBool::new(false),
+            champ: Mutex::default(),
+        }
+    }
 }
 
 impl Logiciel for Essai {
@@ -111,6 +145,12 @@ impl Reglages for Essai {
     fn dessiner_page(&self, _cle: &str, ui: &mut egui::Ui, _page: &mut Contexte) {
         *self.vue_exemple.lock().unwrap() = Some(Instant::now());
         ui.label("Une page propre.");
+        if self.champ_montre.load(Ordering::Relaxed) {
+            // Rendu à egui hors du verrou.
+            let mut texte = self.champ.lock().unwrap().clone();
+            ui.text_edit_singleline(&mut texte).request_focus();
+            *self.champ.lock().unwrap() = texte;
+        }
     }
     fn communs(&self) -> Communs {
         Communs {
@@ -127,232 +167,6 @@ impl Reglages for Essai {
             }
             self.changements.lock().unwrap().push(format!("{cle}={b}"));
         }
-    }
-}
-
-// ---- Les entrées fabriquées -------------------------------------------------------------
-
-fn envoyer(entrees: &[INPUT]) {
-    // SAFETY: `entrees` est une tranche d'INPUT bien remplis, et la taille annoncée est celle d'un INPUT.
-    let n = unsafe { SendInput(entrees, std::mem::size_of::<INPUT>() as i32) };
-    assert_eq!(
-        n as usize,
-        entrees.len(),
-        "SendInput n'a pas accepté toutes les entrées"
-    );
-}
-
-fn touche_entree(vk: VIRTUAL_KEY, relache: bool) -> INPUT {
-    // Les flèches (et quelques autres) sont des touches « étendues ».
-    let etendue = matches!(vk, VK_DOWN);
-    let mut drapeaux = KEYBD_EVENT_FLAGS(0);
-    if etendue {
-        drapeaux |= KEYEVENTF_EXTENDEDKEY;
-    }
-    if relache {
-        drapeaux |= KEYEVENTF_KEYUP;
-    }
-    INPUT {
-        r#type: INPUT_KEYBOARD,
-        Anonymous: INPUT_0 {
-            ki: KEYBDINPUT {
-                wVk: vk,
-                // SAFETY: simple traduction d'un code de touche, sans pointeur.
-                wScan: unsafe { MapVirtualKeyW(u32::from(vk.0), MAPVK_VK_TO_VSC) } as u16,
-                dwFlags: drapeaux,
-                time: 0,
-                dwExtraInfo: 0,
-            },
-        },
-    }
-}
-
-/// Appuie puis relâche une touche, comme un vrai clavier.
-fn touche(vk: VIRTUAL_KEY) {
-    envoyer(&[touche_entree(vk, false)]);
-    std::thread::sleep(Duration::from_millis(40));
-    envoyer(&[touche_entree(vk, true)]);
-    std::thread::sleep(Duration::from_millis(150));
-}
-
-/// Alt+F4.
-fn alt_f4() {
-    envoyer(&[touche_entree(VK_MENU, false)]);
-    std::thread::sleep(Duration::from_millis(40));
-    envoyer(&[touche_entree(VK_F4, false)]);
-    std::thread::sleep(Duration::from_millis(40));
-    envoyer(&[touche_entree(VK_F4, true)]);
-    envoyer(&[touche_entree(VK_MENU, true)]);
-    std::thread::sleep(Duration::from_millis(150));
-}
-
-fn souris(dx: i32, dy: i32, drapeaux: MOUSE_EVENT_FLAGS) -> INPUT {
-    INPUT {
-        r#type: INPUT_MOUSE,
-        Anonymous: INPUT_0 {
-            mi: MOUSEINPUT {
-                dx,
-                dy,
-                mouseData: 0,
-                dwFlags: drapeaux,
-                time: 0,
-                dwExtraInfo: 0,
-            },
-        },
-    }
-}
-
-/// Déplace la souris à ce point de l'écran (pixels).
-fn aller_a(x: i32, y: i32) {
-    // SAFETY: lecture de deux mesures de l'écran, sans pointeur.
-    let (l, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
-    let norme =
-        |v: i32, max: i32| ((i64::from(v.clamp(0, max - 1)) * 65_535) / i64::from((max - 1).max(1))) as i32;
-    envoyer(&[souris(
-        norme(x, l),
-        norme(y, h),
-        MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE,
-    )]);
-    std::thread::sleep(Duration::from_millis(80));
-}
-
-/// Un clic gauche à ce point de l'écran (pixels).
-fn cliquer(x: i32, y: i32) {
-    aller_a(x, y);
-    envoyer(&[souris(0, 0, MOUSEEVENTF_LEFTDOWN)]);
-    std::thread::sleep(Duration::from_millis(60));
-    envoyer(&[souris(0, 0, MOUSEEVENTF_LEFTUP)]);
-    std::thread::sleep(Duration::from_millis(150));
-}
-
-// ---- Les fenêtres du programme ----------------------------------------------------------
-
-struct Recherche {
-    pid: u32,
-    titre: String,
-    trouvee: Option<HWND>,
-}
-
-// SAFETY: rappel d'EnumWindows ; `lp` porte toujours l'adresse d'une `Recherche` vivante
-// (voir `fenetre`), et `h` est une fenêtre que Windows vient d'énumérer.
-unsafe extern "system" fn examiner(h: HWND, lp: LPARAM) -> BOOL {
-    // SAFETY: `lp` vient de `fenetre`, qui y met l'adresse de sa `Recherche` et la garde vivante
-    // pendant tout EnumWindows ; rien d'autre n'y touche pendant ce temps.
-    let r = unsafe { &mut *(lp.0 as *mut Recherche) };
-    let mut pid = 0u32;
-    // SAFETY: `h` vient d'EnumWindows ; `pid` est une variable locale.
-    unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
-    if pid != r.pid {
-        return BOOL(1);
-    }
-    let mut tampon = [0u16; 256];
-    // SAFETY: `h` vient d'EnumWindows ; le tampon local donne lui-même sa longueur.
-    let n = unsafe { GetWindowTextW(h, &mut tampon) };
-    let titre = String::from_utf16_lossy(&tampon[..n.max(0) as usize]);
-    if titre == r.titre {
-        r.trouvee = Some(h);
-        return BOOL(0);
-    }
-    BOOL(1)
-}
-
-/// La fenêtre de ce programme qui porte ce titre.
-fn fenetre(titre: &str) -> Option<HWND> {
-    let mut r = Recherche {
-        // SAFETY: lecture du numéro de ce processus, sans argument.
-        pid: unsafe { GetCurrentProcessId() },
-        titre: titre.to_string(),
-        trouvee: None,
-    };
-    // SAFETY: `examiner` ne lit que la `Recherche` locale `r`, vivante jusqu'au retour d'EnumWindows.
-    let _ = unsafe { EnumWindows(Some(examiner), LPARAM(&mut r as *mut Recherche as isize)) };
-    r.trouvee
-}
-
-/// Le rectangle de la fenêtre (pixels) : gauche, haut, droite, bas.
-fn rectangle(h: HWND) -> [i32; 4] {
-    let mut r = RECT::default();
-    // SAFETY: `r` est un RECT local ; une poignée périmée fait seulement échouer l'appel.
-    unsafe { GetWindowRect(h, &mut r).expect("rectangle de la fenêtre") };
-    [r.left, r.top, r.right, r.bottom]
-}
-
-/// L'échelle de l'écran de la fenêtre (1,0 à 96 ppp).
-fn echelle(h: HWND) -> f32 {
-    // SAFETY: lecture du DPI ; une poignée périmée rend 0, traité juste dessous.
-    let dpi = unsafe { GetDpiForWindow(h) };
-    if dpi == 0 { 1.0 } else { dpi as f32 / 96.0 }
-}
-
-/// Où est chargé ce module (diagnostic : quel OpenGL sert ?).
-fn module_charge(nom: &str) -> String {
-    use windows::Win32::System::LibraryLoader::{GetModuleFileNameW, GetModuleHandleW};
-    let n: Vec<u16> = nom.encode_utf16().chain(std::iter::once(0)).collect();
-    // SAFETY: `n` est une chaîne UTF-16 terminée par un zéro, vivante pendant l'appel.
-    let Ok(m) = (unsafe { GetModuleHandleW(windows::core::PCWSTR(n.as_ptr())) }) else {
-        return "non chargé".into();
-    };
-    let mut tampon = [0u16; 512];
-    // SAFETY: `m` vient de GetModuleHandleW ; le tampon local donne lui-même sa longueur.
-    let long = unsafe { GetModuleFileNameW(Some(m), &mut tampon) } as usize;
-    String::from_utf16_lossy(&tampon[..long.min(512)])
-}
-
-/// Une photo de la fenêtre (pixels de l'écran) dans `captures/`, pour comprendre un échec :
-/// le workflow la garde avec le rapport. Rien n'est capturé hors de la fenêtre de l'essai.
-fn photographier(h: HWND, nom: &str) {
-    use windows::Win32::Graphics::Gdi::{
-        BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CAPTUREBLT, CreateCompatibleBitmap, CreateCompatibleDC,
-        DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, ReleaseDC, SRCCOPY, SelectObject,
-    };
-    let [g, hh, d, b] = rectangle(h);
-    let (l, ha) = (d - g, b - hh);
-    if l <= 0 || ha <= 0 {
-        return;
-    }
-    let mut px = vec![0u8; (l * ha * 4) as usize];
-    // SAFETY: chaque objet GDI créé ici est rendu à la fin du bloc ; `px` a la place de l'image
-    // entière (l × ha × 4 octets, 32 bits par point) que GetDIBits y écrit.
-    unsafe {
-        let ecran = GetDC(None);
-        let mem = CreateCompatibleDC(Some(ecran));
-        let bmp = CreateCompatibleBitmap(ecran, l, ha);
-        let ancien = SelectObject(mem, bmp.into());
-        let _ = BitBlt(mem, 0, 0, l, ha, Some(ecran), g, hh, SRCCOPY | CAPTUREBLT);
-        let mut info = BITMAPINFO {
-            bmiHeader: BITMAPINFOHEADER {
-                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
-                biWidth: l,
-                biHeight: -ha,
-                biPlanes: 1,
-                biBitCount: 32,
-                biCompression: BI_RGB.0,
-                ..Default::default()
-            },
-            ..Default::default()
-        };
-        GetDIBits(
-            mem,
-            bmp,
-            0,
-            ha as u32,
-            Some(px.as_mut_ptr().cast()),
-            &mut info,
-            DIB_RGB_COLORS,
-        );
-        SelectObject(mem, ancien);
-        let _ = DeleteObject(bmp.into());
-        let _ = DeleteDC(mem);
-        ReleaseDC(None, ecran);
-    }
-    for p in px.chunks_mut(4) {
-        p.swap(0, 2);
-        p[3] = 255;
-    }
-    let dossier = std::path::Path::new("captures");
-    let _ = std::fs::create_dir_all(dossier);
-    if let Some(img) = image::RgbaImage::from_raw(l as u32, ha as u32, px) {
-        let _ = img.save(dossier.join(format!("{nom}.png")));
     }
 }
 
@@ -375,7 +189,7 @@ impl Essais {
     }
 
     fn debut(&self) -> &'static Instant {
-        // ÉTAT GLOBAL (essais seulement) : l'heure de départ commune à toutes les lignes.
+        // ÉTAT GLOBAL : l'heure de départ commune à toutes les lignes, prise à la première.
         static DEBUT: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
         DEBUT.get_or_init(Instant::now)
     }
@@ -441,16 +255,16 @@ impl Essais {
     /// La fenêtre a le clavier : sinon on la prend, puis on la clique en un endroit neutre.
     fn premier_plan(&mut self, fen: HWND, surface: Surface) {
         for essai in 0..3 {
-            // SAFETY: lecture de la fenêtre au premier plan, sans argument.
+            // SAFETY: simple question, sans pointeur.
             if unsafe { GetForegroundWindow() } == fen {
                 self.noter("la fenêtre a le clavier");
                 return;
             }
             self.noter(format!("pas le premier plan (essai {essai})"));
-            // SAFETY: `fen` est une poignée de fenêtre ; périmée, l'appel échoue seulement.
+            // SAFETY: une fenêtre disparue fait seulement échouer l'appel.
             let _ = unsafe { SetForegroundWindow(fen) };
             std::thread::sleep(Duration::from_millis(300));
-            // SAFETY: lecture de la fenêtre au premier plan, sans argument.
+            // SAFETY: simple question, sans pointeur.
             if unsafe { GetForegroundWindow() } == fen {
                 continue;
             }
@@ -461,16 +275,199 @@ impl Essais {
                 cliquer(g + (30.0 * e) as i32, h + (28.0 * e) as i32);
             }
         }
-        // SAFETY: lecture de la fenêtre au premier plan, sans argument.
+        // SAFETY: simple question, sans pointeur.
         if unsafe { GetForegroundWindow() } != fen {
             self.echec("la fenêtre n'a pas pu prendre le clavier (Windows refuse le premier plan)");
         }
+    }
+
+    /// Le réglage a-t-il changé ?
+    fn change(&self, quoi: &str) -> bool {
+        let changements = self.logiciel.changements.lock().unwrap();
+        changements.iter().any(|c| c == quoi)
     }
 
     fn ferme(&mut self, quoi: &str) {
         self.attendre(quoi, 5, |e| e.liens.ouvert() == Ouvert::Rien);
         // Le temps de la fermeture complète avant l'ouverture suivante.
         std::thread::sleep(Duration::from_millis(700));
+    }
+}
+
+/// Les étapes, dans l'ordre de la liste en haut de ce fichier.
+impl Essais {
+    /// Au repos : la fenêtre principale est prête.
+    fn attendre_la_fenetre_prete(&mut self, fin: &mpsc::Receiver<String>) {
+        let debut = Instant::now();
+        while self.liens.surface_prete.load(Ordering::Acquire) == 0 {
+            if debut.elapsed() > Duration::from_secs(30) || fin.try_recv().is_ok() {
+                self.noter(format!("opengl32 chargé : {}", module_charge("opengl32.dll")));
+                self.noter(format!(
+                    "libgallium_wgl chargé : {}",
+                    module_charge("libgallium_wgl.dll")
+                ));
+                self.echec("la fenêtre principale n'a pas été préparée (OpenGL absent ?)");
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+
+    /// Étapes 1 et 2, le petit menu : Échap le ferme ; flèche bas, Entrée → l'action du logiciel part, le
+    /// menu se ferme.
+    fn petit_menu_au_clavier(&mut self) {
+        self.ouvrir(Surface::Menu);
+        touche(VK_ESCAPE);
+        self.ferme("Échap ferme le petit menu");
+
+        let fen = self.ouvrir(Surface::Menu);
+        photographier(fen, "2a-menu-ouvert");
+        touche(VK_DOWN);
+        photographier(fen, "2b-menu-apres-fleche-bas");
+        touche(VK_RETURN);
+        photographier(fen, "2c-menu-apres-entree");
+        self.attendre("Entrée dans le petit menu : l'action part", 5, |e| {
+            e.actions().contains(&"bonjour".to_string())
+        });
+        self.ferme("le petit menu se ferme après son choix");
+    }
+
+    /// Étapes 3 et 4, le volet : Échap le ferme ; Tab (la roue), Tab (le réglage rapide), Entrée.
+    fn volet_au_clavier(&mut self) {
+        self.ouvrir(Surface::Volet);
+        touche(VK_ESCAPE);
+        self.ferme("Échap ferme le volet");
+
+        let fen = self.ouvrir(Surface::Volet);
+        photographier(fen, "4a-volet-ouvert");
+        touche(VK_TAB);
+        photographier(fen, "4b-volet-apres-tab-1");
+        touche(VK_TAB);
+        photographier(fen, "4c-volet-apres-tab-2");
+        touche(VK_RETURN);
+        photographier(fen, "4d-volet-apres-entree");
+        self.attendre(
+            "Tab, Tab, Entrée dans le volet : le réglage rapide change",
+            5,
+            |e| e.change("essai=true"),
+        );
+        // Le volet reste ouvert après un interrupteur : Échap le ferme.
+        touche(VK_ESCAPE);
+        self.ferme("Échap ferme le volet après le réglage");
+    }
+
+    /// Étape 5, le volet : clic sur la roue dentée → les Paramètres s'ouvrent.
+    fn parametres_par_la_roue(&mut self) -> HWND {
+        let fen = self.ouvrir(Surface::Volet);
+        let [_, haut, droite, _] = rectangle(fen);
+        let ech = echelle(fen);
+        self.noter(format!("rectangle du volet {:?}, échelle {ech}", rectangle(fen)));
+        cliquer(droite - (30.0 * ech) as i32, haut + (28.0 * ech) as i32);
+        self.attendre("clic sur la roue : les Paramètres s'ouvrent", 15, |e| {
+            e.liens.autres.ouverte(CLE_FENETRE)
+        });
+        std::thread::sleep(Duration::from_millis(1_200));
+        let Some(p) = fenetre(TITRE) else {
+            self.echec("la fenêtre des Paramètres est introuvable");
+        };
+        p
+    }
+
+    /// Étape 6, les Paramètres : navigation et réglage au clavier.
+    fn parametres_au_clavier(&mut self, p: HWND) {
+        self.premier_plan(p, Surface::Menu);
+        // Elle s'ouvre sur la page « Exemple » : on la voit dessinée.
+        self.attendre("la page « Exemple » est dessinée", 5, |e| {
+            e.logiciel.vue_exemple.lock().unwrap().is_some()
+        });
+        // Tab → « Exemple », Tab → « Général », Entrée : on quitte la page « Exemple ».
+        touche(VK_TAB);
+        touche(VK_TAB);
+        touche(VK_RETURN);
+        let [g, h, d, b] = rectangle(p);
+        let avant = Instant::now();
+        aller_a((g + d) / 2, (h + b) / 2);
+        std::thread::sleep(Duration::from_millis(500));
+        let derniere = *self.logiciel.vue_exemple.lock().unwrap();
+        if derniere.is_some_and(|t| t > avant) {
+            self.echec("Tab, Tab, Entrée n'a pas changé de page : la page « Exemple » est toujours dessinée");
+        }
+        self.noter("ok : la navigation au clavier a changé de page");
+        // Tab, Tab (« Mise à jour », « À propos »), Tab (l'interrupteur « Démarrer avec Windows »),
+        // Espace. Un ou deux Tab de plus au besoin, avant de conclure.
+        let voulu = format!("{}=true", cles::DEMARRAGE);
+        touche(VK_TAB);
+        touche(VK_TAB);
+        for _ in 0..4 {
+            touche(VK_TAB);
+            touche(VK_SPACE);
+            std::thread::sleep(Duration::from_millis(200));
+            if self.change(&voulu) {
+                break;
+            }
+        }
+        self.attendre("Espace sur l'interrupteur : le réglage change", 5, |e| {
+            e.change(&voulu)
+        });
+    }
+
+    /// Étape 7, les Paramètres : Alt+F4 les ferme.
+    fn parametres_fermes(&mut self, p: HWND) {
+        self.premier_plan(p, Surface::Menu);
+        touche_avec(VK_MENU, VK_F4);
+        self.attendre("Alt+F4 ferme les Paramètres", 10, |e| {
+            !e.liens.autres.ouverte(CLE_FENETRE)
+        });
+        std::thread::sleep(Duration::from_millis(800));
+    }
+
+    /// Étape 8, le petit menu : clic sur « Paramètres » → ils se rouvrent.
+    fn parametres_par_le_petit_menu(&mut self) {
+        let fen = self.ouvrir(Surface::Menu);
+        let [g, h, ..] = rectangle(fen);
+        let ech = echelle(fen);
+        self.noter(format!("rectangle du petit menu {:?}", rectangle(fen)));
+        // « Dire bonjour » (32), un trait (9) et des écarts, puis « Paramètres » : son centre.
+        cliquer(g + (80.0 * ech) as i32, h + (66.0 * ech) as i32);
+        self.attendre(
+            "clic sur « Paramètres » du petit menu : ils s'ouvrent",
+            15,
+            |e| e.liens.autres.ouverte(CLE_FENETRE),
+        );
+    }
+
+    /// Étape 9, les Paramètres : copier et coller dans un champ, avec les autres logiciels (C-142).
+    fn copier_et_coller(&mut self) {
+        std::thread::sleep(Duration::from_millis(1_200));
+        let Some(p) = fenetre(TITRE) else {
+            self.echec("la fenêtre des Paramètres rouverte est introuvable");
+        };
+        self.premier_plan(p, Surface::Menu);
+        self.logiciel.champ_montre.store(true, Ordering::Relaxed);
+        self.liens.autres.redessiner();
+        std::thread::sleep(Duration::from_millis(500));
+        photographier(p, "9a-champ");
+        let champ = |e: &Essais| e.logiciel.champ.lock().unwrap().clone();
+
+        un_autre_logiciel_copie("un");
+        touche_avec(VK_CONTROL, VK_V);
+        self.attendre("Ctrl+V colle le texte d'un autre logiciel", 5, |e| {
+            champ(e) == "un"
+        });
+        touche_avec(VK_SHIFT, VK_INSERT);
+        self.attendre("Maj+Inser aussi", 5, |e| champ(e) == "unun");
+        touche_avec(VK_CONTROL, VK_A);
+        touche_avec(VK_CONTROL, VK_C);
+        self.attendre("Ctrl+C : un autre logiciel lit la copie", 15, |_| {
+            un_autre_logiciel_lit() == "unun"
+        });
+        un_autre_logiciel_copie("deux");
+        touche_avec(VK_SHIFT, VK_DELETE);
+        self.attendre("Maj+Suppr vide le champ", 5, |e| champ(e).is_empty());
+        self.attendre("Maj+Suppr : un autre logiciel lit la coupe", 15, |_| {
+            un_autre_logiciel_lit() == "unun"
+        });
+        photographier(p, "9b-champ-vide");
     }
 }
 
@@ -485,20 +482,7 @@ fn les_fenetres_repondent_aux_entrees_fabriquees() {
     }
     let liens = Arc::new(Liens::default());
     let (demandes, reception) = canal();
-    let logiciel = Arc::new(Essai {
-        identite: Identite {
-            nom: "Essai".into(),
-            version: "0.0.0".into(),
-            licence: "MIT".into(),
-            description: "Entrées fabriquées.".into(),
-            icone,
-            logo: None,
-        },
-        actions: Mutex::default(),
-        changements: Mutex::default(),
-        demarrage: AtomicBool::new(false),
-        vue_exemple: Mutex::default(),
-    });
+    let logiciel = Arc::new(Essai::new());
     let pour_les_fenetres: Arc<dyn Logiciel> = logiciel.clone();
     let polices = polices::polices().expect("polices");
     let (fini, fin) = mpsc::channel();
@@ -508,156 +492,26 @@ fn les_fenetres_repondent_aux_entrees_fabriquees() {
         let _ = fini.send(format!("{:?}", r.as_ref().map(|_| ()).map_err(|e| e.0.clone())));
     });
 
-    // SAFETY: lecture de deux mesures de l'écran, sans pointeur.
+    // SAFETY: simple question, sans pointeur.
     let (largeur, hauteur) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
     let mut e = Essais {
         liens: liens.clone(),
         demandes: demandes.clone(),
-        logiciel: logiciel.clone(),
+        logiciel,
         journal: Vec::new(),
         icone: [largeur - 100, hauteur - 40, largeur - 84, hauteur - 24],
     };
     e.noter(format!("écran {largeur}×{hauteur}"));
-    // Au repos : la fenêtre principale est prête.
-    let debut = Instant::now();
-    while liens.surface_prete.load(Ordering::Acquire) == 0 {
-        if debut.elapsed() > Duration::from_secs(30) || fin.try_recv().is_ok() {
-            e.noter(format!("opengl32 chargé : {}", module_charge("opengl32.dll")));
-            e.noter(format!(
-                "libgallium_wgl chargé : {}",
-                module_charge("libgallium_wgl.dll")
-            ));
-            e.echec("la fenêtre principale n'a pas été préparée (OpenGL absent ?)");
-        }
-        std::thread::sleep(Duration::from_millis(20));
+    e.attendre_la_fenetre_prete(&fin);
+    e.petit_menu_au_clavier();
+    e.volet_au_clavier();
+    let p = e.parametres_par_la_roue();
+    e.parametres_au_clavier(p);
+    e.parametres_fermes(p);
+    e.parametres_par_le_petit_menu();
+    if std::env::var("GITHUB_ACTIONS").as_deref() == Ok("true") {
+        e.copier_et_coller();
     }
-    std::thread::sleep(Duration::from_millis(500));
-
-    // 1. Petit menu : Échap le ferme.
-    e.ouvrir(Surface::Menu);
-    touche(VK_ESCAPE);
-    e.ferme("Échap ferme le petit menu");
-
-    // 2. Petit menu : flèche bas, Entrée → l'action du logiciel part, le menu se ferme.
-    let fen = e.ouvrir(Surface::Menu);
-    photographier(fen, "2a-menu-ouvert");
-    touche(VK_DOWN);
-    photographier(fen, "2b-menu-apres-fleche-bas");
-    touche(VK_RETURN);
-    photographier(fen, "2c-menu-apres-entree");
-    e.attendre("Entrée dans le petit menu : l'action part", 5, |e| {
-        e.actions().contains(&"bonjour".to_string())
-    });
-    e.ferme("le petit menu se ferme après son choix");
-
-    // 3. Volet : Échap le ferme.
-    e.ouvrir(Surface::Volet);
-    touche(VK_ESCAPE);
-    e.ferme("Échap ferme le volet");
-
-    // 4. Volet : Tab (la roue), Tab (le réglage rapide), Entrée.
-    let fen = e.ouvrir(Surface::Volet);
-    photographier(fen, "4a-volet-ouvert");
-    touche(VK_TAB);
-    photographier(fen, "4b-volet-apres-tab-1");
-    touche(VK_TAB);
-    photographier(fen, "4c-volet-apres-tab-2");
-    touche(VK_RETURN);
-    photographier(fen, "4d-volet-apres-entree");
-    e.attendre(
-        "Tab, Tab, Entrée dans le volet : le réglage rapide change",
-        5,
-        |e| {
-            e.logiciel
-                .changements
-                .lock()
-                .unwrap()
-                .contains(&"essai=true".to_string())
-        },
-    );
-    // Le volet reste ouvert après un interrupteur : Échap le ferme.
-    touche(VK_ESCAPE);
-    e.ferme("Échap ferme le volet après le réglage");
-
-    // 5. Volet : clic sur la roue dentée → les Paramètres s'ouvrent.
-    let fen = e.ouvrir(Surface::Volet);
-    let [_, haut, droite, _] = rectangle(fen);
-    let ech = echelle(fen);
-    e.noter(format!("rectangle du volet {:?}, échelle {ech}", rectangle(fen)));
-    cliquer(droite - (30.0 * ech) as i32, haut + (28.0 * ech) as i32);
-    e.attendre("clic sur la roue : les Paramètres s'ouvrent", 15, |e| {
-        e.liens.autres.ouverte(CLE_FENETRE)
-    });
-    std::thread::sleep(Duration::from_millis(1_200));
-
-    // 6. Paramètres : navigation et réglage au clavier.
-    let titre = "Paramètres de Essai";
-    let Some(p) = fenetre(titre) else {
-        e.echec("la fenêtre des Paramètres est introuvable");
-    };
-    e.premier_plan(p, Surface::Menu);
-    // Elle s'ouvre sur la page « Exemple » : on la voit dessinée.
-    e.attendre("la page « Exemple » est dessinée", 5, |e| {
-        e.logiciel.vue_exemple.lock().unwrap().is_some()
-    });
-    // Tab → « Exemple », Tab → « Général », Entrée : on quitte la page « Exemple ».
-    touche(VK_TAB);
-    touche(VK_TAB);
-    touche(VK_RETURN);
-    let [g, h, d, b] = rectangle(p);
-    let avant = Instant::now();
-    aller_a((g + d) / 2, (h + b) / 2);
-    std::thread::sleep(Duration::from_millis(500));
-    let derniere = *e.logiciel.vue_exemple.lock().unwrap();
-    if derniere.is_some_and(|t| t > avant) {
-        e.echec("Tab, Tab, Entrée n'a pas changé de page : la page « Exemple » est toujours dessinée");
-    }
-    e.noter("ok : la navigation au clavier a changé de page");
-    // Tab, Tab (« Mise à jour », « À propos »), Tab (l'interrupteur « Démarrer avec Windows »),
-    // Espace. Un ou deux Tab de plus au besoin, avant de conclure.
-    touche(VK_TAB);
-    touche(VK_TAB);
-    for _ in 0..4 {
-        touche(VK_TAB);
-        touche(VK_SPACE);
-        std::thread::sleep(Duration::from_millis(200));
-        if e.logiciel
-            .changements
-            .lock()
-            .unwrap()
-            .contains(&format!("{}=true", cles::DEMARRAGE))
-        {
-            break;
-        }
-    }
-    e.attendre("Espace sur l'interrupteur : le réglage change", 5, |e| {
-        e.logiciel
-            .changements
-            .lock()
-            .unwrap()
-            .contains(&format!("{}=true", cles::DEMARRAGE))
-    });
-
-    // 7. Paramètres : Alt+F4 les ferme.
-    e.premier_plan(p, Surface::Menu);
-    alt_f4();
-    e.attendre("Alt+F4 ferme les Paramètres", 10, |e| {
-        !e.liens.autres.ouverte(CLE_FENETRE)
-    });
-    std::thread::sleep(Duration::from_millis(800));
-
-    // 8. Petit menu : clic sur « Paramètres » → ils se rouvrent.
-    let fen = e.ouvrir(Surface::Menu);
-    let [g, h, ..] = rectangle(fen);
-    let ech = echelle(fen);
-    e.noter(format!("rectangle du petit menu {:?}", rectangle(fen)));
-    // « Dire bonjour » (32), un trait (9) et des écarts, puis « Paramètres » : son centre.
-    cliquer(g + (80.0 * ech) as i32, h + (66.0 * ech) as i32);
-    e.attendre(
-        "clic sur « Paramètres » du petit menu : ils s'ouvrent",
-        15,
-        |e| e.liens.autres.ouverte(CLE_FENETRE),
-    );
 
     // La fin : tout se ferme, la boucle rend la main.
     liens.autres.tout_fermer();
