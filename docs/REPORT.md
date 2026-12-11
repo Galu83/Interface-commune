@@ -29,7 +29,7 @@ Les règles du report :
 
 Sur les 54 à reporter, 24 sont ceux du journal commun, repris d'un coup (lot 0).
 
-**Où on en est** (compte du relevé, ci-dessus, mis à part) : lot 0 reporté le 11 déc. (26 commits).
+**Où on en est** (compte du relevé, ci-dessus, mis à part) : lots 0 (26 commits) et 1 reportés le 11 déc.
 
 ## 2. Chaque commit de `main`
 
@@ -39,7 +39,7 @@ de `refonte`, pas seulement dans son historique.
 | N° | Commit | Ce qu'il fait | Comportements | État dans `refonte` |
 |---|---|---|---|---|
 | 1 | 6a05672 | `Cargo.lock` : pin-project-lite 0.2.19, versions retirées remplacées | — | reporté par e78c036 |
-| 2 | 169bb31 | Volet d'un PC qui ne voit pas ses écrans | C-118 à C-124 | à reporter (lot 1 ; C-123 au lot 3 ; C-124 branché au lot 4) |
+| 2 | 169bb31 | Volet d'un PC qui ne voit pas ses écrans | C-118 à C-124 | reporté (lot 1) ; C-123 et la fin de C-124 : à reporter (lots 3 et 4) |
 | 3 | 4c654e7 | `.gitignore` : le dossier `.local/` n'est jamais suivi | — | reporté (lot 0) |
 | 4 | 040f4e8 | Au repos, la fenêtre cachée ne dessine plus | C-125 | reporté par d6e7385 (son essai : 8b8b61a) |
 | 5 | 4ff5e52 | Documents de C-125 : migration et état | C-125 | reporté par 703ee2b |
