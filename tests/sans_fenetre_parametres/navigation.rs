@@ -25,7 +25,7 @@ fn entete_et_navigation_comme_powerpeek() {
         .iter()
         .find_map(|d| match d {
             Dessine::Image(r) => Some(*r),
-            _ => None,
+            Dessine::Texte { .. } | Dessine::Rond(..) => None,
         })
         .expect("le logo est une image");
     assert!(
@@ -128,7 +128,7 @@ fn point_d_alerte_dans_la_navigation() {
                         .find(|(_, y)| (c.y - y).abs() < 4.0)
                         .map(|(t, _)| t.clone())
                 }
-                _ => None,
+                Dessine::Texte { .. } | Dessine::Image(_) | Dessine::Rond(..) => None,
             })
             .collect::<Vec<_>>()
     };

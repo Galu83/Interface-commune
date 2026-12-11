@@ -158,6 +158,6 @@ pub(crate) fn traduire<U>(issue: Issue<U>) -> Result<U, bool> {
 pub(crate) fn ligne_du_journal<U>(issue: &Issue<U>) -> Option<String> {
     match issue {
         Issue::Perdue(e) => Some(format!("Second lancement : demande perdue ({e}).")),
-        _ => None,
+        Issue::Seul(_) | Issue::Prevenue | Issue::RienADemander => None,
     }
 }

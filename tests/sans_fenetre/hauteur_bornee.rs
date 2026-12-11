@@ -210,14 +210,17 @@ fn fenetre_qui_suit_et_formes(
 /// Les textes (avec leur place) et les rectangles dessinés (place, remplissage) d'une image.
 fn textes_et_rects(formes: &[egui::epaint::ClippedShape]) -> (Vec<(String, egui::Rect)>, Vec<egui::Rect>) {
     fn parcourir(s: &egui::Shape, textes: &mut Vec<(String, egui::Rect)>, rects: &mut Vec<egui::Rect>) {
-        match s {
-            egui::Shape::Vec(v) => v.iter().for_each(|s| parcourir(s, textes, rects)),
-            egui::Shape::Text(t) => textes.push((
+        if let egui::Shape::Vec(v) = s {
+            v.iter().for_each(|s| parcourir(s, textes, rects));
+        } else if let egui::Shape::Text(t) = s {
+            textes.push((
                 t.galley.text().to_string(),
                 egui::Rect::from_min_size(t.pos, t.galley.size()),
-            )),
-            egui::Shape::Rect(r) if r.fill.a() > 0 => rects.push(r.rect),
-            _ => {}
+            ));
+        } else if let egui::Shape::Rect(r) = s
+            && r.fill.a() > 0
+        {
+            rects.push(r.rect);
         }
     }
     let (mut textes, mut rects) = (Vec::new(), Vec::new());

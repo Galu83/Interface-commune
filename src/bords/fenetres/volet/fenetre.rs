@@ -83,7 +83,7 @@ impl Volet<'_> {
     pub(super) fn montree(&self) -> Option<Surface> {
         match &self.etape {
             Etape::MiseEnPlace { m, .. } | Etape::Montree { m, .. } => Some(m.surface),
-            _ => None,
+            Etape::Preparation(_) | Etape::Cachee | Etape::Fermeture { .. } => None,
         }
     }
 
@@ -96,7 +96,7 @@ impl Volet<'_> {
                 self.faire(puis);
             }
             Etape::MiseEnPlace { m, .. } | Etape::Montree { m, .. } => self.cacher(ctx, m.surface),
-            autre => self.etape = autre,
+            autre @ (Etape::Preparation(_) | Etape::Cachee) => self.etape = autre,
         }
     }
 
@@ -362,7 +362,7 @@ impl Volet<'_> {
     pub(super) fn commencer_fermeture(&mut self, ctx: &egui::Context, puis: Option<Choisi>) {
         let surface = match &self.etape {
             Etape::Montree { m, .. } | Etape::MiseEnPlace { m, .. } => m.surface,
-            _ => return,
+            Etape::Preparation(_) | Etape::Cachee | Etape::Fermeture { .. } => return,
         };
         self.veilleur.desactiver();
         self.etape = Etape::Fermeture {

@@ -106,7 +106,7 @@ fn navigation(l: &dyn Reglages, tape: &str) -> Vec<String> {
             Dessine::Texte { texte, rect, .. } if rect.left() < largeur && texte.chars().count() > 1 => {
                 Some(texte)
             }
-            _ => None,
+            Dessine::Texte { .. } | Dessine::Image(_) | Dessine::Rond(..) => None,
         })
         .collect()
 }

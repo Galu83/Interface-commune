@@ -215,13 +215,13 @@ impl Banc {
 }
 
 fn textes_de(s: &egui::Shape, v: &mut Vec<(String, egui::Rect)>) {
-    match s {
-        egui::Shape::Vec(l) => l.iter().for_each(|s| textes_de(s, v)),
-        egui::Shape::Text(t) => v.push((
+    if let egui::Shape::Vec(l) = s {
+        l.iter().for_each(|s| textes_de(s, v));
+    } else if let egui::Shape::Text(t) = s {
+        v.push((
             t.galley.text().to_string(),
             egui::Rect::from_min_size(t.pos, t.galley.size()),
-        )),
-        _ => {}
+        ));
     }
 }
 

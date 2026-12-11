@@ -214,13 +214,13 @@ pub fn image(
 }
 
 pub fn formes(s: &egui::Shape, textes: &mut Vec<(String, egui::Rect)>) {
-    match s {
-        egui::Shape::Vec(v) => v.iter().for_each(|s| formes(s, textes)),
-        egui::Shape::Text(t) => textes.push((
+    if let egui::Shape::Vec(v) = s {
+        v.iter().for_each(|s| formes(s, textes));
+    } else if let egui::Shape::Text(t) = s {
+        textes.push((
             t.galley.text().to_string(),
             egui::Rect::from_min_size(t.pos, t.galley.size()),
-        )),
-        _ => {}
+        ));
     }
 }
 
@@ -238,9 +238,10 @@ pub enum Dessine {
 }
 
 pub fn dessins(s: &egui::Shape, v: &mut Vec<Dessine>) {
-    match s {
-        egui::Shape::Vec(l) => l.iter().for_each(|s| dessins(s, v)),
-        egui::Shape::Text(t) => v.push(Dessine::Texte {
+    if let egui::Shape::Vec(l) = s {
+        l.iter().for_each(|s| dessins(s, v));
+    } else if let egui::Shape::Text(t) = s {
+        v.push(Dessine::Texte {
             texte: t.galley.text().to_string(),
             rect: egui::Rect::from_min_size(t.pos, t.galley.size()),
             taille: t
@@ -249,12 +250,13 @@ pub fn dessins(s: &egui::Shape, v: &mut Vec<Dessine>) {
                 .sections
                 .first()
                 .map_or(0.0, |s| s.format.font_id.size),
-        }),
-        egui::Shape::Mesh(m) if m.texture_id != egui::TextureId::default() => {
-            v.push(Dessine::Image(m.calc_bounds()))
-        }
-        egui::Shape::Circle(c) => v.push(Dessine::Rond(c.center, c.radius)),
-        _ => {}
+        });
+    } else if let egui::Shape::Mesh(m) = s
+        && m.texture_id != egui::TextureId::default()
+    {
+        v.push(Dessine::Image(m.calc_bounds()));
+    } else if let egui::Shape::Circle(c) = s {
+        v.push(Dessine::Rond(c.center, c.radius));
     }
 }
 
@@ -289,7 +291,7 @@ pub fn texte<'a>(v: &'a [Dessine], cherche: &str) -> Option<(&'a egui::Rect, f32
         Dessine::Texte {
             texte, rect, taille, ..
         } if texte == cherche => Some((rect, *taille)),
-        _ => None,
+        Dessine::Texte { .. } | Dessine::Image(_) | Dessine::Rond(..) => None,
     })
 }
 
@@ -298,6 +300,6 @@ pub fn texte_souple<'a>(v: &'a [Dessine], cherche: &str) -> Option<&'a egui::Rec
     let simple = |s: &str| s.replace(['\u{a0}', '\u{202f}'], " ");
     v.iter().find_map(|d| match d {
         Dessine::Texte { texte, rect, .. } if simple(texte) == cherche => Some(rect),
-        _ => None,
+        Dessine::Texte { .. } | Dessine::Image(_) | Dessine::Rond(..) => None,
     })
 }

@@ -59,9 +59,14 @@ fn fenetres_toutes_faites_dans_la_boucle() {
     let tailles: Vec<egui::Vec2> = ORDRES.with(|o| {
         o.borrow()
             .iter()
-            .filter_map(|(id, c)| match c {
-                ViewportCommand::InnerSize(t) if *id == id_de("simple") => Some(*t),
-                _ => None,
+            .filter_map(|(id, c)| {
+                if let ViewportCommand::InnerSize(t) = c
+                    && *id == id_de("simple")
+                {
+                    Some(*t)
+                } else {
+                    None
+                }
             })
             .collect()
     });

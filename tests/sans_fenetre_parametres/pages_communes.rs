@@ -218,7 +218,7 @@ fn titre_seul_centre_dans_sa_carte() {
         .iter()
         .filter_map(|d| match d {
             Dessine::Texte { texte, rect, .. } if texte == t.active || texte == t.desactive => Some(*rect),
-            _ => None,
+            Dessine::Texte { .. } | Dessine::Image(_) | Dessine::Rond(..) => None,
         })
         .min_by(|a, b| {
             let da = (a.center().y - titre.center().y).abs();

@@ -105,7 +105,7 @@ fn parametres_seuls_en_anglais() {
             .iter()
             .filter_map(|d| match d {
                 Dessine::Texte { texte, .. } => Some(texte.as_str()),
-                _ => None,
+                Dessine::Image(_) | Dessine::Rond(..) => None,
             })
             .collect();
         for francais in [

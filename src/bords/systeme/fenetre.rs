@@ -30,10 +30,10 @@ pub(crate) fn hwnd(v: isize) -> HWND {
 /// La fenêtre egui (HWND) d'une image, pour DWM et la place.
 pub fn hwnd_de(frame: &eframe::Frame) -> Option<isize> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    match frame.window_handle().ok()?.as_raw() {
-        RawWindowHandle::Win32(h) => Some(h.hwnd.get()),
-        _ => None,
-    }
+    let RawWindowHandle::Win32(h) = frame.window_handle().ok()?.as_raw() else {
+        return None;
+    };
+    Some(h.hwnd.get())
 }
 
 /// Coins arrondis (Windows 11) et barre de titre sombre ou claire.

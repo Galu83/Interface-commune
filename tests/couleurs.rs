@@ -48,11 +48,14 @@ fn bouton(pos: Pos2, pressed: bool) -> Event {
 
 /// Les ronds pleins de la rangée et les anneaux de choix (rayon 14,5).
 fn ronds(s: &egui::Shape, pleins: &mut Vec<Pos2>, anneaux: &mut Vec<Pos2>) {
-    match s {
-        egui::Shape::Vec(l) => l.iter().for_each(|s| ronds(s, pleins, anneaux)),
-        egui::Shape::Circle(c) if c.fill != egui::Color32::TRANSPARENT => pleins.push(c.center),
-        egui::Shape::Circle(c) if (c.radius - 14.5).abs() < 0.1 => anneaux.push(c.center),
-        _ => {}
+    if let egui::Shape::Vec(l) = s {
+        l.iter().for_each(|s| ronds(s, pleins, anneaux));
+    } else if let egui::Shape::Circle(c) = s {
+        if c.fill != egui::Color32::TRANSPARENT {
+            pleins.push(c.center);
+        } else if (c.radius - 14.5).abs() < 0.1 {
+            anneaux.push(c.center);
+        }
     }
 }
 

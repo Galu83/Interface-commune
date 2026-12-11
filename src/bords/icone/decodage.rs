@@ -180,7 +180,10 @@ impl Message {
             Message::MenuContextuel => Some(clics::Evenement::MenuContextuel),
             Message::DoubleClic(Bouton::Gauche) => Some(clics::Evenement::DoubleClic),
             Message::Relache(Bouton::Gauche) => Some(clics::Evenement::Relache),
-            _ => None,
+            Message::DoubleClic(Bouton::Droit | Bouton::Milieu)
+            | Message::Relache(Bouton::Droit | Bouton::Milieu)
+            | Message::Appui(_)
+            | Message::Notification => None,
         }
     }
 }

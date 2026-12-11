@@ -86,7 +86,7 @@ pub(crate) fn secours_de_l_horloge(liens: Arc<Liens>) -> Secours {
         let point = match d {
             Demande::Volet { icone, .. } => [icone[0], icone[1]],
             Demande::Menu { ancre, .. } => *ancre,
-            _ => return,
+            Demande::Parametres(_) | Demande::Quitter => return,
         };
         let lp = (i64::from(point[0]) & 0xFFFF) | ((i64::from(point[1]) & 0xFFFF) << 16);
         let h = liens.fenetre.load(Ordering::Acquire);

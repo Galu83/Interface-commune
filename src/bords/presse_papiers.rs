@@ -70,17 +70,17 @@ fn geste(evenement: &Event) -> Option<Geste> {
     else {
         return None;
     };
-    let touche = match key {
-        Key::X => Touche::X,
-        Key::C => Touche::C,
-        Key::V => Touche::V,
-        Key::Delete => Touche::Suppr,
-        Key::Insert => Touche::Inser,
-        Key::Cut => Touche::Couper,
-        Key::Copy => Touche::Copier,
-        Key::Paste => Touche::Coller,
-        _ => return None,
-    };
+    let touches = [
+        (Key::X, Touche::X),
+        (Key::C, Touche::C),
+        (Key::V, Touche::V),
+        (Key::Delete, Touche::Suppr),
+        (Key::Insert, Touche::Inser),
+        (Key::Cut, Touche::Couper),
+        (Key::Copy, Touche::Copier),
+        (Key::Paste, Touche::Coller),
+    ];
+    let (_, touche) = touches.into_iter().find(|(k, _)| k == key)?;
     let tenues = Tenues {
         ctrl: m.ctrl,
         maj: m.shift,

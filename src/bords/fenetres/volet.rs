@@ -250,7 +250,7 @@ impl Montrer {
                 clic,
                 recue,
             }),
-            _ => None,
+            Demande::Parametres(_) | Demande::Quitter => None,
         }
     }
 }

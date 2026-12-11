@@ -14,10 +14,12 @@ use ic_coeur::gestes::clavier::{Fleche, fleche_en_tab};
 pub(crate) fn fleches_en_tab(events: &mut [egui::Event]) {
     for e in events {
         if let egui::Event::Key { key, modifiers, .. } = e {
-            let fleche = match *key {
-                Key::ArrowDown => Fleche::Bas,
-                Key::ArrowUp => Fleche::Haut,
-                _ => continue,
+            let fleche = if *key == Key::ArrowDown {
+                Fleche::Bas
+            } else if *key == Key::ArrowUp {
+                Fleche::Haut
+            } else {
+                continue;
             };
             if let Some(tab) = fleche_en_tab(fleche, modifiers.any()) {
                 *key = Key::Tab;
@@ -52,9 +54,11 @@ mod essais {
             touche(Key::Escape, false),
         ];
         fleches_en_tab(&mut e);
-        let lire = |e: &egui::Event| match e {
-            egui::Event::Key { key, modifiers, .. } => (*key, modifiers.shift),
-            _ => unreachable!(),
+        let lire = |e: &egui::Event| {
+            let egui::Event::Key { key, modifiers, .. } = e else {
+                unreachable!()
+            };
+            (*key, modifiers.shift)
         };
         assert_eq!(lire(&e[0]), (Key::Tab, false));
         assert_eq!(lire(&e[1]), (Key::Tab, true));

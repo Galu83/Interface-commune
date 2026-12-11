@@ -48,9 +48,12 @@ fn guichet() -> (Poste, Arc<FauxReveil>, Reception) {
 fn textes(commandes: Vec<Commande>) -> Vec<String> {
     commandes
         .into_iter()
-        .filter_map(|c| match c {
-            Commande::Notifier { texte, .. } => Some(texte),
-            _ => None,
+        .filter_map(|c| {
+            if let Commande::Notifier { texte, .. } = c {
+                Some(texte)
+            } else {
+                None
+            }
         })
         .collect()
 }
@@ -253,9 +256,12 @@ fn notification_a_trois_niveaux() {
     let niveaux: Vec<Niveau> = p
         .commandes()
         .iter()
-        .filter_map(|c| match c {
-            Commande::Notifier { niveau, .. } => Some(*niveau),
-            _ => None,
+        .filter_map(|c| {
+            if let Commande::Notifier { niveau, .. } = c {
+                Some(*niveau)
+            } else {
+                None
+            }
         })
         .collect();
     assert_eq!(
@@ -282,9 +288,12 @@ fn volet_ouvert_par_le_logiciel() {
     let cles: Vec<Option<String>> = p
         .commandes()
         .iter()
-        .filter_map(|c| match c {
-            Commande::OuvrirVolet(cle) => Some(cle.clone()),
-            _ => None,
+        .filter_map(|c| {
+            if let Commande::OuvrirVolet(cle) = c {
+                Some(cle.clone())
+            } else {
+                None
+            }
         })
         .collect();
     assert_eq!(cles, vec![Some("bureau".into()), None]);
@@ -300,9 +309,12 @@ fn clic_sur_une_notification() {
     let clics: Vec<AuClic> = p
         .commandes()
         .iter()
-        .filter_map(|c| match c {
-            Commande::Notifier { au_clic, .. } => Some(au_clic.clone()),
-            _ => None,
+        .filter_map(|c| {
+            if let Commande::Notifier { au_clic, .. } = c {
+                Some(au_clic.clone())
+            } else {
+                None
+            }
         })
         .collect();
     assert_eq!(

@@ -118,7 +118,10 @@ impl eframe::App for Volet<'_> {
         let observee = match &self.etape {
             Etape::MiseEnPlace { m, .. } => Some((m.clic, true)),
             Etape::Montree { m, finie: false, .. } => Some((m.clic, false)),
-            _ => None,
+            Etape::Preparation(_)
+            | Etape::Cachee
+            | Etape::Montree { finie: true, .. }
+            | Etape::Fermeture { .. } => None,
         };
         let p = self.apparence.palette.clone();
         let logiciel = self.logiciel.clone();

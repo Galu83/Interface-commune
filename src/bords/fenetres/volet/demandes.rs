@@ -105,7 +105,7 @@ impl Volet<'_> {
                 }
                 let page = match d {
                     Demande::Parametres(p) => p,
-                    _ => None,
+                    Demande::Volet { .. } | Demande::Menu { .. } | Demande::Quitter => None,
                 };
                 ouvrir_parametres(&self.liens, &self.logiciel, page);
             }

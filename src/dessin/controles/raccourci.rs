@@ -47,14 +47,18 @@ pub fn champ_raccourci(ui: &mut Ui, p: &Palette, t: &Textes, id: &str, valeur: &
     if en_cours {
         ui.label(egui::RichText::new(t.appuyer_touches).color(couleur(p.accent)));
         let touche = ui.input(|i| {
-            i.events.iter().find_map(|e| match e {
-                egui::Event::Key {
+            i.events.iter().find_map(|e| {
+                if let egui::Event::Key {
                     key,
                     pressed: true,
                     modifiers,
                     ..
-                } => Some((*key, *modifiers)),
-                _ => None,
+                } = e
+                {
+                    Some((*key, *modifiers))
+                } else {
+                    None
+                }
             })
         });
         let Some((key, m)) = touche else {
