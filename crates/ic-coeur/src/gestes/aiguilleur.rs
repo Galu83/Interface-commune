@@ -47,11 +47,6 @@ impl<T: Horodatage> SuiviDesIcones<T> {
             .or_default()
             .recevoir(e, maintenant, double)
     }
-
-    /// Le nombre d'icônes suivies.
-    pub fn nombre(&self) -> usize {
-        self.clics.len()
-    }
 }
 
 /// Ce que l'icône doit faire d'un geste.
@@ -137,7 +132,7 @@ mod tests {
             s.recevoir("a", Evenement::Selection, ms(180), DOUBLE),
             Geste::Volet
         );
-        assert_eq!(s.nombre(), 2);
+        assert_eq!(s.clics.len(), 2);
     }
 
     /// Au-delà d'[`ICONES_MAX`] icônes, le suivi est oublié avant d'en ajouter une ; une icône
@@ -148,11 +143,11 @@ mod tests {
         for i in 0..ICONES_MAX {
             s.recevoir(&format!("i{i}"), Evenement::Relache, ms(0), DOUBLE);
         }
-        assert_eq!(s.nombre(), ICONES_MAX);
+        assert_eq!(s.clics.len(), ICONES_MAX);
         s.recevoir("i0", Evenement::Relache, ms(1), DOUBLE);
-        assert_eq!(s.nombre(), ICONES_MAX);
+        assert_eq!(s.clics.len(), ICONES_MAX);
         s.recevoir("nouvelle", Evenement::Relache, ms(2), DOUBLE);
-        assert_eq!(s.nombre(), 1);
+        assert_eq!(s.clics.len(), 1);
     }
 
     /// Le geste devient un ordre : le volet sans point, le petit menu au point du geste ; le

@@ -26,19 +26,17 @@
      (`accesskit_winit`, `accesskit_windows`), taille de l'exe mesurée avant et après ;
   3. une relecture de sécurité, puis l'accord de l'Atelier Master.
   **D'ici là, aucun projet n'active `accesskit`** : Cargo l'allumerait pour tout l'espace.
-- **Des noms qui n'ont plus d'usage hors de leurs essais** (relevé du 11 déc., en rendant internes
-  les noms que personne ne prend, `REPORT.md` §7) ; à garder ou à retirer :
-  - dans le cœur : `gestes::aiguilleur::SuiviDesIcones::nombre`, `gestes::clics::evenement`,
-    `gestes::sonde::Surveillance::des_delais`, `placement::plan::Rectangle::{RIEN, taille,
-    contient, touche}`, `theme::texte_sur` ;
-  - dans la bibliothèque, gardés publics parce que la façon 2 du bloc J les annonce :
-    `fenetres::{Supervise, superviser_les_fenetres, Fin, Perte, Reprise, Evenement}`.
+- **Des noms publics qu'aucun logiciel ne prend** (relevé du 11 déc., `REPORT.md` §7), gardés parce
+  que la façon 2 du bloc J les annonce : `fenetres::{Supervise, superviser_les_fenetres, Fin,
+  Perte, Reprise, Evenement}`.
 - **Huit vérifications à la main jamais faites** (C-123, C-126, C-127, C-130, C-131, C-132, C-137,
   C-138) : un essai automatique garde chacune de ces lignes ; l'audit de la bascule doit le
   savoir.
 
 ## Journal des travaux
 
+- **Le cœur sans fonctions mortes** (11 déc.) : huit noms qui ne servaient plus qu'à leurs essais
+  sont retirés, avant les tests de mutation (`DECISIONS.md` n° 9).
 - **Recherche d'un paramètre : « œ », « æ » et « ñ »** valent « oe », « ae » et « n » (11 déc.,
   signalé par Vocalis, C-68).
 - **Au journal, la clé d'une fenêtre à la place de son titre** (11 déc., accord de l'Atelier

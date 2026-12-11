@@ -61,3 +61,9 @@ par `verifier-branche`.
    - Dans `tests/`, `let_underscore_must_use` : `compatibilite` (des types vérifiés, rien n'est
      lancé) ; `entrees_fabriquees` et `presse_papiers_station`, que seul GitHub lance (un appel de
      Windows raté se voit à ce qui est vérifié ensuite) ; `zone_affichage` (`TranslateMessage`).
+
+9. **Les fonctions du cœur qui ne servaient plus qu'à leurs essais** (11 déc.) : retirées
+   (`SuiviDesIcones::nombre`, `clics::evenement`, `Surveillance::des_delais`, `texte_sur`,
+   `Rectangle::{RIEN, taille, contient, touche}`). `ic-coeur` perd un essai, celui de `texte_sur`.
+   `clics::evenement` doublait `Message::de` (`bords/icone/decodage.rs`), dont l'essai reprend les
+   cas.

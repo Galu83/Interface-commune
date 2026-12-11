@@ -188,10 +188,7 @@ fn un_fil_sorti_est_oublie() {
 #[test]
 fn les_delais_regles_font_foi() {
     let ms = Duration::from_millis;
-    let mut sv = Surveillance::des_delais(Delais {
-        pas: ms(50),
-        blocage: ms(200),
-    });
+    let mut sv = Surveillance::avec_pas(ms(200), ms(50));
     let f = fil(1, "essai", 0);
     for t in (0..200).step_by(50) {
         assert!(sv.tour(ms(t), &[f]).is_empty(), "à {t} ms");

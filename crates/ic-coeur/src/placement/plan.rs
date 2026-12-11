@@ -15,12 +15,6 @@ pub struct Rectangle {
 }
 
 impl Rectangle {
-    /// Le rectangle qui ne contient rien (l'opposé de tout l'espace).
-    pub const RIEN: Rectangle = Rectangle {
-        min: [f32::INFINITY, f32::INFINITY],
-        max: [f32::NEG_INFINITY, f32::NEG_INFINITY],
-    };
-
     /// Le rectangle de ces deux coins, pris tels quels.
     pub fn de_min_max(min: [f32; 2], max: [f32; 2]) -> Rectangle {
         Rectangle { min, max }
@@ -41,11 +35,6 @@ impl Rectangle {
     /// La hauteur, en points ; négative si le rectangle est vide.
     pub fn hauteur(&self) -> f32 {
         self.max[1] - self.min[1]
-    }
-
-    /// `[largeur, hauteur]`, en points.
-    pub fn taille(&self) -> [f32; 2] {
-        [self.largeur(), self.hauteur()]
     }
 
     pub(crate) fn gauche(&self) -> f32 {
@@ -86,23 +75,6 @@ impl Rectangle {
             min: [self.min[0].min(autre.min[0]), self.min[1].min(autre.min[1])],
             max: [self.max[0].max(autre.max[0]), self.max[1].max(autre.max[1])],
         }
-    }
-
-    fn contient_le_point(&self, p: [f32; 2]) -> bool {
-        self.min[0] <= p[0] && p[0] <= self.max[0] && self.min[1] <= p[1] && p[1] <= self.max[1]
-    }
-
-    /// `autre` est-il en entier dedans (bords compris) ?
-    pub fn contient(&self, autre: Rectangle) -> bool {
-        self.contient_le_point(autre.min) && self.contient_le_point(autre.max)
-    }
-
-    /// Les deux se touchent-ils (bords compris) ?
-    pub fn touche(&self, autre: Rectangle) -> bool {
-        self.min[0] <= autre.max[0]
-            && autre.min[0] <= self.max[0]
-            && self.min[1] <= autre.max[1]
-            && autre.min[1] <= self.max[1]
     }
 }
 
@@ -191,6 +163,11 @@ pub fn placer_le_menu(ancre: Rectangle, taille: [f32; 2], fenetre: Rectangle) ->
 mod essais {
     use super::*;
 
+    /// `dedans` est-il en entier dans `r` (bords compris) ?
+    fn contient(r: Rectangle, dedans: Rectangle) -> bool {
+        r.union(dedans) == r
+    }
+
     // ---- Le plan des écrans (venus de `interface_commune::pastilles`) ----
 
     fn zone() -> Rectangle {
@@ -244,7 +221,7 @@ mod essais {
         // Le vide de 1 point de chaque côté est symétrique : le centre est celui de la zone.
         assert!(proche(tout.centre()[0], zone().centre()[0]), "{tout:?}");
         assert!(proche(tout.centre()[1], zone().centre()[1]), "{tout:?}");
-        assert!(zone().contient(tout));
+        assert!(contient(zone(), tout));
         // Ici la hauteur limite : l'ensemble la remplit (au vide de 1 point près).
         assert!(proche(tout.hauteur() + 2.0, zone().hauteur()), "{tout:?}");
         assert!(tout.largeur() + 2.0 < zone().largeur());
@@ -287,7 +264,6 @@ mod essais {
         assert!(proche(r[0].hauteur() + 2.0, zone().hauteur()));
         let d = plan_des_cases(&[[0, 0, 1920, 1080], [1920, 0, 1920, 1080]], zone());
         assert!(d[1].gauche() - d[0].droite() >= 2.0 - 0.01);
-        assert!(!d[0].touche(d[1]));
     }
 
     /// Une place sans surface, une liste vide ou une zone vide : rien à dessiner.
@@ -296,7 +272,8 @@ mod essais {
         assert!(plan_des_cases(&[], zone()).is_empty());
         assert!(plan_des_cases(&[[0, 0, 0, 100]], zone()).is_empty());
         assert!(plan_des_cases(&[[0, 0, 100, 100], [100, 0, 100, -5]], zone()).is_empty());
-        assert!(plan_des_cases(&[[0, 0, 100, 100]], Rectangle::RIEN).is_empty());
+        let rien = Rectangle::de_min_max([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]);
+        assert!(plan_des_cases(&[[0, 0, 100, 100]], rien).is_empty());
     }
 
     // ---- La place d'un menu de choix (venus de `interface_commune::menu_choix`) ----
@@ -310,7 +287,7 @@ mod essais {
         let ancre = Rectangle::de_min_taille([20.0, 20.0], [100.0, 30.0]);
         let r = placer_le_menu(ancre, [200.0, 100.0], fenetre());
         assert_eq!(r.min, [20.0, 50.0 + ECART_ANCRE]);
-        assert_eq!(r.taille(), [200.0, 100.0]);
+        assert_eq!([r.largeur(), r.hauteur()], [200.0, 100.0]);
     }
 
     #[test]
@@ -335,7 +312,7 @@ mod essais {
             let ancre = Rectangle::de_min_taille([x, y], [60.0, 24.0]);
             for taille in [[120.0, 60.0], [260.0, 200.0], [500.0, 900.0]] {
                 let r = placer_le_menu(ancre, taille, fenetre());
-                assert!(zone.contient(r), "{ancre:?} {taille:?} -> {r:?}");
+                assert!(contient(zone, r), "{ancre:?} {taille:?} -> {r:?}");
             }
         }
     }
@@ -349,7 +326,7 @@ mod essais {
         assert!(r.hauteur() < 400.0 && r.hauteur() > 100.0, "{r:?}");
     }
 
-    /// Le rectangle compte comme celui d'egui : réduction, union, contenance, contact.
+    /// Le rectangle compte comme celui d'egui : centre, réduction, union.
     #[test]
     fn rectangle_comme_egui() {
         let r = Rectangle::de_min_taille([10.0, 20.0], [30.0, 40.0]);
@@ -358,9 +335,5 @@ mod essais {
         assert_eq!(r.reduit(5.0), Rectangle::de_min_max([15.0, 25.0], [35.0, 55.0]));
         let u = r.union(Rectangle::de_min_max([0.0, 50.0], [5.0, 70.0]));
         assert_eq!(u, Rectangle::de_min_max([0.0, 20.0], [40.0, 70.0]));
-        assert!(u.contient(r) && !r.contient(u));
-        assert!(r.touche(Rectangle::de_min_max([40.0, 60.0], [50.0, 70.0])));
-        assert!(!r.touche(Rectangle::de_min_max([40.1, 60.0], [50.0, 70.0])));
-        assert!(Rectangle::RIEN.largeur() < 0.0 && Rectangle::RIEN.hauteur() < 0.0);
     }
 }

@@ -153,26 +153,6 @@ pub fn temps_double_clic(windows_ms: u32) -> Duration {
     ))
 }
 
-/// Les numéros que Windows donne aux gestes sur l'icône (`NOTIFYICON_VERSION_4`).
-const NIN_SELECT: u32 = 0x400;
-const NIN_KEYSELECT: u32 = 0x401;
-const WM_CONTEXTMENU: u32 = 0x007B;
-const WM_LBUTTONUP: u32 = 0x0202;
-const WM_LBUTTONDBLCLK: u32 = 0x0203;
-
-/// L'événement de l'icône (le mot bas du `lparam` du message de l'icône), s'il en est un
-/// qui compte. Le clic du milieu et le survol n'en sont pas.
-pub fn evenement(lp: isize) -> Option<Evenement> {
-    match (lp as u32) & 0xFFFF {
-        NIN_SELECT => Some(Evenement::Selection),
-        NIN_KEYSELECT => Some(Evenement::Clavier),
-        WM_CONTEXTMENU => Some(Evenement::MenuContextuel),
-        WM_LBUTTONDBLCLK => Some(Evenement::DoubleClic),
-        WM_LBUTTONUP => Some(Evenement::Relache),
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -203,15 +183,6 @@ mod tests {
             c.recevoir(Evenement::Clavier, t3 + Duration::from_secs(1), d),
             Geste::Volet
         );
-        assert_eq!(evenement(0x400), Some(Evenement::Selection));
-        assert_eq!(evenement(0x401), Some(Evenement::Clavier));
-        assert_eq!(
-            evenement(WM_CONTEXTMENU as isize),
-            Some(Evenement::MenuContextuel)
-        );
-        assert_eq!(evenement(WM_LBUTTONDBLCLK as isize), Some(Evenement::DoubleClic));
-        // Le clic du milieu ne fait rien.
-        assert_eq!(evenement(0x0208), None);
     }
 
     /// Double-clic : ouvrir le logiciel, au relâchement du deuxième clic ; le `NIN_SELECT` qui

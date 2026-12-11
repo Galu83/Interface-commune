@@ -176,11 +176,6 @@ impl<K: Copy + Eq, T: Horodatage> Surveillance<K, T> {
         }
     }
 
-    /// Celle des [`Delais`] : bloqué après `blocage`, un tour tous les `pas`.
-    pub fn des_delais(d: Delais) -> Self {
-        Surveillance::avec_pas(d.blocage, d.pas)
-    }
-
     /// Un tour à `maintenant`, avec le relevé de chaque fil inscrit ; un fil absent du relevé
     /// est oublié (il est sorti de la surveillance).
     pub fn tour(&mut self, maintenant: T, fils: &[Releve<K, T>]) -> Vec<Constat> {

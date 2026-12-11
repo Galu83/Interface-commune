@@ -3,7 +3,7 @@
 //! le texte lisible sur la couleur d'une zone. Le dessin vit dans
 //! `interface_commune::pastilles` et `interface_commune::seuils`.
 
-use super::couleurs::{Palette, Rgb, contraste};
+use super::couleurs::{Palette, Rgb};
 
 /// Ce qu'un carré montre : le logo (glyphe), ou la lettre.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -92,20 +92,9 @@ pub fn couleurs_pas_vue(p: &Palette) -> [Rgb; 4] {
     }
 }
 
-/// Un texte lisible (noir ou blanc) sur la couleur d'une zone : pour écrire dans une zone ou
-/// sur une pastille de sa couleur. À contraste égal, le noir.
-pub fn texte_sur(zone: Rgb) -> Rgb {
-    let (noir, blanc) = (Rgb(0, 0, 0), Rgb(255, 255, 255));
-    if contraste(zone, noir) >= contraste(zone, blanc) {
-        noir
-    } else {
-        blanc
-    }
-}
-
 #[cfg(test)]
 mod essais {
-    use super::super::couleurs::ChoixWindows;
+    use super::super::couleurs::{ChoixWindows, contraste};
     use super::*;
 
     #[test]
@@ -163,11 +152,5 @@ mod essais {
             assert!(contraste(bord, p.fond_menu) >= 1.3, "bord, sombre = {sombre}");
             assert_ne!(fond, p.fond_menu);
         }
-    }
-
-    #[test]
-    fn le_texte_sur_une_zone_est_lisible() {
-        assert_eq!(texte_sur(Rgb(255, 255, 0)), Rgb(0, 0, 0));
-        assert_eq!(texte_sur(Rgb(0, 40, 160)), Rgb(255, 255, 255));
     }
 }

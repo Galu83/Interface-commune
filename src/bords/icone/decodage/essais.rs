@@ -26,7 +26,19 @@ fn gestes_pour_les_clics_communs() {
         Message::Relache(Bouton::Gauche).geste(),
         Some(clics::Evenement::Relache)
     );
+    assert_eq!(
+        Message::DoubleClic(Bouton::Gauche).geste(),
+        Some(clics::Evenement::DoubleClic)
+    );
+    assert_eq!(Message::Clavier.geste(), Some(clics::Evenement::Clavier));
+    assert_eq!(
+        Message::MenuContextuel.geste(),
+        Some(clics::Evenement::MenuContextuel)
+    );
     assert_eq!(Message::Relache(Bouton::Droit).geste(), None);
+    // Le clic du milieu ne fait rien.
+    assert_eq!(Message::Relache(Bouton::Milieu).geste(), None);
+    assert_eq!(Message::DoubleClic(Bouton::Milieu).geste(), None);
     assert_eq!(Message::Notification.geste(), None);
 }
 

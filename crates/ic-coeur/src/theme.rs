@@ -7,8 +7,8 @@
 //! - la taille du texte et les arrondis ([`TAILLE_TEXTE`], [`ARRONDI_CARTE`]…) ;
 //! - les mesures du volet, du petit menu et des Paramètres ([`mesures`]) ;
 //! - les glyphes des icônes communes ([`icones`]) ; ce qu'un carré coloré montre, logo ou
-//!   lettre ([`marque`]), ce qu'une case d'écran montre, où débranchée et pas vue l'emportent
-//!   sur la veille ([`vue_case`]), et le texte lisible sur une zone ([`texte_sur`]) ;
+//!   lettre ([`marque`]), et ce qu'une case d'écran montre, où débranchée et pas vue
+//!   l'emportent sur la veille ([`vue_case`]) ;
 //! - le ton d'un texte ou d'un bandeau, sa couleur et son glyphe ([`Ton`]) ;
 //! - l'animation d'ouverture et de fermeture, et sa courbe ([`ouverture`], [`fermeture`],
 //!   [`avancer`]) ;
@@ -49,7 +49,7 @@ pub use animation::{
 pub use couleurs::{ChoixWindows, Palette, Rgb, contraste, couleur_lettre, couleurs_pastilles};
 pub use formes::couverture;
 pub use marque::{
-    EtatCase, Marque, OPACITE_DEBRANCHE, VueCase, couleurs_pas_vue, etat_montre, marque, texte_sur, vue_case,
+    EtatCase, Marque, OPACITE_DEBRANCHE, VueCase, couleurs_pas_vue, etat_montre, marque, vue_case,
 };
 pub use registre::choix_du_registre;
 pub use relecture::{RELECTURE, SuiteDUneImage, est_un_message_du_theme, impose, relu, suite_d_une_image};
