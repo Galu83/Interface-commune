@@ -18,7 +18,8 @@
 //! en route, sous 20 Ko par ouverture, est vérifiée par l'essai long
 //! `tests/fuite_autres_fenetres_endurance.rs`.
 //!
-//! Puis la fenêtre rouverte par le logiciel pendant qu'elle se ferme (C-133).
+//! Puis les fenêtres rouvertes pendant qu'elles se ferment (C-133, C-134) : par le logiciel, par
+//! leur croix, par leur poignée.
 //!
 //! Un seul essai dans ce fichier : winit n'accepte qu'une boucle de fenêtres par programme.
 
@@ -26,12 +27,14 @@
 
 mod fuite;
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 
-use fuite::{Boucle, ouverture_vide};
+use fuite::{Boucle, cliquer_la_croix, fenetre_de_titre, ouverture_vide};
 use interface_commune::autres_fenetres::{AutresFenetres, Cadre, Contenu, GARAGE_MAX, Ouverture};
-use interface_commune::systeme;
+use interface_commune::textes::FRANCAIS;
+use interface_commune::toutes_faites::{FenetreLecture, Lecture, Simple, ouvrir_lecture, ouvrir_simple};
+use interface_commune::{Textes, systeme};
 
 /// C-133 : un contenu qui rouvre sa propre clé pendant qu'on le ferme (avant que sa fenêtre de
 /// Windows soit gardée), puis la fenêtre rouverte : ses images et sa fenêtre de Windows.
@@ -83,8 +86,9 @@ impl Contenu for Rouvre {
     }
 }
 
-/// Rouvre la fenêtre pendant qu'on la ferme, avec `suite` ; rend les deux fenêtres de Windows.
-fn rouvrir_pendant_la_fermeture(boucle: &Boucle, suite: Ouverture) -> (isize, isize) {
+/// Rouvre la fenêtre pendant qu'on la ferme (par le logiciel, ou par sa croix), avec `suite` ; rend
+/// les deux fenêtres de Windows.
+fn rouvrir_pendant_la_fermeture(boucle: &Boucle, suite: Ouverture, croix: bool) -> (isize, isize) {
     let vu = Vu::default();
     let contenu = Rouvre {
         autres: boucle.autres().clone(),
@@ -93,13 +97,165 @@ fn rouvrir_pendant_la_fermeture(boucle: &Boucle, suite: Ouverture) -> (isize, is
     };
     boucle.autres().ouvrir("rouvre", ouverture_vide(), contenu);
     let avant = vu.dessinee(boucle);
-    boucle.autres().fermer("rouvre");
+    if croix {
+        cliquer_la_croix(avant);
+    } else {
+        boucle.autres().fermer("rouvre");
+    }
     boucle.attendre("la fermeture demandée au contenu", || {
         vu.rouverte.load(Ordering::Acquire)
     });
     let apres = vu.dessinee(boucle);
     boucle.fermer("rouvre");
     (avant, apres)
+}
+
+/// La fenêtre de Windows de ce titre, une fois là.
+fn fenetre_vue(boucle: &Boucle, titre: &str) -> Option<isize> {
+    boucle.attendre(&format!("la fenêtre « {titre} »"), || {
+        fenetre_de_titre(titre).is_some()
+    });
+    fenetre_de_titre(titre)
+}
+
+/// C-134 : une fenêtre toute faite fermée par sa poignée puis rouverte aussitôt, sous un autre titre
+/// pour la reconnaître ; rend les deux fenêtres de Windows.
+fn remplacer_une_fenetre_simple(boucle: &Boucle) -> (Option<isize>, Option<isize>) {
+    let ouvrir = |titre: &str| {
+        let textes: &Textes = &FRANCAIS;
+        let simple = Simple {
+            titre: titre.into(),
+            ..Simple::default()
+        };
+        let ouverture = Ouverture::new(titre, [0.0, 0.0])
+            .sans_focus()
+            .hors_barre_des_taches();
+        ouvrir_simple(boucle.autres(), "simple", ouverture, textes, simple, |_| {})
+    };
+    let une = ouvrir("Essai : simple, avant");
+    let avant = fenetre_vue(boucle, "Essai : simple, avant");
+    if let Some(p) = &une {
+        p.fermer();
+    }
+    let deux = ouvrir("Essai : simple, après");
+    let apres = fenetre_vue(boucle, "Essai : simple, après");
+    assert!(une.is_some_and(|p| !p.ouverte()), "fermée par sa poignée");
+    assert!(
+        deux.as_ref().is_some_and(|p| p.ouverte()),
+        "rouverte tout de suite"
+    );
+    if let Some(p) = deux {
+        p.fermer();
+    }
+    (avant, apres)
+}
+
+/// Une fenêtre de lecture d'essai : `image` est appelée à chaque image, `fermee` à sa fermeture.
+fn lecture(
+    autres: &AutresFenetres,
+    titre: &str,
+    mut image: impl FnMut() + Send + 'static,
+    mut fermee: impl FnMut() + Send + 'static,
+) -> Option<FenetreLecture> {
+    ouvrir_lecture(
+        autres,
+        "lecture",
+        Ouverture::new(titre, [320.0, 160.0])
+            .sans_focus()
+            .hors_barre_des_taches(),
+        Lecture::de("Un texte inventé."),
+        Some(Box::new(move |_: &mut egui::Ui, _: &_| image())),
+        move |_| fermee(),
+    )
+}
+
+/// La poignée d'une fenêtre de lecture, posée par un fil et prise par l'autre.
+type PoigneeLecture = Arc<Mutex<Option<FenetreLecture>>>;
+
+fn poser(p: &PoigneeLecture, f: Option<FenetreLecture>) {
+    if let Ok(mut p) = p.lock() {
+        *p = f;
+    }
+}
+
+fn fermer(p: &PoigneeLecture) {
+    let prise = p.lock().ok().and_then(|mut p| p.take());
+    if let Some(f) = prise {
+        f.fermer();
+    }
+}
+
+/// C-134 : deux remplacements à une image d'écart. Pendant son dessin, la première est remplacée
+/// par une deuxième ; à la fermeture de la première (sa fenêtre de Windows vient d'être gardée), la
+/// deuxième, jamais dessinée, est remplacée par une troisième, qui reprend cette fenêtre. Rend
+/// les fenêtres de Windows de la première et de la troisième.
+fn deux_remplacements(boucle: &Boucle) -> (Option<isize>, Option<isize>) {
+    let (avant, apres) = ("Essai : lecture, avant", "Essai : lecture, après");
+    let (une, deux) = (PoigneeLecture::default(), PoigneeLecture::default());
+    let images = Arc::<AtomicU32>::default();
+    let remplacer = Arc::<AtomicBool>::default();
+    let dessin = {
+        let autres = boucle.autres().clone();
+        let (une, deux, remplacer) = (une.clone(), deux.clone(), remplacer.clone());
+        move || {
+            if remplacer.swap(false, Ordering::AcqRel) {
+                fermer(&une);
+                let d = lecture(&autres, "Essai : lecture, jamais dessinée", || {}, || {});
+                poser(&deux, d);
+            }
+        }
+    };
+    let fermeture = {
+        let (autres, images) = (boucle.autres().clone(), images.clone());
+        move || {
+            fermer(&deux);
+            let images = images.clone();
+            let compter = move || {
+                images.fetch_add(1, Ordering::AcqRel);
+            };
+            let _ = lecture(&autres, apres, compter, || {});
+        }
+    };
+    poser(&une, lecture(boucle.autres(), avant, dessin, fermeture));
+    let h1 = fenetre_vue(boucle, avant);
+    remplacer.store(true, Ordering::Release);
+    boucle.autres().redessiner();
+    boucle.attendre("la troisième fenêtre dessinée", || {
+        images.load(Ordering::Acquire) >= 4
+    });
+    let h3 = fenetre_vue(boucle, apres);
+    boucle.fermer("lecture");
+    (h1, h3)
+}
+
+/// Les fenêtres rouvertes pendant qu'elles se ferment (C-133, C-134) : de la même forme, leur
+/// fenêtre de Windows est reprise ; d'une autre, une neuve la remplace.
+fn rouvertes_pendant_leur_fermeture(boucle: &Boucle) {
+    let (a1, a2) = rouvrir_pendant_la_fermeture(boucle, ouverture_vide(), false);
+    assert!(
+        a1 != 0 && a1 == a2,
+        "rouverte pendant sa fermeture : {a1} puis {a2}"
+    );
+    let (b1, b2) = rouvrir_pendant_la_fermeture(boucle, ouverture_vide().fixe(), false);
+    boucle.attendre("celle d'avant, d'une autre forme, détruite", || {
+        !systeme::fenetre_existe(b1)
+    });
+    assert!(
+        b1 != 0 && b2 != 0 && b1 != b2,
+        "rouverte d'une autre forme : {b1} puis {b2}"
+    );
+    let (c1, c2) = rouvrir_pendant_la_fermeture(boucle, ouverture_vide(), true);
+    assert!(c1 != 0 && c1 == c2, "rouverte après sa croix : {c1} puis {c2}");
+    let (s1, s2) = remplacer_une_fenetre_simple(boucle);
+    assert!(
+        s1.is_some() && s1 == s2,
+        "fenêtre simple remplacée : {s1:?} puis {s2:?}"
+    );
+    let (l1, l3) = deux_remplacements(boucle);
+    assert!(
+        l1.is_some() && l1 == l3,
+        "remplacée deux fois : {l1:?} puis {l3:?}"
+    );
 }
 
 #[test]
@@ -138,11 +294,8 @@ fn une_fenetre_rouverte_reprend_sa_fenetre_de_windows() {
     detruite("la plus ancienne fenêtre gardée détruite", premieres[0]);
     let la_derniere_reste = premieres.last().is_some_and(|h| systeme::fenetre_existe(*h));
 
-    // 5. Rouverte pendant qu'elle se ferme (C-133) : de la même forme, elle est reprise ; d'une
-    //    autre, une neuve la remplace.
-    let (a1, a2) = rouvrir_pendant_la_fermeture(&boucle, ouverture_vide());
-    let (b1, b2) = rouvrir_pendant_la_fermeture(&boucle, ouverture_vide().fixe());
-    detruite("celle d'avant, d'une autre forme, détruite", b1);
+    // 5. Rouvertes pendant qu'elles se ferment.
+    rouvertes_pendant_leur_fermeture(&boucle);
 
     let journal = boucle.quitter();
 
@@ -162,14 +315,6 @@ fn une_fenetre_rouverte_reprend_sa_fenetre_de_windows() {
     assert_ne!(neuve, ancienne, "une autre forme a repris la fenêtre gardée");
     assert_eq!(au_plus, GARAGE_MAX, "fenêtres gardées");
     assert!(la_derniere_reste, "la dernière fenêtre fermée n'est pas gardée");
-    assert!(
-        a1 != 0 && a1 == a2,
-        "rouverte pendant sa fermeture : {a1} puis {a2}"
-    );
-    assert!(
-        b1 != 0 && b2 != 0 && b1 != b2,
-        "rouverte d'une autre forme : {b1} puis {b2}"
-    );
     assert!(
         journal.iter().all(|l| !l.contains("pas pu la créer")),
         "{journal:?}"
