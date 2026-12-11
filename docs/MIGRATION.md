@@ -1005,6 +1005,8 @@ de pages ; quand rien ne convient, la colonne dit « Aucun paramètre trouvé »
 - **`parametres::modele::PAGES_POUR_RECHERCHE` disparaît.** KVMSoft s'en sert dans un essai
   (`crates/kvmsoft/src/interface/logiciel/tests/pages.rs`, ligne 33) : retirer cette ligne, le
   champ est toujours là.
+- **`menu::LIGNES_EN_PLUS_MAX` devient interne** (le petit menu montre deux lignes en plus au plus) :
+  un essai de KVMSoft s'en sert (`tests/signaler.rs`, ligne 15), écrire 2.
 - **`Textes` gagne `aucun_parametre_trouve`** : seul un logiciel qui écrit un `Textes` complet
   (sans `..textes::FRANCAIS`) l'ajoute.
 - **Nouveau, facultatif : `Reglages::mots_communs(cle)`**, les mots de ce que le logiciel ajoute à

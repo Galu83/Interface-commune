@@ -134,7 +134,7 @@ compatibilité à l'appui) :
 
 | # | Changement | Pourquoi | KVMSoft | PowerPeek | Vocalis |
 |---|---|---|---|---|---|
-| 1 | Les éléments publics qu'aucun des trois ne prend deviennent internes (`pub(crate)`) ou disparaissent. **Fait le 11 déc.** : 307 chemins de moins (1 617 → 1 310), rangés par module dans `REPORT.md` §7 | une API plus petite à garder ; relevé refait ce jour-là sur le `main` des trois (213 au premier relevé, `ANALYSE.md` §1.2) | rien | rien | rien |
+| 1 | Les éléments publics qu'aucun des trois ne prend deviennent internes (`pub(crate)`) ou disparaissent. **Fait le 11 déc.** : 305 chemins de moins (1 617 → 1 312), rangés par module dans `REPORT.md` §7 | une API plus petite à garder ; relevé refait ce jour-là sur le `main` des trois (213 au premier relevé, `ANALYSE.md` §1.2) | rien | rien | rien |
 | 2 | Les méthodes `Logiciel::dessiner_rapides` et `Logiciel::largeur_rapides` sont retirées | aucun logiciel ne les écrit (relevé du 25 nov. dans le code des logiciels) ; leur place dans le volet est prise par les briques | rien (ne les écrit pas) | rien (ne les écrit pas) | rien (ne les écrit pas) |
 | 3 | La constante `theme::HAUTEUR_LIGNE` est retirée. **Fait le 11 déc.** | aucun logiciel ne la prend ; une seule mesure de ligne reste (`mesures`) | rien | rien | rien |
 | 4 | Le texte `conserver_retour` (français et anglais) prend l'espace insécable (C-98), ainsi que « 24 h » dans `journal_detaille_explication` (trouvé au bloc B) | règle de l'unité, sans exception à la bascule | rien à écrire ; le texte affiché change d'une espace | idem | idem |

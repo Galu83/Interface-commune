@@ -45,10 +45,13 @@
 //! appel à risque et `let _g = sonde::imbriquee("…");` autour d'un appel à boucle propre ; et,
 //! s'il attend ses messages, `sonde::au_repos()` juste avant d'attendre (il n'est alors plus
 //! réveillé par la surveillance).
+//!
+//! La bibliothèque pose elle-même son crochet de panique, au premier fil qu'elle lance. Un
+//! projet qui pose aussi les siens et tient à l'ordre appelle d'abord [`retenir_les_paniques`] :
+//! le dernier posé passe le premier, puis rend la main aux plus anciens.
 
-pub(crate) use crate::bords::sonde::noter;
 pub use crate::bords::sonde::{
     Delais, Imbriquee, Inscription, au_repos, battement, brancher_le_journal, clic, etape, etape_du_fil,
-    fil_au_repos, imbriquee, inscrire, regler,
+    fil_au_repos, imbriquee, inscrire, lieu_de_la_derniere_panique, regler, retenir_les_paniques,
 };
-pub(crate) use crate::bords::sonde::{creation, lieu_de_la_derniere_panique, retenir_les_paniques};
+pub(crate) use crate::bords::sonde::{creation, noter};

@@ -163,6 +163,8 @@ fn l_icone_et_la_sonde_restent() {
     let _: fn(&'static str) = ic::sonde::etape;
     let _: fn(fn(String)) = ic::sonde::brancher_le_journal;
     let _: fn(ic::sonde::Delais) = ic::sonde::regler;
+    let _: fn() = ic::sonde::retenir_les_paniques;
+    let _: fn() -> Option<String> = ic::sonde::lieu_de_la_derniere_panique;
     let _ = ic::sonde::Delais {
         pas: std::time::Duration::ZERO,
         blocage: std::time::Duration::ZERO,

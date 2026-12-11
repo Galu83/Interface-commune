@@ -17,7 +17,7 @@ thread_local! {
 /// Garde, pour chaque fil, le lieu de sa dernière panique ([`lieu_de_la_derniere_panique`]),
 /// puis passe la main au crochet de panique déjà en place (qui garde son rôle). À appeler une
 /// fois ; sans effet ensuite.
-pub(crate) fn retenir_les_paniques() {
+pub fn retenir_les_paniques() {
     // ÉTAT GLOBAL : le crochet de panique est à tout le processus ; il n'est posé qu'une fois.
     static UNE_FOIS: std::sync::Once = std::sync::Once::new();
     UNE_FOIS.call_once(|| {
@@ -40,7 +40,7 @@ pub(crate) fn retenir_les_paniques() {
 }
 
 /// Le lieu de la dernière panique du fil appelant (une fois : il est retiré).
-pub(crate) fn lieu_de_la_derniere_panique() -> Option<String> {
+pub fn lieu_de_la_derniere_panique() -> Option<String> {
     DERNIERE_PANIQUE
         .try_with(|d| d.try_borrow_mut().ok().and_then(|mut d| d.take()))
         .ok()

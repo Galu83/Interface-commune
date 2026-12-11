@@ -437,9 +437,11 @@ Les quatre choix proposés ci-dessous sont retenus.
 ## 7. Les noms rendus internes (11 déc.)
 
 Le relevé de `PLAN-REFONTE.md` §4, ligne 1, refait sur l'API d'aujourd'hui et sur le `main` des
-trois logiciels, recompilés contre elle. **307 chemins publics de moins : de 1 617 à 1 310**
+trois logiciels, recompilés contre elle. **305 chemins publics de moins : de 1 617 à 1 312**
 (types, champs, variantes, méthodes, fonctions, constantes ; un nom repris à deux chemins y
-compte deux fois). Un type cité emporte ses champs, ses variantes et ses méthodes.
+compte deux fois). Un type cité emporte ses champs, ses variantes et ses méthodes. Deux noms de
+`sonde`, `retenir_les_paniques` et `lieu_de_la_derniere_panique`, sont redevenus publics : KVMSoft
+venait de les prendre.
 `theme::HAUTEUR_LIGNE` a disparu (ligne 3).
 
 | Module | Compte | Noms devenus internes ou retirés |
@@ -464,7 +466,7 @@ compte deux fois). Un type cité emporte ses champs, ses variantes et ses métho
 | `place` | 21 | `Cote`, `ECART_VOLET`, `RETENIR_APRES`, `Retenue`, `SuiviDePlace`, `cote_de_la_barre`, `garder_visible`, `placer`, `placer_au_point`, `placer_contre_l_icone`, `PlacementVolet::{ecart_px, hauteur_max_points, placer}` |
 | `polices` | 1 | `titre` |
 | `seuils` | 2 | `deplacer`, `texte_sur` |
-| `sonde` | 10 | `Creation`, `Fil`, `SEUIL_DE_CREATION`, `Surveillance`, `creation`, `est_une_veille`, `lieu_de_la_derniere_panique`, `retenir_les_paniques` |
+| `sonde` | 8 | `Creation`, `Fil`, `SEUIL_DE_CREATION`, `Surveillance`, `creation`, `est_une_veille` |
 | `surface` | 4 | `couleur_etat`, `dessiner_menu`, `dessiner_volet`, `largeur` |
 | `systeme` | 15 | `Reveil`, `bouton_enfonce`, `cacher`, `centree`, `habiller`, `marquer_reduite`, `montrer_sans_activer`, `premier_plan`, `sans_cadre`, `sans_focus`, `taille_fenetre`, `transparente` |
 | `theme` | 15 | `FERMETURE_FONDU_MS`, `HAUTEUR_LIGNE`, `Image`, `OUVERTURE_FONDU_MS`, `OUVERTURE_OPACITE_DE_DEPART`, `contraste`, `fermeture`, `ouverture`, `ralenti_a_l_arrivee`, `Rgb::luminance`, `Ton::{couleur, fond_bandeau, glyphe}` |

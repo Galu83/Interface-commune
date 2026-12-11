@@ -27,8 +27,7 @@ mod repos;
 
 pub(crate) use chien::creation;
 pub use ic_coeur::gestes::sonde::Delais;
-pub use panique::etape_du_fil;
-pub(crate) use panique::{lieu_de_la_derniere_panique, retenir_les_paniques};
+pub use panique::{etape_du_fil, lieu_de_la_derniere_panique, retenir_les_paniques};
 pub(crate) use repos::{attendre_le_fil, etat_du_fil_nomme, fil_attendu, signe_de_vie, traitement};
 pub use repos::{au_repos, fil_au_repos};
 
