@@ -119,6 +119,116 @@ de travail par projet, sur sa branche.
 - **Licences** : copier `docs/LICENCES.md` (avis MIT d'egui et des crates sans fichier de
   licence) dans l'avis de licence livré avec le logiciel.
 
+## Une fenêtre dont le dessin plante deux fois de suite (refonte, C-143, pour tous)
+
+Une fenêtre du logiciel (ou les Paramètres) dont le dessin fait perdre la boucle des fenêtres deux
+fois de suite est **fermée** au lieu d'être remontrée ; les autres reviennent, et le journal le dit
+avec son titre. Avant, elle revenait devant et prenait le focus à chaque relance. Rien à changer :
+le contenu l'apprend comme d'habitude (`Contenu::peut_fermer(true)`, puis `fermee`), et la fenêtre
+peut être rouverte.
+
+## « Signaler un problème » (branche `journal-signaler`, pour tous, en option)
+
+Une fenêtre toute faite de plus (`signaler`, C-136 à C-140) : « Que s'est-il passé ? », puis le
+rapport en entier, que l'utilisateur retouche, copie ou enregistre. Rien n'est envoyé. Le logiciel
+l'ouvre d'un appel, depuis n'importe quel fil (une ligne du petit menu, un bouton des Paramètres) :
+
+```rust
+signaler::ouvrir(&poste.fenetres(), reglages, move |description| {
+    // Sur un fil à part : lire le journal, composer le rapport (`journal`), prendre son temps.
+    rapport(&description).map_err(|e| e.to_string())
+});
+```
+
+- `reglages` : son trait `Reglages` (les textes, le nom du logiciel, l'icône de la fenêtre).
+- La fonction reçoit ce que l'utilisateur a décrit (peut-être rien) et rend le texte du rapport, ou
+  la raison de l'échec, montrée telle quelle sous les boutons : une phrase, dans la langue du
+  logiciel, sans donnée privée. Elle est rappelée si l'utilisateur réessaie ; un plantage est
+  rattrapé. Elle ne doit pas attendre l'utilisateur.
+- **Le rapport se nettoie avant d'arriver ici** : la fenêtre montre et copie le texte tel quel.
+- Déjà ouverte : elle passe devant, et la réponse est `false`. La fermer : `fermer(signaler::CLE)`.
+- Le mot du bouton ou de la ligne de menu : `textes().signaler_titre`.
+- `Textes` a 19 champs de plus : un logiciel qui en écrit un en entier (sans `..textes::FRANCAIS`)
+  doit les ajouter.
+- Copier, Ctrl+C et Ctrl+X dans cette fenêtre ne laissent rien dans l'historique du presse-papiers
+  ni en ligne. Les autres champs copient comme tous les logiciels (C-142).
+
+## Une fenêtre remplacée aussitôt par une autre (branche `correctif/rouverture`, signalé par KVMSoft, pour tous)
+
+`poignee.fermer()` puis `ouvrir_simple` (ou `ouvrir_lecture`) de la même clé, aussitôt, rendait
+`None` et n'ouvrait rien. Maintenant la neuve s'ouvre, et l'appel rend sa poignée (C-134) : un
+logiciel qui attendait son passage suivant pour rouvrir peut retirer ce détour. `None` veut dire
+« déjà ouverte » : la neuve ne s'ouvre pas, même si l'autre se ferme à ce moment-là (sa croix) ;
+une fenêtre toute faite qui s'ouvre rend toujours sa poignée. Un logiciel qui doit montrer la
+neuve à tout prix la redemande quand l'autre lui dit « Fermee ».
+
+## Depuis quand une fenêtre est à l'écran (branche `correctif/montree-depuis`, demandé par KVMSoft, pour tous)
+
+`poignee.montree_depuis()` (C-141) : `Some(instant)` depuis que la fenêtre est vraiment à l'écran ;
+`None` avant, ou réduite, ou fermée. Pour un bouton qui ne doit pas accepter un clic destiné à autre
+chose : refuser le clic quand elle rend `None`, ou un instant trop proche. `ouvrir_simple` ne fait
+que demander la fenêtre : compter depuis cet appel ne protège pas.
+
+## Copier et coller dans les champs (branche `coller`, pour tous)
+
+Rien à faire : le volet, le petit menu, les Paramètres et les autres fenêtres copient, coupent et
+collent avec les autres logiciels (C-142). Aucune bibliothèque de plus. Un logiciel qui ouvre sa
+propre fenêtre par eframe appelle les deux, jamais un seul :
+`presse_papiers::laisser_les_raccourcis(&mut options)` avant de l'ouvrir, et
+`presse_papiers::brancher(&cc.egui_ctx)` à sa création ; **jamais dans un essai**, qui toucherait au
+vrai presse-papiers. Ne pas activer la fonctionnalité `clipboard` d'eframe : elle figerait les
+fenêtres quand un autre programme est lent.
+
+**KVMSoft, avant de livrer** : essayer en vrai, dans un de ses champs, le collage d'un texte copié
+sur l'autre PC (son propre texte promis) ; ici, ce cas n'est qu'imité. Pas d'essai automatique sur
+le presse-papiers de l'utilisateur.
+
+## La sonde n'écrit plus d'heure (branche `correctif/sonde-sans-heure`, pour tous)
+
+Ses lignes (clic sur l'icône, création de fenêtre qui dure) donnaient une heure UTC : à côté de
+l'heure locale du journal, elle disait le fuseau. Elles n'en donnent plus ; le journal du logiciel
+met la sienne. Rien à changer, sauf un outil qui lirait ces lignes.
+
+## Une fenêtre ouverte n'est plus redessinée toutes les 5 s (branche `correctif/reveil-sans-image`, signalé par KVMSoft, pour tous)
+
+La sonde demandait une image au fil des fenêtres à chaque passage (5 s) dès qu'une fenêtre était
+ouverte : la fenêtre et la fenêtre principale cachée étaient redessinées sans fin, et le pilote
+OpenGL peut garder un peu de mémoire à chaque image. Elle poste maintenant un message vide
+(C-132) ; le chien de garde garde son but et ses délais.
+
+Rien à changer, il suffit d'épingler la nouvelle version, sauf ceci : **une fenêtre ouverte ne se
+redessine plus toute seule toutes les 5 s**. Un contenu qui change sans geste (une heure, un
+avancement, un état venu d'un autre fil) doit le demander : `Liens::redessiner` (ou
+`AutresFenetres::redessiner`) quand l'état change, ou `ctx.request_repaint_after` dans son dessin.
+C'était déjà la règle ; l'image de la sonde cachait un oubli.
+
+## Les autres fenêtres gardées cachées : plus de fuite à chaque ouverture (branche `correctif/fuite-autres-fenetres`, signalé par KVMSoft, pour tous)
+
+Chaque autre fenêtre (une fenêtre du logiciel ouverte par `autres_fenetres`, les Paramètres, une
+fenêtre toute faite) était une fenêtre OpenGL d'eframe créée à l'ouverture et détruite à la
+fermeture ; le pilote OpenGL en gardait chaque fois de 85 à 190 Ko de mémoire privée, jamais
+rendus. Maintenant, une fenêtre fermée est cachée et gardée (`autres_fenetres::GARAGE_MAX`, 4 au
+plus), puis reprise à l'ouverture suivante de **la même clé** et de **la même forme**
+(`Ouverture::meme_forme` : cadre, focus, barre des tâches, « toujours devant »,
+redimensionnement, taille minimale, icône). Le contenu est toujours neuf ; le titre, la taille et
+la place sont reposés à chaque ouverture (C-131).
+
+Rien à changer dans le logiciel : il suffit d'épingler la nouvelle version. À savoir :
+- **Une clé stable** pour une fenêtre rouverte souvent (`"parametres"`, `"journal"`…) : une clé
+  neuve à chaque ouverture (un compteur dedans) ne reprend jamais rien, et au-delà de 4 fenêtres
+  gardées la plus ancienne est détruite (la fuite revient pour elles).
+- Une fenêtre fermée **réduite ou agrandie** n'est pas gardée (la remontrer à sa taille d'avant la
+  ferait apparaître trop tôt) : elle est détruite, comme avant.
+- Une fenêtre gardée existe encore pour Windows : cachée et voilée, sans bouton dans la barre des
+  tâches ni place dans Alt+Tab. Un logiciel (ou un essai) qui cherche une fenêtre par son titre
+  (`FindWindow`) peut la trouver cachée.
+- Chaque fenêtre gardée est redessinée, vide et cachée, avec chaque image de la fenêtre
+  principale (sinon egui la détruirait) ; au repos il n'y a aucune image (C-125), donc aucun coût.
+- Un essai d'endurance verra encore la mémoire monter pendant une mise en route du pilote (quelques
+  dizaines d'ouvertures, quelques Mo), puis rester plate : mesurer la pente après elle.
+- Pour le diagnostic : `AutresFenetres::gardees()` (le nombre de fenêtres gardées) et
+  `systeme::ressources()` (mémoire privée, objets USER et GDI, poignées du processus).
+
 ## Plus aucune image au repos : la fuite de mémoire du pilote OpenGL (branche `fuite-fenetre-cachee`, reportée dans la refonte, pour tous)
 
 Sous Windows, la fenêtre cachée du volet était dessinée en entier à chaque réveil (winit ne dit
@@ -134,8 +244,8 @@ le dessin. Les images d'une ouverture ou d'une fermeture ne sont pas du repos et
 comptées : seul compte ce qui arrive après une seconde de calme depuis la dernière ouverture ou
 fermeture (et pas depuis la dernière image : des images rapprochées sont toutes comptées). Au
 repos, `images_au_repos()` doit donc rester à zéro ; un essai peut l'exiger.
-`volet::memoire_egui()` donne la mémoire tenue par egui, mesurée toutes les 60 images du volet
-(`image`, nombre de `textures`, `octets_textures`, `octets_chargeurs` des images chargées) : un
+`volet::memoire_egui()` donne la mémoire tenue par egui, mesurée à la deuxième image du volet,
+puis toutes les 60 (`image`, nombre de `textures`, `octets_textures`, `octets_chargeurs` des images chargées) : un
 essai d'endurance fenêtre ouverte peut ainsi dire si une croissance de la mémoire vient d'egui ou
 d'ailleurs (pilote, logiciel). Dans la refonte, la marque est posée dans
 `src/bords/systeme/fenetre.rs` (reprise à `systeme::marquer_reduite`) ; les décisions « noter la
@@ -359,12 +469,74 @@ donne les gestes de sa `Zone` à `FenetresCommunes::geste` et appelle
 `FenetresCommunes::redessiner` quand un appareil change. L'animation du volet devient celle de
 la bibliothèque (fondu de 83 ms, sans glissement).
 
+## Plus aucun réveil au repos : le thème et la sonde (branche `theme-sonde-sans-reveil`, pour tous)
+
+Au repos (volet et petit menu cachés, aucune autre fenêtre), la logique de la fenêtre du volet
+n'est plus réveillée du tout (C-128) : `volet::reveils_de_la_logique()` compte ses réveils et ne
+bouge plus au repos. Rien à changer dans un logiciel qui utilise `Horloge` ou `Zone` : il suffit
+d'épingler la nouvelle version. Aucune signature ne change ; `Apparence` reste sans `Drop` (un
+champ peut toujours en être pris : `Apparence::de(…).palette`).
+
+- **La sonde** (C-126) : le fil de l'icône et celui des fenêtres disent quand ils attendent leur
+  prochain message (`sonde::au_repos()`) ; un fil au repos n'est plus réveillé toutes les 5 s
+  (avant : un message vide à l'icône, une image demandée au volet) ni dit bloqué. Un blocage
+  pendant un travail est toujours dit, après le même délai. Un fil d'un projet inscrit par
+  `sonde::inscrire` est réveillé comme avant, sauf s'il appelle `sonde::au_repos()` **juste avant**
+  d'attendre ses messages (jamais avant un travail : un blocage n'y serait pas vu).
+  `sonde::fil_au_repos(nom)` dit si un fil est au repos (diagnostic, essais).
+  `fenetres::inscrire_le_fil_des_fenetres(&liens)` inscrit le fil des fenêtres (appelée par
+  `Horloge` et par les essais).
+- **Le thème** (C-127) : `Apparence::suivre` ne relit plus le thème toutes les 2 s quand une
+  fenêtre écoute Windows (`apparence::windows_ecoute()`) : la fenêtre cachée de `Horloge` et celle
+  d'une `Zone` le font d'elles-mêmes. Le thème est relu sur `WM_SETTINGCHANGE`,
+  `WM_THEMECHANGED`, `WM_SYSCOLORCHANGE` et `WM_DWMCOLORIZATIONCOLORCHANGED` ; s'il a changé,
+  chaque fenêtre dont l'image appelle `suivre` est réveillée et l'applique. Aucune image n'est
+  plus demandée pour relire. **Un logiciel sans `Horloge` ni `Zone`** (les Paramètres seuls,
+  par exemple) garde l'ancienne relecture toutes les 2 s : il ne perd pas le suivi du thème. S'il a
+  sa propre fenêtre cachée de premier niveau (pas une fenêtre « message-only » `HWND_MESSAGE`,
+  qui ne reçoit aucune diffusion de Windows), il peut écouter lui-même :
+  `let _ecoute = apparence::ecouter_windows();` gardé autant que la fenêtre, et
+  `apparence::message_de_windows(msg);` au début de sa procédure de fenêtre.
+  `Apparence::relire` (relire tout de suite) ne change pas.
+- **Pour les essais et le diagnostic seulement** : `sonde::fil_au_repos`,
+  `fenetres::inscrire_le_fil_des_fenetres`, `volet::reveils_de_la_logique`,
+  `apparence::windows_ecoute` et `apparence::est_un_message_du_theme` ne sont pas une promesse
+  pour les projets (elles peuvent changer ou disparaître).
+
+## Un clic qui n'ouvre rien laisse une trace (branche `correctif/volet-apres-parametres`, pour tous)
+
+Signalé par KVMSoft : après des heures de marche, les Paramètres ouverts puis fermés, plus aucun
+clic sur l'icône n'ouvrait le volet ni le petit menu, et le journal ne disait plus rien. La
+cause n'a pas pu être reproduite sans vraie fenêtre ; chaque chemin où une demande d'ouverture
+se perdait en silence dit maintenant pourquoi, et deux d'entre eux se rattrapent (C-130). Rien
+à changer dans un logiciel qui utilise `Horloge` ou `Zone` : il suffit d'épingler la nouvelle
+version et de garder son journal branché (`Logiciel::noter`, `sonde::brancher_le_journal`).
+
+- **Une demande pas lue** : le clic suivant, si la plus ancienne demande attend depuis plus de
+  `fenetres::DEMANDE_OUBLIEE` (3 s), note une fois « Fenêtres : N demande(s) d'ouverture pas
+  lue(s) par la fenêtre du volet, la plus ancienne depuis … ms (fil des fenêtres au repos ou au
+  travail, dernière étape « … ») ; elle est réveillée de nouveau. » Une demande lue en retard
+  le dit aussi (« Volet : demande d'ouverture lue … ms après son envoi … »).
+- **La sonde** : une demande envoyée au fil des fenêtres le sort du repos (C-126) aux yeux de
+  la surveillance ; s'il ne la lit pas, il est dit « ne répond plus » avec sa dernière étape,
+  après le délai habituel (15 s). Avant, un fil au repos qui ne se réveillait plus restait
+  muet.
+- **Une demande pour la surface déjà montrée** n'est plus ignorée en silence : encore en mise
+  en place, la mise en place est relancée ; dite montrée mais cachée pour Windows, la surface
+  est rouverte ; montrée et visible, la ligne dit qu'elle est en double.
+- **Une ouverture annulée avant d'apparaître** (un clic sur l'icône ou en dehors pendant la
+  mise en place) est notée : « Volet : ouverture annulée avant d'apparaître (…) : un clic l'a
+  refermé. »
+- **Pour les essais et le diagnostic seulement** : `fenetres::NonLues`,
+  `fenetres::DejaMontree`, `fenetres::deja_montree`, `Reception::attente` et les fonctions
+  `fenetres::phrase_…` ne sont pas une promesse pour les projets.
+
 ## La sonde des fils (branche `kvmsoft-sonde`, pour tous)
 
 Une icône qui ne réagit plus alors que la fenêtre cachée répond encore, c'est un fil pris. La
 bibliothèque a maintenant `sonde`, active **par défaut**, sans rien à changer dans un projet :
 - une ligne au journal (`Logiciel::noter`) à chaque clic reçu par l'icône (gauche, droit,
-  double), avec l'heure UTC ;
+  double) ;
 - une ligne au début et une à la fin (la durée) de chaque appel qui fait tourner sa propre
   boucle de messages : menu de secours de Windows, menu de la zone, sélecteur de dossier,
   fenêtre des Paramètres seule ;
@@ -710,6 +882,94 @@ Exemple et captures sans fenêtre : `cargo run --example mise_a_jour -- <dossier
   `carte_couleur` garde une ligne quand la carte est assez large (fenêtre des Paramètres à sa taille
   par défaut), deux lignes de 5 un peu plus étroite, trois lignes (4, 4, 2) à la plus petite taille.
   Flèches gauche et droite : d'une couleur à la suivante, d'une ligne à l'autre. Rien à changer.
+
+## Un PC qui ne voit pas ses écrans (branche `ecrans-pas-vus`, demandé par KVMSoft, pour tous)
+
+Sept pièces pour dire au volet qu'un PC ne voit pas des écrans qui devraient lui être branchés.
+L'exemple `volet_pastilles` les montre toutes (`cargo run --example volet_pastilles -- <dossier>` :
+images `volet-pastilles-pas-vus-*` et `volet-pastilles-alerte-*`) ; l'exemple `demo` aussi, en
+vraies fenêtres. Images de référence nouvelles : `volet-ecrans-pas-vus-*`, `volet-alerte-*`,
+`bandeaux-*` ; aucune autre n'a changé.
+
+**À faire dans chaque logiciel, même sans utiliser ces pièces** (sinon il ne compile plus) :
+
+- chaque `Pastille { … }` reçoit `badge: None` ;
+- chaque `Brique::ChoixIllustre { … }` reçoit `ton_sous_ligne: None, confirmer: None` ;
+- chaque `Case { … }` sans `..Default::default()` reçoit `etat: EtatCase::Normal` (ou passe à
+  `..Default::default()`) ;
+- un `match` complet sur `toutes_faites::Ton` reçoit `Ton::Attention`.
+
+Chez KVMSoft (relevé le 4 déc.) : `Pastille` dans `interface/logiciel/volet.rs` et
+`interface/editeur.rs`, trois `Case` complètes dans `interface/logiciel/volet.rs` ; aucun `match`
+sur `Ton`. Les filtres `Brique::ChoixIllustre { …, .. }` n'ont rien à changer.
+
+Les pièces :
+
+1. **Le bandeau du volet** : `Logiciel::bandeau(&self) -> Option<bandeau::Bandeau>` (par défaut
+   `None`). `Bandeau { ton, titre, phrase }` : une bande pleine largeur entre l'état et les
+   briques, fond et glyphe selon le ton (jaune et triangle pour `Ton::Attention`), titre en gras,
+   phrase dessous qui passe à la ligne. Elle reste tant que le logiciel la rend, et ne défile pas
+   avec les briques.
+2. **Le badge d'une pastille** : `Pastille::badge: Option<Badge>` ; `Badge::Attention` pose un petit
+   triangle jaune sur le coin haut droit du carré (détouré du fond, pour se lire sur toute
+   couleur). L'infobulle de la pastille ne change pas ; la hauteur non plus.
+3. **La case « pas vue »** : `Case::etat: EtatCase` (`Normal`, `Debranche`, `PasVue`). `PasVue` :
+   la case grise hachurée, sans la couleur du PC, avec le logo « débranché » (une prise barrée)
+   au milieu ; lisible en clair et en sombre. `Debranche` : la case pâle d'aujourd'hui.
+   **`Case::debranche` marche toujours** : `debranche: true` vaut `etat: EtatCase::Debranche`
+   (`Case::etat_montre()` dit ce qui est montré : `etat` s'il n'est pas `Normal`, sinon
+   `debranche`). Les deux l'emportent sur la veille. Passer à `etat` quand on veut :
+   `debranche` reste jusqu'après la bascule de la refonte, puis disparaîtra.
+4. **La sous-ligne colorée** : `Brique::ChoixIllustre::ton_sous_ligne: Option<Ton>` ; avec
+   `Ton::Attention`, la sous-ligne est écrite dans l'orange (le jaune foncé de Windows en clair,
+   le jaune en sombre), précédée du petit triangle ; `Ton::Probleme` : en rouge avec son glyphe.
+   `Bon` et `EnCours` colorent sans glyphe ; `None` ou `Normal` : comme avant.
+5. **La confirmation dans le volet** : `Brique::ChoixIllustre::confirmer: Option<Confirmation>`
+   (`Confirmation { titre, phrase, confirmer, annuler }`). Le clic sur ce choix ne rend rien : le
+   volet montre l'alerte **à la place de ses briques** (triangle, titre, phrase, puis
+   [confirmer] [annuler]). « Annuler » est le principal (en accent) ; Entrée, Échap et le bouton
+   annuler retirent l'alerte, les briques reviennent, le volet reste ouvert ; un clic hors du volet
+   le ferme. **Seul le bouton « confirmer » rend la clé du choix** (`Reglages::action`, volet
+   fermé, comme un choix ordinaire). Les boutons ne sont jamais sous la souris du clic qui ouvre
+   l'alerte (l'alerte garde la hauteur des briques, les boutons vont en bas, ou sous le texte, ou
+   plus bas que le point) et ne répondent pas pendant 0,5 s (le second clic d'un double-clic ne
+   confirme jamais).
+6. **Ouvrir le volet depuis le logiciel** : `Poste::ouvrir_volet(Some(cle))` ouvre le volet près
+   de l'horloge et y montre l'alerte du choix `cle` ; `None` : le volet seul. Déjà ouvert, il
+   reste ouvert (jamais refermé ainsi). Sans fenêtres modernes : rien ne s'ouvre, le journal du
+   logiciel le dit.
+7. **Une fenêtre loin de la souris** : `Ouverture::new(..).loin_de(systeme::position_souris())`.
+   La fenêtre s'ouvre centrée comme avant si le point n'est pas dessous ; sinon juste au-dessus du
+   point (même abscisse), ou en dessous, ou à côté, toujours dans la zone de travail de l'écran du
+   point, à 24 pixels au moins de lui (`place::loin_de`).
+
+**Écarts avec l'API demandée** (et pourquoi) :
+
+- Le bandeau est une **méthode du trait** (`Logiciel::bandeau`) et non un champ de `Etat` :
+  `Etat` n'a pas de valeur par défaut, un champ de plus aurait cassé chaque `Etat { … }` de chaque
+  logiciel ; la méthode ne casse rien.
+- `Ton` vit désormais dans `theme::Ton` (le même type, repris par `toutes_faites::Ton` et
+  `briques::Ton`) et gagne `Attention` (jaune et triangle) à côté de `EnCours`.
+- `Case` garde `debranche: bool` à côté du nouveau `etat` (pour que KVMSoft compile sans changer ses
+  `debranche: true`) ; ajouter un champ casse quand même les `Case { … }` complètes (voir plus haut).
+- `loin_de` prend un `Option<[i32; 2]>` (ce que rend `systeme::position_souris()`) : `None` laisse
+  la place d'aujourd'hui.
+- `ouvrir_volet` n'existe que sur `Poste` (l'icône unique, `horloge`), pas pour les icônes d'une
+  `zone` : KVMSoft n'en a pas besoin.
+
+**Passer du repli de KVMSoft aux pièces** (le repli : l'état du volet en `GenreEtat::Attention`
+qui dit « … ne voit pas … », la `mention` de la pastille, `debranche: true` sur les cases) :
+
+- la phrase de l'état passe dans `Logiciel::bandeau()` (`Ton::Attention`, titre et phrase) ;
+  l'état peut redevenir l'état ordinaire ;
+- la pastille du PC reçoit `badge: Some(Badge::Attention)` (et peut garder sa `mention`) ;
+- les cases des écrans pas vus passent de `debranche: true` à `etat: EtatCase::PasVue` (garder
+  `Debranche` pour un écran vraiment débranché) ;
+- le choix qui les utilise reçoit `ton_sous_ligne: Some(Ton::Attention)` et
+  `confirmer: Some(Confirmation { … })` ; son action ne change pas (elle n'arrive qu'après
+  « confirmer ») ;
+- le raccourci clavier d'un tel choix peut appeler `poste.ouvrir_volet(Some(cle))` au lieu d'agir
+  aussitôt ; une fenêtre ouverte à cause d'un clic prend `.loin_de(systeme::position_souris())`.
 
 ## La refonte, bloc F : contrôles et traits (branche `claude/bloc-f-controles`, pour tous)
 

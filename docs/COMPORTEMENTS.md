@@ -7,19 +7,20 @@ pourquoi elle la change.
 
 Pour chaque comportement, on donne l'essai qui le vérifie :
 
-- **auto** : un test automatique, sous la forme `fichier::nom_du_test` (les fichiers `src/…`
-  ont leurs tests dans le module `tests` du fichier ; `tests/…` sont les essais à part) ;
+- **auto** : un test automatique, sous la forme `module::nom_du_test` : `ic_coeur::…` est dans le
+  cœur (`crates/ic-coeur`), `bords::…` et `dessin::…` dans `src/` ; `tests/…` et
+  `compatibilite::…` sont les essais à part. Le module d'essais (`tests`, `essais`) n'est pas
+  toujours écrit ;
 - **auto, GitHub** : un test qui ne tourne que sur GitHub (il ouvre de vraies fenêtres, ou
   fabrique de faux clics avec `ESSAI_SENDINPUT=oui`) ;
 - **manuel** : vérifié à la main par le propriétaire ou une session, sans test qui le garde ;
 - **essai manquant** : rien ne le vérifie aujourd'hui. Une refonte pourrait le casser sans
   qu'on le voie.
 
-Le relevé a été fait sur la branche de l'étude, au commit de départ de `main`. Les tests sans
-fenêtre (`--lib` et les essais `sans_fenetre`, `sans_fenetre_parametres`, `conserver`, `couleurs`, `palette_pastilles`,
-`carte_info`, `polices`, `licences`, `zone_affichage`) passent tous : **254 tests, 0 échec**.
-Les essais en vraies fenêtres n'ont pas été lancés sur le PC (aucune fenêtre chez le
-propriétaire pendant les essais) ; ils tournent sur GitHub.
+Le relevé d'origine date du 24 nov. 2026 ; les lignes suivantes sont venues de `main`, puis du
+report (`docs/REPORT.md`). Le 11 déc. 2026, chaque nom d'essai de ce tableau a été cherché dans la
+liste que donne `cargo test --workspace -- --list` : tous existent. Les essais en vraies fenêtres
+(**auto, GitHub**) n'ouvrent rien sur le PC du propriétaire.
 
 ## Mots employés
 
@@ -84,7 +85,7 @@ propriétaire pendant les essais) ; ils tournent sur GitHub.
 | C-33 | Dans le volet, les flèches du clavier se comportent comme Tab (d'une brique à l'autre). | auto : `dessin::volet::clavier::essais::les_fleches_deviennent_tab`, `ic_coeur::gestes::clavier::essais::fleches_comme_tab` |
 | C-34 | Le logiciel peut observer l'ouverture et la fermeture du volet sans fenêtre (veilleur public). | auto : `bords::fenetres::volet::essais::veilleur_public_sans_fenetre` |
 | C-35 | Le temps d'ouverture du volet est écrit au journal. | auto : `ic_coeur::gestes::ouverture::temps_d_ouverture_au_journal` (bloc D : dans le cœur) |
-| C-125 | Au repos (volet et petit menu cachés, aucune autre fenêtre), la fenêtre du volet ne fait aucune image complète (ni dessin, ni OpenGL, ni échange des tampons), même réveillée sans cesse par le logiciel, la sonde ou l'apparence : elle est marquée réduite (`systeme::marquer_reduite`) ; le volet, le petit menu et les Paramètres s'ouvrent encore ensuite. Compteurs : `volet::images_dessinees`, `volet::images_au_repos` (par cause, notée au journal la 1re, la 10e, la 100e… fois ; seulement après 1 s de calme depuis la dernière ouverture ou fermeture, `ic_coeur::gestes::sonde::CALME` : les images des transitions n'en sont pas, des images rapprochées sont toutes comptées : au repos, il reste à zéro) ; `volet::memoire_egui` (textures et chargeurs d'images d'egui, mesurés toutes les 60 images). | auto : `tests/repos_sans_dessin` (0 image en 3 s de repos réveillé toutes les 50 ms, après la préparation, le volet, le petit menu et les Paramètres, puis en 10 s réveillé toutes les 10 ms ; `images_au_repos` à zéro ; puis 10 vraies images au repos, marque retirée de l'extérieur toutes les 200 ms, chacune comptée « marque perdue », et le repos revient ; mémoire d'egui mesurée ; mémoire privée écrite dans la sortie ; sans la marque : 27, 27, 27, 27 et 90 ; avec un calme de 60 s, 0 « marque perdue » sur les vraies images), `ic_coeur::gestes::sonde::essais::fois_a_noter_aux_puissances_de_dix`, `…::images_de_fermeture_hors_du_repos`, `…::causes_au_repos_rangees_et_nommees` |
+| C-125 | Au repos (volet et petit menu cachés, aucune autre fenêtre), la fenêtre du volet ne fait aucune image complète (ni dessin, ni OpenGL, ni échange des tampons), même réveillée sans cesse par le logiciel, la sonde ou l'apparence : elle est marquée réduite (`systeme::marquer_reduite`) ; le volet, le petit menu et les Paramètres s'ouvrent encore ensuite. Compteurs : `volet::images_dessinees`, `volet::images_au_repos` (par cause, notée au journal la 1re, la 10e, la 100e… fois ; seulement après 1 s de calme depuis la dernière ouverture ou fermeture, `ic_coeur::gestes::sonde::CALME` : les images des transitions n'en sont pas, des images rapprochées sont toutes comptées : au repos, il reste à zéro) ; `volet::memoire_egui` (textures et chargeurs d'images d'egui, mesurés à la deuxième image du volet, puis toutes les 60). | auto : `tests/repos_sans_dessin` (0 image en 3 s de repos réveillé toutes les 50 ms, après la préparation, le volet, le petit menu et les Paramètres, puis en 10 s réveillé toutes les 10 ms ; `images_au_repos` à zéro ; puis 10 vraies images au repos, marque retirée de l'extérieur toutes les 200 ms, chacune comptée « marque perdue », et le repos revient ; mémoire d'egui mesurée ; mémoire privée écrite dans la sortie ; sans la marque : 27, 27, 27, 27 et 90 ; avec un calme de 60 s, 0 « marque perdue » sur les vraies images), `ic_coeur::gestes::sonde::essais::fois_a_noter_aux_puissances_de_dix`, `…::images_de_fermeture_hors_du_repos`, `…::causes_au_repos_rangees_et_nommees` |
 | C-128 | Au repos, la logique de la fenêtre du volet n'est plus réveillée du tout, ni par la sonde (C-126) ni par le thème (C-127) : seuls un geste, une demande du logiciel ou un vrai changement du thème de Windows la réveillent. Compteur : `volet::reveils_de_la_logique`. | auto : `tests/repos_sans_reveil` (0 réveil de la logique et 0 image en 30 s réelles de repos, après une ouverture et une fermeture du volet, la sonde passant toutes les 100 ms ; sans le repos de la sonde : 270 réveils) |
 | C-129 | Dès la préparation finie, la fenêtre du volet est cachée pour Windows (`IsWindowVisible` faux ; un autre programme ne la trouve pas par `Process.MainWindowHandle`), et pas seulement voilée et transparente : eframe la montre d'office après sa première image, et seule une image suivante la cachait. Elle est au repos (marquée réduite, C-125) et le premier clic, sans fermeture avant, l'ouvre comme d'habitude ; le temps d'ouverture ne change pas. | auto : `tests/volet_cache_au_repos` (l'image d'après la préparation retenue par le logiciel : `IsWindowVisible` faux, vrai sans la correction ; puis 0 image en 3 s de repos et le premier clic ouvre le volet : 1 image de mise en place, 8 montrées) ; `examples/mesure_ouverture` (mêmes temps avant et après) |
 | C-130 | Une demande d'ouverture (volet ou petit menu) ne se perd plus en silence : pas lue plus de 3 s, elle est notée au clic suivant (une fois), et la sonde dit le fil des fenêtres bloqué s'il ne la lit pas ; lue en retard, notée ; pour la surface déjà montrée, la mise en place est relancée (encore en route) ou la surface rouverte (cachée pour Windows), sinon notée en double ; une ouverture annulée par un clic avant d'apparaître est notée. Après les Paramètres ouverts puis fermés, chaque clic ouvre encore sa surface. La demande qui n'a pas pu partir n'attend personne : le fil au repos n'est jamais dit bloqué pour elle, et le fil des fenêtres se désinscrit de la sonde à sa sortie, panique comprise. | auto : `tests/demande_pas_lue` (un fil des fenêtres au repos qui ne lit pas : dit bloqué avec sa dernière étape, puis « pas lue(s) » une fois), `tests/demande_refusee`, `tests/fil_des_fenetres_desinscrit`, `tests/volet_apres_parametres` (petit menu, volet puis Paramètres, fermés, 4 clics alternés : chacun ouvre ; demande pour le volet déjà montré notée), `ic_coeur::gestes::demandes::{demande_pour_la_surface_deja_montree, demandes_pas_lues, demande_refusee_et_horloge_qui_recule}`, `bords::fenetres::essais::le_canal_compte_les_demandes_pas_lues`, `bords::fenetres::volet::demandes::essais::{une_demande_pour_la_surface_deja_montree_n_est_plus_ignoree, une_ouverture_annulee_est_notee, les_demandes_pas_lues_a_la_sortie_sont_notees_une_fois}`, `bords::sonde::essais::un_fil_au_repos_attendu_est_de_nouveau_surveille` ; manuel : en vraies fenêtres (pas fait : le défaut lui-même n'a pas été reproduit) |
@@ -201,7 +202,7 @@ propriétaire pendant les essais) ; ils tournent sur GitHub.
 | C-91 | Les contrastes des couleurs du thème sont suffisants. | auto : `ic_coeur::theme::essais::contrastes_suffisants` |
 | C-92 | Segoe UI Variable (repli Segoe UI / Semibold) et Segoe Fluent Icons (repli Segoe MDL2 Assets), lues sur le PC une seule fois, jamais livrées. | auto : `tests/polices::chaque_icone_existe`, `tests/polices::chaque_caractere_existe`, `bords::verification::*`, `ic_coeur::theme::polices::essais::*` (le plan et ses replis), `bords::systeme::polices::essais::*` (les familles sur ce PC), `tests/polices_windows10::c92_repli_des_polices_de_windows_10` |
 | C-93 | Chaque icône commune existe dans les deux polices d'icônes ; un glyphe absent redonne la lettre. | auto : `tests/polices::chaque_icone_existe`, `bords::verification::glyphe_absent_redonne_la_lettre` |
-| C-94 | La palette des pastilles : couleurs distinctes et lisibles (ΔE 2000), les six premiers rangs ne changent jamais. | auto : `ic_coeur::theme::essais_pastilles::*` (4 tests ; avant le bloc C : `tests/palette_pastilles.rs`) |
+| C-94 | La palette des pastilles : couleurs distinctes et lisibles (ΔE 2000), les six premiers rangs ne changent jamais. | auto : `ic_coeur::theme::essais_pastilles::*` (4 tests) |
 | C-95 | Le choix de couleur (carte) : même palette que les pastilles, clic, clavier, colonnes selon la place, « Annuler » remet l'ancienne. | auto : `tests/couleurs::*` (10 tests) |
 | C-96 | Le nuancier : cases de 32 points, un clic donne la couleur, nom lu par les lecteurs d'écran. | auto : `dessin::nuancier::*` (4 tests) |
 | C-97 | Tout ce qu'écrit la bibliothèque existe en français et en anglais, rempli dans l'ordre ; la langue change en direct. | auto : `ic_coeur::textes::essais::{deux_langues_completes, les_deux_catalogues_ont_les_memes_champs_et_aucun_vide, remplir_dans_l_ordre, les_modeles_se_remplissent_avec_le_logiciel_fictif}`, `tests/sans_fenetre_parametres::la_langue_change_en_direct` |
@@ -216,16 +217,16 @@ propriétaire pendant les essais) ; ils tournent sur GitHub.
 | C-100 | L'interrupteur écrit à gauche (texte puis interrupteur). | auto : `dessin::controles::interrupteur::interrupteur_ecrit_a_gauche` (bloc F) |
 | C-101 | Le champ de raccourci saisit une combinaison et l'écrit lisiblement. | auto : `dessin::controles::raccourci::saisie_d_un_raccourci`, `dessin::touches::ce_que_saisit_le_champ_de_raccourci_se_lit_bien` (bloc F) |
 | C-102 | Le menu de choix : flèches qui font le tour, lignes grisées sautées, Début/Fin, Entrée, Échap, clic à côté qui ferme ; ouvert sous la case ou au-dessus selon la place, jamais hors de la fenêtre ; largeur bornée ; nom pour le lecteur d'écran. | auto : `dessin::menu_choix::*` (8 tests, le dessin) et, dans le cœur (bloc F), `ic_coeur::gestes::choix::*` (9 tests : les touches, la ligne initiale, le nom pour le lecteur d'écran) ; la place du menu, dans le cœur (bloc D) : `ic_coeur::placement::plan::le_menu_*` et `…::trop_haut_des_deux_cotes_le_menu_prend_le_cote_le_plus_grand` (4 tests), `…::rectangle_comme_egui` |
-| C-103 | La barre des seuils : poignées glissées ou au clavier, limites entre leurs voisines, rien ne bouge sans focus. | auto : `dessin::seuils::*` (6 tests, souris, clavier et dessin) et, dans le cœur (bloc F), `ic_coeur::gestes::seuils::*` (4 tests : bornes, limites qui se touchent, pas du clavier) |
+| C-103 | La barre des seuils : poignées glissées ou au clavier, limites entre leurs voisines, rien ne bouge sans focus. | auto : `dessin::seuils::*` (7 tests, souris, clavier et dessin) et, dans le cœur (bloc F), `ic_coeur::gestes::seuils::*` (4 tests : bornes, limites qui se touchent, pas du clavier) |
 | C-104 | La mise au point (focus) visible au clavier sur chaque contrôle. | auto : `tests/comportements::c104_le_focus_se_voit` (bouton, bouton accent, bouton icône, interrupteur, ligne de menu ; clair et sombre) |
 
 ## 13. Captures, sonde et journal
 
 | N° | Comportement | Essai |
 |---|---|---|
-| C-105 | Capture sans fenêtre : le rendu logiciel d'egui en PNG, découpe respectée, sans superposition. | auto : `capture::*` (3 tests) |
+| C-105 | Capture sans fenêtre : le rendu logiciel d'egui en PNG, découpe respectée, sans superposition. | auto : `dessin::capture::*` (3 tests) |
 | C-106 | Les captures de la documentation se refont par un test. | auto : `tests/sans_fenetre::captures_pour_la_documentation` (images refaites, jamais comparées à une référence) |
-| C-107 | La sonde écrit une ligne quand un fil est bloqué, puis une ligne de reprise ; un fil qui avance n'écrit rien ; la veille du PC n'est pas un blocage. Aucune de ses lignes ne dit l'heure : le journal du logiciel met la sienne. | auto : la décision dans le cœur, à fausse horloge et fils simulés : `ic_coeur::gestes::sonde::*` (22 tests) ; les vrais fils, le journal et la vraie boucle à délais courts : `bords::sonde::*` (14 tests), dont `bords::sonde::essais::le_journal_branche_recoit_les_lignes` (aucune heure) ; `tests/repos_sans_reveil` (le vrai fil des fenêtres pris dans une image : dit bloqué, puis reparti) |
+| C-107 | La sonde écrit une ligne quand un fil est bloqué, puis une ligne de reprise ; un fil qui avance n'écrit rien ; la veille du PC n'est pas un blocage. Aucune de ses lignes ne dit l'heure : le journal du logiciel met la sienne. | auto : la décision dans le cœur, à fausse horloge et fils simulés : `ic_coeur::gestes::sonde::*` (22 tests) ; les vrais fils, le journal et la vraie boucle à délais courts : `bords::sonde::*` (15 tests), dont `bords::sonde::essais::le_journal_branche_recoit_les_lignes` (aucune heure) ; `tests/repos_sans_reveil` (le vrai fil des fenêtres pris dans une image : dit bloqué, puis reparti) |
 | C-108 | Une création de fenêtre longue donne une ligne au journal. | auto : `ic_coeur::gestes::sonde::creation_longue_donne_une_ligne`, `ic_coeur::gestes::sonde::la_veille_n_allonge_pas_une_creation`, `bords::sonde::le_chien_ecrit_la_creation_qui_dure` |
 | C-109 | Le lieu d'une panique est noté sans le chemin du PC. | auto : `ic_coeur::gestes::sonde::lieu_de_panique_sans_le_chemin_du_pc`, `bords::sonde::lieu_de_la_panique_garde_pour_le_fil` |
 | C-110 | Le journal du logiciel est branché sur celui de la bibliothèque (`brancher_le_journal`). | auto : `tests/comportements::c110_le_journal_est_branche`, `bords::sonde::le_journal_branche_recoit_les_lignes` |
@@ -244,25 +245,31 @@ propriétaire pendant les essais) ; ils tournent sur GitHub.
 
 | N° | Comportement | Essai |
 |---|---|---|
-| C-114 | Un logiciel compile en changeant seulement le `rev` de la bibliothèque dans son `Cargo.toml` (tant qu'aucun changement n'est annoncé dans `MIGRATION.md`). | auto : `tests/compatibilite` (un module par logiciel : ses imports, ses méthodes de traits, ses signatures) |
-| C-115 | Le rendu ne change pas sans être annoncé : volet, petit menu, Paramètres gardent leurs mesures (`mesures`). | auto : `tests/references` (34 images comparées, à 6 près par couleur et 1 pixel sur 5 000 ; sautées si les polices du PC diffèrent de celles des références) |
+| C-114 | Un logiciel compile en changeant seulement le `rev` de la bibliothèque dans son `Cargo.toml` (tant qu'aucun changement n'est annoncé dans `MIGRATION.md`). | auto : `tests/compatibilite` (un module par logiciel : ses imports, ses méthodes de traits, ses signatures ; et `compatibilite/api` : toute l'API publique de `main`, nom par nom) |
+| C-115 | Le rendu ne change pas sans être annoncé : volet, petit menu, Paramètres gardent leurs mesures (`mesures`). | auto : `tests/references` (50 images comparées, à 6 près par couleur et 1 pixel sur 5 000 ; sautées si les polices du PC diffèrent de celles des références) |
 | C-116 | Les licences des dépendances sont à jour dans l'avis MIT. | auto : `tests/licences::avis_mit_a_jour` |
 
-C-115, bloc I de la refonte : les captures passent dans `src/dessin/capture.rs` (même rendu, les 34 images d'avant identiques octet pour octet) ; `tests/references` compare désormais **36 images** : la fenêtre de lecture (`fenetre-lecture-clair`, `fenetre-lecture-sombre`, le mot lu surligné) s'y ajoute.
+C-115, l'histoire des images : 34 avant la refonte, 36 au bloc I, 50 depuis le report de `main` (14 neuves, copiées au bit près : `bandeaux-*`, `volet-alerte-*`, `volet-ecrans-pas-vus-*`, `signaler-*`).
+
+C-115, bloc I de la refonte : les captures passent dans `src/dessin/capture.rs` (même rendu, les 34 images d'avant identiques octet pour octet) ; `tests/references` en compare alors **36** : la fenêtre de lecture (`fenetre-lecture-clair`, `fenetre-lecture-sombre`, le mot lu surligné) s'y ajoute.
 
 C-75, C-76 et C-115, bloc Transversal de la refonte (défauts trouvés par l'essai de compatibilité de PowerPeek) : la carte « Journal » réserve la place mesurée de ses boutons, et un titre seul se centre dans sa carte. 12 images de référence sont refaites : `parametres-general-clair`, `parametres-general-sombre`, `parametres-general-clair-150`, `parametres-conserver-clair` (carte « Journal », le bas de la page descend), `parametres-mise-a-jour-clair`, `parametres-mise-a-jour-sombre` et les six `mise-a-jour-*-clair` (titre « Chercher les mises à jour » centré).
 
 ## Bilan
 
-- **118 comportements** relevés (C-125 reporté de `main` le 6 déc. 2026).
-- **112 vérifiés par un test automatique** qui tourne sur le PC (C-64 en partie à la main ;
-  C-17 et C-79 en partie, le reste sur GitHub).
-- **4 vérifiés seulement sur GitHub** (vraies fenêtres ou faux clics).
-- **2 vérifiés seulement à la main** (C-06, C-84).
+- **143 comportements** relevés, de C-01 à C-143, sans trou (le report de `main` fini, 11 déc. 2026).
+- **137 vérifiés par un test automatique** qui tourne sur le PC (C-17, C-79 et C-142 ont en plus un
+  essai sur GitHub ; C-64 se finit à la main).
+- **4 vérifiés seulement sur GitHub** (C-53 à C-56 : vraies fenêtres ou faux clics).
+- **2 à la main** : C-84, qu'aucun essai ne garde, et C-06, dont l'essai imite le redémarrage de
+  l'Explorateur (le vrai reste à voir).
+- Huit des 137 ont en plus une vérification à la main **pas encore faite** : C-123, C-126, C-127,
+  C-130, C-131, C-132, C-137, C-138. L'audit de la bascule doit le savoir.
 - **0 sans essai.** Les 15 qui n'en avaient pas (C-17, C-18, C-25, C-78, C-79, C-80, C-90,
   C-92, C-98, C-104, C-110, C-112, C-113, C-114, C-115) ont reçu leurs essais le 25 nov. 2026
   (filets de la refonte, `tests/comportements.rs`, `tests/polices_windows10.rs`,
   `tests/compatibilite.rs`, `tests/references.rs`).
+- **50 images de référence** (C-115).
 - **Plus aucun écart connu.** C-98 : les textes (`conserver_retour` en français et en anglais,
   « 24 h » du journal détaillé) sont corrigés par le bloc B de la refonte, le pourcentage des
   appareils du volet par le bloc F (`dessin::briques::le_pourcentage_a_l_espace_insecable`).
