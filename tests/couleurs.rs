@@ -343,6 +343,7 @@ fn la_pastille_de_carte_a_la_taille_de_celle_du_volet() {
         couleur: palette()[0],
         nom: "Fixe".into(),
         mention: None,
+        badge: None,
         glyphe: None,
         absent: false,
     };

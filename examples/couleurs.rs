@@ -68,6 +68,7 @@ impl Reglages for Exemple {
                 couleur: palette()[self.rang(i)],
                 nom: nom.into(),
                 mention: None,
+                badge: None,
                 glyphe: None,
                 absent: false,
             };

@@ -1,7 +1,8 @@
 //! Deux briques du volet pour une rangée d'appareils et des choix illustrés : les pastilles
 //! ([`crate::briques::Brique::Pastilles`]) et le choix illustré
-//! ([`crate::briques::Brique::ChoixIllustre`]). Leurs types et leur dessin vivent ici ;
-//! `briques.rs` les appelle comme les autres briques. Mesures : [`crate::mesures`].
+//! ([`crate::briques::Brique::ChoixIllustre`]). Leurs types et leur dessin vivent ici (les
+//! cases d'écran de l'illustration : [`cases`]) ; `briques.rs` les appelle comme les autres
+//! briques. Mesures : [`crate::mesures`].
 
 use egui::{Align2, CornerRadius, FontId, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
@@ -10,31 +11,33 @@ use crate::dessin::couleur::couleur;
 use crate::dessin::{self, icone};
 use crate::icones;
 use crate::mesures::{
-    ILLUSTRE_BARRE, ILLUSTRE_CASE_ECART, ILLUSTRE_CASE_H, ILLUSTRE_CASE_L, ILLUSTRE_CASES_MAX,
-    ILLUSTRE_LARGEUR, ILLUSTRE_LIGNE, LIGNE_ARRONDI, LIGNE_ECART, LIGNE_ICONE, LIGNE_MARGE_DROITE,
-    PASTILLE_HAUTEUR, PASTILLE_LARGEUR, VOLET_LIGNE, VOLET_SECTION,
+    ILLUSTRE_BARRE, ILLUSTRE_LARGEUR, ILLUSTRE_LIGNE, LIGNE_ARRONDI, LIGNE_ECART, LIGNE_ICONE,
+    LIGNE_MARGE_DROITE, PASTILLE_HAUTEUR, PASTILLE_LARGEUR, VOLET_LIGNE, VOLET_SECTION,
 };
-use crate::place::{vers_egui, vers_le_coeur};
 use crate::polices::semibold;
-use crate::theme::{Palette, Rgb, TAILLE_PETIT, TAILLE_TEXTE};
+use crate::theme::{Palette, Rgb, TAILLE_PETIT, TAILLE_TEXTE, Ton};
 use crate::touches;
+pub(crate) use ic_coeur::theme::glyphe_sous_ligne;
+use ic_coeur::theme::style_sous_ligne;
+
+mod cases;
+pub use cases::{Case, EtatCase, plan_des_cases};
 
 /// La lettre lisible sur un fond, et les 10 couleurs des pastilles : écrites dans le cœur
 /// (`ic_coeur::theme`, bloc C), reprises ici à leurs chemins.
 pub use ic_coeur::theme::{couleur_lettre, couleurs_pastilles};
 
-/// Le fond d'une case d'écran en veille (sombre dans les deux modes : un écran éteint).
-const FOND_VEILLE: Rgb = Rgb(0x1E, 0x1E, 0x1E);
-const BORD_VEILLE: Rgb = Rgb(0x9A, 0x9A, 0x9A);
-const LUNE_VEILLE: Rgb = Rgb(0xD0, 0xD0, 0xD0);
-/// Le bord en tirets clair d'une case d'écran débranché (son opacité : [`OPACITE_DEBRANCHE`]).
-const BORD_DEBRANCHE: Rgb = Rgb(0xC8, 0xC8, 0xC8);
 /// Marge à gauche d'une pastille, et espace entre son carré et son nom.
 const PASTILLE_MARGE: f32 = 8.0;
 const PASTILLE_ESPACE: f32 = 8.0;
 /// Marge à gauche de l'illustration d'un choix, et espace entre elle et le texte.
 const ILLUSTRE_MARGE: f32 = 10.0;
 const ILLUSTRE_ESPACE: f32 = 12.0;
+/// Le jaune du badge « attention » (celui de Windows 11), et son contour en clair (sur un fond
+/// clair, le jaune seul ne se détache pas).
+const BADGE_JAUNE: Rgb = Rgb::hex(0xFCE100);
+const BADGE_CONTOUR_CLAIR: Rgb = Rgb::hex(0x9D5D00);
+const BADGE_POINT: Rgb = Rgb::hex(0x1A1A1A);
 
 /// Un appareil de la rangée : un carré coloré avec sa lettre, son nom.
 #[derive(Debug, Clone, PartialEq)]
@@ -55,63 +58,21 @@ pub struct Pastille {
     pub glyphe: Option<char>,
     /// Absent : carré hachuré, texte grisé.
     pub absent: bool,
+    /// Un badge en haut à droite du carré ; `None` : aucun. Il ne change ni la place ni le
+    /// clic de la pastille.
+    pub badge: Option<Badge>,
 }
 
-/// Une case de l'illustration d'un choix : un écran.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct Case {
-    pub lettre: Option<char>,
-    /// Un glyphe de Segoe Fluent Icons à la place de la lettre (le logo du PC). `None` par
-    /// défaut : la lettre. Absent de la police d'icônes : la lettre revient.
-    pub logo: Option<char>,
-    pub couleur: Option<Rgb>,
-    /// Écran en veille : case sombre, lune, bordure en tirets.
-    pub veille: bool,
-    /// Écran débranché : il garde sa place, mais en pâle (opacité 0,4), bord en tirets de
-    /// 1 point, lettre ou logo gardé ; s'il est aussi en veille, débranché l'emporte.
-    pub debranche: bool,
-    /// Où est cet écran sur le bureau : `[x, y, largeur, hauteur]` en pixels, dans le repère du
-    /// bureau (des valeurs quelconques, négatives permises). Quand toutes les cases d'un choix
-    /// ont une place valide (largeur et hauteur > 0), l'illustration est le vrai plan des
-    /// écrans ([`plan_des_cases`]) ; sinon, la rangée de cases égales.
-    pub place: Option<[i32; 4]>,
-}
-
-/// La plus petite hauteur (en points) d'une case du plan qui porte encore sa lettre ou sa
-/// lune ; en dessous, la case n'est que sa couleur.
-const PLAN_CASE_H_MIN: f32 = 12.0;
-/// Le vide entre le bord de la zone et le plan, en haut et en bas.
-const PLAN_MARGE_V: f32 = 4.0;
-
-/// Le plan des écrans : chaque place (`[x, y, largeur, hauteur]` en pixels du bureau, valeurs
-/// quelconques) devient un rectangle dans `zone`, proportions gardées, centré, chaque case
-/// réduite de 1 point de chaque côté. Calcul pur, dans le cœur
-/// ([`ic_coeur::placement::plan::plan_des_cases`], bloc D) et testé là.
-pub fn plan_des_cases(places: &[[i32; 4]], zone: Rect) -> Vec<Rect> {
-    ic_coeur::placement::plan::plan_des_cases(places, vers_le_coeur(zone))
-        .into_iter()
-        .map(vers_egui)
-        .collect()
-}
-
-/// Les places de toutes les cases, si TOUTES sont valides (largeur et hauteur > 0) ; sinon rien.
-fn places_valides(cases: &[Case]) -> Option<Vec<[i32; 4]>> {
-    if cases.is_empty() {
-        return None;
-    }
-    cases
-        .iter()
-        .map(|c| c.place.filter(|p| p[2] > 0 && p[3] > 0))
-        .collect()
+/// Ce qu'une pastille peut porter en haut à droite de son carré.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Badge {
+    /// Un petit triangle jaune « attention » (par exemple : ce PC ne voit pas ses écrans).
+    Attention,
 }
 
 // Ce qu'un carré montre, le logo ou la lettre : dans le cœur (bloc F), repris ici à son chemin
 // d'aujourd'hui.
 pub use ic_coeur::theme::{Marque, marque};
-
-// L'état d'une case d'écran (débranché l'emporte sur la veille) et l'opacité d'un écran
-// débranché : dans le cœur aussi.
-use ic_coeur::theme::{EtatCase, OPACITE_DEBRANCHE, etat_case};
 
 // ---- Les pastilles --------------------------------------------------------------------
 
@@ -247,6 +208,63 @@ fn marque_au_centre(
     }
 }
 
+/// Les trois sommets du triangle d'un badge posé sur le coin en haut à droite de `carre` :
+/// 12 points de large, centré sur le coin (un point vers l'intérieur).
+fn triangle_du_badge(carre: Rect) -> [egui::Pos2; 3] {
+    let c = carre.right_top() + vec2(-1.0, 1.0);
+    [c + vec2(0.0, -5.5), c + vec2(6.0, 4.5), c + vec2(-6.0, 4.5)]
+}
+
+/// Le badge « attention » : un petit triangle jaune avec son point d'exclamation, détaché du
+/// carré par un liseré du fond de la pastille (`fond`).
+fn badge(peintre: &egui::Painter, p: &Palette, carre: Rect, fond: Rgb) {
+    let t = triangle_du_badge(carre);
+    let centre = (t[0].to_vec2() + t[1].to_vec2() + t[2].to_vec2()) / 3.0;
+    // Le liseré : le même triangle, agrandi de 1,5 point autour de son centre.
+    let lisere = t.map(|s| centre.to_pos2() + (s.to_vec2() - centre) * 1.35);
+    peintre.add(egui::Shape::convex_polygon(
+        lisere.to_vec(),
+        couleur(fond),
+        Stroke::NONE,
+    ));
+    let contour = if p.sombre {
+        Stroke::NONE
+    } else {
+        Stroke::new(1.0, couleur(BADGE_CONTOUR_CLAIR))
+    };
+    peintre.add(egui::Shape::convex_polygon(
+        t.to_vec(),
+        couleur(BADGE_JAUNE),
+        contour,
+    ));
+    let x = t[0].x;
+    let barre = Stroke::new(1.4, couleur(BADGE_POINT));
+    peintre.line_segment([pos2(x, t[0].y + 3.5), pos2(x, t[1].y - 3.2)], barre);
+    peintre.circle_filled(pos2(x, t[1].y - 1.4), 0.75, couleur(BADGE_POINT));
+}
+
+/// Peint le fond d'une pastille cliquable au survol ou à l'appui ; rend la couleur sous elle
+/// (celle du volet sinon), que le badge reprend pour se détourer.
+fn fond_de_pastille(ui: &Ui, p: &Palette, rect: Rect, r: &egui::Response, cliquable: bool) -> Rgb {
+    let f = if !cliquable {
+        None
+    } else if r.is_pointer_button_down_on() {
+        Some(p.appui)
+    } else if r.hovered() || r.has_focus() {
+        Some(p.survol)
+    } else {
+        None
+    };
+    match f {
+        Some(f) => {
+            ui.painter()
+                .rect_filled(rect, CornerRadius::same(LIGNE_ARRONDI), couleur(f));
+            f
+        }
+        None => p.fond_menu,
+    }
+}
+
 fn pastille(ui: &mut Ui, p: &Palette, rect: Rect, num: usize, pa: &Pastille) -> Option<Geste> {
     let r = ui.interact(
         rect,
@@ -257,19 +275,7 @@ fn pastille(ui: &mut Ui, p: &Palette, rect: Rect, num: usize, pa: &Pastille) -> 
             Sense::hover()
         },
     );
-    if pa.cle.is_some() {
-        let f = if r.is_pointer_button_down_on() {
-            Some(p.appui)
-        } else if r.hovered() || r.has_focus() {
-            Some(p.survol)
-        } else {
-            None
-        };
-        if let Some(f) = f {
-            ui.painter()
-                .rect_filled(rect, CornerRadius::same(LIGNE_ARRONDI), couleur(f));
-        }
-    }
+    let fond = fond_de_pastille(ui, p, rect, &r, pa.cle.is_some());
     let cy = rect.center().y;
     let carre_rect = Rect::from_min_size(
         pos2(rect.left() + PASTILLE_MARGE, cy - PASTILLE_HAUTEUR / 2.0),
@@ -285,6 +291,10 @@ fn pastille(ui: &mut Ui, p: &Palette, rect: Rect, num: usize, pa: &Pastille) -> 
         pa.absent,
         TAILLE_PETIT,
     );
+    match pa.badge {
+        Some(Badge::Attention) => badge(ui.painter(), p, carre_rect, fond),
+        None => {}
+    }
     textes_pastille(ui, p, rect, carre_rect.right() + PASTILLE_ESPACE, pa);
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, pa.cle.is_some(), &pa.nom));
     dessin::focus(ui, p, &r, LIGNE_ARRONDI);
@@ -375,6 +385,23 @@ pub fn dessiner_pastilles(
 
 // ---- Le choix illustré ----------------------------------------------------------------
 
+/// Ce que montre un choix illustré : les champs de `Brique::ChoixIllustre`, empruntés.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ChoixVu<'a> {
+    pub cle: &'a str,
+    pub texte: &'a str,
+    pub sous_ligne: Option<&'a str>,
+    /// Le ton de la sous-ligne ; `None` ou `Ton::Normal` : le gris secondaire d'avant.
+    pub ton_sous_ligne: Option<Ton>,
+    pub illustration: &'a [Case],
+    pub raccourci: Option<&'a str>,
+    pub actif: bool,
+    pub etiquette: Option<&'a str>,
+}
+
+/// La place du glyphe devant une sous-ligne (points).
+const GLYPHE_SOUS_LIGNE: f32 = TAILLE_PETIT + 4.0;
+
 /// La largeur qu'il faut à un choix illustré : l'illustration, puis la plus large de ses deux
 /// lignes (texte et raccourci ; sous-ligne et étiquette).
 pub fn largeur_choix(
@@ -384,147 +411,28 @@ pub fn largeur_choix(
     raccourci: Option<&str>,
     etiquette: Option<&str>,
 ) -> f32 {
+    largeur_choix_avec(ui, texte, sous_ligne, false, raccourci, etiquette)
+}
+
+/// [`largeur_choix`], avec ou sans glyphe devant la sous-ligne.
+pub(crate) fn largeur_choix_avec(
+    ui: &Ui,
+    texte: &str,
+    sous_ligne: Option<&str>,
+    glyphe: bool,
+    raccourci: Option<&str>,
+    etiquette: Option<&str>,
+) -> f32 {
     let haut = mesure(ui, texte, TAILLE_TEXTE)
         + raccourci.map_or(0.0, |r| {
             LIGNE_ECART + mesure(ui, &touches::lisible(r), TAILLE_PETIT)
         });
-    let bas = sous_ligne.map_or(0.0, |s| mesure(ui, s, TAILLE_PETIT))
-        + etiquette.map_or(0.0, |e| {
-            LIGNE_ECART + TAILLE_PETIT + 4.0 + mesure(ui, e, TAILLE_PETIT)
-        });
+    let bas = sous_ligne.map_or(0.0, |s| {
+        mesure(ui, s, TAILLE_PETIT) + if glyphe { GLYPHE_SOUS_LIGNE } else { 0.0 }
+    }) + etiquette.map_or(0.0, |e| {
+        LIGNE_ECART + TAILLE_PETIT + 4.0 + mesure(ui, e, TAILLE_PETIT)
+    });
     ILLUSTRE_MARGE + ILLUSTRE_LARGEUR + ILLUSTRE_ESPACE + haut.max(bas) + LIGNE_MARGE_DROITE
-}
-
-/// Comment dessiner une case : la rangée d'écrans égaux (lettre, lune, pied), ou une case du
-/// plan (sans pied, qui toucherait l'écran du dessous ; seulement la couleur si elle est trop
-/// petite pour porter une lettre).
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Genre {
-    Rangee,
-    Plan,
-    PlanCouleur,
-}
-
-/// Le genre des cases d'un plan : la couleur seule si la plus petite fait moins de
-/// [`PLAN_CASE_H_MIN`] de haut (une lettre y serait écrasée, et il ne faut pas fausser les
-/// proportions en agrandissant la case).
-fn genre_du_plan(rects: &[Rect]) -> Genre {
-    let plus_petite = rects.iter().map(|r| r.height()).fold(f32::MAX, f32::min);
-    if plus_petite < PLAN_CASE_H_MIN {
-        Genre::PlanCouleur
-    } else {
-        Genre::Plan
-    }
-}
-
-/// Le bord en tirets de 1 point d'une case (écran en veille ou débranché).
-fn bord_en_tirets(peintre: &egui::Painter, rect: Rect, c: Rgb) {
-    let (a, b, d, e) = (
-        rect.left_top(),
-        rect.right_top(),
-        rect.right_bottom(),
-        rect.left_bottom(),
-    );
-    peintre.extend(egui::Shape::dashed_line(
-        &[a, b, d, e, a],
-        Stroke::new(1.0, couleur(c)),
-        2.0,
-        2.0,
-    ));
-}
-
-/// Le pied d'un écran de la rangée (pas dans le plan : il tomberait sur l'écran du dessous).
-fn pied(peintre: &egui::Painter, p: &Palette, rect: Rect) {
-    let y = rect.bottom() + 3.0;
-    peintre.line_segment(
-        [pos2(rect.center().x - 5.0, y), pos2(rect.center().x + 5.0, y)],
-        Stroke::new(2.0, couleur(p.texte_desactive)),
-    );
-}
-
-/// Un écran débranché : sa case garde sa place, sa couleur et sa marque, mais toute en pâle
-/// ([`OPACITE_DEBRANCHE`]), avec un bord en tirets clair. Dessiné à la place de la veille.
-fn case_debranchee(ui: &Ui, p: &Palette, rect: Rect, c: &Case, genre: Genre, arrondi: CornerRadius) {
-    let mut pale = ui.painter().clone();
-    pale.multiply_opacity(OPACITE_DEBRANCHE);
-    let fond = c.couleur.unwrap_or(p.controle);
-    pale.rect_filled(rect, arrondi, couleur(fond));
-    if genre != Genre::PlanCouleur {
-        let teinte = if c.couleur.is_some() {
-            couleur_lettre(fond)
-        } else {
-            p.texte_secondaire
-        };
-        marque_au_centre(&pale, rect, c.logo, c.lettre, TAILLE_PETIT, teinte);
-    }
-    bord_en_tirets(&pale, rect, BORD_DEBRANCHE);
-    if genre == Genre::Rangee {
-        pied(&pale, p, rect);
-    }
-}
-
-fn case(ui: &Ui, p: &Palette, rect: Rect, c: &Case, genre: Genre) {
-    let arrondi = CornerRadius::same(if genre == Genre::Rangee { 3 } else { 2 });
-    let etat = etat_case(c.veille, c.debranche);
-    if etat == EtatCase::Debranche {
-        case_debranchee(ui, p, rect, c, genre, arrondi);
-        return;
-    }
-    let veille = etat == EtatCase::Veille;
-    if genre == Genre::PlanCouleur {
-        // Seulement la couleur : le fond de la case, sans lettre ni lune.
-        if veille {
-            ui.painter().rect_filled(rect, arrondi, couleur(FOND_VEILLE));
-            ui.painter().rect_stroke(
-                rect,
-                arrondi,
-                Stroke::new(1.0, couleur(BORD_VEILLE)),
-                StrokeKind::Inside,
-            );
-        } else if let Some(f) = c.couleur {
-            ui.painter().rect_filled(rect, arrondi, couleur(f));
-        } else {
-            ui.painter().rect_filled(rect, arrondi, couleur(p.controle));
-            ui.painter().rect_stroke(
-                rect,
-                arrondi,
-                Stroke::new(1.0, couleur(p.bord_controle)),
-                StrokeKind::Inside,
-            );
-        }
-        return;
-    }
-    if veille {
-        ui.painter().rect_filled(rect, arrondi, couleur(FOND_VEILLE));
-        bord_en_tirets(ui.painter(), rect, BORD_VEILLE);
-        icone(ui, rect.center(), icones::LUNE, 12.0, LUNE_VEILLE);
-    } else if let Some(f) = c.couleur {
-        carre(ui, p, rect, c.lettre, c.logo, f, false, TAILLE_PETIT);
-    } else {
-        ui.painter().rect_filled(rect, arrondi, couleur(p.controle));
-        ui.painter().rect_stroke(
-            rect,
-            arrondi,
-            Stroke::new(1.0, couleur(p.bord_controle)),
-            StrokeKind::Inside,
-        );
-        match marque(c.logo, c.lettre, crate::polices::icone_disponible) {
-            Some(Marque::Logo(g)) => icone(ui, rect.center(), g, TAILLE_PETIT + 2.0, p.texte_secondaire),
-            Some(Marque::Lettre(l)) => {
-                ui.painter().text(
-                    rect.center(),
-                    Align2::CENTER_CENTER,
-                    l,
-                    semibold(TAILLE_PETIT),
-                    couleur(p.texte_secondaire),
-                );
-            }
-            None => {}
-        }
-    }
-    if genre == Genre::Rangee {
-        pied(ui.painter(), p, rect);
-    }
 }
 
 /// Où commence le texte d'un choix illustré, depuis son bord gauche : le même quel que soit
@@ -556,14 +464,33 @@ pub fn dessiner_choix(
     actif: bool,
     etiquette: Option<&str>,
 ) -> Option<Geste> {
+    dessiner_choix_vu(
+        ui,
+        p,
+        &ChoixVu {
+            cle,
+            texte,
+            sous_ligne,
+            ton_sous_ligne: None,
+            illustration,
+            raccourci,
+            actif,
+            etiquette,
+        },
+    )
+}
+
+/// Dessine un choix illustré (avec le ton de sa sous-ligne) ; rend l'action de son clic.
+pub(crate) fn dessiner_choix_vu(ui: &mut Ui, p: &Palette, c: &ChoixVu<'_>) -> Option<Geste> {
     let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), ILLUSTRE_LIGNE), Sense::click());
-    fond_choix(ui, p, rect, &r, actif);
-    dessiner_illustration(ui, p, rect, illustration);
-    premiere_ligne(ui, p, rect, texte, raccourci);
-    seconde_ligne(ui, p, rect, sous_ligne, actif, etiquette);
-    r.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, actif, texte));
+    fond_choix(ui, p, rect, &r, c.actif);
+    // L'illustration : à gauche, largeur fixe, de 1 à 4 cases.
+    cases::illustration(ui, p, rect, c.illustration);
+    premiere_ligne(ui, p, rect, c.texte, c.raccourci);
+    seconde_ligne(ui, p, rect, c);
+    r.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, c.actif, c.texte));
     dessin::focus(ui, p, &r, LIGNE_ARRONDI);
-    r.clicked().then(|| Geste::Action(cle.to_string()))
+    r.clicked().then(|| Geste::Action(c.cle.to_string()))
 }
 
 /// Le fond d'un choix illustré : teinté d'accent avec sa barre s'il est actif, sinon au survol.
@@ -596,40 +523,6 @@ fn fond_choix(ui: &Ui, p: &Palette, rect: Rect, r: &egui::Response, actif: bool)
     }
 }
 
-/// L'illustration, à gauche, de largeur fixe : de 1 à 4 cases, au vrai plan des écrans s'il
-/// est donné, sinon en rangée.
-fn dessiner_illustration(ui: &Ui, p: &Palette, rect: Rect, illustration: &[Case]) {
-    let n = illustration.len().min(ILLUSTRE_CASES_MAX);
-    let cases = &illustration[..n];
-    if let Some(places) = places_valides(cases) {
-        // Le vrai plan des écrans : la largeur d'aujourd'hui, toute la hauteur utile.
-        let zone = Rect::from_min_max(
-            pos2(rect.left() + ILLUSTRE_MARGE, rect.top() + PLAN_MARGE_V),
-            pos2(
-                rect.left() + ILLUSTRE_MARGE + ILLUSTRE_LARGEUR,
-                rect.bottom() - PLAN_MARGE_V,
-            ),
-        );
-        let rects = plan_des_cases(&places, zone);
-        let genre = genre_du_plan(&rects);
-        for (c, r) in cases.iter().zip(&rects) {
-            case(ui, p, *r, c, genre);
-        }
-    } else {
-        let haut = rect.center().y - (ILLUSTRE_CASE_H + 5.0) / 2.0;
-        for (i, c) in cases.iter().enumerate() {
-            let x = rect.left() + ILLUSTRE_MARGE + i as f32 * (ILLUSTRE_CASE_L + ILLUSTRE_CASE_ECART);
-            case(
-                ui,
-                p,
-                Rect::from_min_size(pos2(x, haut), vec2(ILLUSTRE_CASE_L, ILLUSTRE_CASE_H)),
-                c,
-                Genre::Rangee,
-            );
-        }
-    }
-}
-
 /// La première ligne : le texte, coupé avant le raccourci à droite.
 fn premiere_ligne(ui: &Ui, p: &Palette, rect: Rect, texte: &str, raccourci: Option<&str>) {
     let x0 = rect.left() + texte_x();
@@ -650,22 +543,15 @@ fn premiere_ligne(ui: &Ui, p: &Palette, rect: Rect, texte: &str, raccourci: Opti
         .galley(pos2(x0, y1 - g.size().y / 2.0), g, couleur(p.texte));
 }
 
-/// La seconde ligne : la sous-ligne, coupée avant la coche (et son étiquette) d'un choix actif.
-fn seconde_ligne(
-    ui: &Ui,
-    p: &Palette,
-    rect: Rect,
-    sous_ligne: Option<&str>,
-    actif: bool,
-    etiquette: Option<&str>,
-) {
+/// La seconde ligne : la sous-ligne (dans son ton), coupée avant la coche (et son étiquette) d'un choix actif.
+fn seconde_ligne(ui: &Ui, p: &Palette, rect: Rect, c: &ChoixVu<'_>) {
     let x0 = rect.left() + texte_x();
     let x1 = rect.right() - LIGNE_MARGE_DROITE;
     let y2 = rect.top() + 37.0;
     let accent = p.accent;
     let mut fin2 = x1;
-    if actif {
-        if let Some(e) = etiquette {
+    if c.actif {
+        if let Some(e) = c.etiquette {
             let g = ui.painter().layout_no_wrap(
                 e.to_string(),
                 FontId::proportional(TAILLE_PETIT),
@@ -686,16 +572,16 @@ fn seconde_ligne(
             accent,
         );
     }
-    if let Some(s) = sous_ligne {
-        let g = coupe(
-            ui,
-            s,
-            TAILLE_PETIT,
-            p.texte_secondaire,
-            fin2 - LIGNE_ECART / 2.0 - x0,
-        );
+    if let Some(s) = c.sous_ligne {
+        let (teinte, glyphe) = style_sous_ligne(c.ton_sous_ligne, p);
+        let mut x = x0;
+        if let Some(gl) = glyphe {
+            icone(ui, pos2(x + TAILLE_PETIT / 2.0, y2), gl, TAILLE_PETIT, teinte);
+            x += GLYPHE_SOUS_LIGNE;
+        }
+        let g = coupe(ui, s, TAILLE_PETIT, teinte, fin2 - LIGNE_ECART / 2.0 - x);
         ui.painter()
-            .galley(pos2(x0, y2 - g.size().y / 2.0), g, couleur(p.texte_secondaire));
+            .galley(pos2(x, y2 - g.size().y / 2.0), g, couleur(teinte));
     }
 }
 

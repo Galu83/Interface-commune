@@ -1,10 +1,13 @@
 //! Le logiciel inventé des images de référence : « Fictif », des données inventées (règle n° 1),
 //! qui montre chaque sorte de brique du volet, une action du petit menu et des pages propres
-//! dans les Paramètres (une avec le bandeau « redémarrer », une avec un brouillon).
+//! dans les Paramètres (une avec le bandeau « redémarrer », une avec un brouillon). Une
+//! variante montre un PC qui ne voit pas ses écrans : le bandeau du volet, le badge d'une
+//! pastille, les cases « pas vues » et un choix à confirmer.
 
 use std::sync::Mutex;
 
-use interface_commune::briques::{Brique, Case, Pastille, PlusAppareil};
+use interface_commune::bandeau::Bandeau;
+use interface_commune::briques::{Badge, Brique, Case, Confirmation, EtatCase, Pastille, PlusAppareil, Ton};
 use interface_commune::parametres::Contexte;
 use interface_commune::{
     Communs, Credit, Etat, EtatMiseAJour, GenreEtat, Identite, Logiciel, Page, Reglages, Rgb, Valeur,
@@ -36,6 +39,8 @@ pub fn identite() -> Identite {
 pub struct Fictif {
     identite: Identite,
     mise_a_jour: Mutex<EtatMiseAJour>,
+    /// La variante « le Portable ne voit pas ses écrans ».
+    pas_vus: bool,
 }
 
 impl Fictif {
@@ -43,6 +48,15 @@ impl Fictif {
         Fictif {
             identite: identite(),
             mise_a_jour: Mutex::new(EtatMiseAJour::AJour),
+            pas_vus: false,
+        }
+    }
+
+    /// La variante où le Portable ne voit pas ses deux écrans.
+    pub fn ecrans_pas_vus() -> Fictif {
+        Fictif {
+            pas_vus: true,
+            ..Fictif::new()
         }
     }
 
@@ -50,6 +64,7 @@ impl Fictif {
         Fictif {
             identite: identite(),
             mise_a_jour: Mutex::new(e),
+            pas_vus: false,
         }
     }
 }
@@ -147,6 +162,7 @@ fn pastille(lettre: char, rang: usize, nom: &str, absent: bool) -> Pastille {
         couleur: couleurs::palette()[rang % 10],
         nom: nom.into(),
         mention: None,
+        badge: None,
         glyphe: None,
         absent,
     }
@@ -162,81 +178,20 @@ impl Logiciel for Fictif {
         }
     }
 
+    fn bandeau(&self) -> Option<Bandeau> {
+        self.pas_vus.then(|| Bandeau {
+            ton: Ton::Attention,
+            titre: "Le Portable ne voit pas tes 2 écrans".into(),
+            phrase: "Vérifie qu'ils sont bien branchés au Portable.".into(),
+        })
+    }
+
     fn briques(&self) -> Vec<Brique> {
-        let case = |lettre, rang: usize| Case {
-            lettre: Some(lettre),
-            couleur: Some(couleurs::palette()[rang]),
-            ..Default::default()
-        };
-        vec![
-            Brique::Section("Réglages rapides".into()),
-            Brique::Interrupteur {
-                cle: "veille".into(),
-                glyphe: Some('\u{E708}'),
-                texte: "Empêcher la veille".into(),
-                actif: true,
-            },
-            Brique::Choix {
-                cle: "seul".into(),
-                glyphe: Some('\u{E7F4}'),
-                texte: "Écran seul".into(),
-                coche: true,
-                raccourci: Some("Ctrl+Alt+F1".into()),
-            },
-            Brique::Segments {
-                cle: "mode".into(),
-                options: vec![("auto".into(), "Auto".into()), ("manuel".into(), "Manuel".into())],
-                choisie: "auto".into(),
-            },
-            Brique::Section("Appareils".into()),
-            Brique::Appareil {
-                cle: Some("souris".into()),
-                glyphe: '\u{E962}',
-                nom: "Souris inventée".into(),
-                pourcentage: Some(0.42),
-                sous_ligne: Some("Branchée il y a 2 h".into()),
-                plus: PlusAppareil {
-                    teinte: Some(Rgb(0x2E, 0xA0, 0x43)),
-                    en_charge: true,
-                    ..Default::default()
-                },
-            },
-            Brique::Appareil {
-                cle: None,
-                glyphe: '\u{E765}',
-                nom: "Clavier inventé".into(),
-                pourcentage: None,
-                sous_ligne: Some("Éteint".into()),
-                plus: PlusAppareil {
-                    eteint: true,
-                    bouton: Some(("oublier".into(), "Oublier".into())),
-                    ..Default::default()
-                },
-            },
-            Brique::Pastilles {
-                titre: Some("Ordinateurs".into()),
-                pastilles: vec![
-                    pastille('A', 0, "Atelier", false),
-                    pastille('B', 3, "Bureau", false),
-                    pastille('C', 6, "Cuisine", true),
-                ],
-            },
-            Brique::ChoixIllustre {
-                cle: "disposition".into(),
-                texte: "Disposition du salon".into(),
-                sous_ligne: Some("Deux écrans".into()),
-                illustration: vec![case('A', 0), case('B', 3)],
-                raccourci: Some("Ctrl+Alt+F2".into()),
-                actif: true,
-                etiquette_active: Some("Active".into()),
-            },
-            Brique::Raccourcis(vec![("Ctrl+Alt+F1".into(), "Écran seul".into())]),
-            Brique::Action {
-                cle: "relire".into(),
-                glyphe: '\u{E72C}',
-                texte: "Relire les écrans".into(),
-            },
-        ]
+        if self.pas_vus {
+            briques_pas_vues()
+        } else {
+            briques_de_fictif()
+        }
     }
 
     fn actions_menu(&self) -> Vec<menu::Action> {
@@ -246,4 +201,136 @@ impl Logiciel for Fictif {
     fn quitter(&self) {}
 
     fn noter(&self, _: String) {}
+}
+
+/// Les briques du volet de Fictif : une de chaque sorte.
+fn briques_de_fictif() -> Vec<Brique> {
+    let case = |lettre, rang: usize| Case {
+        lettre: Some(lettre),
+        couleur: Some(couleurs::palette()[rang]),
+        ..Default::default()
+    };
+    vec![
+        Brique::Section("Réglages rapides".into()),
+        Brique::Interrupteur {
+            cle: "veille".into(),
+            glyphe: Some('\u{E708}'),
+            texte: "Empêcher la veille".into(),
+            actif: true,
+        },
+        Brique::Choix {
+            cle: "seul".into(),
+            glyphe: Some('\u{E7F4}'),
+            texte: "Écran seul".into(),
+            coche: true,
+            raccourci: Some("Ctrl+Alt+F1".into()),
+        },
+        Brique::Segments {
+            cle: "mode".into(),
+            options: vec![("auto".into(), "Auto".into()), ("manuel".into(), "Manuel".into())],
+            choisie: "auto".into(),
+        },
+        Brique::Section("Appareils".into()),
+        Brique::Appareil {
+            cle: Some("souris".into()),
+            glyphe: '\u{E962}',
+            nom: "Souris inventée".into(),
+            pourcentage: Some(0.42),
+            sous_ligne: Some("Branchée il y a 2 h".into()),
+            plus: PlusAppareil {
+                teinte: Some(Rgb(0x2E, 0xA0, 0x43)),
+                en_charge: true,
+                ..Default::default()
+            },
+        },
+        Brique::Appareil {
+            cle: None,
+            glyphe: '\u{E765}',
+            nom: "Clavier inventé".into(),
+            pourcentage: None,
+            sous_ligne: Some("Éteint".into()),
+            plus: PlusAppareil {
+                eteint: true,
+                bouton: Some(("oublier".into(), "Oublier".into())),
+                ..Default::default()
+            },
+        },
+        Brique::Pastilles {
+            titre: Some("Ordinateurs".into()),
+            pastilles: vec![
+                pastille('A', 0, "Atelier", false),
+                pastille('B', 3, "Bureau", false),
+                pastille('C', 6, "Cuisine", true),
+            ],
+        },
+        Brique::ChoixIllustre {
+            cle: "disposition".into(),
+            texte: "Disposition du salon".into(),
+            sous_ligne: Some("Deux écrans".into()),
+            illustration: vec![case('A', 0), case('B', 3)],
+            raccourci: Some("Ctrl+Alt+F2".into()),
+            actif: true,
+            etiquette_active: Some("Active".into()),
+            ton_sous_ligne: None,
+            confirmer: None,
+        },
+        Brique::Raccourcis(vec![("Ctrl+Alt+F1".into(), "Écran seul".into())]),
+        Brique::Action {
+            cle: "relire".into(),
+            glyphe: '\u{E72C}',
+            texte: "Relire les écrans".into(),
+        },
+    ]
+}
+
+/// Les briques de la variante : le Portable a un badge, ses écrans sont « pas vus », et le
+/// choix qui les utilise demande une confirmation.
+fn briques_pas_vues() -> Vec<Brique> {
+    let case = |lettre, rang: usize, etat| Case {
+        lettre: Some(lettre),
+        couleur: Some(couleurs::palette()[rang]),
+        etat,
+        ..Default::default()
+    };
+    let mut portable = pastille('P', 3, "Portable", false);
+    portable.badge = Some(Badge::Attention);
+    vec![
+        Brique::Pastilles {
+            titre: Some("Ordinateurs".into()),
+            pastilles: vec![pastille('F', 0, "Fixe", false), portable],
+        },
+        Brique::ChoixIllustre {
+            cle: "bureau".into(),
+            texte: "Bureau".into(),
+            sous_ligne: Some("Écran 1 et Écran 2 : pas vus".into()),
+            illustration: vec![
+                case('F', 0, EtatCase::Normal),
+                case('P', 3, EtatCase::PasVue),
+                case('P', 3, EtatCase::PasVue),
+            ],
+            raccourci: None,
+            actif: false,
+            etiquette_active: None,
+            ton_sous_ligne: Some(Ton::Attention),
+            confirmer: Some(Confirmation {
+                titre: "Écran 1 et Écran 2 resteront noirs".into(),
+                phrase:
+                    "Le Portable ne les voit pas. Vérifie qu'ils sont bien branchés à lui, puis réessaie."
+                        .into(),
+                confirmer: "Afficher quand même".into(),
+                annuler: "Annuler".into(),
+            }),
+        },
+        Brique::ChoixIllustre {
+            cle: "fixe_seul".into(),
+            texte: "Fixe seul".into(),
+            sous_ligne: Some("Un écran débranché".into()),
+            illustration: vec![case('F', 0, EtatCase::Normal), case('F', 0, EtatCase::Debranche)],
+            raccourci: None,
+            actif: true,
+            etiquette_active: Some("Affiché".into()),
+            ton_sous_ligne: None,
+            confirmer: None,
+        },
+    ]
 }

@@ -7,8 +7,9 @@
 //! - la taille du texte et les arrondis ([`TAILLE_TEXTE`], [`ARRONDI_CARTE`]…) ;
 //! - les mesures du volet, du petit menu et des Paramètres ([`mesures`]) ;
 //! - les glyphes des icônes communes ([`icones`]) ; ce qu'un carré coloré montre, logo ou
-//!   lettre ([`marque`]), l'état d'une case d'écran, où débranché l'emporte sur la veille
-//!   ([`etat_case`]), et le texte lisible sur une zone ([`texte_sur`]) ;
+//!   lettre ([`marque`]), ce qu'une case d'écran montre, où débranchée et pas vue l'emportent
+//!   sur la veille ([`vue_case`]), et le texte lisible sur une zone ([`texte_sur`]) ;
+//! - le ton d'un texte ou d'un bandeau, sa couleur et son glyphe ([`Ton`]) ;
 //! - l'animation d'ouverture et de fermeture, et sa courbe ([`ouverture`], [`fermeture`],
 //!   [`avancer`]) ;
 //! - **suivre Windows** : relire le clair ou sombre et l'accent toutes les 2 s, et changer la
@@ -38,6 +39,7 @@ pub mod polices;
 mod registre;
 mod relecture;
 mod tailles;
+mod ton;
 
 pub use animation::{
     FERMETURE_FONDU_MS, Image, OUVERTURE_FONDU_MS, OUVERTURE_OPACITE_DE_DEPART, PAS_MAX, Surface, avancer,
@@ -45,10 +47,13 @@ pub use animation::{
 };
 pub use couleurs::{ChoixWindows, Palette, Rgb, contraste, couleur_lettre, couleurs_pastilles};
 pub use formes::couverture;
-pub use marque::{EtatCase, Marque, OPACITE_DEBRANCHE, etat_case, marque, texte_sur};
+pub use marque::{
+    EtatCase, Marque, OPACITE_DEBRANCHE, VueCase, couleurs_pas_vue, etat_montre, marque, texte_sur, vue_case,
+};
 pub use registre::choix_du_registre;
 pub use relecture::{RELECTURE, faut_relire, impose, relu};
 pub use tailles::{
     ARRONDI_CARTE, ARRONDI_CONTROLE, HAUTEUR_LIGNE, TAILLE_EXPLICATION, TAILLE_PETIT, TAILLE_SECTION,
     TAILLE_TEXTE, TAILLE_TITRE, TAILLE_TITRE_VOLET,
 };
+pub use ton::{Ton, couleur_glyphe_bandeau, glyphe_sous_ligne, style_sous_ligne};

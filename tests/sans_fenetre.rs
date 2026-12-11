@@ -660,6 +660,8 @@ fn choix_illustres_alignes() {
         raccourci: Some("ctrl+alt+shift+1".into()),
         actif,
         etiquette_active: Some("Affiché".into()),
+        ton_sous_ligne: None,
+        confirmer: None,
     };
     let liste = vec![
         Brique::Pastilles {
@@ -671,6 +673,7 @@ fn choix_illustres_alignes() {
                 couleur: interface_commune::apparence::couleurs_pastilles()[1],
                 nom: "Fixe".into(),
                 mention: Some("ce PC".into()),
+                badge: None,
                 glyphe: None,
                 absent: false,
             }],

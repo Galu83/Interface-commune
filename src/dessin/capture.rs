@@ -117,6 +117,31 @@ pub fn volet_borne(l: &dyn Logiciel, hauteur_max: f32, o: Options) -> Result<Ima
     })
 }
 
+/// Le volet du logiciel ouvert sur l'alerte du choix illustré `cle` (comme
+/// `Poste::ouvrir_volet(Some(cle))`) : les briques sont d'abord dessinées (l'alerte garde leur
+/// hauteur), puis l'alerte prend leur place. Sans choix `cle` à confirmer : le volet seul.
+pub fn volet_alerte(l: &dyn Logiciel, cle: &str, o: Options) -> Result<Image, Erreur> {
+    let dessin = |passe: &mut u8, ui: &mut egui::Ui, p: &Palette| {
+        if *passe == 1 {
+            crate::alerte::montrer(ui.ctx(), cle);
+        }
+        *passe += 1;
+        surface::dessiner(ui, p, Surface::Volet, l).1
+    };
+    let mut taille = egui::Vec2::ZERO;
+    let mut passe = 0;
+    let _ = capturer(egui::vec2(900.0, 1400.0), o, true, |ui, p| {
+        taille = dessin(&mut passe, ui, p);
+    })?;
+    if taille.x < 1.0 || taille.y < 1.0 {
+        return Err("la surface n'a rien dessiné".into());
+    }
+    let mut passe = 0;
+    capturer(taille, o, true, |ui, p| {
+        dessin(&mut passe, ui, p);
+    })
+}
+
 /// Le petit menu du logiciel, tel qu'il s'ouvre.
 pub fn petit_menu(l: &dyn Logiciel, o: Options) -> Result<Image, Erreur> {
     surface_du_logiciel(l, Surface::Menu, o)

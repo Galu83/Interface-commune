@@ -1,7 +1,8 @@
 //! Le dessin du volet (bloc G de la refonte) : l'en-tête (le titre, sa version, la roue des
 //! Paramètres, dans [`entete`]), l'état en couleur et son détail qui passe à la ligne (C-25),
-//! les briques, qui défilent au-delà de la hauteur maximale, et le pied fixe. Les flèches du
-//! clavier y passent d'une brique à l'autre comme Tab (C-33, [`clavier`]).
+//! le bandeau du logiciel (C-118), les briques (ou l'alerte d'un choix à confirmer, C-122), qui
+//! défilent au-delà de la hauteur maximale, et le pied fixe. Les flèches du clavier y passent
+//! d'une brique à l'autre comme Tab (C-33, [`clavier`]).
 //!
 //! La mise en page se décide dans le cœur (`ic_coeur::placement::surface`) ; la fenêtre du
 //! volet (sa boucle, son voile, son veilleur) reste dans `crate::volet` (bloc J).
@@ -10,12 +11,13 @@ pub(crate) mod clavier;
 mod entete;
 
 use egui::RichText;
+use ic_coeur::gestes::alerte::Reponse;
 use ic_coeur::placement::surface as mise_en_page;
 
 use crate::Logiciel;
 use crate::apparence::couleur;
 use crate::briques::{self, Brique, Geste};
-use crate::dessin::{self, surface::Choisi};
+use crate::dessin::{self, alerte, bandeau, surface::Choisi};
 use crate::mesures::{VOLET_ENTETE_DROITE, VOLET_MARGE_ETAT};
 use crate::theme::{Palette, TAILLE_PETIT};
 
@@ -89,6 +91,49 @@ fn haut_du_volet(ui: &mut egui::Ui, p: &Palette, l: &dyn Logiciel) -> bool {
     roue
 }
 
+/// Le milieu du volet : ses briques ; ou, quand un choix à confirmer a été cliqué, l'alerte à
+/// leur place ([`crate::alerte`]).
+pub(crate) fn milieu_du_volet(
+    ui: &mut egui::Ui,
+    p: &Palette,
+    l: &dyn Logiciel,
+    briques: &[Brique],
+) -> Option<Choisi> {
+    let ctx = ui.ctx().clone();
+    if let Some(m) = alerte::montree(&ctx) {
+        if let Some(c) = alerte::confirmation_de(briques, &m.cle) {
+            return reponse_a_l_alerte(&ctx, alerte::dessiner(ui, p, c, &m), m.cle);
+        }
+        // Le choix ne demande plus de confirmation (ou n'est plus là) : les briques.
+        alerte::retirer(&ctx);
+    }
+    let haut = ui.cursor().top();
+    let choisi = match briques::dessiner(ui, p, briques) {
+        Some(Geste::Action(cle)) if alerte::confirmation_de(briques, &cle).is_some() => {
+            let souris = ui.input(|i| i.pointer.interact_pos()).map(|s| s.y);
+            alerte::ouvrir(&ctx, &cle, souris);
+            None
+        }
+        g => geste(l, g),
+    };
+    alerte::retenir_hauteur(&ctx, ui.cursor().top() - haut);
+    choisi
+}
+
+/// Ce que fait la réponse à l'alerte du choix `cle` : elle se retire ; confirmée, la clé est
+/// rendue.
+fn reponse_a_l_alerte(ctx: &egui::Context, r: Option<Reponse>, cle: String) -> Option<Choisi> {
+    let r = r?;
+    alerte::retirer(ctx);
+    match r {
+        Reponse::Confirmer => Some(Choisi::Rapide(cle)),
+        Reponse::Annuler => {
+            ctx.request_repaint();
+            None
+        }
+    }
+}
+
 /// Le volet, avec ses briques et son pied fixe (`briques`, `pied`) ; `hauteur_max` : la hauteur
 /// de son contenu à ne pas dépasser (points, sans les marges). Au-delà, seule la liste des
 /// briques défile, dans la place qui reste entre l'état et le pied ; le pied reste en bas.
@@ -104,8 +149,12 @@ pub(crate) fn volet(
     if haut_du_volet(ui, p, l) {
         choisi = Some(Choisi::Parametres);
     }
+    if let Some(b) = l.bandeau() {
+        bandeau::dessiner(ui, p, &b);
+        ui.add_space(mise_en_page::APRES_BANDEAU);
+    }
     ui.add_space(mise_en_page::AVANT_BRIQUES);
-    let milieu = |ui: &mut egui::Ui| geste(l, briques::dessiner(ui, p, briques));
+    let milieu = |ui: &mut egui::Ui| milieu_du_volet(ui, p, l, briques);
     // La place du pied, mesurée à l'image d'avant (il ne change presque jamais de hauteur).
     let id_pied = ui.scope_id().with("hauteur du pied du volet");
     let place_pied = if pied.is_empty() {

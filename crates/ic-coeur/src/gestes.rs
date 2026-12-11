@@ -5,6 +5,7 @@
 //!
 //! - [`clics`] : le geste reconnu (double-clic, Entrée en double) et sa suite ;
 //! - [`aiguilleur`] : le suivi par icône et l'ordre unique qui en découle ;
+//! - [`alerte`] : l'alerte du volet, la place de ses boutons, leur délai, la réponse (C-122) ;
 //! - [`ouverture`] : la décision d'un clic, l'anti-rebond, la garde, le clic en dehors ;
 //! - [`secours`] : les pertes de fenêtres, la rafale, la reprise ;
 //! - [`icone`] : l'info-bulle et le délai contre le clignotement ;
@@ -16,6 +17,7 @@
 //!   cause des images au repos du volet (C-125).
 
 pub mod aiguilleur;
+pub mod alerte;
 pub mod choix;
 pub mod clavier;
 pub mod clics;

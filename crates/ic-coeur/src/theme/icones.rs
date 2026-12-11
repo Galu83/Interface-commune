@@ -62,8 +62,12 @@ pub const LUNE: char = '\u{E708}';
 /// « Ouvrir `<logiciel>` », en tête du petit menu (fenêtre principale).
 pub const OUVRIR: char = '\u{E8A7}';
 
+/// La prise d'un écran que le PC ne voit pas (case « pas vue » d'un choix illustré), barrée
+/// par la bibliothèque : « débranché ».
+pub const DEBRANCHE: char = '\u{ECF0}';
+
 /// Toutes les icônes communes, pour le contrôle des polices.
-pub const TOUTES: [char; 25] = [
+pub const TOUTES: [char; 26] = [
     REGLAGES,
     OUVRIR,
     MISE_A_JOUR,
@@ -89,4 +93,5 @@ pub const TOUTES: [char; 25] = [
     CLAVIER,
     ECLAIR,
     LUNE,
+    DEBRANCHE,
 ];

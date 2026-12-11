@@ -2,8 +2,8 @@
 //! (en plus, l'icône, le volet et le petit menu). Repris à la racine de la bibliothèque.
 
 use crate::{
-    Communs, Etat, EtatMiseAJour, FenetrePrincipale, Identite, Instantane, Page, Textes, Valeur, briques,
-    menu, parametres, place, textes,
+    Communs, Etat, EtatMiseAJour, FenetrePrincipale, Identite, Instantane, Page, Textes, Valeur, bandeau,
+    briques, menu, parametres, place, textes,
 };
 
 /// Ce qu'un logiciel donne aux Paramètres. Toutes les méthodes sont appelées sur le fil des
@@ -127,6 +127,13 @@ pub trait Logiciel: Reglages {
     /// par défaut, elle rend [`Logiciel::briques`]. Un logiciel n'écrit que l'une des deux.
     fn briques_avec_contexte(&self, _ctx: &egui::Context) -> Vec<briques::Brique> {
         self.briques()
+    }
+
+    /// Un bandeau en haut du volet, sous l'état et au-dessus des briques (une bande jaune avec
+    /// `Ton::Attention`) : il reste tant que le logiciel le rend, sans bouton ni fermeture
+    /// ([`bandeau::Bandeau`]). Lu à chaque image du volet ; `None` par défaut : pas de bandeau.
+    fn bandeau(&self) -> Option<bandeau::Bandeau> {
+        None
     }
 
     /// Le pied du volet : des briques **fixes, toujours visibles en bas** (sous un séparateur),

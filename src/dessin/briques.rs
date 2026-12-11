@@ -6,6 +6,7 @@
 use egui::{Align2, CornerRadius, FontId, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
 use crate::Valeur;
+pub use crate::alerte::Confirmation;
 use crate::dessin::couleur::couleur;
 use crate::dessin::{self, icone, interrupteur, ligne};
 use crate::icones;
@@ -14,8 +15,9 @@ use crate::mesures::{
     VOLET_LIGNE, VOLET_RACCOURCI, VOLET_SECTION, VOLET_SEGMENTS,
 };
 use crate::pastilles;
-pub use crate::pastilles::{Case, Pastille};
+pub use crate::pastilles::{Badge, Case, EtatCase, Pastille};
 use crate::polices::semibold;
+pub use crate::theme::Ton;
 use crate::theme::{Palette, Rgb, TAILLE_PETIT, TAILLE_TEXTE};
 use crate::touches;
 use ic_coeur::textes::avec_unite;
@@ -82,7 +84,8 @@ pub enum Brique {
     },
     /// Un choix à deux lignes avec l'illustration de ce qu'il fait (une case par écran, de 1 à
     /// 4) : texte et raccourci, sous-ligne et, quand il est actif, la coche et `etiquette_active`
-    /// en accent, une barre d'accent à gauche. Un clic ferme le volet et rend `cle`.
+    /// en accent, une barre d'accent à gauche. Un clic ferme le volet et rend `cle` ; avec
+    /// `confirmer`, il montre d'abord l'alerte ([`crate::alerte`]).
     ChoixIllustre {
         cle: String,
         texte: String,
@@ -91,6 +94,12 @@ pub enum Brique {
         raccourci: Option<String>,
         actif: bool,
         etiquette_active: Option<String>,
+        /// Le ton de la sous-ligne (`Ton::Attention` : jaune foncé en clair, jaune en sombre,
+        /// avec le triangle devant) ; `None` : le gris d'avant.
+        ton_sous_ligne: Option<Ton>,
+        /// Un clic ne ferme pas le volet : il montre cette alerte, et seul son bouton
+        /// « confirmer » rend `cle`. `None` : le clic rend `cle` tout de suite.
+        confirmer: Option<Confirmation>,
     },
 }
 
@@ -206,11 +215,13 @@ pub fn largeur(ui: &Ui, briques: &[Brique]) -> f32 {
                 sous_ligne,
                 raccourci,
                 etiquette_active,
+                ton_sous_ligne,
                 ..
-            } => pastilles::largeur_choix(
+            } => pastilles::largeur_choix_avec(
                 ui,
                 texte,
                 sous_ligne.as_deref(),
+                pastilles::glyphe_sous_ligne(*ton_sous_ligne).is_some(),
                 raccourci.as_deref(),
                 etiquette_active.as_deref(),
             ),
@@ -315,16 +326,21 @@ fn brique(ui: &mut Ui, p: &Palette, b: &Brique) -> Option<Geste> {
             raccourci,
             actif,
             etiquette_active,
-        } => pastilles::dessiner_choix(
+            ton_sous_ligne,
+            confirmer: _,
+        } => pastilles::dessiner_choix_vu(
             ui,
             p,
-            cle,
-            texte,
-            sous_ligne.as_deref(),
-            illustration,
-            raccourci.as_deref(),
-            *actif,
-            etiquette_active.as_deref(),
+            &pastilles::ChoixVu {
+                cle,
+                texte,
+                sous_ligne: sous_ligne.as_deref(),
+                ton_sous_ligne: *ton_sous_ligne,
+                illustration,
+                raccourci: raccourci.as_deref(),
+                actif: *actif,
+                etiquette: etiquette_active.as_deref(),
+            },
         ),
     }
 }

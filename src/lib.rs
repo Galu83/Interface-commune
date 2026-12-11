@@ -25,8 +25,19 @@
 //! - [`Logiciel`] (qui comprend [`Reglages`]) : en plus, l'icône près de l'horloge, le volet
 //!   et le petit menu (`horloge::Horloge`).
 
+pub mod alerte {
+    //! L'alerte du volet : un choix illustré « à confirmer » montre une phrase et deux boutons
+    //! à la place des briques (écrite dans `src/dessin/alerte.rs` ; la place des boutons, leur
+    //! délai et la réponse dans le cœur).
+    pub use crate::dessin::alerte::*;
+}
 pub mod apparence;
 pub mod autres_fenetres;
+pub mod bandeau {
+    //! Le bandeau en haut du volet (écrit dans `src/dessin/bandeau.rs` ; ses couleurs dans le
+    //! cœur).
+    pub use crate::dessin::bandeau::*;
+}
 pub mod briques {
     //! Les briques du volet : le logiciel décrit ses réglages rapides, la bibliothèque les
     //! dessine (écrites dans `src/dessin/briques.rs`, bloc F).

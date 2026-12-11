@@ -22,6 +22,8 @@ pub const ENTETE_HAUT: f32 = 4.0;
 pub const ETAT_BAS: f32 = 6.0;
 /// L'espace entre l'état et la première brique (points).
 pub const AVANT_BRIQUES: f32 = 2.0;
+/// L'espace de plus sous le bandeau du volet (points).
+pub const APRES_BANDEAU: f32 = 4.0;
 /// Le retrait du trait de séparation à chaque bout (points).
 pub const RETRAIT_SEPARATEUR: f32 = 4.0;
 /// L'opacité de la poignée de défilement au repos : elle se voit sans survol, sinon rien

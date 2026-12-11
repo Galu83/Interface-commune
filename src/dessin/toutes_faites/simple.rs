@@ -7,7 +7,7 @@ use egui::{Align, RichText, Sense, TextureHandle, Ui, vec2};
 
 use crate::apparence::couleur;
 use crate::dessin::{self, Genre};
-use crate::theme::{Palette, Rgb};
+use crate::theme::Palette;
 use crate::{FaireLogo, Textes, polices};
 
 /// Hauteur au plus d'une fenêtre simple (points) : au-delà, le contenu défile.
@@ -19,27 +19,9 @@ const MARGE: [i8; 2] = [24, 20];
 /// Taille du logo d'une fenêtre simple (points).
 const TAILLE_LOGO: f32 = 36.0;
 
-/// La couleur d'un texte d'état.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Ton {
-    #[default]
-    Normal,
-    /// Bien fini (vert).
-    Bon,
-    /// En cours, en attente (orange).
-    EnCours,
-    /// Un problème (rouge).
-    Probleme,
-}
-
-fn couleur_ton(t: Ton, p: &Palette) -> Rgb {
-    match t {
-        Ton::Normal => p.texte,
-        Ton::Bon => p.vert,
-        Ton::EnCours => p.orange,
-        Ton::Probleme => p.rouge,
-    }
-}
+/// La couleur d'un texte d'état : le ton commun ([`crate::theme::Ton`]), gardé ici sous
+/// son ancien chemin.
+pub use crate::theme::Ton;
 
 /// Un bouton du bas d'une fenêtre simple.
 #[derive(Debug, Clone, PartialEq)]
@@ -348,7 +330,7 @@ fn etat(ui: &mut Ui, p: &Palette, s: &Simple) {
     if !s.statut.is_empty() {
         texte_long(
             ui,
-            RichText::new(dessin::insecables(&s.statut)).color(couleur(couleur_ton(s.ton, p))),
+            RichText::new(dessin::insecables(&s.statut)).color(couleur(s.ton.couleur(p))),
         );
     }
     if let Some(b) = s.barre {

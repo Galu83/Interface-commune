@@ -4,7 +4,7 @@
 
 use interface_commune::{icones, verification};
 
-const SOURCES: [(&str, &str); 35] = [
+const SOURCES: [(&str, &str); 38] = [
     ("dessin/surface.rs", include_str!("../src/dessin/surface.rs")),
     ("dessin/volet.rs", include_str!("../src/dessin/volet.rs")),
     (
@@ -51,6 +51,12 @@ const SOURCES: [(&str, &str); 35] = [
     (
         "dessin/briques/appareil.rs",
         include_str!("../src/dessin/briques/appareil.rs"),
+    ),
+    ("dessin/bandeau.rs", include_str!("../src/dessin/bandeau.rs")),
+    ("dessin/alerte.rs", include_str!("../src/dessin/alerte.rs")),
+    (
+        "dessin/pastilles/cases.rs",
+        include_str!("../src/dessin/pastilles/cases.rs"),
     ),
     (
         "dessin/menu_choix.rs",

@@ -2,15 +2,19 @@
 //! pastilles et des choix illustrés (une case par écran). Sans aucune fenêtre : des captures
 //! PNG en clair et en sombre, avec 2 puis 4 ordinateurs, dans le dossier donné. Le choix
 //! « Trois écrans » montre le vrai plan des écrans (`Case::place`) ; « Portable seul », un
-//! écran débranché (`Case::debranche`), en pâle à sa place.
+//! écran débranché (`EtatCase::Debranche`), en pâle à sa place. Enfin, le Portable ne voit
+//! plus ses écrans : le bandeau du volet, le badge de sa pastille, ses cases « pas vues »
+//! (hachurées), la sous-ligne en jaune, et l'alerte que demande « Bureau » avant de les
+//! utiliser.
 //!
 //! `cargo run --example volet_pastilles [dossier]` (Windows : il faut les polices Segoe).
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use interface_commune::apparence::couleurs_pastilles;
-use interface_commune::briques::{Brique, Case, Pastille};
+use interface_commune::bandeau::Bandeau;
+use interface_commune::briques::{Badge, Brique, Case, Confirmation, EtatCase, Pastille, Ton};
 use interface_commune::capture::{self, Options};
 use interface_commune::{Communs, Etat, GenreEtat, Identite, Logiciel, Reglages, Valeur};
 
@@ -21,6 +25,8 @@ fn icone(t: u32, _: bool) -> Vec<u8> {
 struct Partage {
     identite: Identite,
     ordinateurs: AtomicUsize,
+    /// Le Portable ne voit pas ses écrans.
+    pas_vus: AtomicBool,
 }
 
 impl Reglages for Partage {
@@ -49,7 +55,16 @@ impl Logiciel for Partage {
         }
     }
 
+    fn bandeau(&self) -> Option<Bandeau> {
+        self.pas_vus.load(Ordering::Acquire).then(|| Bandeau {
+            ton: Ton::Attention,
+            titre: "Le Portable ne voit pas tes 2 écrans".into(),
+            phrase: "Vérifie qu'ils sont bien branchés au Portable.".into(),
+        })
+    }
+
     fn briques(&self) -> Vec<Brique> {
+        let pas_vus = self.pas_vus.load(Ordering::Acquire);
         let couleurs = couleurs_pastilles();
         let noms = [("F", "Fixe"), ("P", "Portable"), ("T", "Tour"), ("B", "Bureau")];
         let n = self.ordinateurs.load(Ordering::Acquire);
@@ -61,6 +76,7 @@ impl Logiciel for Partage {
                 couleur: couleurs[i],
                 nom: noms[i].1.into(),
                 mention: (i == 0).then(|| "ce PC".into()),
+                badge: (pas_vus && i == 1).then_some(Badge::Attention),
                 glyphe: (i == 0).then_some('\u{E962}'),
                 absent: n == 4 && i == 3,
             })
@@ -69,6 +85,12 @@ impl Logiciel for Partage {
             lettre: noms[i].0.chars().next(),
             logo: None,
             couleur: Some(couleurs[i]),
+            // Les écrans du Portable (le second) : pas vus quand il ne les voit plus.
+            etat: if pas_vus && i == 1 {
+                EtatCase::PasVue
+            } else {
+                EtatCase::Normal
+            },
             ..Default::default()
         };
         let veille = Case {
@@ -90,6 +112,8 @@ impl Logiciel for Partage {
                 raccourci: Some(rac.into()),
                 actif,
                 etiquette_active: Some("Affiché".into()),
+                ton_sous_ligne: None,
+                confirmer: None,
             }
         };
         let mut v = vec![
@@ -143,13 +167,16 @@ impl Logiciel for Partage {
                 vec![
                     sur_le_bureau(0, [0, 0, 2560, 1440]),
                     Case {
-                        debranche: true,
+                        etat: EtatCase::Debranche,
                         ..sur_le_bureau(1, [2560, 0, 2560, 1440])
                     },
                     sur_le_bureau(1, [2560, 1440, 1920, 1200]),
                 ],
             ),
         ];
+        if pas_vus {
+            a_confirmer(&mut v[2]);
+        }
         if n == 4 {
             v.push(choix(
                 "quatre",
@@ -168,6 +195,28 @@ impl Logiciel for Partage {
     fn noter(&self, _: String) {}
 }
 
+/// « Bureau » utilise les écrans que le Portable ne voit pas : sa sous-ligne le dit en jaune,
+/// et il demande une confirmation.
+fn a_confirmer(b: &mut Brique) {
+    if let Brique::ChoixIllustre {
+        sous_ligne,
+        ton_sous_ligne,
+        confirmer,
+        ..
+    } = b
+    {
+        *sous_ligne = Some("Écran 1 et Écran 2 : pas vus par le Portable".into());
+        *ton_sous_ligne = Some(Ton::Attention);
+        *confirmer = Some(Confirmation {
+            titre: "Écran 1 et Écran 2 resteront noirs".into(),
+            phrase: "Le Portable ne les voit pas. Vérifie qu'ils sont bien branchés à lui, puis réessaie."
+                .into(),
+            confirmer: "Afficher quand même".into(),
+            annuler: "Annuler".into(),
+        });
+    }
+}
+
 fn main() -> Result<(), String> {
     let dossier = std::env::args_os()
         .nth(1)
@@ -183,6 +232,7 @@ fn main() -> Result<(), String> {
             logo: None,
         },
         ordinateurs: AtomicUsize::new(2),
+        pas_vus: AtomicBool::new(false),
     };
     for n in [2, 4] {
         l.ordinateurs.store(n, Ordering::Release);
@@ -192,6 +242,25 @@ fn main() -> Result<(), String> {
             image.enregistrer(&f)?;
             println!(
                 "{n} PC, {theme} : {} x {} -> {}",
+                image.largeur,
+                image.hauteur,
+                f.display()
+            );
+        }
+    }
+    // Le Portable ne voit plus ses écrans : le volet, puis l'alerte de « Bureau ».
+    l.ordinateurs.store(2, Ordering::Release);
+    l.pas_vus.store(true, Ordering::Release);
+    for (sombre, theme) in [(false, "clair"), (true, "sombre")] {
+        let o = Options { sombre, echelle: 2.0 };
+        for (nom, image) in [
+            ("pas-vus", capture::volet(&l, o)?),
+            ("alerte", capture::volet_alerte(&l, "bureau", o)?),
+        ] {
+            let f = dossier.join(format!("volet-pastilles-{nom}-{theme}.png"));
+            image.enregistrer(&f)?;
+            println!(
+                "{nom}, {theme} : {} x {} -> {}",
                 image.largeur,
                 image.hauteur,
                 f.display()

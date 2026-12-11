@@ -9,6 +9,6 @@
 pub use ic_coeur::theme::{
     ARRONDI_CARTE, ARRONDI_CONTROLE, ChoixWindows, FERMETURE_FONDU_MS, HAUTEUR_LIGNE, Image,
     OUVERTURE_FONDU_MS, OUVERTURE_OPACITE_DE_DEPART, Palette, Rgb, Surface, TAILLE_EXPLICATION, TAILLE_PETIT,
-    TAILLE_SECTION, TAILLE_TEXTE, TAILLE_TITRE, TAILLE_TITRE_VOLET, contraste, couverture, fermeture,
+    TAILLE_SECTION, TAILLE_TEXTE, TAILLE_TITRE, TAILLE_TITRE_VOLET, Ton, contraste, couverture, fermeture,
     ouverture, ralenti_a_l_arrivee,
 };

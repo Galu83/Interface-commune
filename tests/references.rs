@@ -168,11 +168,23 @@ fn toutes_les_images() -> Vec<(String, Image)> {
         "parametres-conserver-clair".into(),
         capture::parametres_de(&mut s, reglages, clair()),
     );
-    // Les fenêtres toutes faites et les contrôles.
+    for (nom, image) in images_des_fenetres(&fictif)
+        .into_iter()
+        .chain(images_ecrans_pas_vus())
+    {
+        ajouter(nom, image);
+    }
+    images
+}
+
+/// Les fenêtres toutes faites, les contrôles et les cases d'un écran débranché.
+fn images_des_fenetres(fictif: &Fictif) -> Vec<(String, Result<Image, String>)> {
+    let mut images = Vec::new();
+    let mut ajouter = |nom: String, image: Result<Image, String>| images.push((nom, image));
     for o in [clair(), sombre()] {
         ajouter(
             format!("version-prete-{}", theme(o)),
-            fenetre_simple(&version_prete(&fictif), o),
+            fenetre_simple(&version_prete(fictif), o),
         );
         ajouter(
             format!("fenetre-simple-{}", theme(o)),
@@ -189,6 +201,46 @@ fn toutes_les_images() -> Vec<(String, Image)> {
         );
     }
     images
+}
+
+/// Le PC qui ne voit pas ses écrans : bandeau, badge, cases « pas vues », sous-ligne en jaune,
+/// et l'alerte du choix à confirmer ; les bandeaux de chaque ton.
+fn images_ecrans_pas_vus() -> Vec<(String, Result<Image, String>)> {
+    let pas_vus = Fictif::ecrans_pas_vus();
+    let mut images = Vec::new();
+    for o in [clair(), sombre()] {
+        let t = theme(o);
+        images.push((format!("volet-ecrans-pas-vus-{t}"), capture::volet(&pas_vus, o)));
+        images.push((
+            format!("volet-alerte-{t}"),
+            capture::volet_alerte(&pas_vus, "bureau", o),
+        ));
+        images.push((
+            format!("bandeaux-{t}"),
+            capture::dessin(egui::vec2(360.0, 360.0), o, bandeaux),
+        ));
+    }
+    images
+}
+
+/// Un bandeau de chaque ton.
+fn bandeaux(ui: &mut egui::Ui, p: &interface_commune::Palette) {
+    use interface_commune::bandeau::{self, Bandeau};
+    for (ton, titre) in [
+        (Ton::Normal, "Une information"),
+        (Ton::Bon, "Tout est prêt"),
+        (Ton::EnCours, "Recherche en cours"),
+        (Ton::Attention, "Le Portable ne voit pas tes 2 écrans"),
+        (Ton::Probleme, "La copie a échoué"),
+    ] {
+        let b = Bandeau {
+            ton,
+            titre: titre.into(),
+            phrase: "Une phrase inventée.".into(),
+        };
+        bandeau::dessiner(ui, p, &b);
+        ui.add_space(6.0);
+    }
 }
 
 /// Des choix illustrés avec un écran débranché : dans la rangée de cases égales, dans le plan
@@ -210,6 +262,8 @@ fn cases_debranchees(ui: &mut egui::Ui, p: &interface_commune::Palette) {
         raccourci: None,
         actif: false,
         etiquette_active: None,
+        ton_sous_ligne: None,
+        confirmer: None,
     };
     let briques = vec![
         choix(
