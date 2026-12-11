@@ -4,6 +4,8 @@
 use egui::ViewportId;
 
 use super::AutresFenetres;
+use crate::bords::fenetres::surveillance::FIL_DES_FENETRES;
+use crate::bords::sonde::attendre_le_fil;
 use crate::bords::verrou::verrou;
 
 impl AutresFenetres {
@@ -27,7 +29,12 @@ impl AutresFenetres {
     /// Pendant un réveil de Windows (`bords::reprise`), elle n'est pas montrée : le réveil
     /// est remis à plus tard.
     pub fn reveiller(&self) {
-        if let Some(c) = verrou(&self.contexte).as_ref() {
+        // Du travail attend le fil des fenêtres : si ce réveil se perd, la sonde le refait par une
+        // image (C-132 : une fenêtre ouverte, elle ne demande sinon qu'un signe de vie).
+        attendre_le_fil(FIL_DES_FENETRES);
+        // Le verrou rendu avant d'appeler egui (C-133).
+        let contexte = verrou(&self.contexte).clone();
+        if let Some(c) = contexte {
             c.request_repaint_of(ViewportId::ROOT);
         }
         if let Some(d) = crate::bords::reprise::attente_avant_dessin() {

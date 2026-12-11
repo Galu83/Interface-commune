@@ -3,22 +3,26 @@
 //! exemple : [`crate::autres_fenetres`]. Ici, ce que tout fil leur demande ; puis :
 //!
 //! - `ouverture` : comment ouvrir une fenêtre, ce qu'elle dessine, ce qu'elle reçoit ;
-//! - `registre` : les fenêtres ouvertes, par clé ;
+//! - `registre` : les fenêtres ouvertes, par clé, et ce que tout fil leur demande (C-133) ;
 //! - `fenetre` : une fenêtre ouverte, son image, sa fenêtre de Windows ;
 //! - `image` : une image de toutes les fenêtres, celles à créer, celles à fermer ;
+//! - `garage` : les fenêtres fermées, gardées cachées et reprises (C-131) ;
 //! - `reveil` : le réveil de la fenêtre principale, qui les dessine ;
 //! - `delais` : les attentes avant une création (création ratée, affichage changé,
 //!   destruction récente) ;
 //! - `essais` : les essais, sur le faux moteur egui (`super::faux_moteur`).
 
+use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::{Arc, Mutex};
+
+use egui::ViewportId;
+use ic_coeur::gestes::garage::Garage;
 
 use crate::bords::verrou::verrou;
 
-use egui::ViewportId;
-
 mod delais;
 mod fenetre;
+mod garage;
 mod image;
 mod ouverture;
 mod registre;
@@ -32,11 +36,12 @@ pub use delais::{
     attente_avant_creation, depuis_le_changement,
 };
 pub use fenetre::{IMAGES_CACHEES, garder_cachees};
+pub use ic_coeur::gestes::garage::GARAGE_MAX;
 pub use ouverture::{Cadre, Contenu, Ouverture};
 
 use delais::Destructions;
-use fenetre::Fenetre;
-use registre::Registre;
+use garage::Gardee;
+use registre::{Ouverte, Registre};
 
 /// Les autres fenêtres du logiciel. Se clone et s'utilise depuis n'importe quel fil ; la
 /// fenêtre principale de la boucle (le volet) les dessine par [`AutresFenetres::montrer`].
@@ -46,9 +51,11 @@ pub struct AutresFenetres {
     contexte: Arc<Mutex<Option<egui::Context>>>,
     /// La fenêtre principale de la boucle (le volet, cachée au repos), 0 tant qu'elle n'est pas
     /// prête : une demande venue d'un autre fil la réveille.
-    racine: Arc<std::sync::atomic::AtomicIsize>,
+    racine: Arc<AtomicIsize>,
     /// Les fenêtres retirées qui n'ont pas encore disparu (les créations attendent).
     destructions: Arc<Mutex<Destructions>>,
+    /// Les fenêtres fermées gardées cachées (C-131).
+    garage: Arc<Mutex<Garage<Gardee>>>,
     /// L'heure du réveil déjà programmé de la fenêtre principale ([`AutresFenetres::reveiller_dans`]).
     reveil_a: Arc<Mutex<Option<std::time::Instant>>>,
     /// Les réveils programmés qui ont sonné (essais).
@@ -73,33 +80,15 @@ impl AutresFenetres {
         let nouvelle = {
             let mut r = verrou(&self.registre);
             if let Some(f) = r.fenetres.get(cle) {
-                let mut f = verrou(f);
-                if f.fermer {
-                    // Fermée mais pas encore partie : elle reste ouverte.
-                    f.fermer = false;
-                }
-                f.devant = true;
+                // Fermée mais pas encore partie : elle reste ouverte.
+                f.marques.fermer.store(false, Ordering::Release);
+                f.marques.devant.store(true, Ordering::Release);
                 false
             } else {
-                let titre = ouverture.titre.clone();
-                r.fenetres.insert(
-                    cle.into(),
-                    Arc::new(Mutex::new(Fenetre {
-                        ouverture,
-                        contenu,
-                        titre,
-                        images: 0,
-                        montree: false,
-                        hwnd: None,
-                        sombre: None,
-                        voilee: None,
-                        devant: false,
-                        fermer: false,
-                        consulte: false,
-                        ratees: 0,
-                        pas_avant: None,
-                    })),
-                );
+                // Une fenêtre gardée de la même clé et de la même forme est reprise (C-131).
+                let gardee = self.reprendre(cle, &ouverture);
+                r.fenetres
+                    .insert(cle.into(), Ouverte::neuve(ouverture, contenu, gardee));
                 true
             }
         };
@@ -110,7 +99,7 @@ impl AutresFenetres {
     /// Ferme la fenêtre de cette clé (rien si elle n'est pas ouverte).
     pub fn fermer(&self, cle: &str) {
         if let Some(f) = verrou(&self.registre).fenetres.get(cle) {
-            verrou(f).fermer = true;
+            f.marques.fermer.store(true, Ordering::Release);
         }
         self.reveiller();
     }
@@ -118,7 +107,7 @@ impl AutresFenetres {
     /// Ferme toutes les fenêtres.
     pub fn tout_fermer(&self) {
         for f in verrou(&self.registre).fenetres.values() {
-            verrou(f).fermer = true;
+            f.marques.fermer.store(true, Ordering::Release);
         }
         self.reveiller();
     }
@@ -127,7 +116,7 @@ impl AutresFenetres {
         verrou(&self.registre)
             .fenetres
             .get(cle)
-            .is_some_and(|f| !verrou(f).fermer)
+            .is_some_and(|f| !f.marques.fermer.load(Ordering::Acquire))
     }
 
     /// Les clés des fenêtres ouvertes.
@@ -139,7 +128,7 @@ impl AutresFenetres {
     /// réduite).
     pub fn devant(&self, cle: &str) {
         if let Some(f) = verrou(&self.registre).fenetres.get(cle) {
-            verrou(f).devant = true;
+            f.marques.devant.store(true, Ordering::Release);
         }
         self.reveiller();
     }
@@ -161,23 +150,14 @@ impl AutresFenetres {
         verrou(&self.registre)
             .fenetres
             .values()
-            .filter_map(|f| {
-                let f = verrou(f);
-                if f.fermer {
-                    return Some(std::time::Duration::ZERO);
-                }
-                if let Some(d) = f.attente(maintenant, destruction) {
-                    return Some(d);
-                }
-                (!f.montree || f.devant).then_some(std::time::Duration::ZERO)
-            })
+            .filter_map(|f| f.marques.a_faire_dans(maintenant, destruction))
             .min()
     }
     /// Essais : les fenêtres n'attendent plus leur nouvel essai de création.
     #[cfg(test)]
     fn sans_attente(&self) {
         for f in verrou(&self.registre).fenetres.values() {
-            verrou(f).pas_avant = None;
+            *verrou(&f.marques.pas_avant) = None;
         }
     }
 }

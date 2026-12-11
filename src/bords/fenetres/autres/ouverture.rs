@@ -32,6 +32,9 @@ pub struct Ouverture {
     /// Sans `place`, la bibliothèque centre la fenêtre sur l'écran de la souris à chaque
     /// image cachée ; `false` : le contenu la pose lui-même (près d'une zone, par exemple).
     pub centree: bool,
+    /// Centrée, mais jamais sur ce point (pixels de l'écran) : décalée au-dessus ou en
+    /// dessous s'il tombe dedans ([`crate::place::loin_de`]), sur l'écran de ce point.
+    pub loin_de: Option<[i32; 2]>,
 }
 
 impl Ouverture {
@@ -50,6 +53,7 @@ impl Ouverture {
             cadre: true,
             focus: true,
             centree: true,
+            loin_de: None,
         }
     }
 
@@ -97,6 +101,16 @@ impl Ouverture {
         self
     }
 
+    /// Centrée sur l'écran comme d'habitude, mais jamais sur `point` (la souris au moment du
+    /// clic qui l'ouvre, par exemple `systeme::position_souris()`) : décalée au-dessus ou en
+    /// dessous si le point tombe dedans. La taille de la fenêtre peut changer (une fenêtre
+    /// simple suit son contenu) : la place est recalculée à chaque image cachée. `None` :
+    /// centrée comme avant.
+    pub fn loin_de(mut self, point: Option<[i32; 2]>) -> Ouverture {
+        self.loin_de = point;
+        self
+    }
+
     /// Le contenu pose lui-même la fenêtre (`systeme::poser` sur le `hwnd` du `Cadre`) : la
     /// bibliothèque ne la centre pas avant de la montrer.
     pub fn pose_par_le_contenu(mut self) -> Ouverture {
@@ -124,6 +138,22 @@ impl Ouverture {
             b = b.with_always_on_top();
         }
         b
+    }
+
+    /// La fenêtre de Windows faite pour `autre` peut-elle servir telle quelle à celle-ci ? Oui
+    /// si tout ce qui la façonne une fois pour toutes est pareil : le cadre, le focus, la barre
+    /// des tâches, « toujours devant », le redimensionnement, la taille minimale et l'icône
+    /// (egui recréerait la fenêtre pour certains, et la bibliothèque en pose d'autres à la
+    /// main : `systeme::sans_cadre`, `systeme::sans_focus`). Le titre, la taille et la place
+    /// peuvent changer : ils sont reposés à chaque ouverture.
+    pub fn meme_forme(&self, autre: &Ouverture) -> bool {
+        self.cadre == autre.cadre
+            && self.focus == autre.focus
+            && self.barre_des_taches == autre.barre_des_taches
+            && self.toujours_devant == autre.toujours_devant
+            && self.redimensionnable == autre.redimensionnable
+            && self.taille_min == autre.taille_min
+            && self.icone == autre.icone
     }
 }
 

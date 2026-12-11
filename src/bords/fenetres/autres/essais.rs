@@ -7,6 +7,9 @@
 
 use crate::bords::fenetres::faux_moteur::{CREATION_RATEE, CROIX, contexte, image};
 
+mod garage;
+mod verrous;
+
 use super::delais::{NOUVEL_ESSAI, VERIFICATION};
 use super::*;
 use crate::place::Place;

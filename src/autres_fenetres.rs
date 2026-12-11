@@ -34,6 +34,17 @@
 //! coins arrondis). Elle se ferme par sa croix, Alt+F4, [`Cadre::fermer`] ou
 //! [`AutresFenetres::fermer`] ; [`Contenu::fermee`] reçoit alors sa place, à retenir.
 //!
+//! **Fenêtre gardée** (C-131) : fermée, la fenêtre de Windows n'est pas détruite mais cachée et
+//! gardée ([`GARAGE_MAX`] au plus) ; la prochaine ouverture de la même clé, de la même forme
+//! ([`Ouverture::meme_forme`]), la reprend. Créer puis détruire une fenêtre OpenGL d'eframe
+//! laissait à chaque fois environ 85 à 190 Ko au pilote OpenGL, jamais rendus (mémoire privée
+//! hors des tas de Windows et de Rust) ; une fenêtre gardée ne coûte rien de plus à chaque
+//! ouverture. Le contenu, lui, est toujours neuf : seul le cadre de Windows est repris.
+//!
+//! **D'où les appeler** (C-133) : de n'importe quel fil, et d'un contenu pendant son dessin, sur
+//! sa propre fenêtre aussi. Seule exception, celle d'egui : jamais **dans** une fermeture qui
+//! tient son verrou (`ui.input(|i| …)`, `ctx.memory(|m| …)`) : lire d'abord, appeler après.
+//!
 //! Refonte, bloc J : le code vit dans `crate::bords::fenetres::autres`, avec les bords
 //! Windows des fenêtres ; il est repris ici, aux mêmes chemins.
 

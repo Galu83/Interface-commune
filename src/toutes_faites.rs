@@ -12,8 +12,7 @@
 //!
 //! Le rappel est appelé pendant le dessin de la fenêtre : il peut changer la fenêtre par sa
 //! poignée ([`Poignee::changer`], [`Poignee::fermer`]) et ouvrir ou fermer d'autres
-//! fenêtres, mais ne doit pas appeler `AutresFenetres::fermer` sur sa propre clé (la poignée
-//! le fait sans attente).
+//! fenêtres, la sienne aussi.
 //!
 //! Refonte, bloc H : le dessin de ces fenêtres vit dans `crate::dessin::toutes_faites`
 //! (`simple`, `prete`, `lecture`) et il est repris ici, aux mêmes chemins. Ce module garde ce

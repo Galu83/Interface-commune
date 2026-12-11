@@ -1,16 +1,19 @@
 //! Une autre fenêtre ouverte ([`Fenetre`]) : son image, sa fenêtre de Windows, sa place.
 
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use egui::{ViewportClass, ViewportCommand};
 
-use super::delais::{attente_avant_creation, depuis_le_changement};
+use super::garage::Gardee;
 use super::ouverture::{Cadre, Contenu, Ouverture};
+use super::registre::Marques;
+#[cfg(windows)]
 use crate::bords::verrou::verrou;
 use crate::place::Place;
 use crate::theme::Palette;
 
-/// Une fenêtre ouverte.
+/// Une fenêtre ouverte : ce que le fil des fenêtres est seul à toucher.
 pub(super) struct Fenetre {
     pub(super) ouverture: Ouverture,
     pub(super) contenu: Box<dyn Contenu>,
@@ -20,18 +23,17 @@ pub(super) struct Fenetre {
     pub(super) montree: bool,
     pub(super) hwnd: Option<isize>,
     /// Le thème avec lequel la barre de titre a été habillée.
-    pub(super) sombre: Option<bool>,
+    sombre: Option<bool>,
     /// Voilée (`systeme::voiler`) tant qu'elle n'est pas montrée.
-    pub(super) voilee: Option<bool>,
-    pub(super) devant: bool,
-    pub(super) fermer: bool,
+    voilee: Option<bool>,
     /// Le contenu a déjà été consulté sur cette fermeture (`Contenu::peut_fermer`).
     pub(super) consulte: bool,
     /// Les créations ratées de suite (eframe n'a pas pu créer la fenêtre de Windows ou son
-    /// contexte OpenGL) : voir [`CREATIONS_MAX`].
+    /// contexte OpenGL) : voir [`CREATIONS_MAX`](super::CREATIONS_MAX).
     pub(super) ratees: u32,
-    /// Pas de nouvel essai de création avant cet instant (après une création ratée).
-    pub(super) pas_avant: Option<std::time::Instant>,
+    /// La fenêtre de Windows est une fenêtre gardée, reprise (C-131) : elle existe déjà, rien
+    /// n'est créé, et elle doit être dessinée à chaque image (egui la détruirait sinon).
+    pub(super) reprise: bool,
 }
 
 /// Ce que la fenêtre devient après une image.
@@ -45,13 +47,13 @@ pub(super) enum Apres {
 /// ni mises au premier plan ([`garder_cachees`]).
 // ÉTAT GLOBAL : posé par `garder_cachees()`, fonction publique des essais sans poignée vers
 // la boucle que la bibliothèque crée elle-même.
-static GARDER_CACHEES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static GARDER_CACHEES: AtomicBool = AtomicBool::new(false);
 
 /// Pour les essais seulement : `true`, les autres fenêtres (les Paramètres…) sont créées et
 /// dessinées en entier (egui, OpenGL), mais **jamais montrées** : rien n'apparaît à l'écran et
 /// le clavier reste à l'application en cours. `false` revient au fonctionnement normal.
 pub fn garder_cachees(oui: bool) {
-    GARDER_CACHEES.store(oui, std::sync::atomic::Ordering::Release);
+    GARDER_CACHEES.store(oui, Ordering::Release);
 }
 
 /// Les images dessinées cachées avant de montrer la fenêtre : la première pour la mettre en
@@ -64,27 +66,53 @@ pub const IMAGES_CACHEES: u32 = 2;
 // après panique) ne doivent pas se prendre la même.
 pub(super) static PRISES: Mutex<Vec<isize>> = Mutex::new(Vec::new());
 
-impl Fenetre {
-    /// Combien de temps la création attend encore avant son nouvel essai (`None` : elle peut
-    /// être tentée). Seule une fenêtre jamais dessinée attend : une fenêtre déjà créée est
-    /// dessinée à chaque image, egui détruirait celle qui ne l'est pas.
-    pub(super) fn attente(
-        &self,
-        maintenant: std::time::Instant,
-        destruction: Option<std::time::Duration>,
-    ) -> Option<std::time::Duration> {
-        if self.images > 0 || self.montree {
-            return None;
+/// Le coin d'une fenêtre de `taille` (pixels) centrée sur l'écran de la souris, ou, loin de
+/// `point`, sur l'écran de ce point sans le couvrir (C-124).
+#[cfg(windows)]
+fn coin_centre(taille: [i32; 2], point: Option<[i32; 2]>) -> Option<[i32; 2]> {
+    match point {
+        None => crate::systeme::centree(taille),
+        Some([x, y]) => {
+            let (_, travail) = crate::systeme::ecran_autour(x, y)?;
+            Some(crate::place::loin_de(taille, travail, [x, y]))
         }
-        let essai = self.pas_avant.and_then(|t| t.checked_duration_since(maintenant));
-        attente_avant_creation(depuis_le_changement(), essai, destruction)
+    }
+}
+
+impl Fenetre {
+    pub(super) fn new(ouverture: Ouverture, contenu: Box<dyn Contenu>) -> Fenetre {
+        Fenetre {
+            titre: ouverture.titre.clone(),
+            ouverture,
+            contenu,
+            images: 0,
+            montree: false,
+            hwnd: None,
+            sombre: None,
+            voilee: None,
+            consulte: false,
+            ratees: 0,
+            reprise: false,
+        }
     }
 
-    pub(super) fn image(&mut self, ui: &mut egui::Ui, classe: ViewportClass, palette: &Palette) -> Apres {
+    /// Reprend une fenêtre de Windows gardée (C-131), voilée, avec le titre qu'elle porte.
+    pub(super) fn reprendre(&mut self, gardee: Gardee) {
+        self.hwnd = Some(gardee.hwnd);
+        self.titre = gardee.titre;
+        self.voilee = Some(true);
+        self.reprise = true;
+    }
+
+    /// Une image de la fenêtre.
+    pub(super) fn image(
+        &mut self,
+        ui: &mut egui::Ui,
+        classe: ViewportClass,
+        palette: &Palette,
+        marques: &Marques,
+    ) -> Apres {
         let ctx = ui.ctx().clone();
-        if self.fermer {
-            return Apres::Fermer;
-        }
         if ui.input(|i| i.viewport().close_requested()) {
             // La croix, Alt+F4, la barre des tâches : le contenu enregistre, ou refuse.
             if self.contenu.peut_fermer(false) {
@@ -94,48 +122,86 @@ impl Fenetre {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
         }
         self.images = self.images.saturating_add(1);
+        marques.dessinee();
+        if self.reprise && self.images == 1 {
+            self.remettre_a_neuf(&ctx);
+        }
         let reelle = !matches!(classe, ViewportClass::EmbeddedWindow);
         #[cfg(windows)]
         if reelle {
             self.windows(palette);
         }
         if !self.montree {
-            if reelle
-                && (self.images < IMAGES_CACHEES
-                    || !self.contenu.prete()
-                    || GARDER_CACHEES.load(std::sync::atomic::Ordering::Acquire))
-            {
+            if reelle && self.encore_cachee() {
                 ctx.request_repaint();
             } else {
-                self.montree = true;
-                #[cfg(windows)]
-                self.voiler(false);
-                #[cfg(windows)]
-                let sans_focus = !self.ouverture.focus && self.hwnd.is_some();
-                #[cfg(not(windows))]
-                let sans_focus = false;
-                if sans_focus {
-                    // Jamais le premier plan : `Visible(true)` activerait la fenêtre.
-                    #[cfg(windows)]
-                    if let Some(h) = self.hwnd {
-                        crate::systeme::montrer_sans_activer(h);
-                    }
-                } else {
-                    ctx.send_viewport_cmd(ViewportCommand::Visible(true));
-                    if self.ouverture.focus {
-                        ctx.send_viewport_cmd(ViewportCommand::Focus);
-                    }
-                }
+                self.montrer(&ctx);
+                marques.montree.store(true, Ordering::Release);
             }
         }
-        if std::mem::take(&mut self.devant) {
-            ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
+        if marques.devant.swap(false, Ordering::AcqRel) {
+            self.passer_devant(&ctx);
+        }
+        self.dessiner(ui, palette)
+    }
+
+    /// La première image d'une fenêtre gardée reprise (C-131).
+    fn remettre_a_neuf(&mut self, ctx: &egui::Context) {
+        // Gardée, elle était marquée réduite : la marque est retirée avant tout (montrée
+        // marquée, elle le serait en icône).
+        #[cfg(windows)]
+        if let Some(h) = self.hwnd {
+            crate::systeme::demarquer_reduite(h);
+        }
+        // Une fenêtre gardée porte encore le titre et la taille de sa dernière ouverture
+        // (agrandie à la main, retitrée par son contenu) : elle reprend ceux demandés (une
+        // place donnée la repose, taille comprise).
+        if self.titre != self.ouverture.titre {
+            self.titre = self.ouverture.titre.clone();
+            ctx.send_viewport_cmd(ViewportCommand::Title(self.titre.clone()));
+        }
+        if self.ouverture.place.is_none() {
+            ctx.send_viewport_cmd(ViewportCommand::InnerSize(self.ouverture.taille.into()));
+        }
+    }
+
+    /// Doit-elle rester cachée à cette image ?
+    fn encore_cachee(&self) -> bool {
+        self.images < IMAGES_CACHEES || !self.contenu.prete() || GARDER_CACHEES.load(Ordering::Acquire)
+    }
+
+    /// Se montre, avec le focus ou sans.
+    fn montrer(&mut self, ctx: &egui::Context) {
+        self.montree = true;
+        #[cfg(windows)]
+        self.voiler(false);
+        #[cfg(windows)]
+        if !self.ouverture.focus
+            && let Some(h) = self.hwnd
+        {
+            // Jamais le premier plan : `Visible(true)` activerait la fenêtre.
+            crate::systeme::montrer_sans_activer(h);
+            return;
+        }
+        ctx.send_viewport_cmd(ViewportCommand::Visible(true));
+        if self.ouverture.focus {
             ctx.send_viewport_cmd(ViewportCommand::Focus);
-            #[cfg(windows)]
-            if let Some(h) = self.hwnd {
-                crate::systeme::premier_plan(h);
-            }
         }
+    }
+
+    /// Passe devant les autres, et sort de la barre des tâches si elle y est réduite.
+    fn passer_devant(&self, ctx: &egui::Context) {
+        ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd(ViewportCommand::Focus);
+        #[cfg(windows)]
+        if let Some(h) = self.hwnd {
+            crate::systeme::premier_plan(h);
+        }
+    }
+
+    /// Dessine le contenu ; il peut changer le titre, et demander la fermeture.
+    fn dessiner(&mut self, ui: &mut egui::Ui, palette: &Palette) -> Apres {
+        let ctx = ui.ctx().clone();
         let mut cadre = Cadre {
             palette,
             hwnd: self.hwnd,
@@ -164,14 +230,7 @@ impl Fenetre {
     fn windows(&mut self, palette: &Palette) {
         use crate::systeme;
         if self.hwnd.is_none() {
-            let mut prises = verrou(&PRISES);
-            self.hwnd = systeme::fenetre_du_fil(&self.titre, &prises);
-            if let Some(h) = self.hwnd {
-                prises.push(h);
-                // Glissée vers un écran d'une autre échelle : elle suit la souris
-                // (`crate::echelle`).
-                crate::echelle::suivre_windows(h);
-            }
+            self.hwnd = self.trouver_windows();
         }
         let Some(h) = self.hwnd else { return };
         // winit réécrit les styles de la fenêtre à chaque changement de ses réglages (visibilité,
@@ -192,19 +251,37 @@ impl Fenetre {
             systeme::habiller(h, palette.sombre);
         }
         if !self.montree {
-            // Posée à chaque image cachée : si Windows change son échelle en l'amenant sur un
-            // autre écran, la fois suivante lui rend sa taille.
-            match self.ouverture.place {
-                Some(p) => systeme::poser(h, p),
-                None if self.ouverture.centree => {
-                    if let Some(t) = systeme::taille_fenetre(h)
-                        && let Some(p) = systeme::centree(t)
-                    {
-                        systeme::deplacer(h, p[0], p[1], false);
-                    }
+            self.mettre_en_place(h);
+        }
+    }
+
+    /// La fenêtre de Windows qui porte ce titre, sur ce fil, pas encore prise.
+    #[cfg(windows)]
+    fn trouver_windows(&self) -> Option<isize> {
+        let mut prises = verrou(&PRISES);
+        let h = crate::systeme::fenetre_du_fil(&self.titre, &prises)?;
+        prises.push(h);
+        drop(prises);
+        // Glissée vers un écran d'une autre échelle : elle suit la souris (`crate::echelle`).
+        crate::echelle::suivre_windows(h);
+        Some(h)
+    }
+
+    /// Posée à sa place ou centrée, à chaque image cachée : si Windows change son échelle en
+    /// l'amenant sur un autre écran, la fois suivante lui rend sa taille.
+    #[cfg(windows)]
+    fn mettre_en_place(&self, h: isize) {
+        use crate::systeme;
+        match self.ouverture.place {
+            Some(p) => systeme::poser(h, p),
+            None if self.ouverture.centree => {
+                if let Some(t) = systeme::taille_fenetre(h)
+                    && let Some(p) = coin_centre(t, self.ouverture.loin_de)
+                {
+                    systeme::deplacer(h, p[0], p[1], false);
                 }
-                None => {}
             }
+            None => {}
         }
     }
 

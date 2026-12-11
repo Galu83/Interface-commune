@@ -202,3 +202,22 @@ fn un_message_envoye_a_la_zone_pendant_l_attente_est_surveille() {
     .join()
     .unwrap();
 }
+
+/// C-133 : un réveil des autres fenêtres qui se perdrait est refait par la sonde, qui ne tient
+/// plus pour au repos le fil des fenêtres que du travail attend.
+#[test]
+fn un_reveil_sort_le_fil_des_fenetres_du_repos() {
+    use crate::bords::fenetres::surveillance::FIL_DES_FENETRES;
+    let _g = verrou(&GLOBAL);
+    courts();
+    std::thread::spawn(|| {
+        let _i = inscrire(FIL_DES_FENETRES, None);
+        battement();
+        au_repos();
+        assert_eq!(fil_au_repos(FIL_DES_FENETRES), Some(true));
+        crate::autres_fenetres::AutresFenetres::default().redessiner();
+        assert_eq!(fil_au_repos(FIL_DES_FENETRES), Some(false));
+    })
+    .join()
+    .unwrap();
+}

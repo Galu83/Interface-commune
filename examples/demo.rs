@@ -15,6 +15,8 @@
 //!
 //! « Signaler un problème » dans le petit menu ouvre la fenêtre commune : le rapport (inventé) met
 //! une seconde à venir ; une description qui contient « échec » le fait échouer.
+//!
+//! « Fenêtre simple » s'ouvre loin de la souris (`Ouverture::loin_de`).
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -34,7 +36,7 @@ mod demo {
     use interface_commune::toutes_faites::{self, Bouton, Champ, Lecture, ReponseLecture, Simple, Ton};
     use interface_commune::{
         Communs, Etat, EtatMiseAJour, FenetrePrincipale, GenreEtat, Identite, Logiciel, Page, Reglages,
-        Valeur, dessin, menu, parametres, signaler,
+        Valeur, dessin, menu, parametres, signaler, systeme,
     };
 
     /// L'icône de l'exemple : un carré arrondi, de la couleur du texte de la barre des tâches.
@@ -265,7 +267,7 @@ mod demo {
                     let _ = toutes_faites::ouvrir_simple(
                         &p.fenetres(),
                         "simple",
-                        Ouverture::new("Exemple", [0.0, 0.0]),
+                        Ouverture::new("Exemple", [0.0, 0.0]).loin_de(systeme::position_souris()),
                         self.textes(),
                         simple,
                         |_| {},
