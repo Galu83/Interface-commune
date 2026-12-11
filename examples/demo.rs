@@ -12,6 +12,9 @@
 //! Le PC inventé ne voit pas ses écrans : le volet a un bandeau, et le choix « Bureau »
 //! demande une confirmation (l'alerte du volet) ; « Revoir l'alerte » dans le petit menu
 //! rouvre le volet sur elle (`Poste::ouvrir_volet`).
+//!
+//! « Signaler un problème » dans le petit menu ouvre la fenêtre commune : le rapport (inventé) met
+//! une seconde à venir ; une description qui contient « échec » le fait échouer.
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -31,7 +34,7 @@ mod demo {
     use interface_commune::toutes_faites::{self, Bouton, Champ, Lecture, ReponseLecture, Simple, Ton};
     use interface_commune::{
         Communs, Etat, EtatMiseAJour, FenetrePrincipale, GenreEtat, Identite, Logiciel, Page, Reglages,
-        Valeur, dessin, menu, parametres,
+        Valeur, dessin, menu, parametres, signaler,
     };
 
     /// L'icône de l'exemple : un carré arrondi, de la couleur du texte de la barre des tâches.
@@ -177,6 +180,7 @@ mod demo {
                 menu::Action::new("simple", '\u{E8A5}', "Fenêtre simple"),
                 menu::Action::new("lecture", '\u{E8D6}', "Fenêtre de lecture"),
                 menu::Action::new("alerte", '\u{E7BA}', "Revoir l'alerte"),
+                menu::Action::new("signaler", '\u{E7BA}', self.textes().signaler_titre),
             ]
         }
 
@@ -235,6 +239,9 @@ mod demo {
                 "fenetre" => {
                     p.fenetres()
                         .ouvrir("bonjour", Ouverture::new("Bonjour", [360.0, 160.0]), Bonjour);
+                }
+                "signaler" => {
+                    signaler::ouvrir(&p.fenetres(), self, rapport);
                 }
                 // Les fenêtres toutes faites.
                 "simple" => {
@@ -327,6 +334,19 @@ mod demo {
                 _ => {}
             }
         }
+    }
+
+    /// Le rapport inventé de « Signaler un problème », après une seconde.
+    fn rapport(description: String) -> Result<String, String> {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        if description.contains("échec") {
+            return Err("C'est ce que demande l'exemple.".into());
+        }
+        Ok(format!(
+            "Exemple 1.0.0\nWindows 11\n\nCe qui s'est passé :\n{description}\n\n\
+             Les dernières lignes du journal :\n{}",
+            "+00:00:01 [info] essai : une ligne inventée.\n".repeat(40)
+        ))
     }
 
     pub fn principal() {

@@ -791,3 +791,7 @@ mod report_lot_3 {
         let _: fn(&ic::fenetres::Reception) -> Option<Duration> = ic::fenetres::Reception::attente;
     }
 }
+
+// Lot 6 du report de `main` : la fenêtre « Signaler un problème » (C-136 à C-140), dans son fichier.
+#[path = "compatibilite/signaler.rs"]
+mod signaler_un_probleme;
