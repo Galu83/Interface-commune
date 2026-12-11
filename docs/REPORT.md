@@ -29,7 +29,7 @@ Les règles du report :
 
 Sur les 54 à reporter, 24 sont ceux du journal commun, repris d'un coup (lot 0).
 
-**Où on en est** (compte du relevé, ci-dessus, mis à part) : lots 0 (26 commits), 1 et 2 reportés le 11 déc.
+**Où on en est** (compte du relevé, ci-dessus, mis à part) : lots 0 (26 commits), 1, 2 et 3 reportés le 11 déc.
 
 ## 2. Chaque commit de `main`
 
@@ -50,10 +50,10 @@ de `refonte`, pas seulement dans son historique.
 | 10 | ed3544f | Plus aucun réveil de la logique au repos | C-126, C-127, C-128 | reporté (lot 2) |
 | 11 | d0b2642 | Documents de C-126 à C-128, C-90 reformulé | C-90, C-126 à C-128 | reporté (lot 2) |
 | 12 | a11419a | Les fonctions d'essai le disent ; compteur global justifié | C-128 | reporté (lot 2) |
-| 13 | b329ebe | La fenêtre préparée est aussitôt cachée pour Windows | C-129 | à reporter (lot 3) |
+| 13 | b329ebe | La fenêtre préparée est aussitôt cachée pour Windows | C-129 | reporté (lot 3) |
 | 14 | 8040ebf | État de `main` ; anciennes entrées passées dans `HISTORIQUE.md` | — | sans objet, parce que `refonte` tient son propre état |
 | 15 | ceda741 | État de `main` : fenêtre vue par PowerPeek, piste abandonnée | — | sans objet, parce qu'aucun code n'en est sorti |
-| 16 | 8ceed3b | Une demande d'ouverture perdue laisse une trace | C-130 | à reporter (lot 3) ; la part de la sonde : reportée (lot 2) |
+| 16 | 8ceed3b | Une demande d'ouverture perdue laisse une trace | C-130 | reporté (lot 3) ; la part de la sonde : reportée (lot 2) |
 | 17 | 8f529c3 | État de `main` : C-130 et la remarque du Master | C-130 | sans objet, parce que la remarque est au § 4 |
 | 18 | 3d61373 | La fenêtre fermée est gardée cachée, puis reprise | C-131 | à reporter (lot 4) |
 | 19 | e157648 | Documents de C-131 : comportements, migration | C-131 | à reporter (lot 4) |
