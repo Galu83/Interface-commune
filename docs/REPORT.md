@@ -29,7 +29,7 @@ Les règles du report :
 
 Sur les 54 à reporter, 24 sont ceux du journal commun, repris d'un coup (lot 0).
 
-**Où on en est** (compte du relevé, ci-dessus, mis à part) : lots 0 (26 commits), 1, 2, 3 et 6 reportés le 11 déc.
+**Où on en est** (compte du relevé, ci-dessus, mis à part) : lots 0 (26 commits), 1, 2, 3, 6 et 7 reportés le 11 déc.
 
 ## 2. Chaque commit de `main`
 
@@ -98,9 +98,9 @@ de `refonte`, pas seulement dans son historique.
 | 58 | 21ae02b | Journal : limites et conditions d'adoption, écrites | — | reporté (lot 0) |
 | 59 | 15f8b6b | Mémoire d'egui dès la 2e image ; essais tous lancés | C-125 | reporté (lots 0 et 2) |
 | 60 | 0d3933e | Essais du journal : des chemins que `mklink` comprend | — | reporté (lot 0) |
-| 61 | bcca7f7 | Copier, couper, coller avec les autres logiciels | C-142 | à reporter (lot 7) |
-| 62 | 501dee2 | Essai des vraies fenêtres : copier, coller au clavier | C-142 | à reporter (lot 7) |
-| 63 | eb6170b | Documents de C-142 : sa limite, l'essai demandé | C-142 | à reporter (lot 7) |
+| 61 | bcca7f7 | Copier, couper, coller avec les autres logiciels | C-142 | reporté (lot 7) |
+| 62 | 501dee2 | Essai des vraies fenêtres : copier, coller au clavier | C-142 | reporté (lot 7) |
+| 63 | eb6170b | Documents de C-142 : sa limite, l'essai demandé | C-142 | reporté (lot 7) |
 | 64 | e4c8818 | Journal : un plantage rattrapé ne perd rien | — | reporté (lot 0) |
 | 65 | 3bbd026 | Journal : un plantage ne double pas un ordre | — | reporté (lot 0) |
 | 66 | a31b680 | Journal : nom caché pendant un plantage, partout | — | reporté (lot 0) |
