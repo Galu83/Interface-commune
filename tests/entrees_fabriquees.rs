@@ -16,8 +16,8 @@
 //! 3. volet : Échap le ferme ;
 //! 4. volet : Tab, Tab, Entrée → le réglage rapide part, le volet se ferme ;
 //! 5. volet : clic sur la roue dentée → les Paramètres s'ouvrent ;
-//! 6. Paramètres : Tab, Tab, Entrée change de page (navigation), puis Tab jusqu'à l'interrupteur
-//!    « Démarrer avec Windows » et Espace → le réglage change ;
+//! 6. Paramètres : Tab, Tab, Tab, Entrée change de page (recherche, puis navigation), puis Tab
+//!    jusqu'à l'interrupteur « Démarrer avec Windows » et Espace → le réglage change ;
 //! 7. Paramètres : Alt+F4 les ferme ;
 //! 8. petit menu : clic sur « Paramètres » → ils se rouvrent ;
 //! 9. Paramètres, sur GitHub seulement (l'essai se sert du presse-papiers de Windows) : dans un
@@ -380,9 +380,11 @@ impl Essais {
         self.attendre("la page « Exemple » est dessinée", 5, |e| {
             e.logiciel.vue_exemple.lock().unwrap().is_some()
         });
-        // Tab → « Exemple », Tab → « Général », Entrée : on quitte la page « Exemple ».
-        touche(VK_TAB);
-        touche(VK_TAB);
+        // Tab → « Rechercher un paramètre », Tab → « Exemple », Tab → « Général », Entrée : on
+        // quitte la page « Exemple ».
+        for _ in 0..3 {
+            touche(VK_TAB);
+        }
         touche(VK_RETURN);
         let [g, h, d, b] = rectangle(p);
         let avant = Instant::now();
@@ -390,7 +392,9 @@ impl Essais {
         std::thread::sleep(Duration::from_millis(500));
         let derniere = *self.logiciel.vue_exemple.lock().unwrap();
         if derniere.is_some_and(|t| t > avant) {
-            self.echec("Tab, Tab, Entrée n'a pas changé de page : la page « Exemple » est toujours dessinée");
+            self.echec(
+                "Tab, Tab, Tab, Entrée n'a pas changé de page : la page « Exemple » est toujours dessinée",
+            );
         }
         self.noter("ok : la navigation au clavier a changé de page");
         // Tab, Tab (« Mise à jour », « À propos »), Tab (l'interrupteur « Démarrer avec Windows »),
