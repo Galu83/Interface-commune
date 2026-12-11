@@ -7,10 +7,19 @@
 //! déplacement, le message reçu par la copie déjà lancée) reste aux essais de GitHub.
 
 #![cfg(windows)]
-// Dans un essai, un échec doit arrêter l'essai ; le verrou et le DPI se lisent par Windows.
-#![allow(clippy::expect_used, unsafe_code)]
+#![allow(
+    clippy::expect_used,
+    reason = "un verrou empoisonné doit arrêter l'essai, aussi hors des `#[test]`"
+)]
+#![allow(
+    unsafe_code,
+    reason = "le verrou et l'échelle des écrans se lisent par Windows"
+)]
 
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "logiciel inventé, partagé avec d'autres essais : celui-ci n'en prend qu'une partie"
+)]
 #[path = "references/logiciel.rs"]
 mod logiciel;
 

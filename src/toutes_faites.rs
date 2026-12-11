@@ -982,7 +982,6 @@ pub fn ouvrir_lecture(
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::unwrap_used)]
     use super::*;
     use crate::autres_fenetres::essais::{CROIX, ORDRES, REDUITE, contexte, image};
     use crate::autres_fenetres::id_de;

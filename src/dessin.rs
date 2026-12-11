@@ -92,7 +92,10 @@ pub fn ligne_de(
 }
 
 /// Une ligne de cette hauteur, son texte dans cette police.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "le fond commun de `ligne_de` et `ligne_menu_grasse` : leurs arguments, et la police"
+)]
 fn ligne_police(
     ui: &mut Ui,
     p: &Palette,
@@ -516,7 +519,10 @@ pub fn carte_chevron(ui: &mut Ui, p: &Palette, glyphe: char, texte: &str, explic
 /// à droite qui tourne de 180° à l'ouverture. `part` : 0 (replié) à 1 (ouvert), pour la
 /// rotation ; `ouvert` : l'état voulu (annoncé aux lecteurs d'écran). Le clavier : l'en-tête
 /// prend le focus, Entrée et Espace comptent comme un clic. `id` : l'identité de la section.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "fonction publique : les projets l'appellent avec ces arguments"
+)]
 pub fn entete_section(
     ui: &mut Ui,
     p: &Palette,

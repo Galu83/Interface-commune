@@ -9,10 +9,17 @@
 //! refuse. Là-bas, un texte témoin posé dans le presse-papiers ordinaire doit être intact à la fin.
 
 #![cfg(windows)]
-#![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "tout échec doit arrêter l'essai, qui n'a pas de `#[test]` (`harness = false`)"
+)]
 // Pourquoi c'est sûr : les appels Windows de ce fichier ne reçoivent que des structures locales
 // bien remplies et des poignées qu'il vient d'ouvrir.
-#![allow(unsafe_code)]
+#![allow(
+    unsafe_code,
+    reason = "la station, le bureau et le presse-papiers passent par Windows"
+)]
 
 use std::hash::{BuildHasher, RandomState};
 use std::path::{Path, PathBuf};
@@ -79,7 +86,7 @@ fn main() {
 fn depuis_le_dehors() {
     const TEMOIN: &str = "témoin : intact";
     poser_texte(TEMOIN).expect("témoin posé");
-    // SAFETY : simple question.
+    // SAFETY: simple question.
     let numero = unsafe { GetClipboardSequenceNumber() };
 
     let nom = format!("essai-{:016x}", RandomState::new().hash_one(std::process::id()));
@@ -88,7 +95,7 @@ fn depuis_le_dehors() {
     println!("{}", std::fs::read_to_string(&rapport).unwrap_or_default());
     let _ = std::fs::remove_file(&rapport);
 
-    // SAFETY : simple question.
+    // SAFETY: simple question.
     let apres = unsafe { GetClipboardSequenceNumber() };
     assert_eq!(lire_texte().as_deref(), Some(TEMOIN), "le témoin a changé");
     assert_eq!(apres, numero, "quelqu'un a touché au presse-papiers ordinaire");
@@ -99,7 +106,7 @@ fn depuis_le_dehors() {
 /// Crée la station et son bureau, y fait naître ce même programme, et attend qu'il finisse ;
 /// `None` : trop long, il a été arrêté.
 fn lancer_dans_une_station(nom: &str, rapport: &Path) -> Option<u32> {
-    // SAFETY : la station et le bureau neufs restent ouverts jusqu'à la fin de ce programme ; la
+    // SAFETY: la station et le bureau neufs restent ouverts jusqu'à la fin de ce programme ; la
     // station d'origine est remise tout de suite, et ce programme n'ouvre rien dans l'autre.
     unsafe {
         let origine = GetProcessWindowStation().expect("station d'origine");
@@ -131,7 +138,7 @@ fn lancer_dans_une_station(nom: &str, rapport: &Path) -> Option<u32> {
         ..Default::default()
     };
     let mut enfant = PROCESS_INFORMATION::default();
-    // SAFETY : textes terminés par zéro et structures vivantes pendant l'appel ; les deux
+    // SAFETY: textes terminés par zéro et structures vivantes pendant l'appel ; les deux
     // poignées rendues sont fermées ici.
     unsafe {
         CreateProcessW(
@@ -195,7 +202,7 @@ impl Rapport {
 fn garde(nom: &str) {
     let mut texte = [0u16; 256];
     let mut octets = 0u32;
-    // SAFETY : un tableau local, dont la taille est donnée en octets.
+    // SAFETY: un tableau local, dont la taille est donnée en octets.
     unsafe {
         let station = GetProcessWindowStation().expect("station courante");
         GetUserObjectInformationW(
@@ -299,7 +306,7 @@ fn essais(nom: &str, r: &mut Rapport) {
     b.vider();
     let fige = Fournisseur::fige(nom);
     b.laisser(7_000);
-    // SAFETY : simple question sur une fenêtre de l'essai.
+    // SAFETY: simple question sur une fenêtre de l'essai.
     let vu_fige = unsafe { IsHungAppWindow(HWND(fige.fenetre as *mut _)) }.as_bool();
     b.image(vec![touche(Key::V, CTRL)]);
     b.laisser(300);
@@ -414,6 +421,8 @@ const CTRL: Modifiers = Modifiers {
     command: true,
 };
 
+// ÉTAT GLOBAL : écrit par le fil de l'essai, lu par la procédure de la fenêtre : Windows l'appelle
+// sans rien lui passer qui soit à nous.
 /// Ce que le fournisseur attend avant de répondre, en millisecondes.
 static ATTENTE: AtomicU64 = AtomicU64::new(0);
 
@@ -441,7 +450,7 @@ impl Fournisseur {
         let fini = std::thread::spawn(move || {
             let fenetre = fenetre_du_fournisseur();
             promettre(fenetre);
-            // SAFETY : simple question.
+            // SAFETY: simple question.
             let fil = unsafe { GetCurrentThreadId() };
             envoi.send((fil, fenetre.0 as isize)).expect("prêt");
             if !repond {
@@ -450,7 +459,7 @@ impl Fournisseur {
                 return;
             }
             let mut m = MSG::default();
-            // SAFETY : la boucle de messages de ce fil ; la fenêtre y est détruite.
+            // SAFETY: la boucle de messages de ce fil ; la fenêtre y est détruite.
             unsafe {
                 while GetMessageW(&mut m, None, 0, 0).as_bool() {
                     DispatchMessageW(&m);
@@ -472,7 +481,7 @@ impl Drop for Fournisseur {
         let Some(fini) = self.fini.take() else {
             return;
         };
-        // SAFETY : un message sans rien dedans, à un fil de l'essai.
+        // SAFETY: un message sans rien dedans, à un fil de l'essai.
         let _ = unsafe { PostThreadMessageW(self.fil, WM_QUIT, WPARAM(0), LPARAM(0)) };
         let _ = fini.join();
     }
@@ -484,7 +493,7 @@ fn fenetre_du_fournisseur() -> HWND {
         lpszClassName: w!("fournisseur de l'essai"),
         ..Default::default()
     };
-    // SAFETY : classe et textes vivants ; déjà enregistrée, l'appel ne fait rien. Une fenêtre de
+    // SAFETY: classe et textes vivants ; déjà enregistrée, l'appel ne fait rien. Une fenêtre de
     // messages, jamais à l'écran.
     unsafe {
         RegisterClassW(&classe);
@@ -512,14 +521,14 @@ extern "system" fn reponses(h: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRES
         poser_ouvert(CF_UNICODETEXT, &octets("promis"));
         return LRESULT(0);
     }
-    // SAFETY : le traitement ordinaire de Windows.
+    // SAFETY: le traitement ordinaire de Windows.
     unsafe { DefWindowProcW(h, message, w, l) }
 }
 
 /// Promet un texte, sans le donner.
 fn promettre(fenetre: HWND) {
     ouvert_par(Some(fenetre), || {
-        // SAFETY : le presse-papiers est ouvert par ce fil.
+        // SAFETY: le presse-papiers est ouvert par ce fil.
         unsafe {
             EmptyClipboard().expect("vidé");
             // Une promesse rend toujours « rien » : ce n'est pas un échec.
@@ -544,7 +553,7 @@ fn ouvert<T>(f: impl FnOnce() -> T) -> Option<T> {
 }
 
 fn ouvert_par<T>(fenetre: Option<HWND>, f: impl FnOnce() -> T) -> Option<T> {
-    // SAFETY : refermé par ce fil, juste après.
+    // SAFETY: refermé par ce fil, juste après.
     unsafe {
         for _ in 0..20 {
             if OpenClipboard(fenetre).is_ok() {
@@ -560,7 +569,7 @@ fn ouvert_par<T>(fenetre: Option<HWND>, f: impl FnOnce() -> T) -> Option<T> {
 
 fn lire_texte() -> Option<String> {
     ouvert(|| {
-        // SAFETY : le bloc est à Windows, lu pendant que le presse-papiers est ouvert.
+        // SAFETY: le bloc est à Windows, lu pendant que le presse-papiers est ouvert.
         unsafe {
             let bloc = HGLOBAL(GetClipboardData(CF_UNICODETEXT).ok()?.0);
             let place = GlobalLock(bloc).cast::<u16>();
@@ -595,16 +604,17 @@ fn poser_image_4k() -> Option<()> {
 fn poser(format: u32, octets: &[u8]) -> Option<()> {
     let fenetre = fenetre_du_fournisseur();
     let pose = ouvert_par(Some(fenetre), || {
-        // SAFETY : le presse-papiers est ouvert par ce fil.
+        // SAFETY: le presse-papiers est ouvert par ce fil.
         unsafe { EmptyClipboard() }.is_ok() && poser_ouvert(format, octets)
     });
-    // SAFETY : fenêtre créée juste au-dessus, sur ce fil.
+    // SAFETY: fenêtre créée juste au-dessus, sur ce fil.
     let _ = unsafe { DestroyWindow(fenetre) };
     pose?.then_some(())
 }
 
 fn poser_ouvert(format: u32, octets: &[u8]) -> bool {
-    // SAFETY : un bloc neuf de la bonne taille ; accepté, il est à Windows ; refusé, libéré ici.
+    // SAFETY: un bloc neuf de la bonne taille (on ne vérifie pas que `GlobalLock` l'a verrouillé) ;
+    // accepté, il est à Windows ; refusé, libéré ici.
     unsafe {
         let Ok(bloc) = GlobalAlloc(GMEM_MOVEABLE, octets.len()) else {
             return false;

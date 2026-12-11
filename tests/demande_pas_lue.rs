@@ -9,8 +9,6 @@
 //!   avec sa dernière étape (avant : aucune ligne, jamais) ;
 //! - le clic suivant, plus de [`DEMANDE_OUBLIEE`] après, note la demande pas lue, une fois.
 
-#![allow(clippy::expect_used)]
-
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};

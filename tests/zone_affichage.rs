@@ -5,7 +5,7 @@
 //! gardée pour tout le programme.
 
 #![cfg(windows)]
-#![allow(clippy::expect_used, unsafe_code)]
+#![allow(unsafe_code, reason = "envoyer un message de Windows à la fenêtre de l'essai")]
 
 use std::time::Duration;
 

@@ -1,8 +1,6 @@
 //! Les essais de la fenêtre « Signaler un problème » : sans fenêtre, sans fil, sans jamais toucher
 //! au vrai presse-papiers ni à une boîte de Windows (tout passe par des imitations).
 
-#![allow(clippy::expect_used, clippy::unwrap_used)]
-
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use egui::{Event, Key, Modifiers, OutputCommand, Pos2, Rect, Vec2};
@@ -858,6 +856,8 @@ mod essai_reglages {
     /// Un logiciel inventé.
     pub struct Inventes;
 
+    // ÉTAT GLOBAL : jamais modifiée ; `LazyLock` parce que ses textes ne se construisent pas à la
+    // compilation et que `identite` en rend une référence.
     static IDENTITE: std::sync::LazyLock<Identite> = std::sync::LazyLock::new(|| Identite {
         nom: "Exemple".into(),
         version: "1.0.0".into(),

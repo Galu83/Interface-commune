@@ -1,0 +1,14 @@
+# seuils-acquis version 1
+src/autres_fenetres.rs	2578
+src/dessin.rs	865
+src/fenetres.rs	2033
+src/horloge.rs	1673
+src/menu_choix.rs	922
+src/parametres/mod.rs	1396
+src/parametres/modele.rs	879
+src/sonde.rs	1355
+src/systeme.rs	918
+src/toutes_faites.rs	1531
+src/volet.rs	1722
+src/zone.rs	1625
+tests/sans_fenetre.rs	1705

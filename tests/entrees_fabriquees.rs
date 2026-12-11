@@ -24,10 +24,18 @@
 //!    champ, Ctrl+V, Maj+Inser, Ctrl+C et Maj+Suppr échangent avec les autres logiciels (C-142).
 
 #![cfg(windows)]
-#![allow(clippy::expect_used, clippy::unwrap_used, clippy::panic)]
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "tout échec doit arrêter l'essai, aussi hors du `#[test]`"
+)]
 // Pourquoi c'est sûr : les appels Windows de ce fichier ne reçoivent que des structures
 // locales bien remplies (SendInput, GetWindowRect…) et des poignées lues juste avant.
-#![allow(unsafe_code)]
+#![allow(
+    unsafe_code,
+    reason = "les entrées fabriquées et les fenêtres passent par Windows"
+)]
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
@@ -142,6 +150,7 @@ impl Reglages for Essai {
 // ---- Les entrées fabriquées -------------------------------------------------------------
 
 fn envoyer(entrees: &[INPUT]) {
+    // SAFETY: des `INPUT` complets, lus pendant l'appel ; la taille donnée est la leur.
     let n = unsafe { SendInput(entrees, std::mem::size_of::<INPUT>() as i32) };
     assert_eq!(
         n as usize,
@@ -165,6 +174,7 @@ fn touche_entree(vk: VIRTUAL_KEY, relache: bool) -> INPUT {
         Anonymous: INPUT_0 {
             ki: KEYBDINPUT {
                 wVk: vk,
+                // SAFETY: simple question, sans pointeur.
                 wScan: unsafe { MapVirtualKeyW(u32::from(vk.0), MAPVK_VK_TO_VSC) } as u16,
                 dwFlags: drapeaux,
                 time: 0,
@@ -235,6 +245,7 @@ fn souris(dx: i32, dy: i32, drapeaux: MOUSE_EVENT_FLAGS) -> INPUT {
 
 /// Déplace la souris à ce point de l'écran (pixels).
 fn aller_a(x: i32, y: i32) {
+    // SAFETY: simple question, sans pointeur.
     let (l, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
     let norme =
         |v: i32, max: i32| ((i64::from(v.clamp(0, max - 1)) * 65_535) / i64::from((max - 1).max(1))) as i32;
@@ -263,14 +274,22 @@ struct Recherche {
     trouvee: Option<HWND>,
 }
 
+/// Appelée par `EnumWindows` pour chaque fenêtre.
+///
+/// # Safety
+///
+/// `lp` est l'adresse d'une [`Recherche`] vivante, que rien d'autre n'emprunte.
 unsafe extern "system" fn examiner(h: HWND, lp: LPARAM) -> BOOL {
+    // SAFETY: promis par l'appelant (`fenetre`, seul à l'employer).
     let r = unsafe { &mut *(lp.0 as *mut Recherche) };
     let mut pid = 0u32;
+    // SAFETY: `pid` est local ; si la fenêtre a disparu, il reste à 0.
     unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
     if pid != r.pid {
         return BOOL(1);
     }
     let mut tampon = [0u16; 256];
+    // SAFETY: un tampon local, donné avec sa taille.
     let n = unsafe { GetWindowTextW(h, &mut tampon) };
     let titre = String::from_utf16_lossy(&tampon[..n.max(0) as usize]);
     if titre == r.titre {
@@ -283,10 +302,13 @@ unsafe extern "system" fn examiner(h: HWND, lp: LPARAM) -> BOOL {
 /// La fenêtre de ce programme qui porte ce titre.
 fn fenetre(titre: &str) -> Option<HWND> {
     let mut r = Recherche {
+        // SAFETY: simple question, sans pointeur.
         pid: unsafe { GetCurrentProcessId() },
         titre: titre.to_string(),
         trouvee: None,
     };
+    // SAFETY: `examiner` n'est appelée que pendant cet appel, et `r`, dont elle reçoit l'adresse,
+    // n'est pas touchée d'ici là.
     let _ = unsafe { EnumWindows(Some(examiner), LPARAM(&mut r as *mut Recherche as isize)) };
     r.trouvee
 }
@@ -294,12 +316,14 @@ fn fenetre(titre: &str) -> Option<HWND> {
 /// Le rectangle de la fenêtre (pixels) : gauche, haut, droite, bas.
 fn rectangle(h: HWND) -> [i32; 4] {
     let mut r = RECT::default();
+    // SAFETY: `r` est un RECT local ; si la fenêtre a disparu, l'appel échoue.
     unsafe { GetWindowRect(h, &mut r).expect("rectangle de la fenêtre") };
     [r.left, r.top, r.right, r.bottom]
 }
 
 /// L'échelle de l'écran de la fenêtre (1,0 à 96 ppp).
 fn echelle(h: HWND) -> f32 {
+    // SAFETY: simple question ; si la fenêtre a disparu, 0.
     let dpi = unsafe { GetDpiForWindow(h) };
     if dpi == 0 { 1.0 } else { dpi as f32 / 96.0 }
 }
@@ -308,10 +332,12 @@ fn echelle(h: HWND) -> f32 {
 fn module_charge(nom: &str) -> String {
     use windows::Win32::System::LibraryLoader::{GetModuleFileNameW, GetModuleHandleW};
     let n: Vec<u16> = nom.encode_utf16().chain(std::iter::once(0)).collect();
+    // SAFETY: `n` finit par un zéro et vit pendant l'appel.
     let Ok(m) = (unsafe { GetModuleHandleW(windows::core::PCWSTR(n.as_ptr())) }) else {
         return "non chargé".into();
     };
     let mut tampon = [0u16; 512];
+    // SAFETY: un tampon local, donné avec sa taille ; un module qui ne serait plus chargé donne 0.
     let long = unsafe { GetModuleFileNameW(Some(m), &mut tampon) } as usize;
     String::from_utf16_lossy(&tampon[..long.min(512)])
 }
@@ -329,6 +355,8 @@ fn photographier(h: HWND, nom: &str) {
         return;
     }
     let mut px = vec![0u8; (l * ha * 4) as usize];
+    // SAFETY: `px` a la place des `l × ha` points de 4 octets que `GetDIBits` y écrit ; ce qui est
+    // créé ici (contexte, image) est rendu ici.
     unsafe {
         let ecran = GetDC(None);
         let mem = CreateCompatibleDC(Some(ecran));
@@ -391,6 +419,8 @@ impl Essais {
     }
 
     fn debut(&self) -> &'static Instant {
+        // ÉTAT GLOBAL : le départ de l'essai, pris à sa première ligne ; un champ d'`Essais`
+        // suffirait.
         static DEBUT: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
         DEBUT.get_or_init(Instant::now)
     }
@@ -456,13 +486,16 @@ impl Essais {
     /// La fenêtre a le clavier : sinon on la prend, puis on la clique en un endroit neutre.
     fn premier_plan(&mut self, fen: HWND, surface: Surface) {
         for essai in 0..3 {
+            // SAFETY: simple question, sans pointeur.
             if unsafe { GetForegroundWindow() } == fen {
                 self.noter("la fenêtre a le clavier");
                 return;
             }
             self.noter(format!("pas le premier plan (essai {essai})"));
+            // SAFETY: une fenêtre disparue fait seulement échouer l'appel.
             let _ = unsafe { SetForegroundWindow(fen) };
             std::thread::sleep(Duration::from_millis(300));
+            // SAFETY: simple question, sans pointeur.
             if unsafe { GetForegroundWindow() } == fen {
                 continue;
             }
@@ -473,6 +506,7 @@ impl Essais {
                 cliquer(g + (30.0 * e) as i32, h + (28.0 * e) as i32);
             }
         }
+        // SAFETY: simple question, sans pointeur.
         if unsafe { GetForegroundWindow() } != fen {
             self.echec("la fenêtre n'a pas pu prendre le clavier (Windows refuse le premier plan)");
         }
@@ -521,6 +555,7 @@ fn les_fenetres_repondent_aux_entrees_fabriquees() {
         let _ = fini.send(format!("{:?}", r.as_ref().map(|_| ()).map_err(|e| e.0.clone())));
     });
 
+    // SAFETY: simple question, sans pointeur.
     let (largeur, hauteur) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
     let mut e = Essais {
         liens: liens.clone(),

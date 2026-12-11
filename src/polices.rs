@@ -105,6 +105,8 @@ fn charger() -> Result<FontDefinitions, String> {
 /// les suivantes rendent les mêmes, sans rien relire. En erreur (polices absentes), le
 /// logiciel garde le menu de secours de Windows.
 pub fn polices() -> Result<FontDefinitions, String> {
+    // ÉTAT GLOBAL : lues une seule fois, au démarrage, pour tous les fils ; aucun clic n'attend le
+    // disque.
     static POLICES: OnceLock<Result<FontDefinitions, String>> = OnceLock::new();
     POLICES.get_or_init(charger).clone()
 }
@@ -114,6 +116,7 @@ pub fn polices() -> Result<FontDefinitions, String> {
 /// MDL2 Assets), et chaque réponse est retenue. Sans police (hors Windows) : `false`. Sert à
 /// retomber sur une lettre quand un glyphe manque, jamais à dessiner un carré vide.
 pub fn icone_disponible(c: char) -> bool {
+    // ÉTAT GLOBAL : les réponses retenues d'une image à l'autre, pour tous les fils.
     static REPONSES: OnceLock<Mutex<HashMap<char, bool>>> = OnceLock::new();
     let table = REPONSES.get_or_init(Mutex::default);
     if let Ok(t) = table.lock()

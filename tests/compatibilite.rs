@@ -15,9 +15,14 @@
 //! Le relevé se refait à chaque nouvel import dans un logiciel ; ces modules ne vérifient que
 //! les noms et les types, pas le comportement (les autres essais s'en chargent).
 #![cfg(windows)]
-#![allow(unused_imports)]
-// Les signatures vérifiées sont recopiées telles quelles : longues, sans alias exprès.
-#![allow(clippy::type_complexity)]
+#![allow(
+    unused_imports,
+    reason = "les imports des logiciels, recopiés pour être vérifiés, même sans autre emploi ici"
+)]
+#![allow(
+    clippy::type_complexity,
+    reason = "les signatures vérifiées sont recopiées telles quelles : longues, sans alias exprès"
+)]
 
 use interface_commune::Identite;
 

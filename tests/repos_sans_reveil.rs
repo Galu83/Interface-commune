@@ -15,7 +15,10 @@
 //! winit n'accepte qu'une boucle de fenêtres par programme.
 
 #![cfg(windows)]
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "un verrou empoisonné doit arrêter l'essai, aussi hors des `#[test]`"
+)]
 
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Condvar, Mutex, mpsc};

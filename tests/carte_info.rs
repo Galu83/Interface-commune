@@ -1,7 +1,10 @@
 //! La carte d'information reste dans la largeur donnée (mesurée sans fenêtre). Défaut
 //! corrigé : le bloc de contrôle vide ajoutait un espacement de 8 pt après le texte, et la
 //! carte débordait d'autant.
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "une capture ratée doit arrêter l'essai, aussi hors des `#[test]`"
+)]
 
 use interface_commune::capture::{self, Options};
 use interface_commune::dessin;

@@ -77,13 +77,20 @@ pub const fn est_un_message_du_theme(message: u32) -> bool {
 // le thème vivent sur des fils différents ; un message reçu par l'une doit atteindre les autres.
 /// Le nombre d'écoutes en cours ([`ecouter_windows`]).
 static ECOUTES: AtomicUsize = AtomicUsize::new(0);
+// ÉTAT GLOBAL : avancé par le fil qui reçoit le message de Windows, lu par le fil des fenêtres à
+// chaque image.
 /// Le numéro du dernier changement du thème vu par une écoute.
 static CHANGEMENTS: AtomicU64 = AtomicU64::new(0);
+// ÉTAT GLOBAL : Windows prévient chaque fenêtre qui écoute (Horloge, Zone) ; la première reçue
+// compte, les suivantes voient que rien n'a changé depuis.
 /// Le dernier thème lu sur un message (`None` : aucun encore ; le premier message compte donc
 /// toujours pour un changement).
 static DERNIER_LU: Mutex<Option<ChoixWindows>> = Mutex::new(None);
+// ÉTAT GLOBAL : le fil des fenêtres s'y inscrit ; le message arrive sur celui de l'icône, qui n'a
+// pas d'autre lien avec elles.
 /// Les fenêtres à réveiller quand le thème change : (abonnement, contexte, fenêtre egui).
 static A_REVEILLER: Mutex<Vec<(u64, egui::Context, egui::ViewportId)>> = Mutex::new(Vec::new());
+// ÉTAT GLOBAL : un numéro unique par inscription dans `A_REVEILLER`, quel que soit le fil.
 static PROCHAIN_ABONNEMENT: AtomicU64 = AtomicU64::new(1);
 
 /// Ce que rend [`ecouter_windows`] : l'écoute dure tant que cette valeur vit.
@@ -325,7 +332,6 @@ impl Apparence {
 
 #[cfg(test)]
 mod essais {
-    #![allow(clippy::unwrap_used)]
     use super::*;
 
     /// Les numéros des messages sont ceux de Windows ; les autres messages ne comptent pas.

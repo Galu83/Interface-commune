@@ -9,7 +9,7 @@
 //! fichier : l'écoute et le dernier thème lu valent pour tout le programme.
 
 #![cfg(windows)]
-#![allow(clippy::expect_used, unsafe_code)]
+#![allow(unsafe_code, reason = "envoyer un message de Windows à la fenêtre de l'essai")]
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};

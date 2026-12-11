@@ -24,7 +24,10 @@
 //! Un seul essai dans ce fichier : winit n'accepte qu'une boucle de fenêtres par programme.
 
 #![cfg(windows)]
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::expect_used,
+    reason = "une fenêtre qui ne s'ouvre pas doit arrêter l'essai, aussi hors du `#[test]`"
+)]
 
 mod fuite;
 

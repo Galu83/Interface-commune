@@ -296,7 +296,10 @@ fn sur_une_ligne(ui: &Ui, texte: &str, taille: f32, c: Rgb, largeur: f32) -> std
     ui.painter().layout_job(job)
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "les champs de `Brique::Appareil`, passés un à un par son seul appel"
+)]
 fn appareil(
     ui: &mut Ui,
     p: &Palette,

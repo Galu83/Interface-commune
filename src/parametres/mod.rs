@@ -268,6 +268,7 @@ pub struct Parametres {
     recherche_page: String,
 }
 
+// ÉTAT GLOBAL : le compte doit survivre à chaque fenêtre, pour que la suivante ait un autre numéro.
 /// Compte les ouvertures des Paramètres, pour que chacune reparte avec des sections repliées.
 static OUVERTURES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 

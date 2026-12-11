@@ -507,7 +507,10 @@ pub struct Reception {
 impl Reception {
     /// La prochaine demande déjà arrivée, sans attendre. `Err(())` : plus personne ne peut
     /// en envoyer.
-    #[allow(clippy::result_unit_err)]
+    #[allow(
+        clippy::result_unit_err,
+        reason = "une seule erreur possible, dite juste au-dessus"
+    )]
     pub fn prendre(&self) -> Result<Option<Demande>, ()> {
         match self.reception.try_recv() {
             Ok(d) => {

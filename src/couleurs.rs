@@ -136,7 +136,10 @@ pub fn choisir_couleur(
 /// (`Contexte::changer`, clé `cle`, valeur [`Valeur::Nombre`] = le rang) : le logiciel le
 /// reçoit par `Reglages::changer`, et la bulle « Annuler » (titre `titre`) remet le rang d'avant.
 /// Avec `None`, rien n'est signalé : c'est au logiciel de tout faire.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "fonction publique : les projets l'appellent avec ces arguments"
+)]
 pub fn carte_couleur(
     ui: &mut Ui,
     page: &mut Contexte,

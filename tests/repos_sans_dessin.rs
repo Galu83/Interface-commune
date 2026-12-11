@@ -12,7 +12,6 @@
 //! essai dans ce fichier : winit n'accepte qu'une boucle de fenêtres par programme.
 
 #![cfg(windows)]
-#![allow(clippy::expect_used)]
 
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, mpsc};

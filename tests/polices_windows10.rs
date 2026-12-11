@@ -6,9 +6,15 @@
 //! copie, dans un dossier temporaire, de trois polices du PC).
 
 #![cfg(windows)]
-#![allow(clippy::expect_used, unsafe_code)]
+#![allow(
+    unsafe_code,
+    reason = "changer une variable d'environnement, pour un faux dossier de Windows"
+)]
 
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "logiciel inventé, partagé avec d'autres essais : celui-ci n'en prend qu'une partie"
+)]
 #[path = "references/logiciel.rs"]
 mod logiciel;
 

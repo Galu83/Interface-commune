@@ -55,25 +55,40 @@ pub mod toutes_faites;
 pub mod verification;
 
 #[cfg(windows)]
-#[allow(unsafe_code)]
+#[allow(
+    unsafe_code,
+    reason = "sa procédure, glissée devant celle de winit, est appelée par Windows"
+)]
 pub mod echelle;
 #[cfg(windows)]
-#[allow(unsafe_code)]
+#[allow(
+    unsafe_code,
+    reason = "l'icône, sa fenêtre cachée et sa boucle de messages sont des appels à Windows"
+)]
 pub mod horloge;
 #[cfg(windows)]
 pub mod presse_papiers;
 #[cfg(windows)]
 pub mod signaler;
 #[cfg(windows)]
-#[allow(unsafe_code)]
+#[allow(
+    unsafe_code,
+    reason = "sa procédure, glissée devant celle de winit, est appelée par Windows"
+)]
 mod signe;
 #[cfg(windows)]
-#[allow(unsafe_code)]
+#[allow(
+    unsafe_code,
+    reason = "son seul rôle : appeler Windows pour les autres modules"
+)]
 pub mod systeme;
 #[cfg(windows)]
 pub mod volet;
 #[cfg(windows)]
-#[allow(unsafe_code)]
+#[allow(
+    unsafe_code,
+    reason = "les icônes, leurs menus et leur fenêtre cachée sont des appels à Windows"
+)]
 pub mod zone;
 
 pub use parametres::modele::{Instantane, Page, Valeur};

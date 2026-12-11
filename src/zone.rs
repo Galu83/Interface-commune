@@ -622,10 +622,12 @@ impl Zone {
         d.Anonymous.uVersion = NOTIFYICON_VERSION_4;
         let d: &NOTIFYICONDATAW = d;
         ajouter_avec_repli(
-            // SAFETY (les trois appels) : `d` est local, complet et de la taille annoncée.
+            // SAFETY: `d`, prêté pendant l'appel, est complet et de la taille annoncée.
             || unsafe { Shell_NotifyIconW(NIM_ADD, d) }.as_bool(),
+            // SAFETY: comme l'ajout.
             || unsafe { Shell_NotifyIconW(NIM_MODIFY, d) }.as_bool(),
             || {
+                // SAFETY: comme l'ajout.
                 let _ = unsafe { Shell_NotifyIconW(NIM_SETVERSION, d) };
             },
         )
@@ -1162,7 +1164,6 @@ impl Drop for FenetresCommunes {
 
 #[cfg(test)]
 mod essais {
-    #![allow(clippy::unwrap_used)]
     use super::*;
 
     /// Chaque message de Windows qui compte, et lui seul.

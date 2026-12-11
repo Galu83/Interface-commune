@@ -130,10 +130,13 @@ pub struct ImageVue {
 
 type Observateur = Box<dyn FnMut(ImageVue) + Send>;
 
+// ÉTAT GLOBAL : posé par le fil de l'essai, appelé par le fil des fenêtres.
 /// Le mode d'essai des mesures : chaque image d'une ouverture est rendue à l'observateur ;
 /// la fenêtre reste voilée et ne prend jamais le premier plan (rien ne s'ouvre à l'écran,
 /// le clavier reste à l'application en cours).
 static OBSERVATEUR: std::sync::Mutex<Option<Observateur>> = std::sync::Mutex::new(None);
+// ÉTAT GLOBAL : « un observateur est posé », lu par le fil des fenêtres à chaque image sans prendre
+// le verrou d'`OBSERVATEUR`.
 static DISCRET: AtomicBool = AtomicBool::new(false);
 
 /// Pour les mesures (`examples/mesure_ouverture.rs`) seulement : `Some`, chaque image d'une
@@ -150,10 +153,15 @@ fn discret() -> bool {
     DISCRET.load(Ordering::Acquire)
 }
 
+// ÉTAT GLOBAL : « depuis le lancement » doit survivre à la fenêtre, recréée quand sa boucle est
+// relancée.
 /// La première ouverture de chaque surface, et la première préparation, depuis le lancement.
 static DEJA_OUVERTE: [AtomicBool; 2] = [AtomicBool::new(false), AtomicBool::new(false)];
+// ÉTAT GLOBAL : comme `DEJA_OUVERTE`.
 static DEJA_PREPAREE: AtomicBool = AtomicBool::new(false);
 
+// ÉTAT GLOBAL : compté par le fil des fenêtres, lu par le journal du logiciel et les essais, depuis
+// un autre.
 /// Les images complètes de la fenêtre du volet depuis le lancement.
 static IMAGES_DESSINEES: AtomicU64 = AtomicU64::new(0);
 
@@ -204,6 +212,8 @@ fn mesure_due(image: u64) -> bool {
     image % MESURE_EGUI_TOUTES_LES == 1
 }
 
+// ÉTAT GLOBAL : mesuré par le fil des fenêtres, lu par le logiciel depuis un autre (quatre nombres
+// lus un par un : pour un diagnostic, l'écart d'une image ne compte pas).
 static MEMOIRE_EGUI: [AtomicU64; 4] = [const { AtomicU64::new(0) }; 4];
 
 /// Voir [`MemoireEgui`] : la dernière mesure, prise dans le dessin du volet à sa deuxième
@@ -273,6 +283,7 @@ pub struct ImagesAuRepos {
     pub autre_etape: u64,
 }
 
+// ÉTAT GLOBAL : compté par le fil des fenêtres, lu par le logiciel depuis un autre.
 static AU_REPOS: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
 
 /// Voir [`ImagesAuRepos`].

@@ -2,7 +2,10 @@
 //! (souris, clavier), la carte avec la bulle « Annuler » en option, la pastille d'une carte.
 //! Logiciel et valeurs inventés.
 
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "un verrou empoisonné doit arrêter l'essai, aussi hors des `#[test]`"
+)]
 
 use std::sync::Mutex;
 

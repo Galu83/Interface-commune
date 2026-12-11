@@ -15,7 +15,6 @@
 //!   borné aux trois quarts des cœurs, moins un).
 
 #![cfg(windows)]
-#![allow(clippy::expect_used, clippy::panic)]
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};

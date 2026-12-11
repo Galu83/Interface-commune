@@ -7,7 +7,10 @@
 //! n'accepte qu'une boucle de fenêtres par programme.
 
 #![cfg(windows)]
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::panic,
+    reason = "un dessin qui panique, hors des `#[test]`, est ce que l'essai vérifie"
+)]
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 

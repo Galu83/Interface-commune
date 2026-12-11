@@ -17,7 +17,6 @@
 //! Un seul essai dans ce fichier : winit n'accepte qu'une boucle de fenêtres par programme.
 
 #![cfg(windows)]
-#![allow(clippy::expect_used, clippy::panic)]
 
 mod fuite;
 

@@ -116,6 +116,8 @@ impl Reprise {
     }
 }
 
+// ÉTAT GLOBAL : écrit par le fil de l'icône (veille, écran) et par la sonde, lu par le fil des
+// fenêtres avant chaque image.
 static ETAT: Mutex<Reprise> = Mutex::new(Reprise {
     en_veille: false,
     ecran_eteint: false,

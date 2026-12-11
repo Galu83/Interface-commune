@@ -10,7 +10,6 @@
 //! par programme.
 
 #![cfg(windows)]
-#![allow(clippy::expect_used)]
 
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, mpsc};

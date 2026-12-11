@@ -1,8 +1,10 @@
 //! Le volet, le petit menu et les Paramètres mis en page par egui seul, sans aucune fenêtre
 //! (rien ne s'ouvre chez le propriétaire pendant les essais), avec un logiciel inventé.
 
-// Dans un essai, un verrou empoisonné doit faire échouer l'essai.
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "un verrou empoisonné doit arrêter l'essai, aussi hors des `#[test]`"
+)]
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};

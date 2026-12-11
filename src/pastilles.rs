@@ -147,7 +147,10 @@ pub fn titre_section(ui: &mut Ui, p: &Palette, t: &str) {
 }
 
 /// Le carré coloré d'une pastille ou d'une case : un fond, sa lettre ; absent : hachuré.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "commun à la pastille, à la case et à la carte de couleur, qui n'ont pas de type en commun"
+)]
 pub(crate) fn carre(
     ui: &Ui,
     p: &Palette,
@@ -500,7 +503,10 @@ fn coupe(ui: &Ui, texte: &str, taille: f32, c: Rgb, largeur: f32) -> std::sync::
 }
 
 /// Dessine un choix illustré ; rend l'action de son clic.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "fonction publique, gardée pour les projets ; `dessiner_choix_vu` prend ces arguments en un seul"
+)]
 pub fn dessiner_choix(
     ui: &mut Ui,
     p: &Palette,

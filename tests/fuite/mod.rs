@@ -5,7 +5,14 @@
 //! Rien n'est vu : la fenêtre principale est voilée (`volet::observer`) et les autres fenêtres
 //! sont créées et dessinées mais jamais montrées (`autres_fenetres::garder_cachees`).
 
-#![allow(clippy::expect_used, clippy::panic, dead_code)]
+#![allow(
+    clippy::expect_used,
+    reason = "sans polices ou sans boucle, l'essai doit s'arrêter, aussi hors du `#[test]`"
+)]
+#![allow(
+    dead_code,
+    reason = "partagé par plusieurs essais : chacun n'en prend qu'une partie"
+)]
 #![allow(unsafe_code, reason = "FindWindowW, pour retrouver une fenêtre par son titre")]
 
 use std::collections::BTreeSet;

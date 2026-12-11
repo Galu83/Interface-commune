@@ -90,6 +90,8 @@ const NIN_BALLOONUSERCLICK: u32 = 0x405;
 /// ignoré.
 fn jeton() -> usize {
     use std::hash::{BuildHasher, Hasher};
+    // ÉTAT GLOBAL : un seul tirage pour le programme : les fils qui postent un message et la
+    // fenêtre qui le reçoit doivent avoir le même.
     static JETON: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     *JETON.get_or_init(|| {
         // RandomState est semé par le système (nombres aléatoires de Windows).
@@ -860,10 +862,12 @@ impl Principal {
         // Icône déjà là (Explorateur redémarré, reste d'une instance précédente) : modifiée à
         // la place, comme dans `zone`.
         crate::zone::ajouter_avec_repli(
-            // SAFETY (les trois appels) : `d` est local, complet et de la taille annoncée.
+            // SAFETY: `d` est local, complet et de la taille annoncée.
             || unsafe { Shell_NotifyIconW(NIM_ADD, &d) }.as_bool(),
+            // SAFETY: comme l'ajout.
             || unsafe { Shell_NotifyIconW(NIM_MODIFY, &d) }.as_bool(),
             || {
+                // SAFETY: comme l'ajout.
                 let _ = unsafe { Shell_NotifyIconW(NIM_SETVERSION, &d) };
             },
         );
@@ -949,6 +953,7 @@ impl Principal {
         unsafe { Shell_NotifyIconGetRect(&id) }.ok().map_or_else(
             || {
                 let mut p = POINT::default();
+                // SAFETY: `p` est un POINT local ; en cas d'échec, il reste à 0.
                 let _ = unsafe { GetCursorPos(&mut p) };
                 [p.x - 8, p.y - 8, p.x + 8, p.y + 8]
             },
@@ -1407,7 +1412,6 @@ fn boucle(
 
 #[cfg(test)]
 mod essais {
-    #![allow(clippy::unwrap_used)]
     use super::*;
 
     /// Veille, reprise et écran : ce que la bibliothèque lit d'un `WM_POWERBROADCAST`.

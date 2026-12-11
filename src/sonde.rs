@@ -65,6 +65,8 @@ impl Default for Delais {
     }
 }
 
+// ÉTAT GLOBAL : posé par le logiciel avant le lancement, lu par le premier fil inscrit, qui lance
+// la surveillance.
 static DELAIS: Mutex<Option<Delais>> = Mutex::new(None);
 
 /// Change les délais de la surveillance ; à appeler avant le lancement (la surveillance les lit
@@ -85,6 +87,8 @@ fn delais() -> Delais {
 
 type Sortie = Arc<dyn Fn(String) + Send + Sync>;
 
+// ÉTAT GLOBAL : branché une fois par le logiciel ; tous les fils surveillés y écrivent, sans
+// l'avoir en main.
 static SORTIE: RwLock<Option<Sortie>> = RwLock::new(None);
 
 /// Branche le journal : `f` reçoit chaque ligne de la sonde (la bibliothèque y met
@@ -221,6 +225,7 @@ impl Fil {
     }
 }
 
+// ÉTAT GLOBAL : chaque fil s'y inscrit lui-même ; le fil de la sonde les lit tous.
 static FILS: Mutex<Vec<Arc<Fil>>> = Mutex::new(Vec::new());
 
 thread_local! {
@@ -607,6 +612,7 @@ impl Surveillance {
 
 /// Lance l'unique fil de surveillance (une seule fois pour le programme).
 fn demarrer_la_surveillance() {
+    // ÉTAT GLOBAL : une seule surveillance pour le programme, quel que soit le premier fil inscrit.
     static UNE_FOIS: OnceLock<()> = OnceLock::new();
     UNE_FOIS.get_or_init(|| {
         let d = delais();
@@ -635,6 +641,7 @@ fn demarrer_la_surveillance() {
 /// Une création de fenêtre qui dure plus longtemps que cela est écrite au journal.
 pub const SEUIL_DE_CREATION: Duration = Duration::from_secs(3);
 
+// ÉTAT GLOBAL : lu par le fil du chien de garde ; seuls les essais, sur le leur, le changent.
 /// Le seuil en millisecondes (les essais le raccourcissent).
 static SEUIL_CREATION_MS: AtomicU64 = AtomicU64::new(3_000);
 
@@ -658,7 +665,10 @@ struct EnCreation {
     signalee: bool,
 }
 
+// ÉTAT GLOBAL : le fil des fenêtres y note la création où il peut rester pris ; c'est donc un autre
+// fil, le chien de garde, qui la lit.
 static CREATIONS: Mutex<Vec<EnCreation>> = Mutex::new(Vec::new());
+// ÉTAT GLOBAL : un numéro unique par création notée dans `CREATIONS`, quel que soit le fil.
 static PROCHAINE_CREATION: AtomicU64 = AtomicU64::new(1);
 
 /// Une création de fenêtre en cours : à garder pendant tout l'appel qui crée la fenêtre.
@@ -748,6 +758,7 @@ fn tour_des_creations(
 /// Lance l'unique fil du chien de garde des créations (une seule fois pour le programme). Il
 /// regarde souvent (un tiers du seuil, entre 20 ms et 1 s) et ne fait rien d'autre.
 fn demarrer_le_chien_des_creations() {
+    // ÉTAT GLOBAL : un seul chien de garde pour le programme, quelle que soit la première création.
     static UNE_FOIS: OnceLock<()> = OnceLock::new();
     UNE_FOIS.get_or_init(|| {
         let _ = std::thread::Builder::new()
@@ -772,9 +783,9 @@ fn demarrer_le_chien_des_creations() {
 
 #[cfg(test)]
 mod essais {
-    #![allow(clippy::unwrap_used)]
     use super::*;
 
+    // ÉTAT GLOBAL : les essais tournent sur plusieurs fils ; ce verrou les fait passer un par un.
     /// Les essais qui touchent à l'état global (journal, fils inscrits, délais) se suivent, avec
     /// des délais courts : la surveillance réelle n'est lancée qu'une fois pour le programme.
     static GLOBAL: Mutex<()> = Mutex::new(());

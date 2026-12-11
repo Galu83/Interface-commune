@@ -27,9 +27,11 @@ const LONGTEMPS: Duration = Duration::from_secs(120);
 /// Un message plein de données privées inventées.
 const PRIVE: &str = r"Exemple sur POSTE-INVENTE, C:\Users\exemple\lettre.txt";
 
+// ÉTAT GLOBAL : le secours plante sur son propre fil ; la scène le compte depuis le sien.
 /// Combien de fois le secours a planté.
 static SECOURS: AtomicU32 = AtomicU32::new(0);
 
+// ÉTAT GLOBAL : posé par le fil de la scène, attendu par celui qui demande les noms.
 /// Le plantage de la scène « rattrape » est passé.
 static RATTRAPE: AtomicBool = AtomicBool::new(false);
 

@@ -140,6 +140,9 @@
   presse-papiers (station de fenêtres à part) et au clavier dans une vraie fenêtre. Avant sa
   livraison, KVMSoft essaie en vrai son propre texte promis (`docs/MIGRATION.md`). À reporter dans
   `refonte`.
+- **Première dette, le socle : lot 1 fait sur `dette/socle`** (11 déc., demandé par le Master) :
+  commentaires, raisons et plafonds (`.seuils-acquis`), sans une ligne de code ; les lots suivants
+  attendent une décision.
 - **À faire après la bascule des outils communs : le lecteur d'écran** (C8, demandé par le Master
   le 10 déc., venu de KVMSoft ; pas urgent) : activer la fonction `accesskit` d'eframe (le pont
   vers UI Automation), pour que les lecteurs d'écran lisent les fenêtres. Risque : avec UI

@@ -3,8 +3,10 @@
 //! inventé : la carte, ses deux boutons, Entrée et Échap, le délai, la fermeture, un brouillon
 //! entier, deux changements de suite.
 
-// Dans un essai, un verrou empoisonné doit faire échouer l'essai.
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "un verrou empoisonné doit arrêter l'essai, aussi hors des `#[test]`"
+)]
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};

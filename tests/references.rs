@@ -19,8 +19,10 @@
 //! mêmes polices.
 
 #![cfg(windows)]
-// Dans un essai, une image illisible doit faire échouer l'essai.
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::panic,
+    reason = "une image qui ne se dessine pas doit arrêter l'essai, aussi hors des `#[test]`"
+)]
 
 #[path = "references/logiciel.rs"]
 mod logiciel;

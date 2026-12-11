@@ -573,6 +573,7 @@ pub fn attente_apres_destruction(
         .filter(|d| !d.is_zero())
 }
 
+// ÉTAT GLOBAL : noté par le fil de l'icône (ou de la zone), lu par le fil des fenêtres.
 /// L'heure du dernier changement d'affichage de Windows.
 static AFFICHAGE_CHANGE: Mutex<Option<std::time::Instant>> = Mutex::new(None);
 
@@ -613,6 +614,7 @@ enum Apres {
     Fermer,
 }
 
+// ÉTAT GLOBAL : posé par le fil de l'essai, lu par le fil des fenêtres à chaque image.
 /// Mode d'essai : les fenêtres sont créées et dessinées comme d'habitude, mais jamais montrées
 /// ni mises au premier plan ([`garder_cachees`]).
 static GARDER_CACHEES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -832,6 +834,8 @@ impl Fenetre {
 
 type Partagee = Arc<Ouverte>;
 
+// ÉTAT GLOBAL : les fenêtres de Windows sont au programme entier : deux `AutresFenetres` ne doivent
+// pas prendre la même.
 /// Les fenêtres de Windows déjà attribuées à une fenêtre du logiciel (deux fenêtres du même titre
 /// ne se confondent pas).
 static PRISES: Mutex<Vec<isize>> = Mutex::new(Vec::new());
@@ -1625,7 +1629,6 @@ pub(crate) mod essais {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::expect_used, clippy::unwrap_used)]
     use super::essais::{CREATION_RATEE, CROIX, contexte, image};
     use super::*;
 
