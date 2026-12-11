@@ -321,10 +321,11 @@ const UNITES: &[&str] = &["s", "%", "ms", "px", "Mo", "Ko", "Go", "min", "h", "j
 /// unité : l'unité pourrait partir seule à la ligne suivante (C-98).
 fn espace_simple_avant_une_unite(texte: &str) -> bool {
     texte.match_indices(' ').any(|(i, _)| {
-        let avant = &texte[..i];
+        let (avant, apres) = texte.split_at(i);
         let nombre = avant.ends_with("{}") || avant.ends_with(|c: char| c.is_ascii_digit());
-        let mot: String = texte[i + 1..]
+        let mot: String = apres
             .chars()
+            .skip(1) // l'espace elle-même
             .take_while(|c| c.is_alphanumeric() || *c == '%')
             .collect();
         nombre && UNITES.contains(&mot.as_str())

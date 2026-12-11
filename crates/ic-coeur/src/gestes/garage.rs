@@ -120,8 +120,8 @@ mod essais {
     #[test]
     fn reprise_par_sa_cle_si_elle_convient() {
         let mut g = Garage::default();
-        let _ = g.garder("a", 1);
-        let _ = g.garder("b", 2);
+        assert!(g.garder("a", 1).is_empty());
+        assert!(g.garder("b", 2).is_empty());
         assert_eq!(g.reprendre("c", |_| true), Reprise::Aucune);
         assert_eq!(g.reprendre("a", |f| *f == 1), Reprise::Reprendre(1));
         assert_eq!(g.reprendre("a", |_| true), Reprise::Aucune, "sortie");
