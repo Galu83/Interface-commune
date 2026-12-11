@@ -19,6 +19,7 @@
 //! - [`enregistrer_sous`] : la boîte « Enregistrer sous » ; [`presse_papiers`] : le presse-papiers
 //!   (C-137, C-138, C-142) ;
 //! - [`registre`] : le thème lu dans le registre ;
+//! - [`ressources`] : ce que le processus tient (mémoire, objets, poignées), contre les fuites ;
 //! - [`apparence`] : le thème suivi en direct ; [`polices`] : les polices de Windows (C-92).
 
 pub(crate) mod apparence;
@@ -40,6 +41,8 @@ pub(crate) mod fenetre;
 pub(crate) mod presse_papiers;
 #[cfg(windows)]
 pub(crate) mod registre;
+#[cfg(windows)]
+pub(crate) mod ressources;
 #[cfg(windows)]
 pub(crate) mod reveil;
 

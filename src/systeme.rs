@@ -18,4 +18,5 @@ pub use crate::bords::systeme::fenetre::{
     taille_fenetre, transparente, visible_et_style, voiler, vue_reduite,
 };
 pub use crate::bords::systeme::registre::choix_windows;
+pub use crate::bords::systeme::ressources::{Ressources, ressources};
 pub use crate::bords::systeme::reveil::Reveil;

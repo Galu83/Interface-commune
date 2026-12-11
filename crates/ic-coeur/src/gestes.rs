@@ -9,6 +9,7 @@
 //! - [`ouverture`] : la décision d'un clic, l'anti-rebond, la garde, le clic en dehors ;
 //! - [`secours`] : les pertes de fenêtres, la rafale, la reprise ;
 //! - [`demandes`] : les demandes d'ouverture pas lues, ou pour la surface déjà montrée (C-130) ;
+//! - [`garage`] : les fenêtres fermées gardées cachées, puis reprises (C-131) ;
 //! - [`icone`] : l'info-bulle et le délai contre le clignotement ;
 //! - [`menu`] : les lignes du petit menu et ses actions (`Action`, venue du contrat) ;
 //! - [`choix`] : le menu de choix au clavier (bloc F) ;
@@ -26,6 +27,7 @@ pub mod choix;
 pub mod clavier;
 pub mod clics;
 pub mod demandes;
+pub mod garage;
 pub mod icone;
 pub mod menu;
 pub mod ouverture;
