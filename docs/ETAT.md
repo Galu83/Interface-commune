@@ -4,9 +4,9 @@
   (`docs/REPORT.md`), la condition 1 est remplie ; **la condition 2 est à refaire** (Vocalis, puis
   KVMSoft, puis PowerPeek : leurs essais datent d'avant le report), et la condition 4 (retour à
   l'ancienne version) se vérifie au même moment ; **la condition 5 (semaine d'essai du
-  propriétaire) est retirée par décision du propriétaire** (`PLAN-REFONTE.md` §6) ; restent les
-  seuils dépassés (ci-dessous), les tests de mutation sur `ic-coeur`, puis l'audit indépendant
-  complet (méthode, §4 bis), qui doit dire « à la hauteur ».
+  propriétaire) est retirée par décision du propriétaire** (`PLAN-REFONTE.md` §6) ; **le socle est
+  fini** (11 déc.) ; restent les tests de mutation sur `ic-coeur`, puis l'audit indépendant complet
+  (méthode, §4 bis), qui doit dire « à la hauteur ».
 
 ## Points ouverts
 
@@ -26,10 +26,12 @@
      (`accesskit_winit`, `accesskit_windows`), taille de l'exe mesurée avant et après ;
   3. une relecture de sécurité, puis l'accord de l'Atelier Master.
   **D'ici là, aucun projet n'active `accesskit`** : Cargo l'allumerait pour tout l'espace.
-- **Les contrôles de `main` pas encore dans `refonte`** : depuis 9c8a656, `main` refuse aussi
-  pour `interface-commune` un `#[allow]` sans raison et un `unsafe` sans commentaire
-  (`allow_attributes_without_reason`, `undocumented_unsafe_blocks`). Ici, seuls les paquets du
-  journal les ont ; à allumer à l'étape du socle.
+- **Le journal, à changer** : écrire la clé d'une fenêtre à la place de son titre (accord de
+  l'Atelier Master, 11 déc.) ; noter un collage abandonné parce qu'il a pris plus de 2 s, sans son
+  texte (signalé par KVMSoft).
+- **Un champ rouvert** (signalé par KVMSoft, 11 déc.) : une fenêtre fermée puis reprise garde
+  l'état de son champ ; Ctrl+Z y ramène ce qu'on avait tapé avant, et il ne prend plus le curseur
+  seul.
 - **Des noms qui n'ont plus d'usage hors de leurs essais** (relevé du 11 déc., en rendant internes
   les noms que personne ne prend, `REPORT.md` §7) ; à garder ou à retirer :
   - dans le cœur : `gestes::aiguilleur::SuiviDesIcones::nombre`, `gestes::clics::evenement`,
@@ -43,6 +45,11 @@
 
 ## Journal des travaux
 
+- **Le socle, fini** (11 déc.) : les gros fichiers et les longues fonctions découpés, les noms que
+  personne ne prend rendus internes, les contrôles de `[workspace.lints]` allumés pour tous les
+  paquets (`DECISIONS.md` n° 8). Plus aucun seuil dépassé.
+- **Le journal n'importe plus aucune DLL du réseau** (11 déc., signalé par Vocalis) : reporté de
+  `main` (262ae1f).
 - **La recherche des Paramètres, toujours montrée** (11 déc., demande du propriétaire, branche
   `recherche-parametres`) : le seuil de sept pages disparaît ; « Aucun paramètre trouvé » ; un
   logiciel peut donner les mots de ce qu'il ajoute aux pages communes (`Reglages::mots_communs`).
@@ -165,9 +172,8 @@ l'Atelier Master ; rien n'est commité, le message est dans `MESSAGE-COMMIT.txt`
   Les `<logiciel>` des commentaires sont entre guillemets de code, les liens cassés réparés ;
   dans `crates/ic-coeur/src/lib.rs`, les commentaires `///` des modules deviennent des `//`
   (ils se mêlaient à la documentation `//!` de chaque module et cassaient ses liens). Une
-  seule tolérance, `#[allow(rustdoc::invalid_html_tags)]` sur `textes` : la ligne fautive est
-  dans `textes.rs`, que ce bloc ne touche pas ; à retirer quand le bloc des textes l'aura
-  corrigée.
+  seule tolérance, `#[allow(rustdoc::invalid_html_tags)]` sur `textes`, retirée depuis (le
+  socle).
 - **README et CARTE** : la nouvelle arborescence par étage (cœur, bords, dessin, façades) ;
   la commande de documentation entre dans les vérifications.
 - **Chat PDC retiré** (arrêté par le propriétaire) : `mod chat_pdc` de
