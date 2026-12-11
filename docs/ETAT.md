@@ -135,11 +135,13 @@
   « série : #481516 » restait en clair, pris pour notre propre empreinte ; elle s'écrit maintenant
   `#numéro-…`. Limite connue, laissée : un appareil avec VID et PID écrit au milieu d'un chemin de
   fichier coupe ce chemin en deux (le « : » de `VID:PID`) ; aucun vrai logiciel n'écrit cela.
+- **Journal commun, une attente écourtée, corrigée** (11 déc., trouvé par un essai qui rougissait
+  parfois) : après le plantage d'un fil qui tenait la file, vider et arrêter le journal cessaient
+  d'attendre trop tôt.
 - **Copier et coller dans nos champs, intégré** (C-142, 10 déc., accordé par le Master) : notre
   propre lecture, sur un fil à part, sans `arboard` ; essayé sur GitHub, avec un vrai
   presse-papiers (station de fenêtres à part) et au clavier dans une vraie fenêtre. Avant sa
-  livraison, KVMSoft essaie en vrai son propre texte promis (`docs/MIGRATION.md`). À reporter dans
-  `refonte`.
+  livraison, KVMSoft essaie en vrai son propre texte promis (`docs/MIGRATION.md`).
 - **`main` ne reçoit plus que des corrections, jusqu'à la bascule de `refonte`** (décision du
   Master, 11 déc. ; condition 6 de son `PLAN-REFONTE.md`) : chacune est reportée aussitôt dans
   `refonte` et inscrite à son `docs/REPORT.md` ; une exception passe par le Master. Les 106 refus
