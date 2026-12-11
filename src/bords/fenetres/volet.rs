@@ -250,8 +250,9 @@ fn nom_etape(e: &Etape) -> &'static str {
 /// Où en est la fenêtre.
 #[derive(Clone)]
 enum Etape {
-    /// Préparation au repos, fenêtre cachée : le volet, puis le petit menu, sont dessinés une
-    /// fois (polices et images prêtes).
+    /// Préparation au repos, fenêtre voilée et à opacité 0 : le volet, puis le petit menu, sont
+    /// dessinés une fois (polices et images prêtes) ; puis elle est cachée
+    /// ([`Volet::cacher_apres_preparation`]).
     Preparation(u8),
     /// Prête et cachée.
     Cachee,

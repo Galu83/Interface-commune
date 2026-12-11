@@ -16,12 +16,16 @@
 use std::time::{Duration, Instant};
 
 use interface_commune::autres_fenetres::garder_cachees;
+use interface_commune::theme::Surface;
 use interface_commune::volet::{images_dessinees, reveils_de_la_logique};
 use interface_commune::{sonde, systeme};
 
+#[path = "fenetre_voilee/barrage.rs"]
+mod barrage;
 mod fenetre_voilee;
 
-use fenetre_voilee::{Barrage, Montage};
+use barrage::Barrage;
+use fenetre_voilee::Montage;
 
 /// La durée réelle du repos mesuré.
 const MESURE: Duration = Duration::from_secs(30);
@@ -43,11 +47,13 @@ fn attendre_le_repos(m: &Montage) {
 fn au_repos_ni_la_sonde_ni_le_theme_ne_reveillent_la_logique() {
     garder_cachees(true);
     let barrage = Barrage::default();
-    let m = Montage::lancer(barrage.clone());
+    let pour_le_volet = barrage.clone();
+    let m = Montage::lancer(move |_| pour_le_volet.passer());
 
     // 1. Le volet s'ouvre puis se ferme : sa dernière image est celle où l'apparence
     //    demandait une image 2 s plus tard (avant la correction). Puis le repos s'installe.
-    m.ouvrir_et_fermer_le_volet();
+    m.ouvrir(Surface::Volet);
+    m.fermer();
     attendre_le_repos(&m);
 
     // 2. Trente secondes de repos réelles : les réveils de la logique sont comptés.
@@ -66,7 +72,7 @@ fn au_repos_ni_la_sonde_ni_le_theme_ne_reveillent_la_logique() {
     );
 
     // 3. La sonde garde son but : le fil pris dans une image est dit bloqué, puis reparti.
-    m.dit_bloque_puis_reparti(&barrage, || m.cliquer());
+    m.dit_bloque_puis_reparti(&barrage, || m.cliquer(Surface::Volet));
 
     let toutes = m.finir();
     garder_cachees(false);

@@ -1,11 +1,12 @@
-//! Le montage des essais à vraie fenêtre de la sonde (`repos_sans_reveil`,
-//! `fenetre_ouverte_sans_image`) : un logiciel inventé, sa fenêtre du volet voilée
+//! Le montage des essais à vraie fenêtre du volet (`repos_sans_reveil`,
+//! `fenetre_ouverte_sans_image`, `volet_cache_au_repos`, `volet_apres_parametres`) : un logiciel
+//! inventé, sa fenêtre du volet voilée
 //! (`volet::observer`) sur un fil inscrit à la sonde comme le fait `Horloge`, une écoute de
 //! Windows comme celle de l'icône, et la sonde réglée pour passer toutes les 100 ms (5 s
 //! d'ordinaire) et dire un fil bloqué après 1 s. Aucune icône n'est donnée à Windows.
 
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, Condvar, Mutex, mpsc};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use interface_commune::fenetres::{Demande, Demandes, Liens, Ouvert, canal, inscrire_le_fil_des_fenetres};
@@ -20,32 +21,15 @@ use interface_commune::{
 /// au-delà, l'essai échoue et dit ce qui manque.
 pub const PLAFOND: Duration = Duration::from_secs(10);
 
-/// Un endroit où un fil peut rester pris : tant qu'il est fermé, [`Barrage::passer`] ne rend pas
-/// la main, comme un logiciel pris dans un verrou ou un pilote graphique dans l'échange des
-/// tampons.
-#[derive(Clone, Default)]
-pub struct Barrage(Arc<(Mutex<bool>, Condvar)>);
+/// Ce que l'essai fait à chaque lecture de l'état du logiciel (à chaque image du volet).
+type ALaLecture = Box<dyn Fn(&Liens) + Send + Sync>;
 
-impl Barrage {
-    pub fn passer(&self) {
-        let (ferme, signal) = &*self.0;
-        let passe = ferme.lock().map(|b| signal.wait_while(b, |b| *b).is_ok());
-        assert!(matches!(passe, Ok(true)), "verrou empoisonné");
-    }
-
-    fn mettre(&self, ferme: bool) {
-        if let Ok(mut b) = self.0.0.lock() {
-            *b = ferme;
-        }
-        self.0.1.notify_all();
-    }
-}
-
-/// Le logiciel d'essai : son état, lu à chaque image du volet, passe le barrage.
+/// Le logiciel d'essai : son état, lu à chaque image du volet, appelle d'abord l'essai.
 struct Essai {
     identite: Identite,
     journal: Arc<Mutex<Vec<String>>>,
-    barrage: Barrage,
+    liens: Arc<Liens>,
+    a_la_lecture: ALaLecture,
 }
 
 impl Reglages for Essai {
@@ -62,7 +46,7 @@ impl Reglages for Essai {
 
 impl Logiciel for Essai {
     fn etat(&self) -> Etat {
-        self.barrage.passer();
+        (self.a_la_lecture)(&self.liens);
         Etat {
             genre: GenreEtat::Pret,
             titre: "Essai".into(),
@@ -83,17 +67,18 @@ pub struct Montage {
     pub liens: Arc<Liens>,
     /// La fenêtre principale (celle du volet).
     pub fenetre: isize,
-    demandes: Demandes,
+    pub demandes: Demandes,
+    /// Les images vues depuis la dernière ouverture ([`Montage::ouvrir`]).
+    pub vues: Arc<Mutex<Vec<ImageVue>>>,
     journal: Arc<Mutex<Vec<String>>>,
-    vues: Arc<Mutex<Vec<ImageVue>>>,
-    fin: mpsc::Receiver<()>,
+    fin: mpsc::Receiver<Result<(), String>>,
     _ecoute: apparence::EcouteDeWindows,
 }
 
 impl Montage {
-    /// Prépare la fenêtre du volet et attend qu'elle soit prête. L'état du logiciel passe
-    /// `barrage` à chaque image du volet.
-    pub fn lancer(barrage: Barrage) -> Montage {
+    /// Prépare la fenêtre du volet et attend qu'elle soit prête. `a_la_lecture` est appelée à
+    /// chaque lecture de l'état du logiciel, donc à chaque image du volet.
+    pub fn lancer(a_la_lecture: impl Fn(&Liens) + Send + Sync + 'static) -> Montage {
         sonde::regler(Delais {
             pas: Duration::from_millis(100),
             blocage: Duration::from_secs(1),
@@ -115,13 +100,13 @@ impl Montage {
             }
         })));
         let liens = Arc::new(Liens::default());
-        let (demandes, fin) = lancer_le_volet(&liens, &journal, barrage);
+        let (demandes, fin) = lancer_le_volet(&liens, &journal, Box::new(a_la_lecture));
         let mut montage = Montage {
             liens,
             fenetre: 0,
             demandes,
-            journal,
             vues,
+            journal,
             fin,
             _ecoute: ecoute,
         };
@@ -155,54 +140,55 @@ impl Montage {
         j.iter().filter(|l| l.contains(texte)).count()
     }
 
-    /// Un clic sur l'icône, pour le volet ; comme l'icône, la fenêtre prête est montrée tout de
-    /// suite, encore invisible.
-    pub fn cliquer(&self) {
+    /// Un clic sur l'icône, gauche (le volet) ou droit (le petit menu) ; comme l'icône, la
+    /// fenêtre prête est montrée tout de suite, encore invisible.
+    pub fn cliquer(&self, surface: Surface) {
         let ecran = systeme::ecran_autour(0, 0).map(|(e, _)| e);
         assert!(ecran.is_some(), "aucun écran");
         let e = ecran.unwrap_or_default();
-        let envoi = self.demandes.send(Demande::Volet {
-            icone: [e[2] - 80, e[3] - 40, e[2] - 56, e[3] - 16],
-            clic: Instant::now(),
+        let icone = [e[2] - 80, e[3] - 40, e[2] - 56, e[3] - 16];
+        let clic = Instant::now();
+        let envoi = self.demandes.send(match surface {
+            Surface::Volet => Demande::Volet { icone, clic },
+            Surface::Menu => Demande::Menu {
+                icone,
+                ancre: [icone[0], icone[1]],
+                clic,
+            },
         });
         assert!(envoi.is_ok(), "demande non envoyée");
         systeme::reveiller(self.fenetre);
     }
 
-    /// Un clic ouvre le volet jusqu'au bout, puis il se ferme.
-    pub fn ouvrir_et_fermer_le_volet(&self) {
-        self.cliquer();
-        self.attendre("le volet ouvert jusqu'au bout", || {
+    /// Un clic ouvre la surface, jusqu'au bout de son animation.
+    pub fn ouvrir(&self, surface: Surface) {
+        if let Ok(mut v) = self.vues.lock() {
+            v.clear();
+        }
+        self.cliquer(surface);
+        self.attendre(&format!("{surface:?} ouvert jusqu'au bout"), || {
             self.vues
                 .lock()
-                .map(|v| v.iter().any(|i| i.surface == Surface::Volet && i.finie))
+                .map(|v| v.iter().any(|i| i.surface == surface && i.finie))
                 .unwrap_or(false)
         });
+    }
+
+    /// Ferme la surface montrée.
+    pub fn fermer(&self) {
         self.liens.fermer_la_fenetre();
-        self.attendre("le volet fermé", || self.liens.ouvert() == Ouvert::Rien);
+        self.attendre("la surface fermée", || self.liens.ouvert() == Ouvert::Rien);
     }
 
-    /// La sonde garde son but : `barrage` fermé, le fil des fenêtres que `declencher` fait
-    /// travailler est dit bloqué ; le barrage rouvert, il est dit reparti.
-    pub fn dit_bloque_puis_reparti(&self, barrage: &Barrage, declencher: impl Fn()) {
-        barrage.mettre(true);
-        declencher();
-        self.attendre("le fil des fenêtres dit bloqué", || {
-            self.lignes("« fenêtres » ne répond plus") >= 1
-        });
-        barrage.mettre(false);
-        self.attendre("le fil des fenêtres dit reparti", || {
-            self.lignes("« fenêtres » repart") >= 1
-        });
-    }
-
-    /// Ferme le volet et sa boucle ; rend tout le journal, pris avant la fermeture.
+    /// Ferme le volet et sa boucle, qui doit rendre la main sans erreur ; rend tout le journal,
+    /// pris avant la fermeture.
     pub fn finir(&self) -> Vec<String> {
         self.liens.fermer_la_fenetre();
         let toutes = self.tout_le_journal();
         let _ = self.demandes.send(Demande::Quitter);
-        let _ = self.fin.recv_timeout(Duration::from_secs(5));
+        let fin = self.fin.recv_timeout(PLAFOND);
         observer(None);
+        assert!(matches!(fin, Ok(Ok(()))), "la boucle des fenêtres : {fin:?}");
         toutes
     }
 }
@@ -212,8 +198,8 @@ impl Montage {
 fn lancer_le_volet(
     liens: &Arc<Liens>,
     journal: &Arc<Mutex<Vec<String>>>,
-    barrage: Barrage,
-) -> (Demandes, mpsc::Receiver<()>) {
+    a_la_lecture: ALaLecture,
+) -> (Demandes, mpsc::Receiver<Result<(), String>>) {
     let logiciel: Arc<dyn Logiciel> = Arc::new(Essai {
         identite: Identite {
             nom: "Essai".into(),
@@ -224,7 +210,8 @@ fn lancer_le_volet(
             logo: None,
         },
         journal: journal.clone(),
-        barrage,
+        liens: liens.clone(),
+        a_la_lecture,
     });
     let polices = polices::polices();
     assert!(polices.is_ok(), "polices de Windows absentes");
@@ -235,8 +222,7 @@ fn lancer_le_volet(
     std::thread::spawn(move || {
         let _surveille = inscrire_le_fil_des_fenetres(&liens);
         let r = veiller(logiciel, liens, polices, &reception, None);
-        let _ = fini.send(());
-        r.map(|_| ()).map_err(|e| e.0)
+        let _ = fini.send(r.map(|_| ()).map_err(|e| e.0));
     });
     (demandes, fin)
 }

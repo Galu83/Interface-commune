@@ -189,6 +189,9 @@ impl Volet<'_> {
             self.recevoir(ctx, d);
         }
         self.lire(ctx);
+        if let Etape::Cachee = self.etape {
+            self.cacher_apres_preparation();
+        }
     }
 
     /// L'opacité de la fenêtre pour cette image de l'animation (elle ne bouge pas : posée

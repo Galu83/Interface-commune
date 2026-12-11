@@ -21,12 +21,16 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use interface_commune::autres_fenetres::{Cadre, Contenu, Ouverture};
+use interface_commune::theme::Surface;
 use interface_commune::volet::images_dessinees;
 use interface_commune::{sonde, systeme};
 
+#[path = "fenetre_voilee/barrage.rs"]
+mod barrage;
 mod fenetre_voilee;
 
-use fenetre_voilee::{Barrage, Montage};
+use barrage::Barrage;
+use fenetre_voilee::Montage;
 
 /// La durée réelle mesurée, une fenêtre ouverte.
 const MESURE: Duration = Duration::from_secs(10);
@@ -71,7 +75,7 @@ fn ouvrir_la_fenetre(m: &Montage, barrage: &Barrage) {
 
 #[test]
 fn une_fenetre_ouverte_et_immobile_ne_fait_aucune_image() {
-    let m = Montage::lancer(Barrage::default());
+    let m = Montage::lancer(|_| {});
 
     // 1. Une fenêtre du logiciel, ouverte et immobile.
     let barrage = Barrage::default();
@@ -92,7 +96,8 @@ fn une_fenetre_ouverte_et_immobile_ne_fait_aucune_image() {
     m.dit_bloque_puis_reparti(&barrage, || m.liens.redessiner());
 
     // 4. Un clic ouvre toujours le volet, l'autre fenêtre ouverte.
-    m.ouvrir_et_fermer_le_volet();
+    m.ouvrir(Surface::Volet);
+    m.fermer();
 
     // 5. La fenêtre fermée, le fil retourne au repos.
     m.liens.autres.fermer("immobile");
