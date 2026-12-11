@@ -12,7 +12,8 @@
 //! seulement son `rev` : le changement d'API doit alors être écrit dans `MIGRATION.md` et
 //! dans le plan de la refonte, avec la façon de mettre le logiciel à jour.
 //!
-//! Le relevé se refait à chaque nouvel import dans un logiciel ; ces modules ne vérifient que
+//! Le relevé se refait à chaque nouvel import dans un logiciel ; l'API entière de `main`, prise ou
+//! non par un logiciel, est dans `compatibilite/api`. Ces modules ne vérifient que
 //! les noms et les types, pas le comportement (les autres essais s'en chargent).
 #![cfg(windows)]
 // Chaque chemin importé (`use … as _`) sert seulement à vérifier qu'il existe encore.
@@ -634,167 +635,13 @@ mod vocalis {
     }
 }
 
-// Lot 1 du report de `main` : le bandeau, le badge, la case « pas vue », le ton d'une sous-ligne
-// et l'alerte d'un choix à confirmer (C-118 à C-122), la place loin d'un point (C-124).
-mod ecrans_pas_vus {
-    use interface_commune as ic;
-    use interface_commune::briques::{Badge, Brique, Case, Confirmation, EtatCase, Pastille, Ton};
-
-    #[test]
-    fn les_noms_et_les_signatures_restent() {
-        let _: fn(&mut egui::Ui, &ic::Palette, &ic::bandeau::Bandeau) = ic::bandeau::dessiner;
-        let _: fn(Ton, &ic::Palette) -> ic::Rgb = ic::bandeau::couleur_glyphe;
-        let _: fn(&dyn ic::Logiciel) -> Option<ic::bandeau::Bandeau> = |l| l.bandeau();
-        let _: fn(&egui::Context, &str) = ic::alerte::montrer;
-        let _: fn(&egui::Context) = ic::alerte::retirer;
-        let _: fn(f32, f32, f32, Option<f32>) -> f32 = ic::alerte::haut_des_boutons;
-        let _: (f64, f32) = (ic::alerte::DELAI_BOUTONS, ic::alerte::MARGE_SOURIS);
-        let _: fn(
-            &dyn ic::Logiciel,
-            &str,
-            ic::capture::Options,
-        ) -> Result<ic::capture::Image, ic::capture::Erreur> = ic::capture::volet_alerte;
-        let _: fn([i32; 2], [i32; 4], [i32; 2]) -> [i32; 2] = ic::place::loin_de;
-        let _: i32 = ic::place::MARGE_LOIN;
-        let _: char = ic::icones::DEBRANCHE;
-        let _: fn(Ton, &ic::Palette) -> ic::Rgb = Ton::couleur;
-        let _: fn(Ton) -> char = Ton::glyphe;
-        let _: fn(Ton, bool) -> ic::Rgb = Ton::fond_bandeau;
-        let _: fn(&Case) -> EtatCase = Case::etat_montre;
-    }
-
-    /// Les nouveaux champs s'écrivent en entier, et chaque type est le même à tous ses chemins.
-    #[test]
-    fn les_champs_et_les_chemins_restent() {
-        let _ = ic::bandeau::Bandeau {
-            ton: Ton::Bon,
-            titre: String::new(),
-            phrase: String::new(),
-        };
-        let confirmer: ic::alerte::Confirmation = Confirmation {
-            titre: String::new(),
-            phrase: String::new(),
-            confirmer: String::new(),
-            annuler: String::new(),
-        };
-        let tons: [ic::theme::Ton; 5] = [
-            ic::toutes_faites::Ton::Normal,
-            Ton::Bon,
-            Ton::EnCours,
-            Ton::Attention,
-            Ton::Probleme,
-        ];
-        let etats: [ic::pastilles::EtatCase; 3] = [EtatCase::Normal, EtatCase::Debranche, EtatCase::PasVue];
-        let badge: ic::pastilles::Badge = Badge::Attention;
-        let _ = Pastille {
-            cle: None,
-            lettre: 'A',
-            couleur: ic::Rgb(0, 0, 0),
-            nom: String::new(),
-            mention: None,
-            logo: None,
-            glyphe: None,
-            absent: false,
-            badge: Some(badge),
-        };
-        let _ = Brique::ChoixIllustre {
-            cle: String::new(),
-            texte: String::new(),
-            sous_ligne: None,
-            illustration: vec![Case {
-                lettre: None,
-                logo: None,
-                couleur: None,
-                veille: false,
-                debranche: false,
-                place: None,
-                etat: etats[2],
-            }],
-            raccourci: None,
-            actif: false,
-            etiquette_active: None,
-            ton_sous_ligne: Some(tons[3]),
-            confirmer: Some(confirmer),
-        };
-    }
-}
-
-// Le report de `main`, lot 2 (docs/REPORT.md) : la sonde et le thème au repos.
-mod report_lot_2 {
-    use interface_commune as ic;
-
-    /// Ce que `main` a ajouté à `sonde`, `apparence`, `fenetres` et `volet` (C-126 à C-128).
-    #[test]
-    fn les_noms_et_les_signatures_restent() {
-        let _: fn() = ic::sonde::au_repos;
-        let _: fn(&str) -> Option<bool> = ic::sonde::fil_au_repos;
-        let _: fn() -> ic::apparence::EcouteDeWindows = ic::apparence::ecouter_windows;
-        let _: fn(u32) -> bool = ic::apparence::message_de_windows;
-        let _: fn() -> bool = ic::apparence::windows_ecoute;
-        const { assert!(ic::apparence::est_un_message_du_theme(0x001A)) };
-        let _: fn(&std::sync::Arc<ic::fenetres::Liens>) -> ic::sonde::Inscription =
-            ic::fenetres::inscrire_le_fil_des_fenetres;
-        let _: fn() -> u64 = ic::volet::reveils_de_la_logique;
-    }
-
-    /// `Apparence` reste sans `Drop` : un logiciel en prend un champ.
-    #[test]
-    fn un_champ_de_l_apparence_se_prend() {
-        let _palette = ic::apparence::Apparence::de(Default::default(), Some(true)).palette;
-    }
-}
-
-// Le report de `main`, lot 3 (docs/REPORT.md) : le volet, ses demandes et son ouverture.
-mod report_lot_3 {
-    use interface_commune as ic;
-
-    /// Ce que `main` a ajouté pour ouvrir le volet par le logiciel (C-123).
-    #[test]
-    fn ouvrir_le_volet() {
-        let _: fn(&ic::horloge::Poste, Option<&str>) = ic::horloge::Poste::ouvrir_volet;
-        let _: fn(
-            &ic::fenetres::Liens,
-            &ic::fenetres::Demandes,
-            ic::place::Rect,
-            Option<String>,
-            std::time::Instant,
-        ) -> ic::fenetres::Aiguillage = ic::fenetres::ouvrir_le_volet;
-        let liens = ic::fenetres::Liens::default();
-        liens.poser_alerte(Some("cle".into()));
-        let pris: Option<String> = liens.prendre_alerte();
-        assert_eq!(pris.as_deref(), Some("cle"));
-        let _: &std::sync::Mutex<Option<String>> = &liens.alerte_voulue;
-    }
-
-    /// Ce que `main` a ajouté pour les demandes pas lues (C-130).
-    #[test]
-    fn les_demandes_pas_lues() {
-        use ic::fenetres::{DejaMontree, NonLues};
-        use ic::theme::Surface;
-        use std::time::{Duration, Instant};
-        let _: Duration = ic::fenetres::DEMANDE_OUBLIEE;
-        let t = Instant::now();
-        let mut n = NonLues::default();
-        n.envoyee(t);
-        let _: Option<Duration> = n.attente(t);
-        let _: Option<(Duration, usize)> = n.oubliee(t);
-        n.refusee();
-        n.lue();
-        let _: fn(bool, bool) -> DejaMontree = ic::fenetres::deja_montree;
-        let _ = [DejaMontree::Rien, DejaMontree::Relancer, DejaMontree::Rouvrir];
-        let _: fn(Surface) -> &'static str = ic::fenetres::nom_de;
-        let _: fn(Duration, usize, Option<(bool, &str)>) -> String = ic::fenetres::phrase_demande_oubliee;
-        let _: fn(Surface, DejaMontree, Duration) -> String = ic::fenetres::phrase_deja_montree;
-        let _: fn(Surface, u8, Duration) -> String = ic::fenetres::phrase_ouverture_annulee;
-        let _: fn(Duration) -> String = ic::fenetres::phrase_lue_en_retard;
-        let _: fn(Duration) -> String = ic::fenetres::phrase_pas_lues_a_la_sortie;
-        let _: fn(&ic::fenetres::Reception) -> Option<Duration> = ic::fenetres::Reception::attente;
-    }
-}
-
-// Le report de `main`, un fichier par lot : 4 (autres fenêtres), 6 (« Signaler »), 7 (presse-papiers).
+// Toute l'API de `main` (`api`), puis ce que le report de `main` a ajouté, un fichier par sujet.
 mod compatibilite {
+    mod api;
     mod autres_fenetres;
+    mod ecrans_pas_vus;
     mod presse_papiers;
+    mod repos;
     mod signaler;
+    mod volet;
 }
