@@ -11,10 +11,11 @@ code de `main` et à `ANALYSE.md`. Le propriétaire a choisi le 24 novembre la *
 pendant que l'ancienne reste utilisable. `IDEAL.md` reste tel quel, comme trace.
 
 **Sources** :
-- **`docs/COMPORTEMENTS.md`** : les 116 comportements à garder, chacun avec son essai. C'est le
+- **`docs/COMPORTEMENTS.md`** : les 143 comportements à garder (116 au jour de ce document ; le
+  reste est venu de `main`, `docs/REPORT.md`), chacun avec son essai. C'est le
   critère de bascule (méthode, §5, étape 4) : la nouvelle bibliothèque n'en perd aucun ;
 - les filets posés sur l'ancienne (branche `claude/filets-interface`) : les **images de
-  référence** (`tests/references.rs`, 32 images), les **essais de compatibilité**
+  référence** (`tests/references.rs`, 50 images aujourd'hui), les **essais de compatibilité**
   (`tests/compatibilite.rs` : chaque chemin et chaque signature que prennent KVMSoft, PowerPeek
   et Vocalis) et `tests/comportements.rs` ;
 - `README.md`, `docs/CARTE.md`, `docs/MIGRATION.md`, `docs/ANALYSE.md` (§6 : ce que chaque
@@ -78,8 +79,8 @@ mince et ne décide rien.
    - les **bords Windows** (dossier `src/bords/`) : le seul endroit qui appelle Windows, le seul
      où `unsafe` est permis ; ils transportent, ils ne choisissent pas.
 4. **La bibliothèque n'écrit rien sur le disque d'elle-même.** Le journal, la place retenue des
-   Paramètres et les réglages passent par le logiciel. Seule exception, sur demande expresse : les
-   captures PNG.
+   Paramètres et les réglages passent par le logiciel. Seules exceptions, sur demande expresse : les
+   captures PNG, et le rapport que l'utilisateur enregistre (« Signaler un problème », C-138).
 5. **Aucune donnée de l'utilisateur dans le journal** : seulement des noms écrits dans le code
    (la règle de la sonde ; à garder partout).
 6. **Une seule copie de chaque mesure, couleur, durée et mot** : `mesures`, `theme`, `textes`.
@@ -124,9 +125,9 @@ complète, bloc par bloc, est au §13.
   pastilles (ΔE2000 ≥ 12), les glyphes des icônes communes (`icones`), les durées d'animation et
   leur courbe, les mesures du volet, du menu et des Paramètres, l'opacité d'une image
   d'animation ; et **la décision de suivre Windows** : relire le clair ou sombre et l'accent
-  **toutes les 2 s** et changer la palette dès qu'ils changent (C-90), sauf thème imposé par le
-  logiciel. On garde la relecture toutes les 2 s (c'est ce que fait l'ancienne, essayé) : aucune
-  écoute d'un message Windows n'est ajoutée.
+  quand Windows prévient d'un changement de réglage (la fenêtre cachée de l'icône l'écoute,
+  C-127), ou **toutes les 2 s** si aucune fenêtre n'écoute, et changer la palette dès qu'ils
+  changent (C-90), sauf thème imposé par le logiciel.
 - **Ne fait pas** : lire Windows (bloc L), charger les polices (bloc L), convertir une couleur en
   couleur d'egui (bloc F).
 - **Entrées / sorties** : clair ou sombre, l'accent, « effets d'animation » oui ou non, l'instant
@@ -134,7 +135,7 @@ complète, bloc par bloc, est au §13.
 - **Touche le système ?** non.
 - **Test sans matériel** : contrastes (4,5:1, 3:1), écart des pastilles (paires de Sharma),
   courbe d'animation à des instants donnés, animation jouée en entier même après une image
-  retardée, relecture à 2 s avec une fausse horloge.
+  retardée, relecture à 2 s, quand personne n'écoute Windows, avec une fausse horloge.
 
 #### D. Les gestes, le placement et les secours
 - **Rôle** :
@@ -147,6 +148,10 @@ complète, bloc par bloc, est au §13.
     tâches, la hauteur bornée, la place retenue ramenée sur un écran et jamais celle d'une fenêtre
     réduite (C-79), le plan des écrans d'un choix illustré (`plan_des_cases`), la place d'un menu
     de choix (`menu_choix::placer`), la place au changement d'échelle ;
+  - ce qui se décide des fenêtres et de leurs demandes : la demande d'ouverture pas lue (C-130),
+    la fenêtre fermée gardée cachée puis reprise (C-131), la fenêtre rouverte pendant qu'elle se
+    ferme (C-134), la fenêtre fautive fermée (C-143) ; l'alerte du volet (C-122), « Signaler un
+    problème » (C-136 à C-140), le presse-papiers des champs (C-142) ;
   - **les décisions de secours** : « 3 pertes de la fenêtre en 60 s → menu de secours » (C-51),
     « une fenêtre ne répond plus → la fermeture n'attend pas plus de 5 s » (C-12) ;
   - le découpage d'une info-bulle trop longue sans couper un caractère (C-07), « même image →
@@ -353,7 +358,7 @@ complète, bloc par bloc, est au §13.
 | D (gestes) | K (guichet) | la suite : volet, menu, principale, Paramètres, secours | après chaque geste |
 | D (placement) | G (volet, menu) | le rectangle où dessiner | à l'ouverture |
 | L (système) | D (placement) | barre, zone de travail, échelle, souris | à l'ouverture du volet ou du menu |
-| L (système) | C (thème) | clair ou sombre, accent, effets d'animation | relu toutes les 2 s (C-90) |
+| L (système) | C (thème) | clair ou sombre, accent, effets d'animation | au message de Windows (C-127) ; sinon relu toutes les 2 s (C-90) |
 | K (guichet) | J (boucle de la bibliothèque) | demande d'ouverture, de redessin, de fermeture | message + réveil de la fenêtre |
 | K (guichet) | M (icône) | notifier, changer l'icône, code sur le fil de l'icône | message Windows à la fenêtre cachée |
 | Logiciel (tout fil) | K (guichet) | notifier, redessiner, ouvrir, quitter | appel de `Poste` |
@@ -369,7 +374,10 @@ complète, bloc par bloc, est au §13.
 | N (instance, seconde copie) | N (première copie) | arguments ou demande d'ouverture | message entre programmes |
 | N (première copie) | Logiciel, K | arguments (`recevoir_arguments`), ouverture des Paramètres | à l'arrivée du message |
 | M (icône) | Logiciel | messages Windows qui ne sont pas à la bibliothèque, fin de session, changement d'affichage | `recevoir_messages`, `FinDeSession` |
-| tous les fils, ceux du logiciel compris | O (sonde) | battement, étape | à chaque tour de boucle, avant un appel à risque |
+| tous les fils, ceux du logiciel compris | O (sonde) | battement, étape, repos | à chaque tour de boucle, avant un appel à risque, avant d'attendre un message |
+| K (guichet), J (demandes) | O (sonde) | « du travail attend ce fil » | une demande envoyée au fil des fenêtres (C-130, C-132) |
+| J (presse-papiers) | J (le champ qui a le focus) | le texte collé, lu sur un fil à part | Ctrl+V dans un champ (C-142) |
+| Logiciel | J (« Signaler un problème ») | le rapport préparé | `signaler::ouvrir`, sur un fil à part |
 | O (sonde) | Logiciel | ligne de journal (jamais de donnée de l'utilisateur) | `brancher_le_journal`, `Logiciel::noter` |
 | I (captures) | F, G, H | demande de dessin sans fenêtre | tests, documentation |
 
@@ -450,7 +458,13 @@ tout le schéma ; le tableau fait foi.
 | **Icône** (fenêtre cachée) | boucle de messages Windows : icônes, notifications, menu de secours, messages du logiciel | reçoit les demandes par messages Windows ; envoie les gestes au fil des fenêtres par une boîte à messages (canal) |
 | **Fenêtres de la bibliothèque** | la boucle eframe de la bibliothèque : volet, petit menu, Paramètres, autres fenêtres | lit sa boîte à messages à chaque image ; réveillé par le guichet quand il dort (volet caché) |
 | **Boucle du logiciel** (façon 2 du bloc J, PowerPeek) | la boucle eframe du logiciel, qui dessine aussi les fenêtres communes | appelle directement `AutresFenetres`, `ouvrir_dans_boucle`, `Parametres::dessiner`, `superviser_les_fenetres` ; parle au fil de l'icône par `FenetresCommunes` |
-| **Chien de garde** | lit les compteurs de battements à l'intervalle de `Delais` (5 s par défaut) | ne fait qu'écrire au journal |
+| **Sonde** (`sonde`, le chien de garde) | lit les compteurs de battements à l'intervalle de `Delais` (5 s par défaut) ; demande un signe de vie aux fils qui ne sont pas au repos | un signal sans attente au petit fil de réveil de chaque fil (`sonde : réveil <nom>`), qui poste un message vide ou demande une image ; écrit au journal |
+| **Chien des créations** (`chien-des-creations`) | regarde les créations de fenêtre en cours, dès la première | ne fait qu'écrire au journal |
+| **Clic en dehors** (`clic-en-dehors`) | relève la souris toutes les 15 ms, seulement quand un volet ou un menu est ouvert ; dort sinon | demande la fermeture à la fenêtre du volet |
+| **Presse-papiers** (`presse-papiers`) | lit et écrit le presse-papiers de Windows pour les champs (C-142) ; lancé au premier geste, un par boucle de fenêtres ; s'arrête avec elle | reçoit ses ordres par un canal ; rend le texte par un canal et demande une image ; personne ne l'attend |
+| **« Signaler »** (`signaler : rapport`, `signaler : copie`, `signaler : fichier`) | un fil par travail : préparer le rapport (la fonction du logiciel), copier, « Enregistrer sous » et écrire le fichier | rend son résultat par un canal, lu à l'image suivante ; fenêtre fermée entre-temps : résultat jeté |
+| **Petits fils d'un instant** (`reveil-des-fenetres`, `thème : réveil`, `journal du volet`) | réveiller les fenêtres plus tard, ou après un changement du thème ; écrire une ligne sans retenir le fil des fenêtres | une image demandée, ou `Logiciel::noter` |
+| **Journal commun** (`journal`, et `journal-noms`, `journal-plantage` d'un instant) | dans les crates du journal seulement, sans lien avec la bibliothèque : `docs/ORGANIGRAMME-JOURNAL.md` | une file bornée |
 | **Fils du logiciel** | ce qu'il veut | par le guichet (`Poste`) pour la boucle de la bibliothèque ; la sonde (`inscrire`, `battement`, `etape`) de tout fil |
 
 Un programme a **une seule** boucle eframe (winit) : celle de la bibliothèque **ou** celle du
@@ -461,8 +475,16 @@ Par défaut, des messages, pas des verrous. Verrous permis et listés :
 - la **copie lue du logiciel** : les traits sont appelés depuis plusieurs fils (d'où
   `Send + Sync`) ; le logiciel protège lui-même ses données (c'est son état) ;
 - la **sonde** : un compteur atomique et un petit verrou sans attente par fil ;
-- les **fenêtres à soi** de la façon 2 (`AutresFenetres`) : un verrou par liste de fenêtres,
-  partagé entre le fil du logiciel qui demande et la boucle qui dessine.
+- les **autres fenêtres** (`AutresFenetres`, dans les deux façons) : un verrou pour leur registre,
+  un pour leur garage (C-131), un pour les destructions, un par contexte d'egui gardé, partagés
+  entre le fil qui demande et la boucle qui dessine. **Aucun n'est tenu pendant le dessin d'une
+  fenêtre ni pendant un appel à egui** (C-133) ;
+- le **guichet et les demandes** (`poste.rs`, `fenetres/canal.rs`, `fenetres/liens.rs`) : la boîte
+  du fil de l'icône, les demandes pas encore lues, ce qui est ouvert ;
+- le **thème** (`systeme/apparence/ecoute.rs`) : un verrou, tenu le temps d'une copie ;
+- les **mesures et la reprise** (§7) ;
+- le **presse-papiers** : un verrou qu'egui impose (son greffon doit être partageable), jamais
+  attendu.
 
 Un verrou empoisonné (un fil a paniqué en le tenant) est repris par **un seul mécanisme** commun,
 `src/bords/verrou.rs` (`verrou`, et `lecture`, `ecriture` pour un verrou de lecture), jamais par
@@ -484,34 +506,50 @@ tous par lui.
   structure du logiciel qui l'a créé, comme une variable de sa page.
 - **L'état global modifiable**, permis seulement dans les bords et commenté
   `// ÉTAT GLOBAL : <pourquoi>` :
-  - les polices chargées une fois (lecture de Windows coûteuse, partagée par toutes les
-    fenêtres) ;
-  - les compteurs, les délais et la fonction de journal de la sonde (un par fil, lus par le chien
-    de garde, posés par `regler` et `brancher_le_journal`) ;
-  - le lieu de la dernière panique (posé par le crochet de panique, qui ne reçoit aucun
-    paramètre) ;
-  - le verrou d'instance unique (il doit vivre aussi longtemps que le programme) ;
-  - l'état de réveil de Windows (`bords/reprise.rs` : veille, écran éteint), signalé par le fil
-    de l'icône et la sonde, lu par toutes les boucles de fenêtres ;
+  - les polices chargées une fois, et les glyphes déjà cherchés dedans (`systeme/polices.rs` :
+    `POLICES`, `REPONSES` ; lecture de Windows coûteuse, partagée par toutes les fenêtres) ;
+  - la sonde (`sonde.rs` : `FILS`, `COURANT` un par fil, `DELAIS`, `SORTIE` la fonction de
+    journal ; `sonde/chien.rs` : un `UNE_FOIS` par fil de surveillance, les créations en cours
+    `CREATIONS` et `PROCHAINE_CREATION`, leur seuil `SEUIL_CREATION_MS`) : lus par les chiens de
+    garde, posés par des fonctions publiques sans poignée (`inscrire`, `regler`,
+    `brancher_le_journal`, `creation`) ;
+  - le lieu de la dernière panique, un par fil (`sonde/panique.rs`, `DERNIERE_PANIQUE`, et
+    l'`UNE_FOIS` qui pose le crochet) : le crochet de panique ne reçoit aucun paramètre ;
+  - l'état de réveil de Windows (`bords/reprise.rs`, `ETAT` : veille, écran éteint), signalé par
+    le fil de l'icône et la sonde, lu par toutes les boucles de fenêtres ;
+  - le thème suivi (`systeme/apparence/ecoute.rs`, `PARTAGE`) : la fenêtre qui reçoit le message
+    de Windows et celles qui suivent le thème sont sur des fils sans autre lien ;
   - ce que Windows ne passe que par une procédure sans paramètre ou à tout le processus : le
-    jeton des messages internes de l'icône (`icone/decodage.rs`), le rectangle suggéré d'un
-    changement d'échelle (`systeme/echelle.rs`), les fenêtres déjà prises par une boucle
-    (`fenetres/autres.rs`) ;
+    jeton des messages internes de l'icône (`icone/decodage.rs`, `JETON`), le rectangle suggéré
+    d'un changement d'échelle, un par fil (`systeme/echelle.rs`, `EN_COURS`), les fenêtres déjà
+    prises par une boucle (`fenetres/autres/fenetre.rs`, `PRISES`) ;
   - ce qui doit survivre à la recréation de la boucle des fenêtres après une panique, ou être
-    posé par une fonction publique sans poignée : `fenetres/volet.rs` (`OBSERVATEUR`, `DISCRET`,
-    `DEJA_OUVERTE`, `DEJA_PREPAREE`), `fenetres/autres.rs` (`GARDER_CACHEES`),
-    `fenetres/autres/delais.rs` (`AFFICHAGE_CHANGE`).
+    posé ou lu par une fonction publique sans poignée : `fenetres/volet.rs` (`OBSERVATEUR`,
+    `DISCRET`, `DEJA_OUVERTE`, `DEJA_PREPAREE`, et les compteurs du diagnostic
+    `IMAGES_DESSINEES`, `REVEILS_DE_LA_LOGIQUE`, `AU_REPOS`), `fenetres/volet/memoire.rs`
+    (`MEMOIRE_EGUI`, la mémoire tenue par egui), `fenetres/autres/fenetre.rs`
+    (`GARDER_CACHEES`), `fenetres/autres/delais.rs` (`AFFICHAGE_CHANGE`).
+
+  Le verrou d'instance unique n'en est pas un : le logiciel le tient (`Unique`). Le journal
+  commun a les siens (`journal/src/plantage.rs` : `CE_FIL`, `UN_A_LA_FOIS`), dans ses crates à lui.
 
   Chacun dit pourquoi au-dessus de sa déclaration. Rien d'autre : en particulier aucun état global
   dans le cœur ni dans le dessin (le compteur des ouvertures des Paramètres, `OUVERTURES`, a
   disparu au bloc Transversal : chaque ouverture tire un numéro au hasard). Les essais gardent
   quelques états globaux à eux, commentés de même.
 
+- **Un écart accepté : l'alerte du volet** (C-122). Le principe voudrait qu'elle vive dans la
+  structure de la fenêtre du volet ; elle est gardée dans la **mémoire d'egui** du volet, comme
+  dans `main`, parce que `alerte::montrer(ctx, cle)` et `alerte::retirer(ctx)`, publiques, ne
+  reçoivent que le contexte d'egui (`docs/REPORT.md` §6, point 2). Ce qu'elle décide reste dans le
+  cœur (`gestes/alerte.rs`).
+
 ## 8. Les fichiers écrits
 
 | Fichier | Rôle | Version du format | Écrit par | Si plus récent ou abîmé |
 |---|---|---|---|---|
 | aucun | la bibliothèque n'écrit rien d'elle-même (principe 4) | — | — | — |
+| le rapport de « Signaler un problème » (`.txt`, C-138) | sortie, à la place choisie par l'utilisateur | sans objet (texte) | J, quand il clique « Enregistrer… » | écrasé, après la question de Windows |
 | PNG des captures | documentation | sans objet (image) | I, sur demande | écrasé : c'est une sortie |
 | images de référence (`tests/references/images/`) | contrat du rendu | **pas de version dans le nom** : Git garde l'histoire ; une image ne change que si le rendu change. L'empreinte des polices qui les ont faites est dans `tests/references/polices.txt` | `tests/references.rs`, en mode « refaire » seulement | mode « comparer » (par défaut) : un écart fait échouer l'essai et écrit l'image rendue et une image des écarts dans `captures/` ; polices différentes : comparaison sautée, avec un message |
 
@@ -619,6 +657,9 @@ compatibilité) ; l'intérieur est réécrit.
 | `polices` (`polices`, `polices_ou_vides`, `semibold`, `icone_disponible`, `dossier`) | 151 | L | `src/bords/systeme/polices.rs` | chemin gardé |
 | `sonde` (`inscrire`, `battement`, `etape`, `imbriquee`, `regler`, `Delais`, `brancher_le_journal`, `Inscription`) | 1 027 | O (+ D : décision « bloqué ») | `src/bords/sonde/` + `ic-coeur` | chemin gardé ; `regler` et `Delais` gardés : les tests de KVMSoft règlent la sonde pour ne jamais attendre |
 | `verification` (`logos_absents`…) | 164 | O | `src/bords/verification.rs` | chemin gardé |
+| neufs, venus de `main` : `alerte`, `bandeau` | — | F, G (dessin), D (alerte), C (ton) | `src/dessin/alerte.rs`, `bandeau.rs` + `ic-coeur` | chemin gardé |
+| neuf, venu de `main` : `signaler` | — | H (dessin), J (fenêtre), D (décisions) | `src/dessin/signaler.rs` + `src/bords/fenetres/signaler.rs` + `ic-coeur` | chemin gardé |
+| neuf, venu de `main` : `presse_papiers` | — | J (avec L), D (décisions) | `src/bords/presse_papiers.rs` + `ic-coeur` | chemin gardé |
 
 Trois promesses en plus des chemins (relevées le 25 nov. dans KVMSoft et PowerPeek, rev e077572) :
 
@@ -679,19 +720,19 @@ trouvés sans bloc sont en gras.
 |---|---|
 | A Contrat | C-82 (Paramètres seuls, avec F, H) ; **`Reveil::Rien`** (avec N) |
 | B Textes | **C-98** ; raccourcis en toutes lettres ; anglais |
-| C Thème, mesures | **C-90** ; couleurs des pastilles ; contrastes ; animation |
-| D Gestes, placement, secours | C-01 et les gestes ; **C-05** ; **C-07** ; **C-12** ; **C-28** ; **C-51** ; **C-79** ; anti-rebond ; place du volet et du menu |
+| C Thème, mesures | **C-90** (avec C-127, l'écoute, au bloc L) ; tons (C-118, C-121) ; couleurs des pastilles ; contrastes ; animation |
+| D Gestes, placement, secours | C-01 et les gestes ; **C-05** ; **C-07** ; **C-12** ; **C-28** ; **C-51** ; **C-79** ; anti-rebond ; place du volet et du menu ; les décisions de C-122, C-130, C-131, C-134, C-136 à C-140, C-142, C-143 |
 | E Modèle des Paramètres | C-70 ; « Conserver ? » ; C-78 ; C-80 ; recherche ; page demandée |
-| F Contrôles | C-104 (focus visible) ; menu de choix ; seuils ; nuancier |
-| G Volet, menu | C-25 ; C-30, C-31 (première image) ; **C-33** ; **C-34** (veilleur, avec J) |
-| H Paramètres, fenêtres toutes faites | pages communes, Mise à jour, fenêtre simple, « est prête », lecture |
+| F Contrôles | C-104 (focus visible) ; menu de choix ; seuils ; nuancier ; pastilles et cases (C-119 à C-121) |
+| G Volet, menu | C-25 ; C-30, C-31 (première image) ; **C-33** ; **C-34** (veilleur, avec J) ; bandeau (C-118) ; alerte (C-122) |
+| H Paramètres, fenêtres toutes faites | pages communes, Mise à jour, fenêtre simple, « est prête », lecture ; « Signaler un problème » (C-136 à C-140, avec J) |
 | I Captures | C-115 (images de référence) |
-| J Boucles des fenêtres | **C-32** ; **C-35** ; C-60 ; C-62 ; recréation ; façon 2 (boucle du logiciel) |
+| J Boucles des fenêtres | **C-32** ; **C-35** ; C-60 ; C-62 ; recréation ; façon 2 (boucle du logiciel) ; le volet au repos et ses demandes (C-123, C-125, C-129, C-130) ; les autres fenêtres (C-124, C-131, C-133 à C-135, C-141, C-143) ; le presse-papiers (C-142) |
 | K Guichet | demandes de tout fil |
-| L Système | C-92 ; C-112 ; **C-113** ; DPI ; DWM |
+| L Système | C-92 ; C-127 (le thème sur message) ; C-112 ; **C-113** ; DPI ; DWM |
 | M Icône | **C-09** ; **C-10** ; **C-11** ; **C-13** ; C-06 (Explorateur) ; C-45 (menu de secours) ; notifications |
 | N Instance unique | C-17 ; C-18 ; arguments ; **`Reveil::Rien`** |
-| O Sonde, journal | **`sonde::regler`** (les délais) ; C-110 ; boucle imbriquée ; lieu de la panique |
+| O Sonde, journal | **`sonde::regler`** (les délais) ; C-110 ; boucle imbriquée ; lieu de la panique ; le repos des fils (C-126, C-128, C-132) |
 
 Le tableau complet, comportement par comportement, reste `COMPORTEMENTS.md` (sa colonne « essai »
 dit quel fichier le vérifie) : à la fin de chaque bloc, sa session vérifie que les comportements
