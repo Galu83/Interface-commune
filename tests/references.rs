@@ -9,6 +9,8 @@
 //! - **Refaire** (`REFERENCES=refaire cargo test --test references`) : réécrit toutes les
 //!   images et l'empreinte des polices. Seulement après une décision écrite de changer le
 //!   rendu (méthode, refonte : « même rendu sauf décision écrite »).
+//! - **Ajouter** (`REFERENCES=ajouter`) : écrit seulement les images qui manquent (une surface
+//!   nouvelle), puis compare toutes les autres.
 //!
 //! Les images dépendent des polices Segoe de Windows : leur empreinte est gardée dans
 //! `tests/references/polices.txt`. Sur un poste dont les polices diffèrent (une autre version
@@ -22,6 +24,8 @@
 
 #[path = "references/logiciel.rs"]
 mod logiciel;
+#[path = "references/signaler.rs"]
+mod signaler;
 
 use std::path::{Path, PathBuf};
 
@@ -171,6 +175,7 @@ fn toutes_les_images() -> Vec<(String, Image)> {
     for (nom, image) in images_des_fenetres(&fictif)
         .into_iter()
         .chain(images_ecrans_pas_vus())
+        .chain(signaler::images())
     {
         ajouter(nom, image);
     }
@@ -472,6 +477,17 @@ fn ecart(attendue: &Image, rendue: &Image) -> Option<(String, Option<Image>)> {
     })
 }
 
+/// Écrit les images de référence qui n'existent pas encore.
+fn ajouter_celles_qui_manquent(images: &[(String, Image)], dossier: &Path) {
+    for (nom, image) in images {
+        let f = dossier.join(format!("{nom}.png"));
+        if !f.exists() {
+            image.enregistrer(&f).expect("écriture");
+            eprintln!("image de référence nouvelle : {nom}");
+        }
+    }
+}
+
 #[test]
 fn le_rendu_reste_celui_des_references() {
     if polices::polices().is_err() {
@@ -496,6 +512,11 @@ fn le_rendu_reste_celui_des_references() {
     }
 
     let attendue = std::fs::read_to_string(dossier.join("polices.txt")).unwrap_or_default();
+    // Jamais avec d'autres polices que celles des références déjà là.
+    if std::env::var("REFERENCES").as_deref() == Ok("ajouter") && attendue.replace("\r\n", "\n") == empreinte
+    {
+        ajouter_celles_qui_manquent(&images, &images_dossier);
+    }
     if attendue.replace("\r\n", "\n") != empreinte {
         let ici = dossier_des_captures("references-ici");
         for (nom, image) in &images {
