@@ -12,8 +12,9 @@
 //! - le ton d'un texte ou d'un bandeau, sa couleur et son glyphe ([`Ton`]) ;
 //! - l'animation d'ouverture et de fermeture, et sa courbe ([`ouverture`], [`fermeture`],
 //!   [`avancer`]) ;
-//! - **suivre Windows** : relire le clair ou sombre et l'accent toutes les 2 s, et changer la
-//!   palette dès qu'ils changent, sauf thème imposé (C-90, [`faut_relire`], [`relu`]) ;
+//! - **suivre Windows** : relire le clair ou sombre et l'accent quand Windows prévient, ou toutes
+//!   les 2 s si personne ne l'écoute, et changer la palette dès qu'ils changent, sauf thème
+//!   imposé (C-90, C-127, [`est_un_message_du_theme`], [`suite_d_une_image`], [`relu`]) ;
 //! - ce que veulent dire les valeurs du registre lues par les bords ([`choix_du_registre`],
 //!   bloc L) et le choix des polices de Windows 11 ou de Windows 10 ([`polices`], C-92, bloc L).
 //!
@@ -51,7 +52,9 @@ pub use marque::{
     EtatCase, Marque, OPACITE_DEBRANCHE, VueCase, couleurs_pas_vue, etat_montre, marque, texte_sur, vue_case,
 };
 pub use registre::choix_du_registre;
-pub use relecture::{RELECTURE, faut_relire, impose, relu};
+pub use relecture::{
+    RELECTURE, SuiteDUneImage, est_un_message_du_theme, faut_relire, impose, relu, suite_d_une_image,
+};
 pub use tailles::{
     ARRONDI_CARTE, ARRONDI_CONTROLE, HAUTEUR_LIGNE, TAILLE_EXPLICATION, TAILLE_PETIT, TAILLE_SECTION,
     TAILLE_TEXTE, TAILLE_TITRE, TAILLE_TITRE_VOLET,

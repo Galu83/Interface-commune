@@ -262,6 +262,32 @@ fn unsafe_seulement_dans_les_bords() {
     );
 }
 
+/// C-126, C-127 : l'icône seule est une zone à une icône. L'écoute du thème et la surveillance
+/// d'un message reçu pendant l'attente se posent donc une seule fois, dans la zone ; reposées
+/// dans l'icône seule, chaque message y compterait double.
+#[test]
+fn l_ecoute_de_la_fenetre_cachee_se_pose_une_seule_fois() {
+    let racine = Path::new(RACINE);
+    let fichiers: Vec<_> = sources(&racine.join("src"))
+        .into_iter()
+        // La sonde, où `traitement` est écrit et essayé.
+        .filter(|f| !f.starts_with(racine.join("src/bords/sonde")))
+        .collect();
+    for appel in ["message_de_windows(", "ecouter_windows("] {
+        let mut ou = Vec::new();
+        for chemin in &fichiers {
+            let texte = fs::read_to_string(chemin).unwrap_or_else(|e| panic!("{chemin:?} : {e}"));
+            let relatif = chemin.strip_prefix(racine).unwrap_or(chemin);
+            let appels = sans_commentaires(&texte)
+                .lines()
+                .filter(|l| contient(l, appel) && !contient(l, "fn"))
+                .count();
+            ou.extend(vec![relatif.to_string_lossy().replace('\\', "/"); appels]);
+        }
+        assert_eq!(ou, ["src/bords/icone/zone.rs"], "{appel}…) : une seule fois");
+    }
+}
+
 #[test]
 fn le_motif_est_un_mot() {
     assert!(contient("unsafe { f() }", "unsafe"));

@@ -33,6 +33,7 @@ use super::decodage::{
     guid_stable, raccourcir, texte_menu,
 };
 use super::image::{Image, icone_windows};
+use crate::bords::systeme::apparence::{EcouteDeWindows, ecouter_windows, message_de_windows};
 use crate::bords::systeme::cachee::{ClasseDejaLa, fenetre_cachee};
 use crate::place::Rect;
 use ic_coeur::contrat::Niveau;
@@ -95,6 +96,9 @@ pub struct Zone {
     partage: Box<RefCell<Partage>>,
     /// La fenêtre est déjà détruite ([`Zone::detruire`]).
     detruite: bool,
+    /// Sa fenêtre de premier niveau reçoit les changements de réglage diffusés par Windows :
+    /// le thème est relu sur ces messages (`apparence::message_de_windows`), plus à heure fixe.
+    _ecoute: EcouteDeWindows,
 }
 
 impl Zone {
@@ -145,6 +149,7 @@ impl Zone {
             icones: BTreeMap::new(),
             partage,
             detruite: false,
+            _ecoute: ecouter_windows(),
         })
     }
 
@@ -662,7 +667,13 @@ fn appeler_le_complement(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LR
     r
 }
 
+/// La procédure de la fenêtre cachée, la même pour une zone et pour l'icône seule : l'écoute du
+/// thème et la surveillance d'un message reçu pendant l'attente se posent ici, une seule fois
+/// (`tests/etages.rs` le garde).
 extern "system" fn procedure(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    // Un changement de réglage de Windows : le thème est relu s'il a changé (`apparence`) ;
+    // traitement ordinaire ensuite (le logiciel garde ses propres messages).
+    message_de_windows(msg);
     if msg == WM_DISPLAYCHANGE {
         // Windows refait l'affichage (écran retiré, rendu, autre résolution) : les fenêtres pas
         // encore créées du logiciel attendent la fin de la reprise (1 s). Un logiciel qui n'a

@@ -207,6 +207,30 @@ fn le_theme_de_windows_est_suivi() {
     assert_eq!(palette.accent, Palette::de(&autre).accent);
 }
 
+/// C-127 : ces quatre messages de Windows annoncent un changement du thème, et eux seuls.
+#[test]
+fn messages_du_theme() {
+    let trouves: Vec<u32> = (0..=0xFFFF).filter(|m| est_un_message_du_theme(*m)).collect();
+    assert_eq!(trouves, [0x0015, 0x001A, 0x031A, 0x0320]);
+}
+
+/// C-127 : quand une fenêtre écoute Windows, le thème n'est relu que sur un changement, si
+/// longtemps qu'on attende, et aucune image n'est demandée ; sinon (C-90), relu toutes les
+/// 2 s, une image demandée pour cela.
+#[test]
+fn relu_sur_message_ou_toutes_les_deux_secondes() {
+    let suite = |relire, revenir| SuiteDUneImage { relire, revenir };
+    for depuis in [Duration::ZERO, RELECTURE, Duration::from_secs(3_600)] {
+        assert_eq!(suite_d_une_image(true, false, depuis), suite(false, false));
+        assert_eq!(suite_d_une_image(true, true, depuis), suite(true, false));
+    }
+    let tot = RELECTURE - Duration::from_millis(1);
+    for change in [false, true] {
+        assert_eq!(suite_d_une_image(false, change, tot), suite(false, true));
+        assert_eq!(suite_d_une_image(false, change, RELECTURE), suite(true, true));
+    }
+}
+
 /// C-90 : un thème imposé (captures, essais) l'emporte sur Windows ; l'accent reste celui de
 /// Windows.
 #[test]
