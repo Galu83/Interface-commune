@@ -58,6 +58,8 @@ fn au_repos_ni_la_sonde_ni_le_theme_ne_reveillent_la_logique() {
     attendre_le_repos(&m);
 
     // 2. Trente secondes de repos réelles : les réveils de la logique sont comptés.
+    // Une ligne d'avant vient du démarrage : sur un PC chargé, le volet met du temps à se préparer.
+    let bloques_au_repos = m.lignes("ne répond plus");
     let (reveils, images) = (reveils_de_la_logique(), images_dessinees());
     let debut = Instant::now();
     std::thread::sleep(MESURE);
@@ -65,7 +67,7 @@ fn au_repos_ni_la_sonde_ni_le_theme_ne_reveillent_la_logique() {
     let reveils = reveils_de_la_logique() - reveils;
     let images = images_dessinees() - images;
     let au_repos = sonde::fil_au_repos("fenêtres");
-    let bloques_au_repos = m.lignes("ne répond plus");
+    let bloques_au_repos = m.lignes("ne répond plus") - bloques_au_repos;
     println!(
         "Repos de {} s : {reveils} réveil(s) de la logique, {images} image(s) complète(s), \
          {bloques_au_repos} fil(s) dit(s) bloqué(s).",
@@ -73,7 +75,7 @@ fn au_repos_ni_la_sonde_ni_le_theme_ne_reveillent_la_logique() {
     );
 
     // 3. La sonde garde son but : le fil pris dans une image est dit bloqué, puis reparti.
-    m.dit_bloque_puis_reparti(&barrage, || m.cliquer(Surface::Volet));
+    let dites = m.dit_bloque_puis_reparti(&barrage, || m.cliquer(Surface::Volet));
 
     let toutes = m.finir();
     garder_cachees(false);
@@ -91,9 +93,5 @@ fn au_repos_ni_la_sonde_ni_le_theme_ne_reveillent_la_logique() {
         "le fil des fenêtres n'est plus au repos : {toutes:#?}"
     );
     assert_eq!(bloques_au_repos, 0, "le repos pris pour un blocage : {toutes:#?}");
-    assert_eq!(
-        m.lignes("« fenêtres » ne répond plus"),
-        1,
-        "une seule ligne par blocage : {toutes:#?}"
-    );
+    assert_eq!(dites, 1, "une seule ligne par blocage : {toutes:#?}");
 }

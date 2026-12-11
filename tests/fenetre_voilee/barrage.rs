@@ -28,16 +28,20 @@ impl Barrage {
 
 impl Montage {
     /// La sonde garde son but : `barrage` fermé, le fil des fenêtres que `declencher` fait
-    /// travailler est dit bloqué ; le barrage rouvert, il est dit reparti.
-    pub fn dit_bloque_puis_reparti(&self, barrage: &Barrage, declencher: impl Fn()) {
+    /// travailler est dit bloqué ; le barrage rouvert, il est dit reparti. Rend le nombre de lignes
+    /// qui l'ont dit bloqué ; celles d'avant (un démarrage lent) ne comptent pas.
+    pub fn dit_bloque_puis_reparti(&self, barrage: &Barrage, declencher: impl Fn()) -> usize {
+        let (bloque, reparti) = ("« fenêtres » ne répond plus", "« fenêtres » repart");
+        let (bloques, repartis) = (self.lignes(bloque), self.lignes(reparti));
         barrage.mettre(true);
         declencher();
         self.attendre("le fil des fenêtres dit bloqué", || {
-            self.lignes("« fenêtres » ne répond plus") >= 1
+            self.lignes(bloque) > bloques
         });
         barrage.mettre(false);
         self.attendre("le fil des fenêtres dit reparti", || {
-            self.lignes("« fenêtres » repart") >= 1
+            self.lignes(reparti) > repartis
         });
+        self.lignes(bloque) - bloques
     }
 }
