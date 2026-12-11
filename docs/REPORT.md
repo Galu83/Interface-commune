@@ -29,6 +29,8 @@ Les règles du report :
 
 Sur les 54 à reporter, 24 sont ceux du journal commun, repris d'un coup (lot 0).
 
+**Où on en est** (compte du relevé, ci-dessus, mis à part) : lot 0 reporté le 11 déc. (26 commits).
+
 ## 2. Chaque commit de `main`
 
 Dans l'ordre de `main`. « Lot n » renvoie au § 3. Chaque « reporté » a été vérifié dans le code
@@ -38,11 +40,11 @@ de `refonte`, pas seulement dans son historique.
 |---|---|---|---|---|
 | 1 | 6a05672 | `Cargo.lock` : pin-project-lite 0.2.19, versions retirées remplacées | — | reporté par e78c036 |
 | 2 | 169bb31 | Volet d'un PC qui ne voit pas ses écrans | C-118 à C-124 | à reporter (lot 1 ; C-123 au lot 3 ; C-124 branché au lot 4) |
-| 3 | 4c654e7 | `.gitignore` : le dossier `.local/` n'est jamais suivi | — | à reporter (lot 0) |
+| 3 | 4c654e7 | `.gitignore` : le dossier `.local/` n'est jamais suivi | — | reporté (lot 0) |
 | 4 | 040f4e8 | Au repos, la fenêtre cachée ne dessine plus | C-125 | reporté par d6e7385 (son essai : 8b8b61a) |
 | 5 | 4ff5e52 | Documents de C-125 : migration et état | C-125 | reporté par 703ee2b |
 | 6 | a54606e | Compteur des images au repos, noté par cause | C-125 | reporté par d6e7385 |
-| 7 | 1942c8d | README : le plancher 4ff5e52 pour les logiciels | — | à reporter (lot 0) |
+| 7 | 1942c8d | README : le plancher 4ff5e52 pour les logiciels | — | reporté (lot 0) |
 | 8 | acc0646 | Le compteur du repos ne compte plus les transitions | C-125 | reporté par 5b454f0 |
 | 9 | 840d398 | `volet::memoire_egui` : la mémoire tenue par egui | C-125 | reporté par 6fe2ba3 |
 | 10 | ed3544f | Plus aucun réveil de la logique au repos | C-126, C-127, C-128 | à reporter (lot 2) |
@@ -72,39 +74,39 @@ de `refonte`, pas seulement dans son historique.
 | 34 | 6fbe470 | État de `main` : C-134 complété, journal, coller | — | sans objet, parce que `refonte` tient son propre état |
 | 35 | 3995ba6 | Fenêtres toutes faites : depuis quand elles sont montrées | C-141 | à reporter (lot 5) |
 | 36 | 7e120ee | Seconde limite de C-141, écrite (document et commentaire) | C-141 | à reporter (lot 5) |
-| 37 | bf4e6dd | Journal commun : organigramme, version 1 | — | à reporter (lot 0) |
-| 38 | eb836ed | Journal commun : organigramme, version 2 | — | à reporter (lot 0) |
-| 39 | b8cc952 | Journal commun : organigramme, version 3 | — | à reporter (lot 0) |
-| 40 | af5008e | Journal : le cœur pur et ses essais | — | à reporter (lot 0) |
-| 41 | 2eee978 | Journal : organigramme version 4, carte, présentation | — | à reporter (lot 0) |
-| 42 | 0c2d0f3 | Journal : l'écrivain et le bord Windows, essais compris | — | à reporter (lot 0) |
-| 43 | fbf2357 | Journal : organigramme version 5, prise par un projet | — | à reporter (lot 0) |
+| 37 | bf4e6dd | Journal commun : organigramme, version 1 | — | reporté (lot 0) |
+| 38 | eb836ed | Journal commun : organigramme, version 2 | — | reporté (lot 0) |
+| 39 | b8cc952 | Journal commun : organigramme, version 3 | — | reporté (lot 0) |
+| 40 | af5008e | Journal : le cœur pur et ses essais | — | reporté (lot 0) |
+| 41 | 2eee978 | Journal : organigramme version 4, carte, présentation | — | reporté (lot 0) |
+| 42 | 0c2d0f3 | Journal : l'écrivain et le bord Windows, essais compris | — | reporté (lot 0) |
+| 43 | fbf2357 | Journal : organigramme version 5, prise par un projet | — | reporté (lot 0) |
 | 44 | 3e9e5e2 | La fenêtre « Signaler un problème » | C-136 à C-140 | à reporter (lot 6) |
 | 45 | 4d06840 | Huit images de référence de « Signaler un problème » | C-136, C-140 | à reporter (lot 6) |
 | 46 | b95360e | Documents et exemple de « Signaler un problème » | C-136 à C-140 | à reporter (lot 6) |
-| 47 | b725a73 | Journal : le cœur après la relecture de sécurité | — | à reporter (lot 0) |
-| 48 | 4cccd1c | Journal : écrivain et bord après la relecture | — | à reporter (lot 0) |
+| 47 | b725a73 | Journal : le cœur après la relecture de sécurité | — | reporté (lot 0) |
+| 48 | 4cccd1c | Journal : écrivain et bord après la relecture | — | reporté (lot 0) |
 | 49 | 8d542a2 | « Enregistrer… » propose d'abord les Téléchargements | C-138 | à reporter (lot 6) |
-| 50 | ff6bec5 | Journal : organigramme, version 6 | — | à reporter (lot 0) |
-| 51 | 90ea673 | Journal : deux essais (noms, rapport qui attend) | — | à reporter (lot 0) |
-| 52 | bd1f0d1 | Journal : une longue suite illisible ne ralentit plus | — | à reporter (lot 0) |
-| 53 | b7ed84c | Journal : les erreurs sur plusieurs lignes restent entières | — | à reporter (lot 0) |
-| 54 | 9255734 | Journal : le rapport masque les dates qui restaient | — | à reporter (lot 0) |
-| 55 | b349680 | Journal : sans les noms à cacher, il obéit | — | à reporter (lot 0) |
-| 56 | 0128ca8 | Journal : organigramme, version 7 | — | à reporter (lot 0) |
-| 57 | e602673 | Journal : les essais des dates en deux morceaux | — | à reporter (lot 0) |
-| 58 | 21ae02b | Journal : limites et conditions d'adoption, écrites | — | à reporter (lot 0) |
-| 59 | 15f8b6b | Mémoire d'egui dès la 2e image ; essais tous lancés | C-125 | à reporter (lot 3 ; `--no-fail-fast` au lot 0) |
-| 60 | 0d3933e | Essais du journal : des chemins que `mklink` comprend | — | à reporter (lot 0) |
+| 50 | ff6bec5 | Journal : organigramme, version 6 | — | reporté (lot 0) |
+| 51 | 90ea673 | Journal : deux essais (noms, rapport qui attend) | — | reporté (lot 0) |
+| 52 | bd1f0d1 | Journal : une longue suite illisible ne ralentit plus | — | reporté (lot 0) |
+| 53 | b7ed84c | Journal : les erreurs sur plusieurs lignes restent entières | — | reporté (lot 0) |
+| 54 | 9255734 | Journal : le rapport masque les dates qui restaient | — | reporté (lot 0) |
+| 55 | b349680 | Journal : sans les noms à cacher, il obéit | — | reporté (lot 0) |
+| 56 | 0128ca8 | Journal : organigramme, version 7 | — | reporté (lot 0) |
+| 57 | e602673 | Journal : les essais des dates en deux morceaux | — | reporté (lot 0) |
+| 58 | 21ae02b | Journal : limites et conditions d'adoption, écrites | — | reporté (lot 0) |
+| 59 | 15f8b6b | Mémoire d'egui dès la 2e image ; essais tous lancés | C-125 | à reporter (lot 3) ; `--no-fail-fast` : reporté (lot 0) |
+| 60 | 0d3933e | Essais du journal : des chemins que `mklink` comprend | — | reporté (lot 0) |
 | 61 | bcca7f7 | Copier, couper, coller avec les autres logiciels | C-142 | à reporter (lot 7) |
 | 62 | 501dee2 | Essai des vraies fenêtres : copier, coller au clavier | C-142 | à reporter (lot 7) |
 | 63 | eb6170b | Documents de C-142 : sa limite, l'essai demandé | C-142 | à reporter (lot 7) |
-| 64 | e4c8818 | Journal : un plantage rattrapé ne perd rien | — | à reporter (lot 0) |
-| 65 | 3bbd026 | Journal : un plantage ne double pas un ordre | — | à reporter (lot 0) |
-| 66 | a31b680 | Journal : nom caché pendant un plantage, partout | — | à reporter (lot 0) |
-| 67 | e205d5d | Journal : un nom de six chiffres se cache | — | à reporter (lot 0) |
+| 64 | e4c8818 | Journal : un plantage rattrapé ne perd rien | — | reporté (lot 0) |
+| 65 | 3bbd026 | Journal : un plantage ne double pas un ordre | — | reporté (lot 0) |
+| 66 | a31b680 | Journal : nom caché pendant un plantage, partout | — | reporté (lot 0) |
+| 67 | e205d5d | Journal : un nom de six chiffres se cache | — | reporté (lot 0) |
 | 68 | 4b65399 | État de `main` : plantage rattrapé intégré | — | sans objet, parce que `refonte` tient son propre état |
-| 69 | d863555 | Journal : un numéro de série de six signes masqué | — | à reporter (lot 0) |
+| 69 | d863555 | Journal : un numéro de série de six signes masqué | — | reporté (lot 0) |
 | 70 | ba8187d | État de `main` : marque d'un numéro intégrée | — | sans objet, parce que `refonte` tient son propre état |
 
 **Ce que `main` reçoit ensuite** s'ajoute ici et se reporte aussitôt, sans attendre la clôture
