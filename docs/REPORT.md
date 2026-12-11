@@ -29,7 +29,7 @@ Les règles du report :
 
 Sur les 54 à reporter, 24 sont ceux du journal commun, repris d'un coup (lot 0).
 
-**Où on en est** (compte du relevé, ci-dessus, mis à part) : lots 0 (26 commits), 1, 2, 3, 6, 7 et 4 reportés le 11 déc.
+**Où on en est** (compte du relevé, ci-dessus, mis à part) : lots 0 (26 commits), 1, 2, 3, 4, 6, 7 et 5 reportés le 11 déc.
 
 ## 2. Chaque commit de `main`
 
@@ -39,7 +39,7 @@ de `refonte`, pas seulement dans son historique.
 | N° | Commit | Ce qu'il fait | Comportements | État dans `refonte` |
 |---|---|---|---|---|
 | 1 | 6a05672 | `Cargo.lock` : pin-project-lite 0.2.19, versions retirées remplacées | — | reporté par e78c036 |
-| 2 | 169bb31 | Volet d'un PC qui ne voit pas ses écrans | C-118 à C-124 | reporté (lots 1 et 3) ; la fin de C-124 : reporté (lot 4) |
+| 2 | 169bb31 | Volet d'un PC qui ne voit pas ses écrans | C-118 à C-124 | reporté (lots 1 et 3) ; la fin de C-124 : reportée (lot 4) |
 | 3 | 4c654e7 | `.gitignore` : le dossier `.local/` n'est jamais suivi | — | reporté (lot 0) |
 | 4 | 040f4e8 | Au repos, la fenêtre cachée ne dessine plus | C-125 | reporté par d6e7385 (son essai : 8b8b61a) |
 | 5 | 4ff5e52 | Documents de C-125 : migration et état | C-125 | reporté par 703ee2b |
@@ -64,16 +64,16 @@ de `refonte`, pas seulement dans son historique.
 | 24 | df96578 | Autres fenêtres : plus d'interblocage pendant un dessin | C-133 | reporté (lot 4) |
 | 25 | b7a1473 | Points de la relecture de C-133, sonde comprise | C-133 | reporté (lot 4) ; la part de la sonde : reportée (lot 2) |
 | 26 | 1c1dee2 | État de `main` : C-133 intégré | — | sans objet, parce que `refonte` tient son propre état |
-| 27 | 0e23ac2 | Une fenêtre rouverte pendant sa fermeture n'est plus perdue | C-134 | à reporter (lot 5) |
-| 28 | fd82a84 | Boucle relancée : les fenêtres ouvertes sont remontrées | C-135 | à reporter (lot 5) |
-| 29 | 82706c8 | Deux remplacements de suite gardent la fenêtre de Windows | C-134 | à reporter (lot 5) |
+| 27 | 0e23ac2 | Une fenêtre rouverte pendant sa fermeture n'est plus perdue | C-134 | reporté (lot 5) |
+| 28 | fd82a84 | Boucle relancée : les fenêtres ouvertes sont remontrées | C-135 | reporté (lot 5) |
+| 29 | 82706c8 | Deux remplacements de suite gardent la fenêtre de Windows | C-134 | reporté (lot 5) |
 | 30 | 9c870ba | La sonde n'écrit plus d'heure au journal | C-107 | reporté (lot 2) |
 | 31 | 4fb4aa7 | État de `main` : C-134, C-135, remarque du Master | C-135 | sans objet, parce que la remarque est au § 4 |
-| 32 | cd6c22b | Une fenêtre qui s'ouvre a toujours sa poignée | C-134 | à reporter (lot 5) |
-| 33 | 1042ff2 | Un contenu refusé est lâché hors du registre | C-134 | à reporter (lot 5) |
+| 32 | cd6c22b | Une fenêtre qui s'ouvre a toujours sa poignée | C-134 | reporté (lot 5) |
+| 33 | 1042ff2 | Un contenu refusé est lâché hors du registre | C-134 | reporté (lot 5) |
 | 34 | 6fbe470 | État de `main` : C-134 complété, journal, coller | — | sans objet, parce que `refonte` tient son propre état |
-| 35 | 3995ba6 | Fenêtres toutes faites : depuis quand elles sont montrées | C-141 | à reporter (lot 5) |
-| 36 | 7e120ee | Seconde limite de C-141, écrite (document et commentaire) | C-141 | à reporter (lot 5) |
+| 35 | 3995ba6 | Fenêtres toutes faites : depuis quand elles sont montrées | C-141 | reporté (lot 5) |
+| 36 | 7e120ee | Seconde limite de C-141, écrite (document et commentaire) | C-141 | reporté (lot 5) |
 | 37 | bf4e6dd | Journal commun : organigramme, version 1 | — | reporté (lot 0) |
 | 38 | eb836ed | Journal commun : organigramme, version 2 | — | reporté (lot 0) |
 | 39 | b8cc952 | Journal commun : organigramme, version 3 | — | reporté (lot 0) |
