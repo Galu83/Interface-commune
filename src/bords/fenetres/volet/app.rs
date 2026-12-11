@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 use eframe::egui::{self, ViewportCommand};
 
 use super::fenetre::Volet;
-use super::memoire::{MESURE_EGUI_TOUTES_LES, mesurer_egui};
+use super::memoire::{mesure_due, mesurer_egui};
 use super::{
     Etape, IMAGES_DESSINEES, ImageVue, OBSERVATEUR, REVEILS_DE_LA_LOGIQUE, discret, fleches_en_tab, rang,
     voilee,
@@ -21,7 +21,7 @@ use crate::systeme::{self, hwnd_de};
 /// fil surveillé.
 fn commencer_l_image(ctx: &egui::Context) {
     let image = IMAGES_DESSINEES.fetch_add(1, Ordering::AcqRel);
-    if image.is_multiple_of(MESURE_EGUI_TOUTES_LES) {
+    if mesure_due(image) {
         mesurer_egui(ctx, image.saturating_add(1));
     }
     // Une image complète suit la logique (qui a pu dire le fil au repos) : le dessin,
