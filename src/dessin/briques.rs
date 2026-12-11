@@ -153,7 +153,7 @@ fn pourcent(v: f32) -> String {
 }
 
 /// La largeur qu'il faut aux briques pour tout montrer sur une ligne (points).
-pub fn largeur(ui: &Ui, briques: &[Brique]) -> f32 {
+pub(crate) fn largeur(ui: &Ui, briques: &[Brique]) -> f32 {
     let mesure = |t: &str, taille: f32| {
         ui.painter()
             .layout_no_wrap(t.to_string(), FontId::proportional(taille), egui::Color32::WHITE)

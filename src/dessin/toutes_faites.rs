@@ -6,14 +6,11 @@
 
 mod lecture;
 mod prete;
-mod simple;
+pub(crate) mod simple;
 
 #[cfg(test)]
 pub(crate) mod essais;
 
-pub use lecture::{EtatLecture, Lecture, dessiner_lecture, mots};
+pub use lecture::{EtatLecture, Lecture, dessiner_lecture};
 pub use prete::PLUS_TARD;
-pub use simple::{
-    Bouton, Champ, Choix, Clic, EtatSimple, HAUTEUR_MAX, LARGEUR_SIMPLE, Simple, Ton, barre_avancement,
-    dessiner_simple,
-};
+pub use simple::{Bouton, Champ, Choix, Clic, EtatSimple, Simple, Ton, dessiner_simple};

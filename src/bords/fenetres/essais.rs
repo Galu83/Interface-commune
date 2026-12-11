@@ -18,6 +18,8 @@ use super::faux_moteur::{Faux, Supervisee, Tour, menu, volet};
 use super::liens::{Aiguillage, Demande, Liens, envoyer_le_clic, ouvrir_le_volet};
 use crate::theme::Surface;
 
+mod panique;
+
 /// Règle : la première ouverture aussi rapide que les suivantes. La surface (volet et
 /// petit menu) est préparée une fois au repos ; deux ouvertures (et plus) ne la
 /// reconstruisent pas, ni les Paramètres, ouverts dans la même boucle. Une demande

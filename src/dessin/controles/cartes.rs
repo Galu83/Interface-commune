@@ -127,7 +127,7 @@ pub fn carte_chevron(ui: &mut Ui, p: &Palette, glyphe: char, texte: &str, explic
 // Chaque argument est une donnée distincte du dessin (egui, couleurs, textes) ; les regrouper
 // dans une structure n'ajouterait qu'une enveloppe.
 #[allow(clippy::too_many_arguments)]
-pub fn entete_section(
+pub(crate) fn entete_section(
     ui: &mut Ui,
     p: &Palette,
     id: egui::Id,
@@ -253,11 +253,11 @@ pub fn bandeau(ui: &mut Ui, p: &Palette, c: Rgb, glyphe: char, texte: &str, bout
 }
 
 /// La place de l'icône d'un état, devant son texte (points).
-pub const ETAT_ICONE: f32 = 18.0;
+pub(crate) const ETAT_ICONE: f32 = 18.0;
 
 /// Un état (icône de couleur et texte de la même couleur) qui passe à la ligne s'il est trop
 /// long : l'icône reste en face de la première ligne (le volet de l'icône).
-pub fn etat_long(ui: &mut Ui, c: Rgb, glyphe: char, texte: &str) {
+pub(crate) fn etat_long(ui: &mut Ui, c: Rgb, glyphe: char, texte: &str) {
     ui.horizontal_top(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(ETAT_ICONE, 20.0), Sense::hover());
         icone(ui, r.center(), glyphe, 14.0, c);

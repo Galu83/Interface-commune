@@ -101,7 +101,7 @@ fn largeur_pastille(ui: &Ui, pa: &Pastille) -> f32 {
 }
 
 /// La largeur qu'il faut à la rangée : deux colonnes égales, de la plus large pastille.
-pub fn largeur_pastilles(ui: &Ui, titre: Option<&str>, pastilles: &[Pastille]) -> f32 {
+pub(crate) fn largeur_pastilles(ui: &Ui, titre: Option<&str>, pastilles: &[Pastille]) -> f32 {
     let colonne = pastilles
         .iter()
         .map(|pa| largeur_pastille(ui, pa))
@@ -117,7 +117,7 @@ fn rangees(n: usize) -> usize {
 }
 
 /// Le titre d'une section (aussi celui des pastilles).
-pub fn titre_section(ui: &mut Ui, p: &Palette, t: &str) {
+pub(crate) fn titre_section(ui: &mut Ui, p: &Palette, t: &str) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), VOLET_SECTION), Sense::hover());
     ui.painter().text(
         pos2(rect.left() + LIGNE_MARGE_DROITE, rect.bottom() - 6.0),
@@ -347,7 +347,7 @@ fn textes_pastille(ui: &Ui, p: &Palette, rect: Rect, x0: f32, pa: &Pastille) {
 }
 
 /// Dessine la rangée : le titre, puis les pastilles sur 2 colonnes (retour à la ligne).
-pub fn dessiner_pastilles(
+pub(crate) fn dessiner_pastilles(
     ui: &mut Ui,
     p: &Palette,
     titre: Option<&str>,
@@ -403,18 +403,8 @@ pub(crate) struct ChoixVu<'a> {
 const GLYPHE_SOUS_LIGNE: f32 = TAILLE_PETIT + 4.0;
 
 /// La largeur qu'il faut à un choix illustré : l'illustration, puis la plus large de ses deux
-/// lignes (texte et raccourci ; sous-ligne et étiquette).
-pub fn largeur_choix(
-    ui: &Ui,
-    texte: &str,
-    sous_ligne: Option<&str>,
-    raccourci: Option<&str>,
-    etiquette: Option<&str>,
-) -> f32 {
-    largeur_choix_avec(ui, texte, sous_ligne, false, raccourci, etiquette)
-}
-
-/// [`largeur_choix`], avec ou sans glyphe devant la sous-ligne.
+/// lignes (texte et raccourci ; sous-ligne et étiquette), avec ou sans glyphe devant la
+/// sous-ligne.
 pub(crate) fn largeur_choix_avec(
     ui: &Ui,
     texte: &str,
@@ -437,7 +427,7 @@ pub(crate) fn largeur_choix_avec(
 
 /// Où commence le texte d'un choix illustré, depuis son bord gauche : le même quel que soit
 /// le nombre de cases.
-pub fn texte_x() -> f32 {
+pub(crate) fn texte_x() -> f32 {
     ILLUSTRE_MARGE + ILLUSTRE_LARGEUR + ILLUSTRE_ESPACE
 }
 
@@ -447,37 +437,6 @@ fn coupe(ui: &Ui, texte: &str, taille: f32, c: Rgb, largeur: f32) -> std::sync::
         egui::text::LayoutJob::simple_singleline(texte.to_string(), FontId::proportional(taille), couleur(c));
     job.wrap = egui::text::TextWrapping::truncate_at_width(largeur.max(1.0));
     ui.painter().layout_job(job)
-}
-
-/// Dessine un choix illustré ; rend l'action de son clic.
-// Chaque argument est une donnée distincte du dessin (egui, couleurs, textes) ; les regrouper
-// dans une structure n'ajouterait qu'une enveloppe.
-#[allow(clippy::too_many_arguments)]
-pub fn dessiner_choix(
-    ui: &mut Ui,
-    p: &Palette,
-    cle: &str,
-    texte: &str,
-    sous_ligne: Option<&str>,
-    illustration: &[Case],
-    raccourci: Option<&str>,
-    actif: bool,
-    etiquette: Option<&str>,
-) -> Option<Geste> {
-    dessiner_choix_vu(
-        ui,
-        p,
-        &ChoixVu {
-            cle,
-            texte,
-            sous_ligne,
-            ton_sous_ligne: None,
-            illustration,
-            raccourci,
-            actif,
-            etiquette,
-        },
-    )
 }
 
 /// Dessine un choix illustré (avec le ton de sa sous-ligne) ; rend l'action de son clic.

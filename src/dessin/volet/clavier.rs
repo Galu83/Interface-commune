@@ -11,7 +11,7 @@ use egui::Key;
 use ic_coeur::gestes::clavier::{Fleche, fleche_en_tab};
 
 /// Change les flèches haut et bas sans modificateur en Maj+Tab et Tab.
-pub fn fleches_en_tab(events: &mut [egui::Event]) {
+pub(crate) fn fleches_en_tab(events: &mut [egui::Event]) {
     for e in events {
         if let egui::Event::Key { key, modifiers, .. } = e {
             let fleche = match *key {

@@ -5,11 +5,6 @@ mod racine {
     use interface_commune as ic;
 
     #[test]
-    fn les_fonctions_restent() {
-        let _: fn(&ic::Identite, u32, bool) -> Option<Vec<u8>> = ic::Identite::logo_rvba;
-    }
-
-    #[test]
     fn les_champs_restent_1() {
         let _ = |v: &ic::Identite| {
             let ic::Identite {

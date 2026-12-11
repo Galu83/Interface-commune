@@ -56,7 +56,10 @@ pub use relecture::{
     RELECTURE, SuiteDUneImage, est_un_message_du_theme, faut_relire, impose, relu, suite_d_une_image,
 };
 pub use tailles::{
-    ARRONDI_CARTE, ARRONDI_CONTROLE, HAUTEUR_LIGNE, TAILLE_EXPLICATION, TAILLE_PETIT, TAILLE_SECTION,
-    TAILLE_TEXTE, TAILLE_TITRE, TAILLE_TITRE_VOLET,
+    ARRONDI_CARTE, ARRONDI_CONTROLE, TAILLE_EXPLICATION, TAILLE_PETIT, TAILLE_SECTION, TAILLE_TEXTE,
+    TAILLE_TITRE, TAILLE_TITRE_VOLET,
 };
-pub use ton::{Ton, couleur_glyphe_bandeau, glyphe_sous_ligne, style_sous_ligne};
+pub use ton::{
+    Ton, couleur_du_ton, couleur_glyphe_bandeau, fond_bandeau, glyphe_du_ton, glyphe_sous_ligne,
+    style_sous_ligne,
+};

@@ -19,7 +19,7 @@ use crate::bords::verrou::verrou;
 /// Le réveil du fil des fenêtres entre deux fenêtres. Sous Windows, il répond en attendant
 /// aux messages que Windows envoie aux fenêtres du fil (sinon Windows le croit bloqué).
 #[cfg(windows)]
-pub type Reveil = crate::systeme::Reveil;
+pub(crate) type Reveil = crate::systeme::Reveil;
 
 /// Le réveil du fil des fenêtres entre deux fenêtres.
 #[cfg(not(windows))]
@@ -145,17 +145,17 @@ impl Reception {
 
     /// La fenêtre principale de la boucle, prête (HWND ; 0 : plus aucune) : chaque demande
     /// envoyée lui adresse un message pour la réveiller ([`Demandes::send`]).
-    pub fn racine(&self, h: isize) {
+    pub(crate) fn racine(&self, h: isize) {
         self.racine.store(h, Ordering::Release);
     }
 
     /// La fenêtre qui lit les demandes (`None` : plus aucune).
-    pub fn lecteur(&self, c: Option<egui::Context>) {
+    pub(crate) fn lecteur(&self, c: Option<egui::Context>) {
         *verrou(&self.lecteur) = c;
     }
 
     /// La prochaine demande, en l'attendant. `None` quand plus personne ne peut en envoyer.
-    pub fn recevoir(&self) -> Option<Demande> {
+    pub(crate) fn recevoir(&self) -> Option<Demande> {
         loop {
             match self.reception.try_recv() {
                 Ok(d) => {

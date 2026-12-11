@@ -7,12 +7,7 @@ use interface_commune::briques::{Badge, Brique, Case, Confirmation, EtatCase, Pa
 #[test]
 fn les_noms_et_les_signatures_restent() {
     let _: fn(&mut egui::Ui, &ic::Palette, &ic::bandeau::Bandeau) = ic::bandeau::dessiner;
-    let _: fn(Ton, &ic::Palette) -> ic::Rgb = ic::bandeau::couleur_glyphe;
     let _: fn(&dyn ic::Logiciel) -> Option<ic::bandeau::Bandeau> = |l| l.bandeau();
-    let _: fn(&egui::Context, &str) = ic::alerte::montrer;
-    let _: fn(&egui::Context) = ic::alerte::retirer;
-    let _: fn(f32, f32, f32, Option<f32>) -> f32 = ic::alerte::haut_des_boutons;
-    let _: (f64, f32) = (ic::alerte::DELAI_BOUTONS, ic::alerte::MARGE_SOURIS);
     let _: fn(
         &dyn ic::Logiciel,
         &str,
@@ -20,10 +15,6 @@ fn les_noms_et_les_signatures_restent() {
     ) -> Result<ic::capture::Image, ic::capture::Erreur> = ic::capture::volet_alerte;
     let _: fn([i32; 2], [i32; 4], [i32; 2]) -> [i32; 2] = ic::place::loin_de;
     let _: i32 = ic::place::MARGE_LOIN;
-    let _: char = ic::icones::DEBRANCHE;
-    let _: fn(Ton, &ic::Palette) -> ic::Rgb = Ton::couleur;
-    let _: fn(Ton) -> char = Ton::glyphe;
-    let _: fn(Ton, bool) -> ic::Rgb = Ton::fond_bandeau;
     let _: fn(&Case) -> EtatCase = Case::etat_montre;
 }
 

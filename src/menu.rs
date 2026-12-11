@@ -4,6 +4,4 @@
 //! Le calcul vit dans le cœur (`ic_coeur::gestes::menu`, bloc D), avec `Action` ; ce module
 //! le reprend à ses chemins.
 
-pub use ic_coeur::gestes::menu::{
-    ACTIONS_PROPRES_MAX, Action, Choix, LIGNES_EN_PLUS_MAX, Ligne, lignes, lignes_avec,
-};
+pub use ic_coeur::gestes::menu::{Action, Choix, Ligne, lignes, lignes_avec};

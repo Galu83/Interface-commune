@@ -23,9 +23,8 @@
 //! (`bords/icone/zone.rs`, le même moteur que `zone::Zone`) ; ses messages passent par
 //! `bords/icone/horloge.rs`. Ce module en reprend les chemins d'aujourd'hui, sans `unsafe`.
 
-pub use crate::bords::icone::decodage::DELAI_ICONE;
-pub use crate::bords::icone::fil::{ATTENTE_FERMETURE, Secours, lancer_le_fil_des_fenetres};
-pub use crate::bords::icone::horloge::{Horloge, MessageWindows, Recepteur, RecepteurArguments};
+pub use crate::bords::icone::fil::{Secours, lancer_le_fil_des_fenetres};
+pub use crate::bords::icone::horloge::{Horloge, MessageWindows};
 /// Avant toute fenêtre : chaque écran à sa propre échelle (sinon Windows étire tout). Écrit
 /// dans `src/bords/systeme/echelle.rs` (bloc L), repris ici à son chemin d'aujourd'hui.
 pub use crate::bords::systeme::echelle::reglage_dpi;
@@ -34,6 +33,4 @@ pub use ic_coeur::contrat::{Niveau, Reveil};
 // Le guichet (bloc K), repris des bords à ce chemin.
 pub use crate::bords::poste::{AuClic, Poste};
 // L'instance unique (bloc N), reprise des bords à ce chemin.
-pub use crate::bords::unique::{
-    ARGUMENTS_MAX, ARGUMENTS_OCTETS_MAX, Unique, instance_unique, instance_unique_avec,
-};
+pub use crate::bords::unique::{Unique, instance_unique, instance_unique_avec};

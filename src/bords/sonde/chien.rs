@@ -17,13 +17,14 @@ use super::{FILS, Fil, delais, noter};
 
 /// La surveillance des fils : la décision « bloqué » du cœur, nourrie des compteurs des
 /// [`Fil`]s. L'heure est donnée à chaque tour.
-pub struct Surveillance {
+pub(crate) struct Surveillance {
     decision: coeur::Surveillance<usize, Instant>,
 }
 
 impl Surveillance {
     /// Une surveillance sans pas connu : un grand écart entre deux tours reste un blocage.
-    pub fn new(blocage: Duration) -> Surveillance {
+    #[cfg(test)]
+    pub(crate) fn new(blocage: Duration) -> Surveillance {
         Surveillance {
             decision: coeur::Surveillance::new(blocage),
         }
@@ -32,7 +33,7 @@ impl Surveillance {
     /// Comme [`Surveillance::new`], pour une boucle qui tourne tous les `pas` : un écart bien
     /// plus long entre deux tours est une veille du PC ([`coeur::est_une_veille`]) ; les repères
     /// de tous les fils repartent de zéro, sans alerte, avec une seule ligne au journal.
-    pub fn avec_pas(blocage: Duration, pas: Duration) -> Surveillance {
+    pub(crate) fn avec_pas(blocage: Duration, pas: Duration) -> Surveillance {
         Surveillance {
             decision: coeur::Surveillance::avec_pas(blocage, pas),
         }
@@ -125,12 +126,12 @@ static PROCHAINE_CREATION: AtomicU64 = AtomicU64::new(1);
 /// blocage dans la création de la fenêtre ou de son contexte OpenGL, sans panique ni erreur),
 /// un fil à part écrit au journal le nom de la fenêtre et depuis quand elle dure ; puis une ligne
 /// quand l'appel finit, avec la durée. Le nom est celui que le logiciel a donné à sa fenêtre.
-pub struct Creation {
+pub(crate) struct Creation {
     id: u64,
 }
 
 /// Commence la surveillance de la création de la fenêtre `nom`.
-pub fn creation(nom: &str) -> Creation {
+pub(crate) fn creation(nom: &str) -> Creation {
     let id = PROCHAINE_CREATION.fetch_add(1, Ordering::AcqRel);
     verrou(&CREATIONS).push(coeur::EnCreation {
         id,

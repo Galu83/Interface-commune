@@ -27,7 +27,7 @@ fn rang(s: Surface) -> usize {
 
 /// Écart entre deux images d'un fondu (ouverture ou fermeture) : environ 60 par seconde.
 /// Sans synchronisation verticale, rien d'autre ne cadence le dessin.
-pub const IMAGE_DE_FONDU: Duration = Duration::from_millis(16);
+pub(crate) const IMAGE_DE_FONDU: Duration = Duration::from_millis(16);
 
 /// Options communes des fenêtres : n'importe quel fil, fenêtre cachée jusqu'à sa mise en
 /// place.
@@ -38,7 +38,7 @@ pub const IMAGE_DE_FONDU: Duration = Duration::from_millis(16);
 /// dizaines de secondes, voire des minutes : le fil des fenêtres restait bloqué dans
 /// SwapBuffers, et le volet comme le petit menu ne répondaient plus. Ces fenêtres ne
 /// dessinent qu'à la demande : elles n'ont pas besoin d'être cadencées par l'écran, et les
-/// fondus se cadencent eux-mêmes ([`IMAGE_DE_FONDU`]).
+/// fondus se cadencent eux-mêmes (`IMAGE_DE_FONDU`).
 pub fn options(viewport: egui::ViewportBuilder) -> eframe::NativeOptions {
     eframe::NativeOptions {
         viewport,
@@ -59,7 +59,7 @@ pub fn options(viewport: egui::ViewportBuilder) -> eframe::NativeOptions {
 /// Fait ce qui a été choisi dans le volet ou le petit menu, une fois la fenêtre cachée ; rend
 /// la fenêtre à ouvrir ensuite, s'il y en a une. N'attend jamais : le logiciel reçoit l'ordre
 /// et rend la main.
-pub fn faire(choisi: Option<Choisi>, logiciel: &Arc<dyn Logiciel>) -> Option<Demande> {
+pub(crate) fn faire(choisi: Option<Choisi>, logiciel: &Arc<dyn Logiciel>) -> Option<Demande> {
     match choisi? {
         Choisi::Rapide(cle) | Choisi::Menu(Choix::Action(cle)) => {
             logiciel.action(&cle);
@@ -306,13 +306,13 @@ mod repos;
 mod veille;
 
 pub use memoire::{MemoireEgui, memoire_egui};
-pub use veille::{PAS_DE_VEILLE, Veilleur};
+pub use veille::Veilleur;
 
 use fenetre::Volet;
 
 /// Les flèches haut et bas passent d'une ligne à l'autre, comme Tab et Maj+Tab (C-33) : écrit
 /// dans le dessin (`src/dessin/volet/clavier.rs`, bloc G), repris à son chemin d'aujourd'hui.
-pub use crate::dessin::volet::clavier::fleches_en_tab;
+use crate::dessin::volet::clavier::fleches_en_tab;
 
 /// La fenêtre du volet est-elle voilée à cette étape ? Oui, sauf montrée pour de vrai
 /// (animation d'ouverture, attente d'un choix, fermeture).
@@ -405,8 +405,9 @@ pub fn veiller(
 
 #[cfg(test)]
 mod essais {
+    use super::veille::PAS_DE_VEILLE;
     use super::*;
-    use crate::theme;
+    use ic_coeur::theme;
 
     /// Le veilleur public, sans fenêtre : sans appui de souris dehors, `fermer` n'est jamais
     /// appelée ; une fenêtre qui n'existe pas n'est pas surveillée ; il se retire à sa

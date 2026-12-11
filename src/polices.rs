@@ -7,7 +7,8 @@
 //! Écrit dans `src/bords/systeme/polices.rs` (bloc L de la refonte ; le choix des fichiers
 //! dans le cœur, `ic_coeur::theme::polices`), repris ici à son chemin d'aujourd'hui.
 
+pub(crate) use crate::bords::systeme::polices::titre;
 pub use crate::bords::systeme::polices::{
     ICONES_FLUENT, ICONES_MDL2, SEGOE, SEGOE_SEMIBOLD, SEGOE_VARIABLE, dossier, icone_disponible, icones,
-    lire, polices, polices_ou_vides, semibold, texte, titre,
+    lire, polices, polices_ou_vides, semibold, texte,
 };

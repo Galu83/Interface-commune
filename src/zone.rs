@@ -13,7 +13,7 @@
 //!
 //! Elle peut être ajoutée ou retirée à tout moment. Quand l'Explorateur redémarre, la zone
 //! remet seule toutes les icônes. Quand Windows change l'affichage (`WM_DISPLAYCHANGE`), elle
-//! le signale à [`crate::autres_fenetres::affichage_change`] : les fenêtres pas encore créées
+//! le signale à [`crate::autres_fenetres`] : les fenêtres pas encore créées
 //! attendent alors 1 s.
 //!
 //! Si une icône existe déjà quand la zone l'ajoute (Explorateur redémarré, reste d'une
@@ -55,9 +55,6 @@
 //! en reprend les chemins d'aujourd'hui, sans `unsafe`.
 
 pub use crate::bords::icone::communes::{Aiguilleur, FenetresCommunes, SuiteDuGeste};
-pub use crate::bords::icone::decodage::{
-    Bouton, Evenement, FinDeSession, ICONES_MAX, INFOBULLE_MAX, LigneMenu, Message, guid_stable, raccourcir,
-    texte_menu,
-};
+pub use crate::bords::icone::decodage::{Bouton, Evenement, FinDeSession, LigneMenu, Message, guid_stable};
 pub use crate::bords::icone::image::Image;
 pub use crate::bords::icone::zone::Zone;

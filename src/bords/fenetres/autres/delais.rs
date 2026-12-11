@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use crate::bords::verrou::verrou;
 
 /// Les créations ratées de suite après lesquelles une fenêtre est abandonnée (fermée).
-pub const CREATIONS_MAX: u32 = 3;
+pub(crate) const CREATIONS_MAX: u32 = 3;
 
 /// L'attente avant un nouvel essai de création, après le premier échec. Courte : il n'est le plus
 /// souvent dû qu'à une image faite hors du contexte de winit (`reveil.rs`), et l'essai suivant,
@@ -43,11 +43,11 @@ pub(super) const SUIVI_DE_LA_REPRISE: std::time::Duration = std::time::Duration:
 /// fenêtre n'est donc créée tant qu'une fenêtre retirée existe encore, ni pendant
 /// [`APRES_DESTRUCTION`] après la dernière destruction. Au plus [`DESTRUCTION_MAX`] d'attente
 /// pour une fenêtre qui ne disparaît pas.
-pub const DESTRUCTION_MAX: std::time::Duration = std::time::Duration::from_secs(2);
+pub(crate) const DESTRUCTION_MAX: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// Le temps laissé à Windows et au pilote graphique après la destruction d'une fenêtre,
 /// avant d'en créer une autre.
-pub const APRES_DESTRUCTION: std::time::Duration = std::time::Duration::from_millis(100);
+pub(crate) const APRES_DESTRUCTION: std::time::Duration = std::time::Duration::from_millis(100);
 
 /// Le temps entre deux vérifications qu'une fenêtre retirée a disparu.
 pub(super) const VERIFICATION: std::time::Duration = std::time::Duration::from_millis(10);
@@ -105,7 +105,7 @@ impl Destructions {
 /// L'attente avant de créer une fenêtre après des destructions : tant qu'une fenêtre retirée
 /// existe (`en_attente`), le temps de la prochaine vérification ; sinon, ce qui reste de
 /// [`APRES_DESTRUCTION`] depuis la dernière destruction (`depuis`) ; `None` : créer.
-pub fn attente_apres_destruction(
+pub(crate) fn attente_apres_destruction(
     en_attente: bool,
     depuis: Option<std::time::Duration>,
 ) -> Option<std::time::Duration> {
@@ -124,12 +124,12 @@ static AFFICHAGE_CHANGE: Mutex<Option<std::time::Instant>> = Mutex::new(None);
 
 /// Windows vient de changer l'affichage (`WM_DISPLAYCHANGE`) : les fenêtres pas encore créées
 /// attendent [`REPRISE`]. À appeler depuis le fil de l'icône.
-pub fn affichage_change() {
+pub(crate) fn affichage_change() {
     *verrou(&AFFICHAGE_CHANGE) = Some(std::time::Instant::now());
 }
 
 /// Le temps écoulé depuis le dernier changement d'affichage signalé par
-/// [`affichage_change`] (`None` : aucun depuis le lancement).
+/// `affichage_change` (`None` : aucun depuis le lancement).
 pub fn depuis_le_changement() -> Option<std::time::Duration> {
     (*verrou(&AFFICHAGE_CHANGE)).map(|t| t.elapsed())
 }
@@ -137,7 +137,7 @@ pub fn depuis_le_changement() -> Option<std::time::Duration> {
 /// Combien de temps une fenêtre pas encore créée attend avant d'être dessinée (`None` :
 /// maintenant). `depuis` : le temps écoulé depuis le dernier changement d'affichage ;
 /// `essai` : ce qui reste avant le nouvel essai d'une création ratée ; `destruction` :
-/// l'attente due aux fenêtres qui viennent d'être détruites ([`attente_apres_destruction`]).
+/// l'attente due aux fenêtres qui viennent d'être détruites (`attente_apres_destruction`).
 /// Elle attend le plus long des trois.
 pub fn attente_avant_creation(
     depuis: Option<std::time::Duration>,

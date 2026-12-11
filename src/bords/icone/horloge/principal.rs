@@ -181,7 +181,7 @@ impl Principal {
         let deja_impossible = self.liens().egui_impossible.load(Ordering::Acquire);
         if let Some(g) = e.message.geste() {
             crate::sonde::etape("geste sur l'icône");
-            crate::sonde::clic(g.nom());
+            crate::sonde::clic(ic_coeur::gestes::clics::nom(g));
         }
         match self.aiguilleur.recevoir(&e, Instant::now(), temps_double_clic()) {
             SuiteDuGeste::Rien => {}

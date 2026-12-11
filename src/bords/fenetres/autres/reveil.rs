@@ -28,7 +28,7 @@ impl AutresFenetres {
     ///
     /// Pendant un réveil de Windows (`bords::reprise`), elle n'est pas montrée : le réveil
     /// est remis à plus tard.
-    pub fn reveiller(&self) {
+    pub(crate) fn reveiller(&self) {
         // Du travail attend le fil des fenêtres : si ce réveil se perd, la sonde le refait par une
         // image (C-132 : une fenêtre ouverte, elle ne demande sinon qu'un signe de vie).
         attendre_le_fil(FIL_DES_FENETRES);
@@ -60,7 +60,7 @@ impl AutresFenetres {
     /// was never called »). Le réveil de `reveiller` passe par un message de la fenêtre : il
     /// est dans le bon contexte. Un seul réveil programmé à la fois (le plus proche) : s'il
     /// reste quelque chose à attendre, l'image qu'il provoque en reprogramme un.
-    pub fn reveiller_dans(&self, d: std::time::Duration) {
+    pub(crate) fn reveiller_dans(&self, d: std::time::Duration) {
         let heure = std::time::Instant::now() + d;
         {
             let mut a = verrou(&self.reveil_a);

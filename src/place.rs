@@ -7,14 +7,14 @@
 //! (`std::time::Instant`).
 
 pub use ic_coeur::placement::{
-    Cote, ECART_VOLET, MARGE_LOIN, Place, PlacementVolet, RETENIR_APRES, Rect, Retenue, centre_de, centrer,
-    cote_de_la_barre, ecran_de, garder_visible, loin_de, place_au_changement_d_echelle, place_valable,
-    placer, placer_au_point, placer_contre_l_icone,
+    MARGE_LOIN, Place, PlacementVolet, Rect, centre_de, centrer, ecran_de, loin_de,
+    place_au_changement_d_echelle, place_valable,
 };
+pub(crate) use ic_coeur::placement::{Retenue, garder_visible, placer_au_point};
 
 /// Le suivi de la place d'une fenêtre ouverte ([`ic_coeur::placement::SuiviDePlace`]),
 /// compté en `Instant`.
-pub type SuiviDePlace = ic_coeur::placement::SuiviDePlace<std::time::Instant>;
+pub(crate) type SuiviDePlace = ic_coeur::placement::SuiviDePlace<std::time::Instant>;
 
 /// Un rectangle egui vers celui du cœur ([`ic_coeur::placement::plan::Rectangle`]).
 pub(crate) fn vers_le_coeur(r: egui::Rect) -> ic_coeur::placement::plan::Rectangle {

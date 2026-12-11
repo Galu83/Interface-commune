@@ -36,7 +36,7 @@ pub fn hwnd_de(frame: &eframe::Frame) -> Option<isize> {
 }
 
 /// Coins arrondis (Windows 11) et barre de titre sombre ou claire.
-pub fn habiller(h: isize, sombre: bool) {
+pub(crate) fn habiller(h: isize, sombre: bool) {
     let coins = DWMWCP_ROUND;
     let sombre = BOOL::from(sombre);
     // SAFETY: valeurs locales passées avec leur taille exacte ; une version de Windows qui
@@ -58,7 +58,7 @@ pub fn habiller(h: isize, sombre: bool) {
 }
 
 /// La taille de la fenêtre en pixels.
-pub fn taille_fenetre(h: isize) -> Option<[i32; 2]> {
+pub(crate) fn taille_fenetre(h: isize) -> Option<[i32; 2]> {
     let mut r = RECT::default();
     // SAFETY: `r` est local ; la fenêtre est celle d'egui, vivante pendant l'image.
     unsafe { GetWindowRect(hwnd(h), &mut r) }.ok()?;
@@ -96,7 +96,7 @@ pub fn voiler(h: isize, voile: bool) -> bool {
 }
 
 /// Met la fenêtre au premier plan.
-pub fn premier_plan(h: isize) {
+pub(crate) fn premier_plan(h: isize) {
     // SAFETY: fenêtre d'egui vivante ; Windows refuse sans dommage s'il n'est pas d'accord.
     let _ = unsafe { SetForegroundWindow(hwnd(h)) };
 }
@@ -104,7 +104,7 @@ pub fn premier_plan(h: isize) {
 /// La fenêtre ne prend plus jamais le premier plan (`WS_EX_NOACTIVATE`) : un clic dessus
 /// laisse le clavier à l'application d'en dessous. `outil` : aussi `WS_EX_TOOLWINDOW` (ni
 /// bouton dans la barre des tâches, ni Alt+Tab). Vrai si Windows a gardé le style.
-pub fn sans_focus(h: isize, outil: bool) -> bool {
+pub(crate) fn sans_focus(h: isize, outil: bool) -> bool {
     let voulu = WS_EX_NOACTIVATE.0 as isize | if outil { WS_EX_TOOLWINDOW.0 as isize } else { 0 };
     // SAFETY: lecture d'un style ; une poignée périmée renvoie 0 sans effet.
     let avant = unsafe { GetWindowLongPtrW(hwnd(h), GWL_EXSTYLE) };
@@ -121,7 +121,7 @@ pub fn sans_focus(h: isize, outil: bool) -> bool {
 /// `Decorations(false)` de winit ne le fait pas toujours après la création, et un autre
 /// réglage de winit (boutons, visibilité) peut les remettre ; l'appel est sans effet quand
 /// c'est déjà fait, donc à refaire à chaque image cachée. Vrai si la fenêtre est sans cadre.
-pub fn sans_cadre(h: isize) -> bool {
+pub(crate) fn sans_cadre(h: isize) -> bool {
     let cadre = (WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX).0 as isize;
     // SAFETY: lecture d'un style ; une poignée périmée renvoie 0 sans effet.
     let avant = unsafe { GetWindowLongPtrW(hwnd(h), GWL_STYLE) };
@@ -150,7 +150,7 @@ pub fn sans_cadre(h: isize) -> bool {
 /// Montre la fenêtre sans la mettre au premier plan (`SW_SHOWNOACTIVATE`) : la commande
 /// `Visible(true)` de winit utilise `SW_SHOW`, qui l'active et prend le clavier à
 /// l'application où l'on écrit, même avec `WS_EX_NOACTIVATE`.
-pub fn montrer_sans_activer(h: isize) {
+pub(crate) fn montrer_sans_activer(h: isize) {
     // SAFETY: simples valeurs ; une poignée périmée est refusée par Windows, sans effet.
     let _ = unsafe { ShowWindow(hwnd(h), SW_SHOWNOACTIVATE) };
 }
@@ -158,7 +158,7 @@ pub fn montrer_sans_activer(h: isize) {
 /// Cache la fenêtre tout de suite (sans attendre l'image suivante d'egui). Cachée, eframe la
 /// dessine encore à chaque réveil tant qu'elle n'est pas marquée réduite
 /// ([`marquer_reduite`]).
-pub fn cacher(h: isize) {
+pub(crate) fn cacher(h: isize) {
     // SAFETY: fenêtre d'egui vivante, sur son propre fil ; ShowWindow ne fait que la cacher.
     let _ = unsafe { ShowWindow(hwnd(h), SW_HIDE) };
 }
@@ -178,7 +178,7 @@ pub fn cacher(h: isize) {
 /// marque : elle est reposée à chaque réveil de la fenêtre cachée. À retirer
 /// ([`demarquer_reduite`]) avant de montrer la fenêtre : montrée marquée, elle le serait en
 /// icône. Par le fil de la fenêtre seulement (aucune attente d'un autre fil).
-pub fn marquer_reduite(h: isize) -> bool {
+pub(crate) fn marquer_reduite(h: isize) -> bool {
     let f = hwnd(h);
     // SAFETY: lectures d'état ; une poignée périmée renvoie faux, sans effet.
     if unsafe { IsWindowVisible(f) }.as_bool() {
@@ -197,7 +197,7 @@ pub fn marquer_reduite(h: isize) -> bool {
     }
 }
 
-/// Retire la marque de [`marquer_reduite`] (sans effet si elle n'y est pas) : avant de montrer
+/// Retire la marque de `marquer_reduite` (sans effet si elle n'y est pas) : avant de montrer
 /// la fenêtre, par le fil de la fenêtre.
 pub fn demarquer_reduite(h: isize) {
     let f = hwnd(h);
@@ -237,7 +237,7 @@ pub fn rect_fenetre(h: isize) -> Option<Rect> {
 /// (fenêtre « en couches », opacité constante : elle garde ses coins arrondis et son ombre).
 /// Sert au fondu du volet et du petit menu, et à les préparer invisibles. `false` si Windows
 /// refuse.
-pub fn transparente(h: isize, opacite: u8) -> bool {
+pub(crate) fn transparente(h: isize, opacite: u8) -> bool {
     // SAFETY: fenêtre d'egui vivante, sur son propre fil ; le style étendu est relu puis
     // complété d'un seul drapeau ; l'opacité est une simple valeur.
     unsafe {

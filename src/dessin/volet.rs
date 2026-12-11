@@ -11,6 +11,7 @@ pub(crate) mod clavier;
 mod entete;
 
 use egui::RichText;
+use ic_coeur::contrat::icone_et_couleur;
 use ic_coeur::gestes::alerte::Reponse;
 use ic_coeur::placement::surface as mise_en_page;
 
@@ -20,13 +21,6 @@ use crate::briques::{self, Brique, Geste};
 use crate::dessin::{self, alerte, bandeau, surface::Choisi};
 use crate::mesures::{VOLET_ENTETE_DROITE, VOLET_MARGE_ETAT};
 use crate::theme::{Palette, TAILLE_PETIT};
-
-/// Le volet : le titre, sa version et la roue dentée en haut, l'état, les réglages rapides.
-pub fn dessiner_volet(ui: &mut egui::Ui, p: &Palette, l: &dyn Logiciel) -> Option<Choisi> {
-    let briques = l.briques_avec_contexte(ui.ctx());
-    let pied = l.briques_du_pied();
-    volet(ui, p, l, (&briques, &pied), None)
-}
 
 /// Un geste dans une brique : une action devient le choix rendu, un réglage changé part tout
 /// de suite au logiciel.
@@ -75,7 +69,7 @@ fn haut_du_volet(ui: &mut egui::Ui, p: &Palette, l: &dyn Logiciel) -> bool {
         })
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            let (g, c) = e.genre.icone_et_couleur(p);
+            let (g, c) = icone_et_couleur(e.genre, p);
             dessin::etat_long(ui, c, g, &e.ligne);
             if let Some(m) = &e.detail {
                 ui.add(

@@ -2,20 +2,17 @@
 //! contenir un texte de l'utilisateur (une phrase affichée, une tranche de texte mal coupée). Son
 //! lieu et l'étape y restent ; un message fixe, écrit d'avance dans le code, aussi.
 
-#![allow(
-    clippy::panic,
-    reason = "une panique, hors des `#[test]`, est ce que l'essai vérifie"
-)]
-
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
-use interface_commune::fenetres::{
-    Demande, Evenement, Fin, Liens, Ouvreur, Perte, Reception, Supervise, boucle_des_fenetres, canal,
-    cause_de_panique, superviser_les_fenetres,
-};
-use interface_commune::sonde::retenir_les_paniques;
+use ic_coeur::gestes::secours::{Evenement, Fin, Perte};
+
+use crate::bords::fenetres::boucle::{Ouvreur, boucle_des_fenetres};
+use crate::bords::fenetres::canal::{Reception, canal};
+use crate::bords::fenetres::liens::{Demande, Liens};
+use crate::bords::fenetres::supervision::{Supervise, cause_de_panique, superviser_les_fenetres};
+use crate::sonde::retenir_les_paniques;
 
 /// Ce que l'utilisateur a dicté.
 const DICTE: &str = "éléphant tournesol";

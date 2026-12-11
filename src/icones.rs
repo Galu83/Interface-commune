@@ -6,4 +6,5 @@
 //! Un logiciel ajoute les siennes dans son propre fichier d'icônes, et les fait vérifier par
 //! [`crate::verification`].
 
-pub use ic_coeur::theme::icones::*;
+pub(crate) use ic_coeur::theme::icones::*;
+pub use ic_coeur::theme::icones::{CHEVRON, ECLAIR, REGLAGES, TOUTES};

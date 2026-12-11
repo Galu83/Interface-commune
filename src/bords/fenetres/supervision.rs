@@ -12,7 +12,7 @@ use super::Pertes;
 
 /// Ce que la supervision fait tourner : la boucle des fenêtres du logiciel, et ce qu'il fait
 /// quand elle est perdue. Pour un logiciel qui tient sa propre boucle eframe ; la boucle
-/// toute faite de la bibliothèque ([`boucle_des_fenetres`](crate::fenetres::boucle_des_fenetres)) suit les mêmes règles.
+/// toute faite de la bibliothèque (`boucle_des_fenetres`) suit les mêmes règles.
 pub trait Supervise {
     /// Un tour de la boucle des fenêtres (par exemple `eframe::run_native` avec
     /// `run_and_return`). `Ok` quand elle s'est fermée, `Err` quand elle n'a pas pu être
@@ -74,7 +74,7 @@ pub fn superviser_les_fenetres(s: &mut impl Supervise, horloge: impl Fn() -> Ins
 
 /// Le texte d'une panique attrapée, pour le journal : son message s'il est fixe (composé pendant la
 /// marche, il peut contenir un texte de l'utilisateur), son lieu et la dernière étape du fil.
-pub fn cause_de_panique(p: &(dyn std::any::Any + Send)) -> String {
+pub(crate) fn cause_de_panique(p: &(dyn std::any::Any + Send)) -> String {
     let message = p.downcast_ref::<&'static str>().unwrap_or(&"message non noté");
     let mut message: String = message.chars().take(300).collect();
     message = message.replace(['\r', '\n'], " ");

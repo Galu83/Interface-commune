@@ -46,23 +46,22 @@ pub struct Identite {
     pub logo: Option<FaireLogo>,
 }
 
-impl Identite {
-    /// Le logo à cette taille (pixels), en RVBA ; à défaut, l'icône. `None` si ni l'un ni
-    /// l'autre n'a la bonne taille.
-    pub fn logo_rvba(&self, taille: u32, sombre: bool) -> Option<Vec<u8>> {
-        let n = (taille as usize) * (taille as usize) * 4;
-        if let Some(logo) = self.logo {
-            return logo(taille).filter(|px| px.len() == n);
-        }
-        let mut px = (self.icone)(taille, sombre);
-        if px.len() != n {
-            return None;
-        }
-        for p in px.chunks_mut(4) {
-            p.swap(0, 2);
-        }
-        Some(px)
+// Une fonction libre : une méthode se verrait dans l'API de la bibliothèque, à travers sa façade.
+/// Le logo du logiciel à cette taille (pixels), en RVBA ; à défaut, l'icône. `None` si ni l'un
+/// ni l'autre n'a la bonne taille.
+pub fn logo_rvba(identite: &Identite, taille: u32, sombre: bool) -> Option<Vec<u8>> {
+    let n = (taille as usize) * (taille as usize) * 4;
+    if let Some(logo) = identite.logo {
+        return logo(taille).filter(|px| px.len() == n);
     }
+    let mut px = (identite.icone)(taille, sombre);
+    if px.len() != n {
+        return None;
+    }
+    for p in px.chunks_mut(4) {
+        p.swap(0, 2);
+    }
+    Some(px)
 }
 
 /// L'état montré en haut du volet, en gros et en couleur (règles : point 6).
@@ -78,16 +77,15 @@ pub enum GenreEtat {
     Probleme,
 }
 
-impl GenreEtat {
-    /// L'icône et la couleur de l'état, prises dans la palette du moment (bloc G) : coche
-    /// verte, flèches orange (en cours), attention orange, problème rouge.
-    pub fn icone_et_couleur(self, p: &Palette) -> (char, Rgb) {
-        match self {
-            GenreEtat::Pret => (icones::COCHE, p.vert),
-            GenreEtat::EnCours => (icones::MISE_A_JOUR, p.orange),
-            GenreEtat::Attention => (icones::ATTENTION, p.orange),
-            GenreEtat::Probleme => (icones::PROBLEME, p.rouge),
-        }
+// Une fonction libre, comme `logo_rvba`.
+/// L'icône et la couleur d'un état, prises dans la palette du moment (bloc G) : coche verte,
+/// flèches orange (en cours), attention orange, problème rouge.
+pub fn icone_et_couleur(genre: GenreEtat, p: &Palette) -> (char, Rgb) {
+    match genre {
+        GenreEtat::Pret => (icones::COCHE, p.vert),
+        GenreEtat::EnCours => (icones::MISE_A_JOUR, p.orange),
+        GenreEtat::Attention => (icones::ATTENTION, p.orange),
+        GenreEtat::Probleme => (icones::PROBLEME, p.rouge),
     }
 }
 

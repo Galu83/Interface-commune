@@ -384,12 +384,12 @@ fn retour_en_envois() {
         brouillon: Some(avant.clone()),
     };
     assert_eq!(
-        r.envois(),
+        envois::du_retour(r),
         [
             Envoi::Remettre(avant),
             changer_vers("a", n(1.0)),
             changer_vers("b", n(2.0))
         ]
     );
-    assert!(Retour::default().envois().is_empty());
+    assert!(envois::du_retour(Retour::default()).is_empty());
 }

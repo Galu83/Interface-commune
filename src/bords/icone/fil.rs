@@ -15,7 +15,7 @@ use crate::fenetres::{self, Demande, Liens, Ouvreur, Reception};
 use crate::systeme::hwnd;
 
 /// Le temps qu'une fenêtre qui ne répond plus peut retenir la fermeture du logiciel.
-pub const ATTENTE_FERMETURE: Duration = Duration::from_secs(5);
+pub(crate) const ATTENTE_FERMETURE: Duration = Duration::from_secs(5);
 
 /// Attend la fin d'un fil au plus `delai` ; rend faux (et le laisse partir seul) s'il n'a pas
 /// fini : le programme se ferme quand même, rien ne le retient.

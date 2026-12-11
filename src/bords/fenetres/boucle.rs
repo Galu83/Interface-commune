@@ -20,7 +20,7 @@ use crate::bords::verrou::verrou;
 use crate::theme::Surface;
 
 /// Ce que le fil des fenêtres ouvre : les vraies fenêtres (egui), ou un faux dans les tests.
-pub trait Ouvreur {
+pub(crate) trait Ouvreur {
     /// Prépare au repos la fenêtre du volet et du petit menu, cachée, et la garde jusqu'à la
     /// fin : chaque demande de volet ou de petit menu la montre sans la reconstruire ; une
     /// demande de Paramètres les ouvre dans la même boucle. Rend `Demande::Quitter`, ou
@@ -55,7 +55,7 @@ fn nom_du_clic(d: &Demande) -> &'static str {
 /// ouvre aussi les Paramètres et les autres fenêtres, jusqu'à `Demande::Quitter`. Elle est
 /// refaite si elle a été fermée (par Windows) ou perdue (une panique, attrapée ici : voir
 /// [`crate::fenetres`]).
-pub fn boucle_des_fenetres(liens: &Liens, ouvreur: &mut impl Ouvreur, demandes: &Reception) {
+pub(crate) fn boucle_des_fenetres(liens: &Liens, ouvreur: &mut impl Ouvreur, demandes: &Reception) {
     let mut etat = Etat::default();
     loop {
         crate::sonde::battement();
@@ -274,13 +274,13 @@ fn sans_surface(liens: &Liens, ouvreur: &mut impl Ouvreur, d: Demande) {
 /// Le dernier filet du fil des fenêtres : s'il s'arrête alors que le logiciel ne se ferme pas
 /// (une panique hors de la boucle), l'icône passe au menu de secours de Windows au lieu de ne
 /// plus rien ouvrir, et le journal le dit. À créer au début du fil, gardée jusqu'à sa fin.
-pub struct GardeDuFil {
+pub(crate) struct GardeDuFil {
     liens: Arc<Liens>,
     noter: Box<dyn Fn(String) + Send>,
 }
 
 impl GardeDuFil {
-    pub fn new(liens: Arc<Liens>, noter: impl Fn(String) + Send + 'static) -> GardeDuFil {
+    pub(crate) fn new(liens: Arc<Liens>, noter: impl Fn(String) + Send + 'static) -> GardeDuFil {
         GardeDuFil {
             liens,
             noter: Box::new(noter),
@@ -311,7 +311,7 @@ impl Drop for GardeDuFil {
 /// Ce que la fenêtre du volet fait d'une demande reçue (sa garde et la mesure de son
 /// ouverture : `ic_coeur::gestes::ouverture`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Suite {
+pub(crate) enum Suite {
     /// La montrer avec cette surface (mise à jour, jamais reconstruite).
     Montrer(Surface),
     /// Déjà montrée avec cette surface : rien.
@@ -323,7 +323,7 @@ pub enum Suite {
 }
 
 /// La suite d'une demande, quand `montree` est la surface montrée (ou en train de l'être).
-pub fn suite(d: &Demande, montree: Option<Surface>) -> Suite {
+pub(crate) fn suite(d: &Demande, montree: Option<Surface>) -> Suite {
     let voulue = match d {
         Demande::Volet { .. } => Surface::Volet,
         Demande::Menu { .. } => Surface::Menu,

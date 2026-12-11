@@ -37,10 +37,9 @@ pub use crate::dessin::parametres::{Contexte, Parametres};
 pub const CLE_FENETRE: &str = "parametres";
 
 // Les mesures, écrites une seule fois dans `crate::mesures`.
-pub use crate::mesures::{
-    ESPACE_COMMUNES, NAVIGATION_LARGEUR_MAX as LARGEUR_NAVIGATION_MAX,
-    NAVIGATION_LARGEUR_MIN as LARGEUR_NAVIGATION_MIN, NAVIGATION_LIGNE as LIGNE_NAVIGATION,
-    PARAMETRES_TAILLE as TAILLE, PARAMETRES_TAILLE_MIN as TAILLE_MIN, RAYON_ALERTE, TAILLE_LOGO, TAILLE_NOM,
+pub use ic_coeur::theme::mesures::{
+    NAVIGATION_LARGEUR_MAX as LARGEUR_NAVIGATION_MAX, NAVIGATION_LARGEUR_MIN as LARGEUR_NAVIGATION_MIN,
+    RAYON_ALERTE,
 };
 
 /// La présentation de la page « Mise à jour » vient du cœur (bloc E) ; ces noms restent ici

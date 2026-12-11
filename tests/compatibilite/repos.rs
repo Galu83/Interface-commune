@@ -10,7 +10,6 @@ fn les_noms_et_les_signatures_restent() {
     let _: fn() -> ic::apparence::EcouteDeWindows = ic::apparence::ecouter_windows;
     let _: fn(u32) -> bool = ic::apparence::message_de_windows;
     let _: fn() -> bool = ic::apparence::windows_ecoute;
-    const { assert!(ic::apparence::est_un_message_du_theme(0x001A)) };
     let _: fn(&std::sync::Arc<ic::fenetres::Liens>) -> ic::sonde::Inscription =
         ic::fenetres::inscrire_le_fil_des_fenetres;
     let _: fn() -> u64 = ic::volet::reveils_de_la_logique;

@@ -15,7 +15,6 @@ mod parametres {
             ic::parametres::fenetre::PageVoulue,
             Option<&str>,
         ) -> ic::parametres::fenetre::ContenuParametres = ic::parametres::fenetre::ContenuParametres::new;
-        let _: fn(&dyn ic::Reglages) -> Option<isize> = ic::parametres::fenetre::fenetre_parametres;
         let _: fn(&dyn ic::Reglages, Option<&std::path::Path>, &str) -> Option<std::path::PathBuf> =
             ic::parametres::fenetre::choisir_dossier;
         let _: fn(
@@ -32,14 +31,10 @@ mod parametres {
             Option<String>,
             egui::FontDefinitions,
         ) -> Result<(), String> = ic::parametres::fenetre::ouvrir_seuls;
-        let _: fn(&str, &str, char) -> ic::Page = ic::parametres::modele::Page::new;
-        let _: fn(ic::parametres::modele::Page, &[&str]) -> ic::Page =
-            ic::parametres::modele::Page::avec_mots;
         let _: fn(&ic::Textes) -> [ic::Page; 3] = ic::parametres::modele::pages_communes;
         let _: fn(&ic::Textes) -> ic::Page = ic::parametres::modele::page_accueil;
         let _: fn(&ic::Textes, bool, &[ic::Page]) -> Vec<ic::Page> = ic::parametres::modele::navigation;
         let _: fn(&[ic::Page], Option<&str>) -> usize = ic::parametres::modele::rang_de_page;
-        let _: fn(&str) -> String = ic::parametres::modele::simplifier;
         let _: fn(&[ic::Page], &str) -> Vec<usize> = ic::parametres::modele::chercher;
         let _: fn(&str, &str, &[&str]) -> bool = ic::parametres::modele::section_trouvee;
     }
@@ -147,26 +142,9 @@ mod parametres {
         let _: fn(&ic::parametres::Parametres) -> &str = ic::parametres::Parametres::cle;
         let _: fn(&mut ic::parametres::Parametres, &dyn ic::Reglages, &str, &str, ic::Valeur, ic::Valeur) =
             ic::parametres::Parametres::changer;
-        let _: fn(
-            &mut ic::parametres::Parametres,
-            &dyn ic::Reglages,
-            &str,
-            Vec<ic::parametres::modele::Changement>,
-        ) = ic::parametres::Parametres::changer_groupe;
         let _: fn(&mut ic::parametres::Parametres, &dyn ic::Reglages, &str, &str, ic::Valeur, ic::Valeur) =
             ic::parametres::Parametres::changer_a_confirmer;
-        let _: fn(
-            &mut ic::parametres::Parametres,
-            &dyn ic::Reglages,
-            &str,
-            Vec<ic::parametres::modele::Changement>,
-        ) = ic::parametres::Parametres::changer_groupe_a_confirmer;
-        let _: fn(&mut ic::parametres::Parametres, &dyn ic::Reglages, &str, ic::Instantane) =
-            ic::parametres::Parametres::brouillon_a_confirmer;
-        let _: fn(&mut ic::parametres::Parametres) = ic::parametres::Parametres::conserver;
         let _: fn(&mut ic::parametres::Parametres, &dyn ic::Reglages) = ic::parametres::Parametres::revenir;
-        let _: fn(&mut ic::parametres::Parametres, &dyn ic::Reglages) -> bool =
-            ic::parametres::Parametres::tic;
         let _: fn(&mut ic::parametres::Parametres, &dyn ic::Reglages, Instant) -> bool =
             ic::parametres::Parametres::tic_a;
         let _: fn(&mut ic::parametres::Parametres, &dyn ic::Reglages) = ic::parametres::Parametres::fermer;
@@ -201,29 +179,15 @@ mod parametres {
             ic::parametres::modele::DUREE_ANNULER,
             ic::parametres::modele::DUREE_CONSERVER,
         ];
-        let _: [f32; 7] = [
-            ic::parametres::ESPACE_COMMUNES,
+        let _: [f32; 3] = [
             ic::parametres::LARGEUR_NAVIGATION_MAX,
             ic::parametres::LARGEUR_NAVIGATION_MIN,
-            ic::parametres::LIGNE_NAVIGATION,
             ic::parametres::RAYON_ALERTE,
-            ic::parametres::TAILLE_LOGO,
-            ic::parametres::TAILLE_NOM,
         ];
-        let _: [[f32; 2]; 2] = [ic::parametres::TAILLE, ic::parametres::TAILLE_MIN];
     }
 
     #[test]
     fn les_champs_restent_1() {
-        let _ = |v: &ic::parametres::modele::Page| {
-            let ic::parametres::modele::Page {
-                cle,
-                titre,
-                icone,
-                mots,
-            } = v;
-            let _: (&String, &String, &char, &Vec<String>) = (cle, titre, icone, mots);
-        };
         let _ = |v: &ic::parametres::modele::Annulable| {
             let ic::parametres::modele::Annulable {
                 cle,
@@ -311,20 +275,6 @@ mod parametres {
 
     #[test]
     fn les_variantes_restent() {
-        {
-            use ic::parametres::modele::Valeur as E;
-            let _ = |e: ic::parametres::modele::Valeur| match e {
-                E::Booleen(a0) => {
-                    let _: bool = a0;
-                }
-                E::Nombre(a0) => {
-                    let _: f64 = a0;
-                }
-                E::Texte(a0) => {
-                    let _: String = a0;
-                }
-            };
-        }
         {
             use ic::parametres::TonMiseAJour as E;
             let _ = |e: ic::parametres::TonMiseAJour| match e {

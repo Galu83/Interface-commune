@@ -13,7 +13,7 @@ use crate::mesures::LIGNE_ARRONDI;
 use crate::polices::semibold;
 use crate::theme::{Palette, TAILLE_TEXTE, Ton};
 
-pub use ic_coeur::theme::couleur_glyphe_bandeau as couleur_glyphe;
+use ic_coeur::theme::{couleur_glyphe_bandeau as couleur_glyphe, fond_bandeau, glyphe_du_ton};
 
 /// Un bandeau en haut du volet.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,7 +35,7 @@ const GLYPHE: f32 = 16.0;
 /// Dessine le bandeau sur toute la largeur disponible.
 pub fn dessiner(ui: &mut Ui, p: &Palette, b: &Bandeau) {
     egui::Frame::new()
-        .fill(couleur(b.ton.fond_bandeau(p.sombre)))
+        .fill(couleur(fond_bandeau(b.ton, p.sombre)))
         .stroke(Stroke::new(1.0, couleur(p.bord_carte)))
         .corner_radius(egui::CornerRadius::same(LIGNE_ARRONDI))
         .inner_margin(egui::Margin::symmetric(MARGES[0], MARGES[1]))
@@ -43,7 +43,13 @@ pub fn dessiner(ui: &mut Ui, p: &Palette, b: &Bandeau) {
             ui.set_width(ui.available_width());
             ui.horizontal_top(|ui| {
                 let (r, _) = ui.allocate_exact_size(vec2(GLYPHE + 4.0, 20.0), Sense::hover());
-                icone(ui, r.center(), b.ton.glyphe(), GLYPHE, couleur_glyphe(b.ton, p));
+                icone(
+                    ui,
+                    r.center(),
+                    glyphe_du_ton(b.ton),
+                    GLYPHE,
+                    couleur_glyphe(b.ton, p),
+                );
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
                     ui.add(

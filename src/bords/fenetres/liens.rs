@@ -99,7 +99,7 @@ pub fn envoyer_le_clic(
 /// l'icône `icone`, et y montre tout de suite l'alerte du choix `alerte` (`crate::alerte`) ;
 /// `None` : le volet seul. Il ne se ferme jamais ainsi : déjà montré, il reste, et montre
 /// l'alerte. Le petit menu montré laisse la place au volet.
-pub fn ouvrir_le_volet(
+pub(crate) fn ouvrir_le_volet(
     liens: &Liens,
     demandes: &Demandes,
     icone: Rect,
@@ -125,7 +125,7 @@ pub fn ouvrir_le_volet(
 #[derive(Default)]
 pub struct Liens {
     /// La fenêtre cachée du fil principal (0 tant qu'elle n'existe pas).
-    pub fenetre: AtomicIsize,
+    pub(crate) fenetre: AtomicIsize,
     /// Le menu moderne n'a pas pu s'ouvrir : le menu de secours prend sa place.
     pub egui_impossible: AtomicBool,
     /// Le contexte egui de la fenêtre ouverte (pour la redessiner).
@@ -136,7 +136,7 @@ pub struct Liens {
     en_cours: Mutex<Option<Demande>>,
     /// Quand le volet ou le petit menu s'est fermé, et lequel (un clic sur l'icône qui vient
     /// de le fermer, par la perte du focus, ne le rouvre pas).
-    pub ferme_a: Mutex<Option<(Instant, Surface)>>,
+    pub(crate) ferme_a: Mutex<Option<(Instant, Surface)>>,
     /// La fenêtre du volet et du petit menu, prête et cachée (0 : pas prête). Le fil
     /// principal la montre lui-même au clic, encore transparente, pour qu'elle se dessine
     /// tout de suite.
@@ -145,7 +145,7 @@ pub struct Liens {
     /// C-132) ; valable seulement si c'est aussi [`Liens::surface_prete`].
     pub(super) surface_a_l_ecoute: AtomicIsize,
     /// Le logiciel se ferme : le fil des fenêtres ne prépare plus rien.
-    pub quitter: AtomicBool,
+    pub(crate) quitter: AtomicBool,
     /// Le volet ou le petit menu montré doit se fermer.
     pub fermer: AtomicBool,
     /// Les Paramètres ouverts doivent montrer cette page.
@@ -154,7 +154,7 @@ pub struct Liens {
     pub autres: AutresFenetres,
     /// Le choix dont le volet doit montrer l'alerte dès qu'il est montré
     /// ([`ouvrir_le_volet`], `crate::alerte`) ; pris par le volet.
-    pub alerte_voulue: Mutex<Option<String>>,
+    pub(crate) alerte_voulue: Mutex<Option<String>>,
 }
 
 impl Liens {
@@ -174,22 +174,22 @@ impl Liens {
     }
 
     /// L'alerte que le volet montrera (`None` : aucune).
-    pub fn poser_alerte(&self, cle: Option<String>) {
+    pub(crate) fn poser_alerte(&self, cle: Option<String>) {
         *verrou(&self.alerte_voulue) = cle;
     }
 
     /// L'alerte que le volet doit montrer (retirée).
-    pub fn prendre_alerte(&self) -> Option<String> {
+    pub(crate) fn prendre_alerte(&self) -> Option<String> {
         verrou(&self.alerte_voulue).take()
     }
 
     /// Le clic en train d'être ouvert (`None` : montré, ou abandonné).
-    pub fn poser_en_cours(&self, d: Option<Demande>) {
+    pub(crate) fn poser_en_cours(&self, d: Option<Demande>) {
         *verrou(&self.en_cours) = d;
     }
 
     /// Le clic qui était en train d'être ouvert (retiré).
-    pub fn prendre_en_cours(&self) -> Option<Demande> {
+    pub(crate) fn prendre_en_cours(&self) -> Option<Demande> {
         verrou(&self.en_cours).take()
     }
 
@@ -208,7 +208,7 @@ impl Liens {
 
     /// `surface` s'est fermée il y a moins d'[`ANTI_REBOND`](crate::fenetres::ANTI_REBOND) (le clic sur l'icône qui l'a
     /// fermée en lui prenant le focus ne doit pas la rouvrir aussitôt).
-    pub fn juste_fermee(&self, surface: Surface) -> bool {
+    pub(crate) fn juste_fermee(&self, surface: Surface) -> bool {
         let fermee = *verrou(&self.ferme_a);
         ic_coeur::gestes::ouverture::juste_fermee(fermee, surface, Instant::now())
     }
@@ -234,7 +234,7 @@ impl Liens {
     }
 
     /// Les Paramètres ouverts passent devant.
-    pub fn mettre_devant(&self) {
+    pub(crate) fn mettre_devant(&self) {
         self.autres.devant(crate::parametres::CLE_FENETRE);
     }
 

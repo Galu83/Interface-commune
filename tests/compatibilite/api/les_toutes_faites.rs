@@ -32,12 +32,6 @@ mod toutes_faites {
             ic::toutes_faites::Simple::version_prete;
         let _: fn(&ic::toutes_faites::Simple) -> f32 = ic::toutes_faites::Simple::largeur;
         let _: fn(&ic::toutes_faites::Simple) -> f32 = ic::toutes_faites::Simple::largeur_fenetre;
-        let _: fn(&ic::toutes_faites::EtatSimple) -> Option<&str> = ic::toutes_faites::EtatSimple::champ;
-        let _: fn(&ic::toutes_faites::EtatSimple) -> Option<&str> = ic::toutes_faites::EtatSimple::choix;
-        let _: fn(&ic::toutes_faites::EtatSimple) -> Option<&str> =
-            ic::toutes_faites::EtatSimple::confirmation;
-        let _: fn(&mut ic::toutes_faites::EtatSimple) -> bool = ic::toutes_faites::EtatSimple::abandonner;
-        let _: fn(&mut egui::Ui, &ic::Palette, f32) = ic::toutes_faites::barre_avancement;
     }
 
     #[test]
@@ -60,7 +54,6 @@ mod toutes_faites {
         let _: fn(&str) -> ic::toutes_faites::Lecture = ic::toutes_faites::Lecture::de;
         let _: fn(&ic::toutes_faites::Lecture, usize) -> Option<usize> =
             ic::toutes_faites::Lecture::mot_au_caractere;
-        let _: fn(&str) -> Vec<[u32; 2]> = ic::toutes_faites::mots;
         let _: fn(
             &mut egui::Ui,
             &ic::Palette,
@@ -79,7 +72,6 @@ mod toutes_faites {
 
     #[test]
     fn les_constantes_restent() {
-        let _: [f32; 2] = [ic::toutes_faites::HAUTEUR_MAX, ic::toutes_faites::LARGEUR_SIMPLE];
         let _: &str = ic::toutes_faites::PLUS_TARD;
     }
 
@@ -166,12 +158,8 @@ mod toutes_faites {
     #[test]
     fn les_champs_restent_4() {
         let _ = |v: &ic::toutes_faites::EtatSimple| {
-            let ic::toutes_faites::EtatSimple {
-                hauteur,
-                boutons_dessines,
-                ..
-            } = v;
-            let _: (&f32, &Vec<(String, egui::Rect)>) = (hauteur, boutons_dessines);
+            let ic::toutes_faites::EtatSimple { boutons_dessines, .. } = v;
+            let _: &Vec<(String, egui::Rect)> = boutons_dessines;
         };
         let _ = |v: &ic::toutes_faites::Lecture| {
             let ic::toutes_faites::Lecture {
@@ -184,14 +172,6 @@ mod toutes_faites {
             } = v;
             let _: (&String, &Vec<[u32; 2]>, &Option<usize>, &f32, &ic::Rgb, &f32) =
                 (texte, mots, mot, taille, surlignage, opacite);
-        };
-    }
-
-    #[test]
-    fn les_champs_restent_5() {
-        let _ = |v: &ic::toutes_faites::EtatLecture| {
-            let ic::toutes_faites::EtatLecture { mot_vu, zone_vue, .. } = v;
-            let _: (&Option<egui::Rect>, &Option<egui::Rect>) = (mot_vu, zone_vue);
         };
     }
 

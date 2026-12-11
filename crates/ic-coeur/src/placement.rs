@@ -181,35 +181,43 @@ fn echelle_sure(ppp: f32) -> f32 {
     if ppp.is_finite() && ppp > 0.0 { ppp } else { 1.0 }
 }
 
-impl PlacementVolet {
-    /// L'écart en pixels réels, à l'échelle `ppp` (pixels par point) de l'écran.
-    pub fn ecart_px(&self, ppp: f32) -> i32 {
-        match self.ecart {
-            Some(e) if e.is_finite() => (e.max(0.0) * echelle_sure(ppp)).round().min(48.0) as i32,
-            _ => ECART_VOLET,
-        }
+// Des fonctions libres : des méthodes se verraient dans l'API de la bibliothèque, à travers sa
+// façade.
+/// L'écart en pixels réels, à l'échelle `ppp` (pixels par point) de l'écran.
+fn ecart_px(placement: &PlacementVolet, ppp: f32) -> i32 {
+    match placement.ecart {
+        Some(e) if e.is_finite() => (e.max(0.0) * echelle_sure(ppp)).round().min(48.0) as i32,
+        _ => ECART_VOLET,
     }
+}
 
-    /// La place du volet de `taille` (pixels), ouvert depuis `icone`, sur l'écran `ecran` dont
-    /// la zone de travail est `travail`, à l'échelle `ppp`.
-    pub fn placer(&self, icone: Rect, taille: [i32; 2], ecran: Rect, travail: Rect, ppp: f32) -> Rect {
-        let m = self.ecart_px(ppp);
-        if self.contre_l_icone {
-            placer_contre_l_icone(icone, taille, travail, m)
-        } else {
-            placer(icone, taille, ecran, travail, m)
-        }
+/// La place du volet de `taille` (pixels), ouvert depuis `icone`, sur l'écran `ecran` dont la
+/// zone de travail est `travail`, à l'échelle `ppp`.
+pub fn placer_le_volet(
+    placement: &PlacementVolet,
+    icone: Rect,
+    taille: [i32; 2],
+    ecran: Rect,
+    travail: Rect,
+    ppp: f32,
+) -> Rect {
+    let m = ecart_px(placement, ppp);
+    if placement.contre_l_icone {
+        placer_contre_l_icone(icone, taille, travail, m)
+    } else {
+        placer(icone, taille, ecran, travail, m)
     }
+}
 
-    /// La hauteur que le volet ne dépasse pas (points), sur un écran dont la zone de travail
-    /// est `travail` (pixels), à l'échelle `ppp` : la hauteur maximale voulue, bornée par la
-    /// zone de travail moins les écarts. `None` sans hauteur maximale.
-    pub fn hauteur_max_points(&self, travail: Rect, ppp: f32) -> Option<f32> {
-        let voulue = self.hauteur_max.filter(|h| h.is_finite())?;
-        let ppp = echelle_sure(ppp);
-        let zone = (i64::from(travail[3]) - i64::from(travail[1]) - 2 * i64::from(self.ecart_px(ppp))) as f32;
-        Some(voulue.min(zone / ppp).max(1.0))
-    }
+/// La hauteur que le volet ne dépasse pas (points), sur un écran dont la zone de travail est
+/// `travail` (pixels), à l'échelle `ppp` : la hauteur maximale voulue, bornée par la zone de
+/// travail moins les écarts. `None` sans hauteur maximale.
+pub fn hauteur_max_points(placement: &PlacementVolet, travail: Rect, ppp: f32) -> Option<f32> {
+    let voulue = placement.hauteur_max.filter(|h| h.is_finite())?;
+    let ppp = echelle_sure(ppp);
+    let zone =
+        (i64::from(travail[3]) - i64::from(travail[1]) - 2 * i64::from(ecart_px(placement, ppp))) as f32;
+    Some(voulue.min(zone / ppp).max(1.0))
 }
 
 /// Une place de fenêtre retenue : gauche, haut, largeur, hauteur, en pixels.

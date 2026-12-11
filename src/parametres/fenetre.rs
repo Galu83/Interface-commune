@@ -2,7 +2,7 @@
 //! barre de titre sombre par Windows, aucune animation à nous (Windows anime déjà les
 //! fenêtres), taille et place retenues d'une ouverture à l'autre et toujours en entier sur un
 //! écran, taille minimale. La place est retenue à la fermeture, et aussi 1 s après chaque
-//! déplacement ([`crate::place::SuiviDePlace`]) : un arrêt brutal ne la perd pas. Celle d'une
+//! déplacement (`SuiviDePlace`, dans le cœur) : un arrêt brutal ne la perd pas. Celle d'une
 //! fenêtre réduite ou agrandie ne l'est jamais (sa place d'avant reste retenue).
 //!
 //! Trois façons de l'ouvrir :

@@ -9,7 +9,6 @@ use ic::autres_fenetres::{AutresFenetres, Ouverture};
 fn les_noms_et_les_signatures_restent() {
     const { assert!(ic::autres_fenetres::GARAGE_MAX == 4) };
     let _: fn(&AutresFenetres) -> usize = AutresFenetres::gardees;
-    let _: fn(&Ouverture, &Ouverture) -> bool = Ouverture::meme_forme;
     let _: fn(Ouverture, Option<[i32; 2]>) -> Ouverture = Ouverture::loin_de;
     let o = Ouverture::new("Exemple", [320.0, 160.0]);
     let sans: Option<[i32; 2]> = o.loin_de;

@@ -15,7 +15,7 @@ impl Rgb {
     }
 
     /// Luminance relative (WCAG), de 0 à 1.
-    pub fn luminance(self) -> f32 {
+    pub(super) fn luminance(self) -> f32 {
         let c = |v: u8| {
             let v = f32::from(v) / 255.0;
             if v <= 0.040_45 {

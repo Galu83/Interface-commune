@@ -18,20 +18,20 @@
 //! cœur (`ic_coeur::placement::surface`), l'ordre du menu aussi (`ic_coeur::gestes::menu`) ;
 //! ce module mesure les textes et dessine.
 
+use ic_coeur::gestes::menu::en_gras;
 use ic_coeur::placement::surface as mise_en_page;
 
+use crate::Logiciel;
 use crate::apparence::couleur;
 use crate::briques::{self, Brique};
 use crate::dessin::{self, ligne_menu};
 use crate::menu::{self, Choix};
 use crate::mesures::{MENU_ECART, SEPARATEUR};
 use crate::polices::{semibold, titre};
-use crate::theme::{Palette, Rgb, Surface, TAILLE_PETIT, TAILLE_TEXTE, TAILLE_TITRE_VOLET};
-use crate::{GenreEtat, Logiciel};
+use crate::theme::{Palette, Surface, TAILLE_PETIT, TAILLE_TEXTE, TAILLE_TITRE_VOLET};
 
-pub use crate::dessin::volet::dessiner_volet;
 /// Largeur du volet et du petit menu : au moins, au plus (points ; [`crate::mesures`]).
-pub use crate::mesures::{LARGEUR_MAX, MENU_LARGEUR as LARGEUR_MENU, VOLET_LARGEUR as LARGEUR};
+pub use ic_coeur::theme::mesures::{LARGEUR_MAX, MENU_LARGEUR as LARGEUR_MENU, VOLET_LARGEUR as LARGEUR};
 
 /// Ce que l'utilisateur a choisi dans le volet ou le petit menu (fait une fois la fenêtre
 /// cachée).
@@ -43,11 +43,6 @@ pub enum Choisi {
     Rapide(String),
     /// La roue dentée du volet.
     Parametres,
-}
-
-/// La couleur et l'icône d'un état (décidées dans le cœur : `GenreEtat::icone_et_couleur`).
-pub fn couleur_etat(genre: GenreEtat, p: &Palette) -> (char, Rgb) {
-    genre.icone_et_couleur(p)
 }
 
 /// La version du logiciel (« x.y.z »), montrée à droite du gros titre.
@@ -78,18 +73,13 @@ fn mesure(ui: &egui::Ui, t: &str, f: egui::FontId) -> f32 {
         .x
 }
 
-/// La largeur de la surface (points) : ce qu'il faut pour que ses textes tiennent sur une
-/// ligne, mesurés avec les polices du moment, entre la largeur minimale et [`LARGEUR_MAX`].
-pub fn largeur(ui: &egui::Ui, s: Surface, l: &dyn Logiciel) -> f32 {
-    let (briques, pied) = briques_de(ui, s, l);
-    largeur_avec(ui, s, l, &briques, &pied)
-}
-
-/// [`largeur`], avec les briques déjà demandées au logiciel pour cette image.
+/// La largeur de la surface (points), avec les briques déjà demandées au logiciel pour cette
+/// image : ce qu'il faut pour que ses textes tiennent sur une ligne, mesurés avec les polices
+/// du moment, entre la largeur minimale et [`LARGEUR_MAX`].
 fn largeur_avec(ui: &egui::Ui, s: Surface, l: &dyn Logiciel, briques: &[Brique], pied: &[Brique]) -> f32 {
     let besoin = match s {
         Surface::Menu => mise_en_page::besoin_du_menu(lignes_du_menu(l).iter().flatten().map(|li| {
-            let police = if li.en_gras() {
+            let police = if en_gras(li) {
                 semibold(TAILLE_TEXTE)
             } else {
                 egui::FontId::proportional(TAILLE_TEXTE)
@@ -188,14 +178,14 @@ pub(crate) fn separateur(ui: &mut egui::Ui, p: &Palette) {
 }
 
 /// Le petit menu, dans l'ordre des règles.
-pub fn dessiner_menu(ui: &mut egui::Ui, p: &Palette, l: &dyn Logiciel) -> Option<Choisi> {
+pub(crate) fn dessiner_menu(ui: &mut egui::Ui, p: &Palette, l: &dyn Logiciel) -> Option<Choisi> {
     let mut choisi = None;
     ui.spacing_mut().item_spacing.y = MENU_ECART;
     for li in lignes_du_menu(l) {
         match li {
             None => separateur(ui, p),
             Some(li) => {
-                let r = if li.en_gras() {
+                let r = if en_gras(&li) {
                     dessin::ligne_menu_grasse(ui, p, li.icone, &li.texte)
                 } else {
                     ligne_menu(ui, p, li.icone, &li.texte)

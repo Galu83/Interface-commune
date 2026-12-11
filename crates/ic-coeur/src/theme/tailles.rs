@@ -13,8 +13,6 @@ pub const TAILLE_PETIT: f32 = 12.0;
 /// L'explication et la valeur d'une carte : 14 px comme le texte courant, en gris (audit
 /// KVMSoft, C2 : le 12 px est réservé aux légendes et précisions).
 pub const TAILLE_EXPLICATION: f32 = 14.0;
-/// La hauteur d'une ligne cliquable (menu, volet, navigation) : au moins 32 points.
-pub const HAUTEUR_LIGNE: f32 = 36.0;
 /// L'arrondi des cartes, et celui des contrôles.
 pub const ARRONDI_CARTE: u8 = 8;
 pub const ARRONDI_CONTROLE: u8 = 4;

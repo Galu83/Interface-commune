@@ -119,7 +119,7 @@ impl Ouverture {
     }
 
     /// Ce qu'egui reçoit : la fenêtre est toujours créée cachée.
-    pub fn constructeur(&self) -> ViewportBuilder {
+    pub(crate) fn constructeur(&self) -> ViewportBuilder {
         let mut b = ViewportBuilder::default()
             .with_title(&self.titre)
             .with_inner_size(self.taille)
@@ -146,7 +146,7 @@ impl Ouverture {
     /// (egui recréerait la fenêtre pour certains, et la bibliothèque en pose d'autres à la
     /// main : `systeme::sans_cadre`, `systeme::sans_focus`). Le titre, la taille et la place
     /// peuvent changer : ils sont reposés à chaque ouverture.
-    pub fn meme_forme(&self, autre: &Ouverture) -> bool {
+    pub(crate) fn meme_forme(&self, autre: &Ouverture) -> bool {
         self.cadre == autre.cadre
             && self.focus == autre.focus
             && self.barre_des_taches == autre.barre_des_taches

@@ -37,8 +37,6 @@ savent!(groupe_3: Copy Debug Default Eq Send Sync UnwindSafe RefUnwindSafe =>
     ic::briques::EtatCase,
     ic::briques::Ton,
     ic::fenetres::Ouvert,
-    ic::fenetres::Garde,
-    ic::fenetres::Appuis,
     ic::menu_choix::MenuChoix,
     ic::seuils::ReponseSeuils,
     ic::sonde::Delais,
@@ -64,8 +62,6 @@ savent!(groupe_5: Copy Debug Eq Hash Send Sync UnwindSafe RefUnwindSafe =>
 );
 
 savent!(groupe_6: Clone Debug Default Send Sync UnwindSafe RefUnwindSafe =>
-    ic::fenetres::Pertes,
-    ic::place::SuiviDePlace,
     ic::toutes_faites::Simple,
     ic::Communs
 );
@@ -97,8 +93,6 @@ savent!(groupe_8: Clone Debug PartialEq Send Sync UnwindSafe RefUnwindSafe =>
     ic::briques::Brique,
     ic::briques::Geste,
     ic::menu_choix::Ligne,
-    ic::parametres::modele::Page,
-    ic::parametres::modele::Valeur,
     ic::theme::Palette,
     ic::toutes_faites::Bouton,
     ic::toutes_faites::Clic,
@@ -117,19 +111,13 @@ savent!(groupe_10: Copy Debug Eq Send Sync UnwindSafe RefUnwindSafe =>
     ic::clics::Suite,
     ic::dessin::Genre,
     ic::dessin::Saisie,
-    ic::fenetres::Clic,
     ic::fenetres::Aiguillage,
     ic::fenetres::Reprise,
-    ic::fenetres::Suite,
-    ic::fenetres::DejaMontree,
-    ic::fenetres::Mesure,
     ic::menu_choix::Touche,
     ic::menu_choix::Effet,
     ic::menu_choix::Resultat,
     ic::parametres::TonMiseAJour,
     ic::pastilles::Marque,
-    ic::place::Cote,
-    ic::place::Retenue,
     ic::theme::Rgb,
     ic::theme::Surface,
     ic::horloge::MessageWindows,
@@ -138,8 +126,7 @@ savent!(groupe_10: Copy Debug Eq Send Sync UnwindSafe RefUnwindSafe =>
 );
 
 savent!(groupe_11: Copy Debug PartialEq Send Sync UnwindSafe RefUnwindSafe =>
-    ic::briques::ImageAppareil,
-    ic::theme::Image
+    ic::briques::ImageAppareil
 );
 
 savent!(groupe_12: Clone Debug Default PartialEq Send Sync =>
@@ -162,7 +149,6 @@ savent!(groupe_15: Copy Debug Send Sync UnwindSafe RefUnwindSafe =>
 
 savent!(groupe_16: Debug Default Send Sync UnwindSafe RefUnwindSafe =>
     ic::clics::Clics,
-    ic::fenetres::NonLues,
     ic::signaler::EtatSignaler
 );
 
@@ -180,8 +166,7 @@ savent!(groupe_18: Clone Send Sync UnwindSafe RefUnwindSafe =>
 
 savent!(groupe_19: Default Send Sync UnwindSafe RefUnwindSafe =>
     ic::fenetres::Liens,
-    ic::toutes_faites::EtatLecture,
-    ic::systeme::Reveil
+    ic::toutes_faites::EtatLecture
 );
 
 savent!(groupe_20: Debug Default Send Sync =>
@@ -194,11 +179,8 @@ savent!(groupe_21: Send Sync UnwindSafe RefUnwindSafe =>
     ic::apparence::Apparence,
     ic::autres_fenetres::Cadre<'static>,
     ic::parametres::Contexte<'static>,
-    ic::sonde::Fil,
     ic::sonde::Inscription,
-    ic::sonde::Imbriquee,
-    ic::sonde::Surveillance,
-    ic::sonde::Creation
+    ic::sonde::Imbriquee
 );
 
 savent!(groupe_22: Default Send Sync =>
@@ -219,8 +201,4 @@ savent!(groupe_24: Send Sync =>
 
 savent!(groupe_25: UnwindSafe RefUnwindSafe =>
     ic::horloge::Unique
-);
-
-savent!(groupe_26: Send =>
-    ic::fenetres::GardeDuFil
 );

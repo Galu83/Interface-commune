@@ -5,19 +5,6 @@ mod alerte {
     use interface_commune as ic;
 
     #[test]
-    fn les_fonctions_restent() {
-        let _: fn(&egui::Context, &str) = ic::alerte::montrer;
-        let _: fn(&egui::Context) = ic::alerte::retirer;
-        let _: fn(f32, f32, f32, Option<f32>) -> f32 = ic::alerte::haut_des_boutons;
-    }
-
-    #[test]
-    fn les_constantes_restent() {
-        let _: f64 = ic::alerte::DELAI_BOUTONS;
-        let _: f32 = ic::alerte::MARGE_SOURIS;
-    }
-
-    #[test]
     fn les_champs_restent() {
         let _ = |v: &ic::alerte::Confirmation| {
             let ic::alerte::Confirmation {
@@ -37,7 +24,6 @@ mod bandeau {
 
     #[test]
     fn les_fonctions_restent() {
-        let _: fn(ic::briques::Ton, &ic::Palette) -> ic::Rgb = ic::bandeau::couleur_glyphe;
         let _: fn(&mut egui::Ui, &ic::Palette, &ic::bandeau::Bandeau) = ic::bandeau::dessiner;
     }
 
@@ -57,10 +43,6 @@ mod briques {
     #[test]
     fn les_fonctions_restent() {
         let _: fn(&ic::briques::Case) -> ic::briques::EtatCase = ic::briques::Case::etat_montre;
-        let _: fn(ic::briques::Ton, &ic::Palette) -> ic::Rgb = ic::briques::Ton::couleur;
-        let _: fn(ic::briques::Ton) -> char = ic::briques::Ton::glyphe;
-        let _: fn(ic::briques::Ton, bool) -> ic::Rgb = ic::briques::Ton::fond_bandeau;
-        let _: fn(&egui::Ui, &[ic::briques::Brique]) -> f32 = ic::briques::largeur;
         let _: fn(&mut egui::Ui, &ic::Palette, &[ic::briques::Brique]) -> Option<ic::briques::Geste> =
             ic::briques::dessiner;
     }
@@ -277,9 +259,9 @@ mod capture {
 
     #[test]
     fn les_fonctions_restent() {
-        let _: fn(&ic::capture::Image) -> Result<Vec<u8>, ic::capture::Erreur> = ic::capture::Image::png;
         let _: fn(&ic::capture::Image, &std::path::Path) -> Result<(), ic::capture::Erreur> =
             ic::capture::Image::enregistrer;
+        let _: fn(&ic::capture::Image) -> Result<Vec<u8>, ic::capture::Erreur> = ic::capture::Image::png;
         let _: fn(&ic::capture::Image, u32, u32) -> Option<[u8; 4]> = ic::capture::Image::pixel;
         let _: fn(
             egui::Vec2,
@@ -350,36 +332,7 @@ mod place {
 
     #[test]
     fn les_fonctions_restent() {
-        let _: fn(ic::place::Rect, ic::place::Rect, ic::place::Rect) -> ic::place::Cote =
-            ic::place::cote_de_la_barre;
-        let _: fn(ic::place::Rect, [i32; 2], ic::place::Rect, ic::place::Rect, i32) -> ic::place::Rect =
-            ic::place::placer;
-        let _: fn(
-            [i32; 2],
-            ic::place::Rect,
-            [i32; 2],
-            ic::place::Rect,
-            ic::place::Rect,
-            i32,
-        ) -> ic::place::Rect = ic::place::placer_au_point;
-        let _: fn(ic::place::Rect, [i32; 2], ic::place::Rect, i32) -> ic::place::Rect =
-            ic::place::placer_contre_l_icone;
-        let _: fn(&ic::place::PlacementVolet, f32) -> i32 = ic::place::PlacementVolet::ecart_px;
-        let _: fn(
-            &ic::place::PlacementVolet,
-            ic::place::Rect,
-            [i32; 2],
-            ic::place::Rect,
-            ic::place::Rect,
-            f32,
-        ) -> ic::place::Rect = ic::place::PlacementVolet::placer;
-        let _: fn(&ic::place::PlacementVolet, ic::place::Rect, f32) -> Option<f32> =
-            ic::place::PlacementVolet::hauteur_max_points;
-        let _: fn(&mut ic::place::SuiviDePlace, Option<ic::place::Place>, Instant) -> ic::place::Retenue =
-            ic::place::SuiviDePlace::voir;
         let _: fn(ic::place::Place) -> Option<ic::place::Place> = ic::place::place_valable;
-        let _: fn(ic::place::Place, ic::place::Rect, [i32; 2]) -> ic::place::Place =
-            ic::place::garder_visible;
         let _: fn(ic::place::Rect) -> [i32; 2] = ic::place::centre_de;
         let _: fn(ic::place::Rect, &[ic::place::Rect]) -> Option<usize> = ic::place::ecran_de;
         let _: fn(ic::place::Place, bool, bool, ic::place::Rect) -> ic::place::Place =
@@ -390,8 +343,7 @@ mod place {
 
     #[test]
     fn les_constantes_restent() {
-        let _: [i32; 2] = [ic::place::ECART_VOLET, ic::place::MARGE_LOIN];
-        let _: Duration = ic::place::RETENIR_APRES;
+        let _: i32 = ic::place::MARGE_LOIN;
     }
 
     #[test]
@@ -407,25 +359,6 @@ mod place {
     }
 
     #[test]
-    fn les_variantes_restent() {
-        {
-            use ic::place::Cote as E;
-            let _ = |e: ic::place::Cote| match e {
-                E::Bas | E::Haut | E::Gauche | E::Droite => {}
-            };
-        }
-        {
-            use ic::place::Retenue as E;
-            let _ = |e: ic::place::Retenue| match e {
-                E::Rien | E::Retenir => {}
-                E::Attendre(a0) => {
-                    let _: Duration = a0;
-                }
-            };
-        }
-    }
-
-    #[test]
     fn les_types_restent() {
         let _: fn(&ic::place::Rect) -> &[i32; 4] = |x| x;
         let _: fn(&ic::place::Place) -> &[i32; 4] = |x| x;
@@ -438,8 +371,6 @@ mod surface {
 
     #[test]
     fn les_fonctions_restent() {
-        let _: fn(ic::GenreEtat, &ic::Palette) -> (char, ic::Rgb) = ic::surface::couleur_etat;
-        let _: fn(&egui::Ui, ic::theme::Surface, &dyn ic::Logiciel) -> f32 = ic::surface::largeur;
         let _: fn(
             &mut egui::Ui,
             &ic::Palette,
@@ -453,10 +384,6 @@ mod surface {
             &dyn ic::Logiciel,
             Option<f32>,
         ) -> (Option<ic::surface::Choisi>, egui::Vec2) = ic::surface::dessiner_borne;
-        let _: fn(&mut egui::Ui, &ic::Palette, &dyn ic::Logiciel) -> Option<ic::surface::Choisi> =
-            ic::surface::dessiner_volet;
-        let _: fn(&mut egui::Ui, &ic::Palette, &dyn ic::Logiciel) -> Option<ic::surface::Choisi> =
-            ic::surface::dessiner_menu;
     }
 
     #[test]
@@ -492,20 +419,15 @@ mod volet {
 
     #[test]
     fn les_fonctions_restent() {
+        let _: fn(fn()) -> ic::volet::Veilleur = ic::volet::Veilleur::new;
+        let _: fn(&ic::volet::Veilleur, isize) = ic::volet::Veilleur::activer;
+        let _: fn(&ic::volet::Veilleur) = ic::volet::Veilleur::desactiver;
         let _: fn(egui::ViewportBuilder) -> eframe::NativeOptions = ic::volet::options;
-        let _: fn(
-            Option<ic::surface::Choisi>,
-            &std::sync::Arc<dyn ic::Logiciel>,
-        ) -> Option<ic::fenetres::Demande> = ic::volet::faire;
         let _: fn(Option<Box<dyn FnMut(ic::volet::ImageVue) + Send>>) = ic::volet::observer;
         let _: fn() -> u64 = ic::volet::images_dessinees;
         let _: fn() -> u64 = ic::volet::reveils_de_la_logique;
         let _: fn() -> ic::volet::MemoireEgui = ic::volet::memoire_egui;
         let _: fn() -> ic::volet::ImagesAuRepos = ic::volet::images_au_repos;
-        let _: fn(fn()) -> ic::volet::Veilleur = ic::volet::Veilleur::new;
-        let _: fn(&ic::volet::Veilleur, isize) = ic::volet::Veilleur::activer;
-        let _: fn(&ic::volet::Veilleur) = ic::volet::Veilleur::desactiver;
-        let _: fn(&mut [egui::Event]) = ic::volet::fleches_en_tab;
         let _: fn(
             std::sync::Arc<dyn ic::Logiciel>,
             std::sync::Arc<ic::fenetres::Liens>,
@@ -514,11 +436,6 @@ mod volet {
             Option<ic::fenetres::Demande>,
         ) -> Result<Option<ic::fenetres::Demande>, (String, Option<ic::fenetres::Demande>)> =
             ic::volet::veiller;
-    }
-
-    #[test]
-    fn les_constantes_restent() {
-        let _: [Duration; 2] = [ic::volet::IMAGE_DE_FONDU, ic::volet::PAS_DE_VEILLE];
     }
 
     #[test]

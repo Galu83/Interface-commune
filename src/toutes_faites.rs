@@ -1,7 +1,7 @@
 //! Les fenêtres toutes faites, ouvertes dans la boucle du logiciel ([`AutresFenetres`](crate::autres_fenetres::AutresFenetres)) :
 //! - la fenêtre « simple » ([`Simple`]) : titre, texte, nouveautés, état, barre
 //!   d'avancement, champ, choix, boutons (avec confirmation) ; sa hauteur suit son contenu,
-//!   jusqu'à un plafond ([`HAUTEUR_MAX`]) au-delà duquel on défile ;
+//!   jusqu'à un plafond (640 points) au-delà duquel on défile ;
 //! - la fenêtre de lecture ([`Lecture`]) : un texte lu à voix haute, le mot lu surligné et
 //!   suivi ; un clic sur un mot le rend au logiciel (reprendre la lecture là).
 //!
@@ -23,6 +23,6 @@
 
 pub use crate::bords::fenetres::toutes_faites::*;
 pub use crate::dessin::toutes_faites::{
-    Bouton, Champ, Choix, Clic, EtatLecture, EtatSimple, HAUTEUR_MAX, LARGEUR_SIMPLE, Lecture, PLUS_TARD,
-    Simple, Ton, barre_avancement, dessiner_lecture, dessiner_simple, mots,
+    Bouton, Champ, Choix, Clic, EtatLecture, EtatSimple, Lecture, PLUS_TARD, Simple, Ton, dessiner_lecture,
+    dessiner_simple,
 };

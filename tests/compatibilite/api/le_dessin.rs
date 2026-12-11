@@ -10,7 +10,6 @@ mod apparence {
         let _: fn(ic::Rgb) -> egui::Color32 = ic::apparence::couleur;
         let _: fn() -> [ic::Rgb; 10] = ic::apparence::couleurs_pastilles;
         let _: fn() -> ic::theme::ChoixWindows = ic::apparence::choix_windows;
-        let _: fn(u32) -> bool = ic::apparence::est_un_message_du_theme;
         let _: fn() -> ic::apparence::EcouteDeWindows = ic::apparence::ecouter_windows;
         let _: fn() -> bool = ic::apparence::windows_ecoute;
         let _: fn(u32) -> bool = ic::apparence::message_de_windows;
@@ -30,13 +29,8 @@ mod apparence {
     #[test]
     fn les_champs_restent() {
         let _ = |v: &ic::apparence::Apparence| {
-            let ic::apparence::Apparence {
-                choix,
-                palette,
-                force,
-                ..
-            } = v;
-            let _: (&ic::theme::ChoixWindows, &ic::Palette, &Option<bool>) = (choix, palette, force);
+            let ic::apparence::Apparence { choix, palette, .. } = v;
+            let _: (&ic::theme::ChoixWindows, &ic::Palette) = (choix, palette);
         };
     }
 }
@@ -74,11 +68,7 @@ mod dessin {
     fn les_fonctions_restent() {
         let _: fn(&egui::Ui, &ic::Palette, &egui::Response, u8) = ic::dessin::focus;
         let _: fn(&egui::Ui, egui::Pos2, char, f32, ic::Rgb) = ic::dessin::icone;
-        let _: fn(f32, Option<f32>) -> f32 = ic::dessin::largeur_ligne;
-        let _: fn(&mut egui::Ui, &ic::Palette, char, ic::Rgb, &str, Option<&str>) -> egui::Response =
-            ic::dessin::ligne;
         let _: fn(&mut egui::Ui, &ic::Palette, char, &str) -> egui::Response = ic::dessin::ligne_menu;
-        let _: fn(&mut egui::Ui, &ic::Palette, char, &str) -> egui::Response = ic::dessin::ligne_menu_grasse;
         let _: fn(&mut egui::Ui, &ic::Palette, char, ic::Rgb, &str, Option<&str>, f32) -> egui::Response =
             ic::dessin::ligne_de;
         let _: fn(&mut egui::Ui, &ic::Palette, char, &str) -> egui::Response = ic::dessin::bouton_icone;
@@ -87,7 +77,6 @@ mod dessin {
             ic::dessin::bouton;
         let _: fn(&mut egui::Ui, &ic::Palette, &ic::Textes, &mut bool) -> egui::Response =
             ic::dessin::interrupteur_ecrit;
-        let _: fn(f32) -> f32 = ic::dessin::largeur_interrupteur_ecrit;
         let _: fn(&mut egui::Ui, &ic::Palette, &ic::Textes) -> bool = ic::dessin::roue_parametres;
         let _: fn(egui::Modifiers, egui::Key) -> String = ic::dessin::raccourci_de;
         let _: fn(&mut egui::Ui, &ic::Palette, &ic::Textes, &str, &mut String) -> ic::dessin::Saisie =
@@ -100,26 +89,14 @@ mod dessin {
             ic::dessin::carte_large;
         let _: fn(&mut egui::Ui, &ic::Palette, char, &str, &str) = ic::dessin::carte_info;
         let _: fn(&mut egui::Ui, &ic::Palette, char, &str, &str) -> bool = ic::dessin::carte_chevron;
-        let _: fn(
-            &mut egui::Ui,
-            &ic::Palette,
-            egui::Id,
-            Option<char>,
-            &str,
-            &str,
-            f32,
-            bool,
-        ) -> egui::Response = ic::dessin::entete_section;
         let _: fn(&mut egui::Ui, &ic::Palette, ic::Rgb, char, &str, &str) -> bool = ic::dessin::bandeau;
         let _: fn(&str) -> String = ic::dessin::insecables;
-        let _: fn(&mut egui::Ui, ic::Rgb, char, &str) = ic::dessin::etat_long;
         let _: fn(&mut egui::Ui, ic::Rgb, char, &str) = ic::dessin::etat;
     }
 
     #[test]
     fn les_constantes_restent() {
         let _: egui::KeyboardShortcut = ic::dessin::RACCOURCI_PARAMETRES;
-        let _: f32 = ic::dessin::ETAT_ICONE;
     }
 
     #[test]
@@ -145,34 +122,7 @@ mod icones {
 
     #[test]
     fn les_constantes_restent() {
-        let _: [char; 26] = [
-            ic::icones::REGLAGES,
-            ic::icones::MISE_A_JOUR,
-            ic::icones::A_PROPOS,
-            ic::icones::QUITTER,
-            ic::icones::ACCUEIL,
-            ic::icones::COCHE,
-            ic::icones::ATTENTION,
-            ic::icones::PROBLEME,
-            ic::icones::JOURNAL,
-            ic::icones::DOSSIER,
-            ic::icones::INSTALLER,
-            ic::icones::DEMARRAGE,
-            ic::icones::LANGUE,
-            ic::icones::NOTIFICATIONS,
-            ic::icones::RETABLIR,
-            ic::icones::ANNULER,
-            ic::icones::FERMER,
-            ic::icones::RECHERCHER,
-            ic::icones::CHEVRON,
-            ic::icones::RETOUR,
-            ic::icones::LICENCE,
-            ic::icones::CLAVIER,
-            ic::icones::ECLAIR,
-            ic::icones::LUNE,
-            ic::icones::OUVRIR,
-            ic::icones::DEBRANCHE,
-        ];
+        let _: [char; 3] = [ic::icones::REGLAGES, ic::icones::CHEVRON, ic::icones::ECLAIR];
         let _: [char; 26] = ic::icones::TOUTES;
     }
 }
@@ -183,58 +133,17 @@ mod mesures {
 
     #[test]
     fn les_constantes_restent() {
-        let _: [f32; 42] = [
+        let _: [f32; 7] = [
             ic::mesures::MENU_LIGNE,
             ic::mesures::MENU_ECART,
-            ic::mesures::MENU_MARGE,
-            ic::mesures::MENU_LARGEUR,
-            ic::mesures::LIGNE_ICONE_X,
-            ic::mesures::LIGNE_ICONE,
-            ic::mesures::LIGNE_TEXTE_X,
-            ic::mesures::LIGNE_MARGE_DROITE,
-            ic::mesures::LIGNE_ECART,
-            ic::mesures::SEPARATEUR,
-            ic::mesures::VOLET_LARGEUR,
             ic::mesures::LARGEUR_MAX,
-            ic::mesures::VOLET_MARGE,
-            ic::mesures::VOLET_MARGE_ETAT,
-            ic::mesures::VOLET_LIGNE,
-            ic::mesures::VOLET_SEGMENTS,
-            ic::mesures::VOLET_ECART,
-            ic::mesures::VOLET_SECTION,
-            ic::mesures::VOLET_RACCOURCI,
-            ic::mesures::VOLET_BARRE,
-            ic::mesures::VOLET_SOUS_LIGNE,
             ic::mesures::VOLET_TUILE,
             ic::mesures::VOLET_BOUTON,
             ic::mesures::PASTILLE_LARGEUR,
             ic::mesures::PASTILLE_HAUTEUR,
-            ic::mesures::ILLUSTRE_LIGNE,
-            ic::mesures::ILLUSTRE_CASE_L,
-            ic::mesures::ILLUSTRE_CASE_H,
-            ic::mesures::ILLUSTRE_CASE_ECART,
-            ic::mesures::ILLUSTRE_LARGEUR,
-            ic::mesures::VOLET_ROUE,
-            ic::mesures::VOLET_ENTETE_DROITE,
-            ic::mesures::VOLET_ENTETE_ECART,
-            ic::mesures::NAVIGATION_LARGEUR_MIN,
-            ic::mesures::NAVIGATION_LARGEUR_MAX,
-            ic::mesures::NAVIGATION_LIGNE,
-            ic::mesures::NAVIGATION_TEXTE_X,
-            ic::mesures::NAVIGATION_DROITE,
-            ic::mesures::RAYON_ALERTE,
-            ic::mesures::TAILLE_LOGO,
-            ic::mesures::TAILLE_NOM,
-            ic::mesures::ESPACE_COMMUNES,
         ];
-        let _: u8 = ic::mesures::LIGNE_ARRONDI;
         let _: usize = ic::mesures::ILLUSTRE_CASES_MAX;
-        let _: [[f32; 2]; 3] = [
-            ic::mesures::ILLUSTRE_BARRE,
-            ic::mesures::PARAMETRES_TAILLE,
-            ic::mesures::PARAMETRES_TAILLE_MIN,
-        ];
-        let _: [i8; 4] = ic::mesures::NAVIGATION_MARGES;
+        let _: [[f32; 2]; 2] = [ic::mesures::PARAMETRES_TAILLE, ic::mesures::PARAMETRES_TAILLE_MIN];
     }
 }
 
@@ -244,12 +153,6 @@ mod nuancier {
 
     #[test]
     fn les_fonctions_restent() {
-        let _: fn(&mut egui::Ui, &ic::Palette, ic::Rgb, &str, bool) -> egui::Response =
-            ic::nuancier::pastille;
-        let _: fn(&egui::Ui, &ic::Palette, &egui::Response, ic::Rgb, &str, bool) =
-            ic::nuancier::dessiner_pastille;
-        let _: fn(&mut egui::Ui, &ic::Palette, &[Vec<ic::Rgb>], Option<ic::Rgb>, &str) -> Option<ic::Rgb> =
-            ic::nuancier::grille;
         let _: fn(&mut egui::Ui, &ic::Palette, ic::Rgb, &str, &[Vec<ic::Rgb>]) -> Option<ic::Rgb> =
             ic::nuancier::bouton_nuancier;
     }
@@ -270,30 +173,7 @@ mod pastilles {
         let _: fn(Option<char>, Option<char>, fn(char) -> bool) -> Option<ic::pastilles::Marque> =
             ic::pastilles::marque;
         let _: fn(ic::Rgb) -> ic::Rgb = ic::pastilles::couleur_lettre;
-        let _: fn(&egui::Ui, Option<&str>, &[ic::briques::Pastille]) -> f32 =
-            ic::pastilles::largeur_pastilles;
-        let _: fn(&mut egui::Ui, &ic::Palette, &str) = ic::pastilles::titre_section;
-        let _: fn(
-            &mut egui::Ui,
-            &ic::Palette,
-            Option<&str>,
-            &[ic::briques::Pastille],
-        ) -> Option<ic::briques::Geste> = ic::pastilles::dessiner_pastilles;
         let _: fn() -> [ic::Rgb; 10] = ic::pastilles::couleurs_pastilles;
-        let _: fn(&egui::Ui, &str, Option<&str>, Option<&str>, Option<&str>) -> f32 =
-            ic::pastilles::largeur_choix;
-        let _: fn() -> f32 = ic::pastilles::texte_x;
-        let _: fn(
-            &mut egui::Ui,
-            &ic::Palette,
-            &str,
-            &str,
-            Option<&str>,
-            &[ic::briques::Case],
-            Option<&str>,
-            bool,
-            Option<&str>,
-        ) -> Option<ic::briques::Geste> = ic::pastilles::dessiner_choix;
     }
 
     #[test]
@@ -328,7 +208,6 @@ mod polices {
     fn les_fonctions_restent() {
         let _: fn(f32) -> egui::FontId = ic::polices::texte;
         let _: fn(f32) -> egui::FontId = ic::polices::semibold;
-        let _: fn(f32) -> egui::FontId = ic::polices::titre;
         let _: fn(f32) -> egui::FontId = ic::polices::icones;
         let _: fn() -> Option<std::path::PathBuf> = ic::polices::dossier;
         let _: fn(&str) -> Option<Vec<u8>> = ic::polices::lire;
@@ -355,7 +234,6 @@ mod seuils {
 
     #[test]
     fn les_fonctions_restent() {
-        let _: fn(&mut [u8], usize, i32, u8, u8) -> bool = ic::seuils::deplacer;
         let _: fn(
             &mut egui::Ui,
             &ic::Palette,
@@ -364,7 +242,6 @@ mod seuils {
             &mut [u8],
             &ic::seuils::Options<'_>,
         ) -> ic::seuils::ReponseSeuils = ic::seuils::barre_seuils;
-        let _: fn(ic::Rgb) -> ic::Rgb = ic::seuils::texte_sur;
     }
 
     #[test]
@@ -399,32 +276,21 @@ mod theme {
     #[test]
     fn les_fonctions_restent() {
         let _: fn(u32) -> ic::Rgb = ic::theme::Rgb::hex;
-        let _: fn(ic::theme::Rgb) -> f32 = ic::theme::Rgb::luminance;
         let _: fn(ic::theme::Rgb, ic::Rgb, f32) -> ic::Rgb = ic::theme::Rgb::vers;
-        let _: fn(ic::Rgb, ic::Rgb) -> f32 = ic::theme::contraste;
         let _: fn(&ic::theme::ChoixWindows) -> ic::Palette = ic::theme::Palette::de;
-        let _: fn(f32) -> f32 = ic::theme::ralenti_a_l_arrivee;
-        let _: fn(u32, bool) -> ic::theme::Image = ic::theme::ouverture;
-        let _: fn(u32, bool) -> ic::theme::Image = ic::theme::fermeture;
     }
 
     #[test]
     fn les_constantes_restent() {
-        let _: [f32; 7] = [
+        let _: [f32; 6] = [
             ic::theme::TAILLE_TITRE,
             ic::theme::TAILLE_TITRE_VOLET,
             ic::theme::TAILLE_SECTION,
             ic::theme::TAILLE_TEXTE,
             ic::theme::TAILLE_PETIT,
             ic::theme::TAILLE_EXPLICATION,
-            ic::theme::HAUTEUR_LIGNE,
         ];
-        let _: [u8; 3] = [
-            ic::theme::ARRONDI_CARTE,
-            ic::theme::ARRONDI_CONTROLE,
-            ic::theme::OUVERTURE_OPACITE_DE_DEPART,
-        ];
-        let _: [u32; 2] = [ic::theme::OUVERTURE_FONDU_MS, ic::theme::FERMETURE_FONDU_MS];
+        let _: [u8; 2] = [ic::theme::ARRONDI_CARTE, ic::theme::ARRONDI_CONTROLE];
     }
 
     #[test]
@@ -503,14 +369,6 @@ mod theme {
                 orange,
                 rouge,
             );
-        };
-    }
-
-    #[test]
-    fn les_champs_restent_3() {
-        let _ = |v: &ic::theme::Image| {
-            let ic::theme::Image { opacite, finie } = v;
-            let _: (&u8, &bool) = (opacite, finie);
         };
     }
 

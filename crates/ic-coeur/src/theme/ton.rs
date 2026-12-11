@@ -22,42 +22,42 @@ pub enum Ton {
     Probleme,
 }
 
-impl Ton {
-    /// La couleur d'un texte de ce ton, lisible sur le fond du thème.
-    pub fn couleur(self, p: &Palette) -> Rgb {
-        match self {
-            Ton::Normal => p.texte,
-            Ton::Bon => p.vert,
-            Ton::EnCours | Ton::Attention => p.orange,
-            Ton::Probleme => p.rouge,
-        }
+// Des fonctions libres : des méthodes se verraient dans l'API de la bibliothèque, à travers sa
+// façade.
+/// La couleur d'un texte de ce ton, lisible sur le fond du thème.
+pub fn couleur_du_ton(ton: Ton, p: &Palette) -> Rgb {
+    match ton {
+        Ton::Normal => p.texte,
+        Ton::Bon => p.vert,
+        Ton::EnCours | Ton::Attention => p.orange,
+        Ton::Probleme => p.rouge,
     }
+}
 
-    /// Le glyphe qui dit ce ton (le même que l'état du volet) : information, coche, flèches en
-    /// cercle, triangle, croix.
-    pub fn glyphe(self) -> char {
-        match self {
-            Ton::Normal => icones::A_PROPOS,
-            Ton::Bon => icones::COCHE,
-            Ton::EnCours => icones::MISE_A_JOUR,
-            Ton::Attention => icones::ATTENTION,
-            Ton::Probleme => icones::PROBLEME,
-        }
+/// Le glyphe qui dit ce ton (le même que l'état du volet) : information, coche, flèches en
+/// cercle, triangle, croix.
+pub fn glyphe_du_ton(ton: Ton) -> char {
+    match ton {
+        Ton::Normal => icones::A_PROPOS,
+        Ton::Bon => icones::COCHE,
+        Ton::EnCours => icones::MISE_A_JOUR,
+        Ton::Attention => icones::ATTENTION,
+        Ton::Probleme => icones::PROBLEME,
     }
+}
 
-    /// Le fond d'un bandeau de ce ton (les « InfoBar » de Windows 11 : information, succès,
-    /// attention, erreur), en clair ou en sombre.
-    pub fn fond_bandeau(self, sombre: bool) -> Rgb {
-        match (self, sombre) {
-            (Ton::Normal | Ton::EnCours, false) => Rgb::hex(0xF6F6F6),
-            (Ton::Normal | Ton::EnCours, true) => Rgb::hex(0x2E2E2E),
-            (Ton::Bon, false) => Rgb::hex(0xDFF6DD),
-            (Ton::Bon, true) => Rgb::hex(0x393D1B),
-            (Ton::Attention, false) => Rgb::hex(0xFFF4CE),
-            (Ton::Attention, true) => Rgb::hex(0x433519),
-            (Ton::Probleme, false) => Rgb::hex(0xFDE7E9),
-            (Ton::Probleme, true) => Rgb::hex(0x442726),
-        }
+/// Le fond d'un bandeau de ce ton (les « InfoBar » de Windows 11 : information, succès,
+/// attention, erreur), en clair ou en sombre.
+pub fn fond_bandeau(ton: Ton, sombre: bool) -> Rgb {
+    match (ton, sombre) {
+        (Ton::Normal | Ton::EnCours, false) => Rgb::hex(0xF6F6F6),
+        (Ton::Normal | Ton::EnCours, true) => Rgb::hex(0x2E2E2E),
+        (Ton::Bon, false) => Rgb::hex(0xDFF6DD),
+        (Ton::Bon, true) => Rgb::hex(0x393D1B),
+        (Ton::Attention, false) => Rgb::hex(0xFFF4CE),
+        (Ton::Attention, true) => Rgb::hex(0x433519),
+        (Ton::Probleme, false) => Rgb::hex(0xFDE7E9),
+        (Ton::Probleme, true) => Rgb::hex(0x442726),
     }
 }
 
@@ -65,7 +65,7 @@ impl Ton {
 pub fn couleur_glyphe_bandeau(ton: Ton, p: &Palette) -> Rgb {
     match ton {
         Ton::Normal => p.accent,
-        Ton::Bon | Ton::EnCours | Ton::Attention | Ton::Probleme => ton.couleur(p),
+        Ton::Bon | Ton::EnCours | Ton::Attention | Ton::Probleme => couleur_du_ton(ton, p),
     }
 }
 
@@ -74,7 +74,7 @@ pub fn couleur_glyphe_bandeau(ton: Ton, p: &Palette) -> Rgb {
 pub fn style_sous_ligne(ton: Option<Ton>, p: &Palette) -> (Rgb, Option<char>) {
     let teinte = match ton {
         None | Some(Ton::Normal) => p.texte_secondaire,
-        Some(t) => t.couleur(p),
+        Some(t) => couleur_du_ton(t, p),
     };
     (teinte, glyphe_sous_ligne(ton))
 }
@@ -83,7 +83,7 @@ pub fn style_sous_ligne(ton: Option<Ton>, p: &Palette) -> (Rgb, Option<char>) {
 /// `Probleme`).
 pub fn glyphe_sous_ligne(ton: Option<Ton>) -> Option<char> {
     match ton {
-        Some(t @ (Ton::Attention | Ton::Probleme)) => Some(t.glyphe()),
+        Some(t @ (Ton::Attention | Ton::Probleme)) => Some(glyphe_du_ton(t)),
         None | Some(Ton::Normal | Ton::Bon | Ton::EnCours) => None,
     }
 }
@@ -107,7 +107,7 @@ mod essais {
         for sombre in [false, true] {
             let p = palette(sombre);
             for ton in [Ton::Normal, Ton::Bon, Ton::EnCours, Ton::Attention, Ton::Probleme] {
-                let fond = ton.fond_bandeau(sombre);
+                let fond = fond_bandeau(ton, sombre);
                 assert!(contraste(p.texte, fond) >= 4.5, "{ton:?}, sombre = {sombre}");
                 assert!(
                     contraste(couleur_glyphe_bandeau(ton, &p), fond) >= 3.0,
@@ -115,7 +115,7 @@ mod essais {
                 );
             }
             // La bande « attention » est jaune : plus de rouge et de vert que de bleu.
-            let j = Ton::Attention.fond_bandeau(sombre);
+            let j = fond_bandeau(Ton::Attention, sombre);
             assert!(j.0 > j.2 && j.1 > j.2, "{j:?}");
         }
     }

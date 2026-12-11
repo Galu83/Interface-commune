@@ -54,7 +54,7 @@ impl Parametres {
             .as_ref()
             .is_none_or(|g| g.pixels != px || (g.sombre != p.sombre && l.identite().logo.is_none()));
         if a_refaire {
-            let texture = l.identite().logo_rvba(px, p.sombre).map(|rvba| {
+            let texture = ic_coeur::contrat::logo_rvba(l.identite(), px, p.sombre).map(|rvba| {
                 let image = egui::ColorImage::from_rgba_unmultiplied([px as usize, px as usize], &rvba);
                 ui.ctx()
                     .load_texture("logo du logiciel", image, egui::TextureOptions::NEAREST)

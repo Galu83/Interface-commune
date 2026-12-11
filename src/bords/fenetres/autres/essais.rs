@@ -12,7 +12,10 @@ mod relance;
 mod rouverte;
 mod verrous;
 
-use super::delais::{NOUVEL_ESSAI, PREMIER_NOUVEL_ESSAI, VERIFICATION};
+use super::delais::{
+    APRES_DESTRUCTION, CREATIONS_MAX, DESTRUCTION_MAX, NOUVEL_ESSAI, PREMIER_NOUVEL_ESSAI, VERIFICATION,
+    attente_apres_destruction,
+};
 use super::*;
 use crate::place::Place;
 use egui::ViewportCommand;

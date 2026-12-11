@@ -9,6 +9,7 @@ use crate::dessin::volet::milieu_du_volet;
 use crate::surface::Choisi;
 use crate::theme::ChoixWindows;
 use crate::{Communs, Etat, GenreEtat, Identite, Logiciel, Reglages, Valeur};
+use ic_coeur::gestes::alerte::MARGE_SOURIS;
 
 /// Un logiciel inventé : des choix illustrés, « Bureau » à confirmer, les autres sans.
 struct Partage {

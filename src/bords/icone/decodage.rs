@@ -15,10 +15,8 @@ use crate::place::Rect;
 
 // Le nombre d'icônes à la fois, l'info-bulle et sa copie dans le tampon de Windows, le délai
 // contre le clignotement : calcul pur, dans le cœur (bloc D), repris ici.
-pub use ic_coeur::gestes::aiguilleur::ICONES_MAX;
-pub use ic_coeur::gestes::icone::DELAI_ICONE;
-pub use ic_coeur::gestes::icone::{INFOBULLE_MAX, raccourcir};
-pub(crate) use ic_coeur::gestes::icone::{attente_icone, copier};
+pub(crate) use ic_coeur::gestes::aiguilleur::ICONES_MAX;
+pub(crate) use ic_coeur::gestes::icone::{INFOBULLE_MAX, attente_icone, copier, raccourcir};
 
 // ---------------------------------------------------------------------------------------
 // Les messages de l'icône seule (`Horloge`)
@@ -138,7 +136,7 @@ pub enum Message {
 impl Message {
     /// Le message (mot bas du `lparam` du rappel de l'icône), s'il en est un qui compte. Le
     /// survol et l'ouverture des info-bulles n'en sont pas.
-    pub fn de(mot_bas: u32) -> Option<Message> {
+    pub(crate) fn de(mot_bas: u32) -> Option<Message> {
         const WM_CONTEXTMENU: u32 = 0x007B;
         const WM_LBUTTONDOWN: u32 = 0x0201;
         const WM_LBUTTONUP: u32 = 0x0202;
@@ -328,7 +326,7 @@ impl LigneMenu {
 }
 
 /// « & » marque un raccourci clavier dans les menus de Windows : doublé pour s'afficher.
-pub fn texte_menu(texte: &str) -> String {
+pub(crate) fn texte_menu(texte: &str) -> String {
     texte.replace('&', "&&")
 }
 

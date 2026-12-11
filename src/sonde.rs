@@ -48,7 +48,7 @@
 
 pub(crate) use crate::bords::sonde::noter;
 pub use crate::bords::sonde::{
-    Creation, Delais, Fil, Imbriquee, Inscription, SEUIL_DE_CREATION, Surveillance, au_repos, battement,
-    brancher_le_journal, clic, creation, est_une_veille, etape, etape_du_fil, fil_au_repos, imbriquee,
-    inscrire, lieu_de_la_derniere_panique, regler, retenir_les_paniques,
+    Delais, Imbriquee, Inscription, au_repos, battement, brancher_le_journal, clic, etape, etape_du_fil,
+    fil_au_repos, imbriquee, inscrire, regler,
 };
+pub(crate) use crate::bords::sonde::{creation, lieu_de_la_derniere_panique, retenir_les_paniques};

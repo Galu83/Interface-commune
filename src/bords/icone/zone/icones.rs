@@ -49,7 +49,7 @@ pub(super) struct Posee {
 
 impl Zone {
     /// Le GUID de l'icône `id` (le même d'un lancement à l'autre).
-    pub fn guid(&self, id: &str) -> u128 {
+    pub(crate) fn guid(&self, id: &str) -> u128 {
         guid_stable(&self.graine, &self.programme, id)
     }
 
@@ -199,7 +199,7 @@ impl Zone {
 
     /// Une notification posée sur l'icône `id` (titre, texte, niveau). Windows la garde
     /// silencieuse quand « Ne pas déranger » est actif. Un clic dessus revient en
-    /// [`Message::Notification`] de cette icône. Rend faux si l'icône n'est pas posée ou
+    /// [`Message::Notification`](crate::zone::Message::Notification) de cette icône. Rend faux si l'icône n'est pas posée ou
     /// si Windows refuse.
     pub fn notifier(&self, id: &str, titre: &str, texte: &str, niveau: Niveau) -> bool {
         let Some(p) = self.icones.get(id) else {

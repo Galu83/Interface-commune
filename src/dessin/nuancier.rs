@@ -26,7 +26,7 @@ fn code(c: Rgb) -> String {
 
 /// Une couleur ronde de 32 points, cliquable. `choisie` : un anneau de la couleur du texte
 /// autour. `nom` : ce que dit un lecteur d'écran (le code de la couleur s'y ajoute).
-pub fn pastille(ui: &mut Ui, p: &Palette, c: Rgb, nom: &str, choisie: bool) -> Response {
+pub(crate) fn pastille(ui: &mut Ui, p: &Palette, c: Rgb, nom: &str, choisie: bool) -> Response {
     let (_, r) = ui.allocate_exact_size(vec2(ZONE, ZONE), Sense::click());
     dessiner_pastille(ui, p, &r, c, nom, choisie);
     r
@@ -34,7 +34,7 @@ pub fn pastille(ui: &mut Ui, p: &Palette, c: Rgb, nom: &str, choisie: bool) -> R
 
 /// Dessine la pastille ronde dans la zone de `r` (déjà posée, avec sa propre clé : le choix
 /// d'une couleur au clavier en a besoin, [`crate::couleurs`]).
-pub fn dessiner_pastille(ui: &Ui, p: &Palette, r: &Response, c: Rgb, nom: &str, choisie: bool) {
+pub(crate) fn dessiner_pastille(ui: &Ui, p: &Palette, r: &Response, c: Rgb, nom: &str, choisie: bool) {
     if ui.is_rect_visible(r.rect) {
         let centre = r.rect.center();
         let rayon = if r.hovered() { RAYON + 1.0 } else { RAYON };
@@ -54,7 +54,7 @@ pub fn dessiner_pastille(ui: &Ui, p: &Palette, r: &Response, c: Rgb, nom: &str, 
 
 /// La grille : une ligne de pastilles par ligne de `couleurs`. Rend la couleur cliquée à cette
 /// image ; `actuelle` porte l'anneau.
-pub fn grille(
+pub(crate) fn grille(
     ui: &mut Ui,
     p: &Palette,
     couleurs: &[Vec<Rgb>],

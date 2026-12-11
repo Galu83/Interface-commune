@@ -10,7 +10,6 @@ mod clics {
         let _: fn(ic::clics::Geste, Option<ic::FenetrePrincipale>) -> ic::clics::Suite = ic::clics::suite;
         let _: fn(&mut ic::clics::Clics, ic::clics::Evenement, Instant, Duration) -> ic::clics::Geste =
             ic::clics::Clics::recevoir;
-        let _: fn(isize) -> Option<ic::clics::Evenement> = ic::clics::evenement;
     }
 
     #[test]
@@ -93,12 +92,6 @@ mod horloge {
     }
 
     #[test]
-    fn les_constantes_restent() {
-        let _: [Duration; 2] = [ic::horloge::DELAI_ICONE, ic::horloge::ATTENTE_FERMETURE];
-        let _: [usize; 2] = [ic::horloge::ARGUMENTS_MAX, ic::horloge::ARGUMENTS_OCTETS_MAX];
-    }
-
-    #[test]
     fn les_champs_restent() {
         let _ = |v: &ic::horloge::MessageWindows| {
             let ic::horloge::MessageWindows {
@@ -143,9 +136,6 @@ mod horloge {
 
     #[test]
     fn les_types_restent() {
-        let _: fn(&ic::horloge::Recepteur) -> &Box<dyn FnMut(&ic::horloge::MessageWindows) -> Option<isize>> =
-            |x| x;
-        let _: fn(&ic::horloge::RecepteurArguments) -> &Box<dyn FnMut(Vec<String>)> = |x| x;
         let _: fn(&ic::horloge::Secours) -> &Box<dyn FnMut(&ic::fenetres::Demande) + Send> = |x| x;
     }
 }
@@ -167,18 +157,7 @@ mod sonde {
         let _: fn(&str) -> Option<bool> = ic::sonde::fil_au_repos;
         let _: fn(&'static str) = ic::sonde::etape;
         let _: fn(&'static str) -> ic::sonde::Imbriquee = ic::sonde::imbriquee;
-        let _: fn() = ic::sonde::retenir_les_paniques;
-        let _: fn() -> Option<String> = ic::sonde::lieu_de_la_derniere_panique;
         let _: fn() -> Option<&'static str> = ic::sonde::etape_du_fil;
-        let _: fn(Duration) -> ic::sonde::Surveillance = ic::sonde::Surveillance::new;
-        let _: fn(Duration, Duration) -> ic::sonde::Surveillance = ic::sonde::Surveillance::avec_pas;
-        let _: fn(Duration, Duration) -> bool = ic::sonde::est_une_veille;
-        let _: fn(&str) -> ic::sonde::Creation = ic::sonde::creation;
-    }
-
-    #[test]
-    fn les_constantes_restent() {
-        let _: Duration = ic::sonde::SEUIL_DE_CREATION;
     }
 
     #[test]
@@ -199,35 +178,21 @@ mod systeme {
     fn les_fonctions_restent() {
         let _: fn(&eframe::Frame) -> Option<isize> = ic::systeme::hwnd_de;
         let _: fn() -> ic::theme::ChoixWindows = ic::systeme::choix_windows;
-        let _: fn(isize, bool) = ic::systeme::habiller;
         let _: fn(i32, i32) -> Option<(ic::place::Rect, ic::place::Rect)> = ic::systeme::ecran_autour;
-        let _: fn(isize) -> Option<[i32; 2]> = ic::systeme::taille_fenetre;
         let _: fn(isize, i32, i32, bool) = ic::systeme::deplacer;
         let _: fn(isize, bool) -> bool = ic::systeme::voiler;
-        let _: fn(isize) = ic::systeme::premier_plan;
-        let _: fn(isize, bool) -> bool = ic::systeme::sans_focus;
-        let _: fn(isize) -> bool = ic::systeme::sans_cadre;
-        let _: fn(isize) = ic::systeme::montrer_sans_activer;
-        let _: fn(isize) = ic::systeme::cacher;
-        let _: fn(isize) -> bool = ic::systeme::marquer_reduite;
         let _: fn(isize) = ic::systeme::demarquer_reduite;
         let _: fn(isize) -> bool = ic::systeme::vue_reduite;
         let _: fn(isize) -> (bool, isize) = ic::systeme::visible_et_style;
         let _: fn(isize) -> Option<ic::place::Rect> = ic::systeme::rect_fenetre;
-        let _: fn(isize, u8) -> bool = ic::systeme::transparente;
         let _: fn(isize) = ic::systeme::reveiller;
         let _: fn() -> bool = ic::systeme::effets_d_animation;
         let _: fn() -> Duration = ic::systeme::temps_double_clic;
-        let _: fn() -> ic::systeme::Reveil = ic::systeme::Reveil::new;
-        let _: fn(&ic::systeme::Reveil) = ic::systeme::Reveil::sonner;
-        let _: fn(&ic::systeme::Reveil, u32) = ic::systeme::Reveil::attendre;
         let _: fn(ic::place::Rect) -> Option<ic::place::Rect> = ic::systeme::zone_de_travail_pres_de;
         let _: fn(isize, ic::place::Place) = ic::systeme::poser;
         let _: fn(&str, &[isize]) -> Option<isize> = ic::systeme::fenetre_du_fil;
         let _: fn(isize) -> bool = ic::systeme::fenetre_existe;
         let _: fn() -> Option<[i32; 2]> = ic::systeme::position_souris;
-        let _: fn() -> bool = ic::systeme::bouton_enfonce;
-        let _: fn([i32; 2]) -> Option<[i32; 2]> = ic::systeme::centree;
         let _: fn(Option<isize>, Option<&std::path::Path>, &str) -> Option<std::path::PathBuf> =
             ic::systeme::choisir_dossier;
         let _: fn(Option<&std::path::Path>) -> Option<std::path::PathBuf> = ic::systeme::dossier_de_depart;
@@ -284,18 +249,14 @@ mod zone {
 
     #[test]
     fn les_fonctions_restent_1() {
-        let _: fn(u32) -> Option<ic::zone::Message> = ic::zone::Message::de;
         let _: fn(ic::zone::Message) -> Option<ic::clics::Evenement> = ic::zone::Message::geste;
         let _: fn(u32, usize, isize) -> Option<ic::zone::FinDeSession> = ic::zone::FinDeSession::de;
         let _: fn(&str, &str, &str) -> u128 = ic::zone::guid_stable;
-        let _: fn(&str, usize) -> String = ic::zone::raccourcir;
         let _: fn(&str, &str) -> ic::zone::LigneMenu = ic::zone::LigneMenu::choix;
         let _: fn(&str) -> ic::zone::LigneMenu = ic::zone::LigneMenu::etat;
-        let _: fn(&str) -> String = ic::zone::texte_menu;
         let _: fn(u32, Vec<u8>) -> ic::zone::Image = ic::zone::Image::depuis_rvba;
         let _: fn(&str, &str) -> Result<ic::zone::Zone, String> = ic::zone::Zone::creer;
         let _: fn(&ic::zone::Zone) -> isize = ic::zone::Zone::fenetre;
-        let _: fn(&ic::zone::Zone, &str) -> u128 = ic::zone::Zone::guid;
         let _: fn(&mut ic::zone::Zone, &str, &ic::zone::Image, &str) -> bool = ic::zone::Zone::poser;
         let _: fn(&mut ic::zone::Zone, &str) = ic::zone::Zone::retirer;
         let _: fn(&ic::zone::Zone, &str, &str, &str, ic::horloge::Niveau) -> bool = ic::zone::Zone::notifier;
@@ -329,18 +290,10 @@ mod zone {
     fn les_fonctions_restent_2() {
         let _: fn(&ic::zone::FenetresCommunes) -> &std::sync::Arc<ic::fenetres::Liens> =
             ic::zone::FenetresCommunes::liens;
-        let _: fn(&ic::zone::FenetresCommunes) -> &ic::fenetres::Demandes =
-            ic::zone::FenetresCommunes::demandes;
         let _: fn(&ic::zone::FenetresCommunes, Option<String>) =
             ic::zone::FenetresCommunes::ouvrir_parametres;
-        let _: fn(&ic::zone::FenetresCommunes) = ic::zone::FenetresCommunes::ouvrir_le_logiciel;
         let _: fn(&ic::zone::FenetresCommunes) = ic::zone::FenetresCommunes::redessiner;
         let _: fn(ic::zone::FenetresCommunes) -> bool = ic::zone::FenetresCommunes::fermer;
-    }
-
-    #[test]
-    fn les_constantes_restent() {
-        let _: [usize; 2] = [ic::zone::ICONES_MAX, ic::zone::INFOBULLE_MAX];
     }
 
     #[test]

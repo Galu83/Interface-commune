@@ -42,10 +42,7 @@ use crate::theme::{Palette, Rgb, TAILLE_PETIT, TAILLE_TEXTE};
 use ligne::une_ligne;
 
 /// Hauteur d'une ligne qui a un sous-texte.
-pub const LIGNE_DOUBLE: f32 = 48.0;
-// Le vide entre la case et le menu, et entre le menu et le bord de la fenêtre : avec la
-// place du menu, du calcul pur, dans le cœur (bloc D).
-pub use ic_coeur::placement::plan::{ECART_ANCRE, MARGE_FENETRE};
+pub(crate) const LIGNE_DOUBLE: f32 = 48.0;
 /// Marge à gauche d'une ligne, et espace entre le carré coloré et le texte.
 const MARGE_GAUCHE: f32 = 8.0;
 const ESPACE_CARRE: f32 = 10.0;

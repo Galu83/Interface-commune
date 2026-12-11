@@ -64,7 +64,7 @@ impl Lecture {
 }
 
 /// Les mots d'un texte, découpés aux espaces : [premier caractère, fin] de chacun.
-pub fn mots(texte: &str) -> Vec<[u32; 2]> {
+pub(crate) fn mots(texte: &str) -> Vec<[u32; 2]> {
     let mut v = Vec::new();
     let mut debut: Option<u32> = None;
     let mut n = 0u32;
@@ -105,9 +105,9 @@ pub struct EtatLecture {
     /// Le mot lu à la dernière image : s'il change, la page défile jusqu'à lui.
     mot_suivi: Option<usize>,
     /// Où est le mot lu à l'écran à la dernière image.
-    pub mot_vu: Option<egui::Rect>,
+    pub(crate) mot_vu: Option<egui::Rect>,
     /// La zone visible du texte à la dernière image.
-    pub zone_vue: Option<egui::Rect>,
+    pub(crate) zone_vue: Option<egui::Rect>,
 }
 
 fn empreinte(texte: &str) -> u64 {

@@ -28,16 +28,15 @@ pub enum Evenement {
     Relache,
 }
 
-impl Evenement {
-    /// Le nom du geste pour la sonde des fils et le journal.
-    pub fn nom(self) -> &'static str {
-        match self {
-            Evenement::Selection => "gauche",
-            Evenement::Clavier => "clavier",
-            Evenement::MenuContextuel => "droit",
-            Evenement::DoubleClic => "double",
-            Evenement::Relache => "relâché",
-        }
+// Une fonction libre : une méthode se verrait dans l'API de la bibliothèque, à travers sa façade.
+/// Le nom du geste pour la sonde des fils et le journal.
+pub fn nom(evenement: Evenement) -> &'static str {
+    match evenement {
+        Evenement::Selection => "gauche",
+        Evenement::Clavier => "clavier",
+        Evenement::MenuContextuel => "droit",
+        Evenement::DoubleClic => "double",
+        Evenement::Relache => "relâché",
     }
 }
 
@@ -266,7 +265,7 @@ mod tests {
             Evenement::DoubleClic,
             Evenement::Relache,
         ]
-        .map(Evenement::nom)
+        .map(nom)
         .into();
         assert_eq!(noms, ["gauche", "clavier", "droit", "double", "relâché"]);
     }

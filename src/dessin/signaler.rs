@@ -311,6 +311,7 @@ fn allure(bouton: BoutonSignaler, t: &Textes) -> (&'static str, Genre) {
 fn avis(ui: &mut Ui, p: &Palette, t: &Textes, e: &EtatSignaler) {
     let vide = || (Ton::Normal, " ".into());
     let (ton, texte) = e.suivi.ligne_d_avis(t, &e.description).unwrap_or_else(vide);
-    let texte = RichText::new(dessin::insecables(&texte)).color(couleur(ton.couleur(p)));
+    let texte =
+        RichText::new(dessin::insecables(&texte)).color(couleur(ic_coeur::theme::couleur_du_ton(ton, p)));
     ui.add(Label::new(texte).wrap());
 }

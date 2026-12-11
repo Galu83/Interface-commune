@@ -8,9 +8,9 @@ use std::fmt;
 use ic_coeur::contrat::Reveil;
 
 /// Le nombre d'arguments qu'un second lancement peut transmettre.
-pub const ARGUMENTS_MAX: usize = 16;
+pub(crate) const ARGUMENTS_MAX: usize = 16;
 /// La taille de ce qu'un second lancement peut transmettre (octets, tous arguments ensemble).
-pub const ARGUMENTS_OCTETS_MAX: usize = 4096;
+pub(crate) const ARGUMENTS_OCTETS_MAX: usize = 4096;
 /// Le `dwData` d'un `WM_COPYDATA` d'arguments : tout autre est ignoré. Les quatre lettres
 /// « ICAR » (Interface Commune, ARguments) ; c'est un format entre deux versions du même
 /// logiciel : il ne change pas.

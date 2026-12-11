@@ -133,7 +133,7 @@ pub mod volet;
 #[allow(unsafe_code)]
 pub mod zone;
 
-pub use parametres::modele::{Instantane, Page, Valeur};
+pub use ic_coeur::contrat::{Instantane, Page, Valeur};
 pub use textes::{Langue, Textes};
 pub use theme::{Palette, Rgb};
 

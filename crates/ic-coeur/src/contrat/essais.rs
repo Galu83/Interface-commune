@@ -43,11 +43,11 @@ fn fictif() -> Identite {
 #[test]
 fn sans_logo_l_icone_sert_en_rvba() {
     let identite = fictif();
-    let claire = identite.logo_rvba(16, false).expect("l'icône a la bonne taille");
+    let claire = logo_rvba(&identite, 16, false).expect("l'icône a la bonne taille");
     assert_eq!(claire.len(), 16 * 16 * 4);
     // BGRA (255, 0, 0) devient RVBA (0, 0, 255) : bleu, alpha gardé.
     assert!(claire.chunks(4).all(|p| p == [0, 0, 255, 200]));
-    let sombre = identite.logo_rvba(16, true).expect("l'icône a la bonne taille");
+    let sombre = logo_rvba(&identite, 16, true).expect("l'icône a la bonne taille");
     assert!(sombre.chunks(4).all(|p| p == [255, 0, 0, 200]));
 }
 
@@ -57,10 +57,10 @@ fn le_logo_passe_avant_l_icone() {
         logo: Some(logo_fictif),
         ..fictif()
     };
-    let logo = identite.logo_rvba(32, false).expect("le logo existe à 32 pixels");
+    let logo = logo_rvba(&identite, 32, false).expect("le logo existe à 32 pixels");
     assert!(logo.chunks(4).all(|p| p == [0, 255, 0, 255]));
     // Un logo absent à cette taille ne retombe pas sur l'icône : rien n'est montré.
-    assert_eq!(identite.logo_rvba(48, false), None);
+    assert_eq!(logo_rvba(&identite, 48, false), None);
 }
 
 #[test]
@@ -69,13 +69,13 @@ fn une_image_de_la_mauvaise_taille_n_est_pas_rendue() {
         logo: Some(logo_tronque),
         ..fictif()
     };
-    assert_eq!(logo_faux.logo_rvba(16, false), None);
+    assert_eq!(logo_rvba(&logo_faux, 16, false), None);
     let icone_fausse = Identite {
         icone: icone_trop_petite,
         ..fictif()
     };
-    assert_eq!(icone_fausse.logo_rvba(16, false), None);
-    assert_eq!(fictif().logo_rvba(0, false), Some(Vec::new()));
+    assert_eq!(logo_rvba(&icone_fausse, 16, false), None);
+    assert_eq!(logo_rvba(&fictif(), 0, false), Some(Vec::new()));
 }
 
 #[test]
@@ -221,17 +221,17 @@ fn icone_et_couleur_de_chaque_etat() {
             accent: None,
             nuances: None,
         });
-        assert_eq!(GenreEtat::Pret.icone_et_couleur(&p), (icones::COCHE, p.vert));
+        assert_eq!(icone_et_couleur(GenreEtat::Pret, &p), (icones::COCHE, p.vert));
         assert_eq!(
-            GenreEtat::EnCours.icone_et_couleur(&p),
+            icone_et_couleur(GenreEtat::EnCours, &p),
             (icones::MISE_A_JOUR, p.orange)
         );
         assert_eq!(
-            GenreEtat::Attention.icone_et_couleur(&p),
+            icone_et_couleur(GenreEtat::Attention, &p),
             (icones::ATTENTION, p.orange)
         );
         assert_eq!(
-            GenreEtat::Probleme.icone_et_couleur(&p),
+            icone_et_couleur(GenreEtat::Probleme, &p),
             (icones::PROBLEME, p.rouge)
         );
     }

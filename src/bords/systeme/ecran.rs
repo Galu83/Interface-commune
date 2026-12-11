@@ -75,7 +75,7 @@ pub fn position_souris() -> Option<[i32; 2]> {
 /// Un bouton de la souris (gauche, droit ou milieu) est-il enfoncé en ce moment ? État réel
 /// des boutons, sans dépendre du focus ni d'une fenêtre : lisible depuis n'importe quel fil,
 /// sans crochet système.
-pub fn bouton_enfonce() -> bool {
+pub(crate) fn bouton_enfonce() -> bool {
     [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].into_iter().any(|b| {
         // SAFETY: simple lecture de l'état d'une touche virtuelle ; le bit de poids fort
         // (valeur négative) dit « enfoncée ».
@@ -86,7 +86,7 @@ pub fn bouton_enfonce() -> bool {
 
 /// La place (gauche, haut) d'une fenêtre de cette taille (pixels), centrée sur la zone de
 /// travail de l'écran de la souris.
-pub fn centree(taille: [i32; 2]) -> Option<[i32; 2]> {
+pub(crate) fn centree(taille: [i32; 2]) -> Option<[i32; 2]> {
     let [x, y] = position_souris()?;
     let (_, t) = ecran_autour(x, y)?;
     Some(crate::place::centrer(taille, t))

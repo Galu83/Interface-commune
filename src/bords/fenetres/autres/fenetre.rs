@@ -29,7 +29,7 @@ pub(super) struct Fenetre {
     /// Le contenu a déjà été consulté sur cette fermeture (`Contenu::peut_fermer`).
     pub(super) consulte: bool,
     /// Les créations ratées de suite (eframe n'a pas pu créer la fenêtre de Windows ou son
-    /// contexte OpenGL) : voir [`CREATIONS_MAX`](super::CREATIONS_MAX).
+    /// contexte OpenGL) : voir [`CREATIONS_MAX`](super::delais::CREATIONS_MAX).
     pub(super) ratees: u32,
     /// La fenêtre de Windows est une fenêtre gardée, reprise (C-131) : elle existe déjà, rien
     /// n'est créé, et elle doit être dessinée à chaque image (egui la détruirait sinon).

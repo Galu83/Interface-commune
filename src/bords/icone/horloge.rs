@@ -29,23 +29,11 @@ pub struct MessageWindows {
     pub lparam: isize,
 }
 
-/// Ce que le logiciel fait des messages de Windows de la fenêtre cachée (`WM_HOTKEY`, ses
-/// messages à lui, `WM_POWERBROADCAST`…), sur le fil de l'icône. `Some(résultat)` : traité ;
-/// `None` : Windows fait le traitement par défaut. Il voit aussi, sans pouvoir les arrêter,
-/// `WM_QUERYENDSESSION`, `WM_ENDSESSION`, `WM_SETTINGCHANGE`, `WM_DISPLAYCHANGE` et
-/// `WM_POWERBROADCAST` (veille, reprise, écran allumé ou éteint). Il ne voit jamais les
-/// messages propres à la bibliothèque.
-///
-/// **Fin de session** : le récepteur est appelé de façon synchrone, avant que la bibliothèque
-/// ferme ses fenêtres. C'est là qu'enregistrer, sans attendre : Windows ne laisse que quelques
-/// secondes. `crate::zone::FinDeSession::de(message, wparam, lparam)` décode `WM_ENDSESSION`
-/// (`Some` seulement si la session se ferme vraiment).
-pub type Recepteur = Box<dyn FnMut(&MessageWindows) -> Option<isize>>;
+/// Ce que le logiciel fait des messages de Windows ([`Horloge::recevoir_messages`]).
+pub(crate) type Recepteur = Box<dyn FnMut(&MessageWindows) -> Option<isize>>;
 
-/// Ce que le logiciel fait des arguments d'un second lancement
-/// ([`crate::horloge::Reveil::Arguments`]), sur le fil de l'icône : à rendre vite (poster un
-/// message, noter un ordre), le second lancement attend jusqu'à 3 s.
-pub type RecepteurArguments = Box<dyn FnMut(Vec<String>)>;
+/// Ce que le logiciel fait des arguments d'un second lancement ([`Horloge::recevoir_arguments`]).
+pub(crate) type RecepteurArguments = Box<dyn FnMut(Vec<String>)>;
 
 /// L'icône près de l'horloge, avant son lancement.
 pub struct Horloge {
@@ -89,14 +77,26 @@ impl Horloge {
 
     /// Reçoit les arguments qu'un second lancement transmet
     /// ([`crate::horloge::Reveil::Arguments`] de [`crate::horloge::instance_unique_avec`]), par
-    /// exemple `--choisir=2`. Sans récepteur, ils sont ignorés.
+    /// exemple `--choisir=2`. Sans récepteur, ils sont ignorés. `f` est appelée sur le fil de
+    /// l'icône et rend vite (poster un message, noter un ordre) : le second lancement attend
+    /// jusqu'à 3 s.
     pub fn recevoir_arguments(mut self, f: impl FnMut(Vec<String>) + 'static) -> Horloge {
         self.arguments = Some(Box::new(f));
         self
     }
 
     /// Les messages de Windows du logiciel passent par la boucle de l'icône (une seule boucle
-    /// pour tout le programme) : voir [`Recepteur`].
+    /// pour tout le programme). `f` reçoit ceux de la fenêtre cachée (`WM_HOTKEY`, ses messages à
+    /// lui, `WM_POWERBROADCAST`…), sur le fil de l'icône. `Some(résultat)` : traité ; `None` :
+    /// Windows fait le traitement par défaut. Il voit aussi, sans pouvoir les arrêter,
+    /// `WM_QUERYENDSESSION`, `WM_ENDSESSION`, `WM_SETTINGCHANGE`, `WM_DISPLAYCHANGE` et
+    /// `WM_POWERBROADCAST` (veille, reprise, écran allumé ou éteint). Il ne voit jamais les
+    /// messages propres à la bibliothèque.
+    ///
+    /// **Fin de session** : le récepteur est appelé de façon synchrone, avant que la bibliothèque
+    /// ferme ses fenêtres. C'est là qu'enregistrer, sans attendre : Windows ne laisse que quelques
+    /// secondes. `crate::zone::FinDeSession::de(message, wparam, lparam)` décode `WM_ENDSESSION`
+    /// (`Some` seulement si la session se ferme vraiment).
     pub fn recevoir_messages(mut self, f: impl FnMut(&MessageWindows) -> Option<isize> + 'static) -> Horloge {
         self.messages = Some(Box::new(f));
         self

@@ -19,11 +19,6 @@ mod menu {
     }
 
     #[test]
-    fn les_constantes_restent() {
-        let _: [usize; 2] = [ic::menu::ACTIONS_PROPRES_MAX, ic::menu::LIGNES_EN_PLUS_MAX];
-    }
-
-    #[test]
     fn les_champs_restent() {
         let _ = |v: &ic::menu::Ligne| {
             let ic::menu::Ligne { icone, texte, quoi } = v;
@@ -83,11 +78,7 @@ mod menu_choix {
 
     #[test]
     fn les_constantes_restent() {
-        let _: [f32; 3] = [
-            ic::menu_choix::LIGNE_DOUBLE,
-            ic::menu_choix::ECART_ANCRE,
-            ic::menu_choix::MARGE_FENETRE,
-        ];
+        let _: [f32; 0] = [];
     }
 
     #[test]

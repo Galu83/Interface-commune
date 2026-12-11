@@ -6,7 +6,7 @@
 //! fenêtre ; ce module le reprend à ses chemins, avec l'instant de la bibliothèque
 //! (`std::time::Instant`).
 
-pub use ic_coeur::gestes::clics::{Evenement, Geste, Suite, evenement, suite};
+pub use ic_coeur::gestes::clics::{Evenement, Geste, Suite, suite};
 
 /// Le comportement de l'icône ([`ic_coeur::gestes::clics::Clics`]), compté en `Instant`.
 pub type Clics = ic_coeur::gestes::clics::Clics<std::time::Instant>;

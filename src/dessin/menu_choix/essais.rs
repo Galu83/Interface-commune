@@ -3,8 +3,10 @@
 
 use super::*;
 use crate::pastilles::couleur_lettre;
-use crate::theme::{ChoixWindows, contraste};
+use crate::theme::ChoixWindows;
 use egui::pos2;
+use ic_coeur::placement::plan::ECART_ANCRE;
+use ic_coeur::theme::contraste;
 
 // Les touches (`suivre`) et la ligne initiale sont essayées dans le cœur
 // (`ic_coeur::gestes::choix`) ; ici, la reprise sur des lignes.

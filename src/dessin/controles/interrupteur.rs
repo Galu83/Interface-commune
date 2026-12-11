@@ -56,7 +56,7 @@ fn dessiner_interrupteur(ui: &Ui, p: &Palette, r: &Response, piste: egui::Rect, 
 
 /// Un interrupteur avec « Activé » ou « Désactivé » écrit à sa gauche, en 14 px, comme dans
 /// les Paramètres de Windows (règles : point 7). Le texte et l'interrupteur se cliquent
-/// ensemble ; la place du texte ne change pas d'un état à l'autre ([`largeur_interrupteur_ecrit`]).
+/// ensemble ; la place du texte ne change pas d'un état à l'autre (`largeur_interrupteur_ecrit`).
 pub fn interrupteur_ecrit(ui: &mut Ui, p: &Palette, t: &Textes, actif: &mut bool) -> Response {
     let police = FontId::proportional(14.0);
     let mesure = |s: &str| {
@@ -92,7 +92,7 @@ pub fn interrupteur_ecrit(ui: &mut Ui, p: &Palette, t: &Textes, actif: &mut bool
 
 /// La largeur d'un [`interrupteur_ecrit`] : le plus long des deux textes, 12 px, puis
 /// l'interrupteur (40 px).
-pub fn largeur_interrupteur_ecrit(texte_le_plus_long: f32) -> f32 {
+pub(crate) fn largeur_interrupteur_ecrit(texte_le_plus_long: f32) -> f32 {
     texte_le_plus_long + 12.0 + 40.0
 }
 

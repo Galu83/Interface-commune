@@ -30,7 +30,7 @@ impl Parametres {
     }
 
     /// Un groupe de changements : tous rendus au logiciel, une seule bulle « Annuler ».
-    pub fn changer_groupe(&mut self, l: &dyn Reglages, titre: &str, changements: Vec<Changement>) {
+    pub(crate) fn changer_groupe(&mut self, l: &dyn Reglages, titre: &str, changements: Vec<Changement>) {
         let e = envois::changer_groupe(&mut self.annulation, titre, changements, Instant::now());
         Self::envoyer(l, e);
     }
@@ -51,7 +51,7 @@ impl Parametres {
     }
 
     /// Un groupe de changements **à confirmer**, d'un seul coup.
-    pub fn changer_groupe_a_confirmer(
+    pub(crate) fn changer_groupe_a_confirmer(
         &mut self,
         l: &dyn Reglages,
         titre: &str,
@@ -64,14 +64,14 @@ impl Parametres {
 
     /// Un brouillon entier **à confirmer** : `avant` est son état avant ce changement (le
     /// logiciel l'a déjà modifié).
-    pub fn brouillon_a_confirmer(&mut self, l: &dyn Reglages, titre: &str, avant: modele::Instantane) {
+    pub(crate) fn brouillon_a_confirmer(&mut self, l: &dyn Reglages, titre: &str, avant: modele::Instantane) {
         let (an, co) = (&mut self.annulation, &mut self.confirmation);
         let e = envois::brouillon_a_confirmer(an, co, titre, avant, Instant::now());
         Self::envoyer(l, e);
     }
 
     /// « Conserver » : les changements restent.
-    pub fn conserver(&mut self) {
+    pub(crate) fn conserver(&mut self) {
         self.confirmation.conserver(Instant::now());
     }
 
@@ -84,11 +84,11 @@ impl Parametres {
 
     /// À appeler à chaque image (la bibliothèque le fait) : le délai de « Conserver » est-il
     /// écoulé ? Alors tout revient comme avant. Rend `true` si cela vient d'arriver.
-    pub fn tic(&mut self, l: &dyn Reglages) -> bool {
+    pub(crate) fn tic(&mut self, l: &dyn Reglages) -> bool {
         self.tic_a(l, Instant::now())
     }
 
-    /// Comme [`Parametres::tic`], à une heure donnée (pour les essais : pas d'attente de 15 s).
+    /// Comme `Parametres::tic`, à une heure donnée (pour les essais : pas d'attente de 15 s).
     pub fn tic_a(&mut self, l: &dyn Reglages, maintenant: Instant) -> bool {
         match envois::echu(&mut self.annulation, &mut self.confirmation, maintenant) {
             Some(e) => {

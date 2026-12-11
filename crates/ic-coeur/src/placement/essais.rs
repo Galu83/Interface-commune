@@ -339,43 +339,43 @@ fn placement_du_volet() {
     let travail = [0, 0, 2560, 1380];
     let icone = [2200, 1392, 2232, 1428];
     let defaut = PlacementVolet::default();
-    assert_eq!(defaut.ecart_px(1.5), ECART_VOLET);
+    assert_eq!(ecart_px(&defaut, 1.5), ECART_VOLET);
     assert_eq!(
-        defaut.placer(icone, [480, 600], ECRAN, travail, 1.5),
+        placer_le_volet(&defaut, icone, [480, 600], ECRAN, travail, 1.5),
         placer(icone, [480, 600], ECRAN, travail, 12)
     );
-    assert_eq!(defaut.hauteur_max_points(travail, 1.5), None);
+    assert_eq!(hauteur_max_points(&defaut, travail, 1.5), None);
     let pp = PlacementVolet {
         contre_l_icone: true,
         ecart: Some(8.0),
         hauteur_max: Some(600.0),
     };
-    assert_eq!(pp.ecart_px(1.5), 12);
-    assert_eq!(pp.ecart_px(2.0), 16);
+    assert_eq!(ecart_px(&pp, 1.5), 12);
+    assert_eq!(ecart_px(&pp, 2.0), 16);
     assert_eq!(
-        pp.placer(icone, [480, 600], ECRAN, travail, 2.0),
+        placer_le_volet(&pp, icone, [480, 600], ECRAN, travail, 2.0),
         placer_contre_l_icone(icone, [480, 600], travail, 16)
     );
     // 600 points tiennent sur un écran de 1380 pixels à l'échelle 1,5 (≈ 900 points)…
-    assert_eq!(pp.hauteur_max_points(travail, 1.5), Some(600.0));
+    assert_eq!(hauteur_max_points(&pp, travail, 1.5), Some(600.0));
     // … pas sur un petit écran : bornés à la zone moins les écarts.
     let petit = [0, 0, 1366, 728];
-    assert_eq!(pp.hauteur_max_points(petit, 1.5), Some((728.0 - 24.0) / 1.5));
+    assert_eq!(hauteur_max_points(&pp, petit, 1.5), Some((728.0 - 24.0) / 1.5));
     // Valeurs absurdes : rien ne casse.
     let absurde = PlacementVolet {
         contre_l_icone: false,
         ecart: Some(f32::NAN),
         hauteur_max: Some(f32::INFINITY),
     };
-    assert_eq!(absurde.ecart_px(f32::NAN), ECART_VOLET);
-    assert_eq!(absurde.hauteur_max_points(travail, 0.0), None);
+    assert_eq!(ecart_px(&absurde, f32::NAN), ECART_VOLET);
+    assert_eq!(hauteur_max_points(&absurde, travail, 0.0), None);
     let enorme = PlacementVolet {
         ecart: Some(1e9),
         hauteur_max: Some(-5.0),
         ..Default::default()
     };
-    assert_eq!(enorme.ecart_px(1.0), 48);
-    assert_eq!(enorme.hauteur_max_points(travail, 1.0), Some(1.0));
+    assert_eq!(ecart_px(&enorme, 1.0), 48);
+    assert_eq!(hauteur_max_points(&enorme, travail, 1.0), Some(1.0));
 }
 
 /// La place est retenue 1 s après le dernier mouvement, pas pendant ; la première place vue

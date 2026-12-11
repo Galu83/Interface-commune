@@ -18,7 +18,7 @@ struct Veille {
 }
 
 /// Le filet « clic en dehors » : tant que le volet ou le petit menu est montré, un fil lit
-/// l'état des boutons de la souris toutes les [`PAS_DE_VEILLE`] et ferme la fenêtre à tout
+/// l'état des boutons de la souris toutes les `PAS_DE_VEILLE` et ferme la fenêtre à tout
 /// appui (gauche, droit ou milieu) **en dehors** d'elle. Il ne dépend pas du focus : si
 /// Windows refuse le focus (règles du premier plan), la fenêtre ne perd jamais un focus
 /// qu'elle n'a jamais eu, et resterait affichée. Pas de crochet système : un crochet souris
@@ -54,7 +54,7 @@ pub struct Veilleur {
 }
 
 /// Le temps entre deux relevés de la souris (un clic dure bien plus longtemps).
-pub const PAS_DE_VEILLE: Duration = Duration::from_millis(15);
+pub(crate) const PAS_DE_VEILLE: Duration = Duration::from_millis(15);
 
 impl Veilleur {
     /// Crée le veilleur (son fil dort tant que rien n'est surveillé). `fermer` : ce qu'il faut

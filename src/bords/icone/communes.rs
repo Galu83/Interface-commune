@@ -181,25 +181,10 @@ impl FenetresCommunes {
         &self.liens
     }
 
-    /// L'envoi des demandes au fil des fenêtres.
-    pub fn demandes(&self) -> &Demandes {
-        &self.demandes
-    }
-
     /// Ouvre les Paramètres à cette page (une notification, une demande du logiciel) ;
     /// ouverts, ils passent devant et changent de page.
     pub fn ouvrir_parametres(&self, page: Option<String>) {
         self.liens.montrer_page(&self.demandes, page);
-    }
-
-    /// Ouvre le logiciel (un second lancement, par exemple) : sa fenêtre principale s'il en a
-    /// une (`Logiciel::fenetre_principale`), sinon ses Paramètres.
-    pub fn ouvrir_le_logiciel(&self) {
-        if self.logiciel.fenetre_principale().is_some() {
-            self.logiciel.ouvrir_fenetre_principale();
-        } else {
-            self.ouvrir_parametres(None);
-        }
     }
 
     /// L'état du logiciel a changé : le volet et les Paramètres ouverts se redessinent.

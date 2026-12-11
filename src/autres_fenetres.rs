@@ -36,7 +36,7 @@
 //!
 //! **Fenêtre gardée** (C-131) : fermée, la fenêtre de Windows n'est pas détruite mais cachée et
 //! gardée ([`GARAGE_MAX`] au plus) ; la prochaine ouverture de la même clé, de la même forme
-//! ([`Ouverture::meme_forme`]), la reprend. Créer puis détruire une fenêtre OpenGL d'eframe
+//! (`Ouverture::meme_forme`), la reprend. Créer puis détruire une fenêtre OpenGL d'eframe
 //! laissait à chaque fois environ 85 à 190 Ko au pilote OpenGL, jamais rendus (mémoire privée
 //! hors des tas de Windows et de Rust) ; une fenêtre gardée ne coûte rien de plus à chaque
 //! ouverture. Le contenu, lui, est toujours neuf : seul le cadre de Windows est repris.

@@ -7,7 +7,7 @@ use super::*;
 use crate::bords::fenetres::autres::id_de;
 use crate::bords::fenetres::faux_moteur::{CROIX, ORDRES, REDUITE, contexte, image};
 use crate::dessin::toutes_faites::essais::simple;
-use crate::dessin::toutes_faites::{HAUTEUR_MAX, LARGEUR_SIMPLE};
+use crate::dessin::toutes_faites::simple::{HAUTEUR_MAX, LARGEUR_SIMPLE};
 use crate::textes::FRANCAIS;
 
 /// Une fenêtre simple et une fenêtre de lecture s'ouvrent dans la boucle, se changent et

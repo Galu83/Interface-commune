@@ -23,5 +23,5 @@
 
 pub use crate::bords::systeme::apparence::{
     Apparence, EcouteDeWindows, RELECTURE, choix_windows, couleur, couleurs_pastilles, ecouter_windows,
-    est_un_message_du_theme, message_de_windows, windows_ecoute,
+    message_de_windows, windows_ecoute,
 };

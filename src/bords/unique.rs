@@ -4,7 +4,7 @@
 //! Un second lancement ne s'ouvre pas (C-15) : il prévient la copie déjà lancée, puis
 //! s'arrête. Selon le [`Reveil`] qu'on lui donne, il lui demande de s'ouvrir (sa fenêtre
 //! principale, sinon ses Paramètres, C-17), lui transmet ses arguments (bornés à
-//! [`ARGUMENTS_MAX`] et [`ARGUMENTS_OCTETS_MAX`], marqués, vérifiés à l'arrivée), ou ne lui dit
+//! [`codage::ARGUMENTS_MAX`] et [`codage::ARGUMENTS_OCTETS_MAX`], marqués, vérifiés à l'arrivée), ou ne lui dit
 //! rien.
 //!
 //! Ce que ce bloc ne fait pas : interpréter les arguments (le logiciel, par
@@ -31,7 +31,6 @@ mod codage;
 #[cfg(test)]
 mod essais;
 
-pub use codage::{ARGUMENTS_MAX, ARGUMENTS_OCTETS_MAX};
 use codage::{
     Decision, ErreurUnique, Issue, copie_a_lire, decoder_arguments, ligne_du_journal, que_dire, traduire,
 };

@@ -9,7 +9,8 @@ use crate::apparence::{Apparence, couleur};
 use crate::autres_fenetres::{AutresFenetres, Cadre, Contenu, Ouverture};
 use crate::bords::verrou::verrou;
 use crate::fenetres::Liens;
-use crate::parametres::{CLE_FENETRE, Parametres, TAILLE, TAILLE_MIN};
+use crate::mesures::{PARAMETRES_TAILLE as TAILLE, PARAMETRES_TAILLE_MIN as TAILLE_MIN};
+use crate::parametres::{CLE_FENETRE, Parametres};
 use crate::place::{Place, Retenue, SuiviDePlace, garder_visible, place_valable};
 use crate::systeme::{self, hwnd_de};
 use crate::{Logiciel, Reglages};
@@ -157,7 +158,7 @@ impl ContenuParametres {
 /// sélecteur ou une boîte qui s'ouvre au-dessus d'elle et la bloque tant qu'elle est ouverte.
 /// À appeler sur le fil des fenêtres (celui des méthodes de [`Reglages`]) ; `None` si elle
 /// n'est pas ouverte.
-pub fn fenetre_parametres(l: &dyn Reglages) -> Option<isize> {
+pub(crate) fn fenetre_parametres(l: &dyn Reglages) -> Option<isize> {
     systeme::fenetre_du_fil(&Parametres::titre_fenetre(l), &[])
 }
 

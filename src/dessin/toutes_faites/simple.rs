@@ -11,9 +11,9 @@ use crate::theme::Palette;
 use crate::{FaireLogo, Textes, polices};
 
 /// Hauteur au plus d'une fenêtre simple (points) : au-delà, le contenu défile.
-pub const HAUTEUR_MAX: f32 = 640.0;
+pub(crate) const HAUTEUR_MAX: f32 = 640.0;
 /// Largeur du contenu d'une fenêtre simple, par défaut (points).
-pub const LARGEUR_SIMPLE: f32 = 440.0;
+pub(crate) const LARGEUR_SIMPLE: f32 = 440.0;
 /// Marges d'une fenêtre simple (gauche et droite, haut et bas).
 const MARGE: [i8; 2] = [24, 20];
 /// Taille du logo d'une fenêtre simple (points).
@@ -116,7 +116,7 @@ pub struct Simple {
     pub choix: Option<Choix>,
     /// De gauche à droite, alignés à droite.
     pub boutons: Vec<Bouton>,
-    /// Largeur du contenu (points) ; 0 : [`LARGEUR_SIMPLE`].
+    /// Largeur du contenu (points) ; 0 : `LARGEUR_SIMPLE`.
     pub largeur: f32,
 }
 
@@ -156,7 +156,7 @@ pub struct EtatSimple {
     confirmer: Option<String>,
     /// La hauteur du contenu à la dernière image (points, marges comprises, au plus
     /// [`HAUTEUR_MAX`]).
-    pub hauteur: f32,
+    pub(crate) hauteur: f32,
     /// Les boutons dessinés à la dernière image (clé, place).
     pub boutons_dessines: Vec<(String, egui::Rect)>,
 }
@@ -192,22 +192,17 @@ impl EtatSimple {
     }
 
     /// Ce que contient le champ.
-    pub fn champ(&self) -> Option<&str> {
+    pub(crate) fn champ(&self) -> Option<&str> {
         self.champ.as_ref().map(|c| c.1.as_str())
     }
 
     /// L'option choisie.
-    pub fn choix(&self) -> Option<&str> {
+    pub(crate) fn choix(&self) -> Option<&str> {
         self.choix.as_ref().map(|c| c.1.as_str())
     }
 
-    /// Un bouton attend-il sa confirmation ?
-    pub fn confirmation(&self) -> Option<&str> {
-        self.confirmer.as_deref()
-    }
-
     /// Échap : abandonne la confirmation qui attend ; vrai s'il y en avait une.
-    pub fn abandonner(&mut self) -> bool {
+    pub(crate) fn abandonner(&mut self) -> bool {
         self.confirmer.take().is_some()
     }
 
@@ -221,7 +216,7 @@ impl EtatSimple {
 }
 
 /// La barre d'avancement de Windows 11 : un rail fin, rempli de la couleur d'accent.
-pub fn barre_avancement(ui: &mut Ui, p: &Palette, v: f32) {
+pub(crate) fn barre_avancement(ui: &mut Ui, p: &Palette, v: f32) {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 6.0), Sense::hover());
     let arrondi = egui::CornerRadius::same(3);
     ui.painter().rect_filled(r, arrondi, couleur(p.bord_controle));
@@ -335,7 +330,8 @@ fn etat(ui: &mut Ui, p: &Palette, s: &Simple) {
     if !s.statut.is_empty() {
         texte_long(
             ui,
-            RichText::new(dessin::insecables(&s.statut)).color(couleur(s.ton.couleur(p))),
+            RichText::new(dessin::insecables(&s.statut))
+                .color(couleur(ic_coeur::theme::couleur_du_ton(s.ton, p))),
         );
     }
     if let Some(b) = s.barre {
@@ -491,7 +487,7 @@ mod tests {
         cliquer(&ctx, garder, &mut f);
         cliquer(&ctx, effacer, &mut f);
         drop(f);
-        assert_eq!(e.confirmation(), Some("effacer"));
+        assert_eq!(e.confirmer.as_deref(), Some("effacer"));
         let mut f = |ui: &mut Ui| {
             if let Some(c) = dessiner_simple(ui, &p, &FRANCAIS, &s, &mut e) {
                 rendu.push(c);

@@ -9,7 +9,9 @@
 use windows::Win32::Foundation::CloseHandle;
 use windows::Win32::System::Threading::{OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE};
 
-use super::codage::{MARQUE_ARGUMENTS, coder_arguments, nom_de_la_fenetre, nom_du_verrou};
+use super::codage::{
+    ARGUMENTS_MAX, ARGUMENTS_OCTETS_MAX, MARQUE_ARGUMENTS, coder_arguments, nom_de_la_fenetre, nom_du_verrou,
+};
 use super::*;
 
 /// Un nom de logiciel inventé, propre à cet essai et à ce processus.

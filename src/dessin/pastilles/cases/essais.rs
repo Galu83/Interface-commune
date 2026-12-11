@@ -3,7 +3,7 @@
 use super::*;
 use crate::briques::{self, Brique};
 use crate::mesures::ILLUSTRE_LIGNE;
-use crate::pastilles::{couleurs_pastilles, dessiner_choix, texte_x};
+use crate::pastilles::{ChoixVu, couleurs_pastilles, dessiner_choix_vu, texte_x};
 use crate::theme::ChoixWindows;
 
 fn case_ecran(l: char) -> Case {
@@ -92,7 +92,17 @@ fn plan_dans_le_volet() {
             },
             |ui| {
                 let h0 = ui.cursor().top();
-                dessiner_choix(ui, &p, "c", "Choix", Some("sous"), &cases, None, true, None);
+                let choix = ChoixVu {
+                    cle: "c",
+                    texte: "Choix",
+                    sous_ligne: Some("sous"),
+                    ton_sous_ligne: None,
+                    illustration: &cases,
+                    raccourci: None,
+                    actif: true,
+                    etiquette: None,
+                };
+                dessiner_choix_vu(ui, &p, &choix);
                 h = ui.cursor().top() - h0;
             },
         );

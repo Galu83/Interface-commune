@@ -7,15 +7,11 @@ mod cartes;
 mod interrupteur;
 mod raccourci;
 
-pub use base::{
-    Genre, bouton, bouton_icone, focus, icone, largeur_ligne, ligne, ligne_de, ligne_menu, ligne_menu_grasse,
-};
-pub(crate) use cartes::place_des_boutons;
+pub use base::{Genre, bouton, bouton_icone, focus, icone, ligne_de, ligne_menu};
+pub(crate) use base::{largeur_ligne, ligne, ligne_menu_grasse};
+pub(crate) use cartes::{ETAT_ICONE, entete_section, etat_long, place_des_boutons};
 pub use cartes::{
-    ETAT_ICONE, bandeau, cadre_carte, carte, carte_chevron, carte_info, carte_large, entete_section, etat,
-    etat_long, titre_page, titre_section,
+    bandeau, cadre_carte, carte, carte_chevron, carte_info, carte_large, etat, titre_page, titre_section,
 };
-pub use interrupteur::{
-    RACCOURCI_PARAMETRES, interrupteur, interrupteur_ecrit, largeur_interrupteur_ecrit, roue_parametres,
-};
+pub use interrupteur::{RACCOURCI_PARAMETRES, interrupteur, interrupteur_ecrit, roue_parametres};
 pub use raccourci::{Saisie, champ_raccourci, raccourci_de};

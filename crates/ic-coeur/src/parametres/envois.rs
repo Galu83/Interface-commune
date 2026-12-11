@@ -21,14 +21,13 @@ pub enum Envoi {
     Remettre(Instantane),
 }
 
-impl Retour {
-    /// Ce que ce retour rend au logiciel : le brouillon d'avant d'abord, puis chaque valeur
-    /// d'avant, par le même chemin qu'« Annuler ».
-    pub fn envois(self) -> Vec<Envoi> {
-        let mut v: Vec<Envoi> = self.brouillon.into_iter().map(Envoi::Remettre).collect();
-        v.extend(self.valeurs.into_iter().map(|(c, a)| Envoi::Changer(c, a)));
-        v
-    }
+// Une fonction libre : une méthode se verrait dans l'API de la bibliothèque, à travers sa façade.
+/// Ce que ce retour rend au logiciel : le brouillon d'avant d'abord, puis chaque valeur
+/// d'avant, par le même chemin qu'« Annuler ».
+pub(super) fn du_retour(retour: Retour) -> Vec<Envoi> {
+    let mut v: Vec<Envoi> = retour.brouillon.into_iter().map(Envoi::Remettre).collect();
+    v.extend(retour.valeurs.into_iter().map(|(c, a)| Envoi::Changer(c, a)));
+    v
 }
 
 /// Un changement : rendu au logiciel tout de suite, et la bulle « Annuler ».
@@ -91,7 +90,7 @@ pub fn echu<T: Horodatage>(
 ) -> Option<Vec<Envoi>> {
     let retour = confirmation.echu(maintenant)?;
     annulation.oublier();
-    Some(retour.envois())
+    Some(du_retour(retour))
 }
 
 /// « Revenir » (ou la fermeture des Paramètres) : tout revient comme avant le premier
@@ -100,7 +99,7 @@ pub fn revenir<T: Horodatage>(
     annulation: &mut Annulation<T>,
     confirmation: &mut Confirmation<T>,
 ) -> Vec<Envoi> {
-    let v = confirmation.revenir().envois();
+    let v = du_retour(confirmation.revenir());
     annulation.oublier();
     v
 }

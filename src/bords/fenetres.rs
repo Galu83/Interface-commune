@@ -45,7 +45,7 @@ mod faux_moteur;
 
 /// Les demandes envoyées et pas encore lues, à l'heure de Windows
 /// ([`ic_coeur::gestes::demandes::NonLues`]).
-pub type NonLues = ic_coeur::gestes::demandes::NonLues<Instant>;
+pub(crate) type NonLues = ic_coeur::gestes::demandes::NonLues<Instant>;
 
 /// Les pertes récentes des fenêtres, à l'heure de Windows ([`ic_coeur::gestes::secours::Pertes`]).
-pub type Pertes = ic_coeur::gestes::secours::Pertes<Instant>;
+pub(crate) type Pertes = ic_coeur::gestes::secours::Pertes<Instant>;

@@ -35,14 +35,14 @@ pub fn icone(ui: &Ui, centre: egui::Pos2, glyphe: char, taille: f32, c: Rgb) {
 
 /// La largeur qu'il faut à une ligne de menu pour tout montrer sans couper : `texte` et
 /// `droite`, les largeurs mesurées de ses deux textes.
-pub fn largeur_ligne(texte: f32, droite: Option<f32>) -> f32 {
+pub(crate) fn largeur_ligne(texte: f32, droite: Option<f32>) -> f32 {
     LIGNE_TEXTE_X + texte + droite.map_or(0.0, |d| LIGNE_ECART + d) + LIGNE_MARGE_DROITE
 }
 
 /// Une ligne du volet sur toute la largeur ([`VOLET_LIGNE`]) : icône, texte, et à droite une
 /// aide discrète. L'aide de droite est toujours entière ; un texte trop long pour la place qui
 /// reste finit par « … » (le nom entier reste dans l'info-bulle).
-pub fn ligne(
+pub(crate) fn ligne(
     ui: &mut Ui,
     p: &Palette,
     glyphe: char,
@@ -60,7 +60,7 @@ pub fn ligne_menu(ui: &mut Ui, p: &Palette, glyphe: char, texte: &str) -> Respon
 
 /// La ligne du petit menu par défaut (« Ouvrir `<logiciel>` »), en gras (semibold), comme
 /// l'entrée par défaut des menus de Windows.
-pub fn ligne_menu_grasse(ui: &mut Ui, p: &Palette, glyphe: char, texte: &str) -> Response {
+pub(crate) fn ligne_menu_grasse(ui: &mut Ui, p: &Palette, glyphe: char, texte: &str) -> Response {
     ligne_police(ui, p, glyphe, p.texte, texte, None, MENU_LIGNE, semibold(14.0))
 }
 

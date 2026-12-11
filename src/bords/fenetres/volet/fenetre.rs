@@ -9,6 +9,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Key, ViewportCommand};
+use ic_coeur::placement;
 use ic_coeur::theme::avancer;
 
 use super::{
@@ -212,7 +213,9 @@ impl Volet<'_> {
     fn place(&self, m: &Montrer, taille: [i32; 2], ppp: f32) -> Option<[i32; 2]> {
         let (e, t) = systeme::ecran_autour(m.ancre[0], m.ancre[1])?;
         let r = match m.surface {
-            Surface::Volet => self.logiciel.placement_volet().placer(m.icone, taille, e, t, ppp),
+            Surface::Volet => {
+                placement::placer_le_volet(&self.logiciel.placement_volet(), m.icone, taille, e, t, ppp)
+            }
             Surface::Menu => placer_au_point(m.ancre, m.icone, taille, e, t, 8),
         };
         Some([r[0], r[1]])
@@ -225,7 +228,7 @@ impl Volet<'_> {
         self.borne = match &self.etape {
             Etape::MiseEnPlace { m, .. } | Etape::Montree { m, .. } => {
                 match systeme::ecran_autour(m.ancre[0], m.ancre[1]) {
-                    Some((_, t)) => placement.hauteur_max_points(t, ctx.pixels_per_point()),
+                    Some((_, t)) => placement::hauteur_max_points(&placement, t, ctx.pixels_per_point()),
                     None => placement.hauteur_max,
                 }
             }

@@ -21,11 +21,10 @@ pub struct Ligne {
     pub quoi: Choix,
 }
 
-impl Ligne {
-    /// La ligne s'écrit en gras : seulement « Ouvrir `<logiciel>` » (bloc G).
-    pub fn en_gras(&self) -> bool {
-        self.quoi == Choix::Ouvrir
-    }
+// Une fonction libre : une méthode se verrait dans l'API de la bibliothèque, à travers sa façade.
+/// La ligne s'écrit en gras : seulement « Ouvrir `<logiciel>` » (bloc G).
+pub fn en_gras(ligne: &Ligne) -> bool {
+    ligne.quoi == Choix::Ouvrir
 }
 
 /// Ce qu'une ligne du petit menu demande.
@@ -145,14 +144,14 @@ mod tests {
         let fr = &crate::textes::FRANCAIS;
         let propres = [Action::new("relire", '\u{E72C}', "Relire")];
         let l = lignes_avec(fr, Some("Fictif"), &propres, &[]);
-        let gras: Vec<bool> = l.iter().flatten().map(Ligne::en_gras).collect();
+        let gras: Vec<bool> = l.iter().flatten().map(en_gras).collect();
         assert_eq!(gras.first(), Some(&true));
         assert!(gras.iter().skip(1).all(|g| !g));
         assert!(
             lignes_avec(fr, None, &[], &[])
                 .iter()
                 .flatten()
-                .all(|l| !l.en_gras())
+                .all(|l| !en_gras(l))
         );
     }
 

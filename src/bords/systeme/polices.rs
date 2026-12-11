@@ -31,7 +31,7 @@ pub fn semibold(taille: f32) -> FontId {
 }
 
 /// Semibold à la taille optique des grands titres (titre de page, gros titre du volet).
-pub fn titre(taille: f32) -> FontId {
+pub(crate) fn titre(taille: f32) -> FontId {
     FontId::new(taille, FontFamily::Name(plan::TITRE.into()))
 }
 

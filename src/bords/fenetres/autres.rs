@@ -33,10 +33,8 @@ mod reveil;
 #[cfg(test)]
 mod essais;
 
-pub use delais::{
-    APRES_DESTRUCTION, CREATIONS_MAX, DESTRUCTION_MAX, REPRISE, affichage_change, attente_apres_destruction,
-    attente_avant_creation, depuis_le_changement,
-};
+pub(crate) use delais::affichage_change;
+pub use delais::{REPRISE, attente_avant_creation, depuis_le_changement};
 pub use fenetre::{IMAGES_CACHEES, garder_cachees};
 pub use ic_coeur::gestes::garage::GARAGE_MAX;
 pub use ouverture::{Cadre, Contenu, Ouverture};
@@ -69,7 +67,7 @@ pub struct AutresFenetres {
 }
 
 /// L'identifiant egui de la fenêtre de cette clé.
-pub fn id_de(cle: &str) -> ViewportId {
+pub(crate) fn id_de(cle: &str) -> ViewportId {
     ViewportId::from_hash_of(("interface-commune", cle))
 }
 
@@ -85,7 +83,7 @@ impl AutresFenetres {
     }
 
     /// Comme [`AutresFenetres::ouvrir`], pour un contenu déjà en boîte.
-    pub fn ouvrir_boite(&self, cle: &str, ouverture: Ouverture, contenu: Box<dyn Contenu>) -> bool {
+    pub(crate) fn ouvrir_boite(&self, cle: &str, ouverture: Ouverture, contenu: Box<dyn Contenu>) -> bool {
         self.ajouter(cle, ouverture, contenu, true).is_some()
     }
 
@@ -199,7 +197,7 @@ impl AutresFenetres {
     /// cachée (`None` : rien à faire). `Some(0)` : tout de suite ; plus : une fenêtre dont la
     /// création a raté attend son nouvel essai (`NOUVEL_ESSAI`) au lieu de le refaire à
     /// chaque image.
-    pub fn prochaine_image(&self) -> Option<std::time::Duration> {
+    pub(crate) fn prochaine_image(&self) -> Option<std::time::Duration> {
         let maintenant = std::time::Instant::now();
         let destruction = self.attente_destruction();
         let r = verrou(&self.registre);

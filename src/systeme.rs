@@ -8,15 +8,18 @@
 pub(crate) use crate::bords::systeme::fenetre::hwnd;
 
 pub use crate::bords::systeme::dossier::{choisir_dossier, disque_local, dossier_de_depart};
+pub(crate) use crate::bords::systeme::ecran::{bouton_enfonce, centree};
 pub use crate::bords::systeme::ecran::{
-    bouton_enfonce, centree, ecran_autour, effets_d_animation, position_souris, temps_double_clic,
-    zone_de_travail_pres_de,
+    ecran_autour, effets_d_animation, position_souris, temps_double_clic, zone_de_travail_pres_de,
+};
+pub(crate) use crate::bords::systeme::fenetre::{
+    cacher, habiller, marquer_reduite, montrer_sans_activer, premier_plan, sans_cadre, sans_focus,
+    taille_fenetre, transparente,
 };
 pub use crate::bords::systeme::fenetre::{
-    cacher, demarquer_reduite, deplacer, fenetre_du_fil, fenetre_existe, habiller, hwnd_de, marquer_reduite,
-    montrer_sans_activer, poser, premier_plan, rect_fenetre, reveiller, sans_cadre, sans_fantome, sans_focus,
-    taille_fenetre, transparente, visible_et_style, voiler, vue_reduite,
+    demarquer_reduite, deplacer, fenetre_du_fil, fenetre_existe, hwnd_de, poser, rect_fenetre, reveiller,
+    sans_fantome, visible_et_style, voiler, vue_reduite,
 };
 pub use crate::bords::systeme::registre::choix_windows;
 pub use crate::bords::systeme::ressources::{Ressources, ressources};
-pub use crate::bords::systeme::reveil::Reveil;
+pub(crate) use crate::bords::systeme::reveil::Reveil;

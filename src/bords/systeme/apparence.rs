@@ -13,8 +13,6 @@ use crate::theme::{ChoixWindows, Palette};
 mod ecoute;
 
 pub use ecoute::{EcouteDeWindows, ecouter_windows, message_de_windows, windows_ecoute};
-/// Les messages de Windows qui peuvent annoncer un changement du thème.
-pub use ic_coeur::theme::est_un_message_du_theme;
 
 // La conversion d'une couleur du cœur vers egui vit avec le dessin (bloc F), reprise ici à
 // son chemin d'aujourd'hui.
@@ -44,7 +42,7 @@ pub struct Apparence {
     pub palette: Palette,
     /// Pour les captures et les essais : clair (`Some(false)`) ou sombre (`Some(true)`)
     /// imposé.
-    pub force: Option<bool>,
+    pub(crate) force: Option<bool>,
     lu_a: Instant,
     /// Le numéro du dernier changement vu ([`ecoute::changements`]).
     vu: u64,
@@ -159,10 +157,10 @@ mod essais {
             w::WM_THEMECHANGED,
             w::WM_DWMCOLORIZATIONCOLORCHANGED,
         ] {
-            assert!(est_un_message_du_theme(m), "{m:#x}");
+            assert!(theme::est_un_message_du_theme(m), "{m:#x}");
         }
         for m in [w::WM_NULL, w::WM_TIMER, w::WM_DISPLAYCHANGE, w::WM_POWERBROADCAST] {
-            assert!(!est_un_message_du_theme(m), "{m:#x}");
+            assert!(!theme::est_un_message_du_theme(m), "{m:#x}");
         }
     }
 

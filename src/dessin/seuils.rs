@@ -72,8 +72,7 @@ pub struct ReponseSeuils {
 
 // Où une limite peut aller et ce que demandent les touches : du calcul pur, dans le cœur
 // (bloc F), repris ici à son chemin d'aujourd'hui.
-pub use ic_coeur::gestes::seuils::deplacer;
-use ic_coeur::gestes::seuils::{Borne, voulu_au_clavier};
+use ic_coeur::gestes::seuils::{Borne, deplacer, voulu_au_clavier};
 
 /// Le nombre écrit au-dessus d'une poignée, avec son unité (espace insécable avant l'unité).
 fn texte_valeur(v: u8, unite: &str) -> String {
@@ -321,10 +320,6 @@ fn dessiner_poignee(ui: &Ui, p: &Palette, g: &Gabarit, r: &egui::Response, valeu
         );
     }
 }
-
-// Un texte lisible (noir ou blanc) sur la couleur d'une zone : dans le cœur (bloc F), repris
-// ici à son chemin d'aujourd'hui.
-pub use ic_coeur::theme::texte_sur;
 
 #[cfg(test)]
 mod tests {

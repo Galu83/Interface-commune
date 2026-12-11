@@ -6,7 +6,7 @@
 
 use std::time::Duration;
 
-use super::chien::regler_le_seuil_de_creation;
+use super::chien::{Surveillance, regler_le_seuil_de_creation};
 use super::*;
 
 mod repos;
@@ -237,7 +237,7 @@ fn le_chien_ecrit_la_creation_qui_dure() {
         "{:?}",
         lignes.lock().unwrap()
     );
-    regler_le_seuil_de_creation(SEUIL_DE_CREATION);
+    regler_le_seuil_de_creation(coeur::SEUIL_DE_CREATION);
     debrancher();
 }
 

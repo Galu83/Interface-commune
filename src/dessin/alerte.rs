@@ -11,7 +11,7 @@
 //!   des briques qu'elle remplace (le volet ne change pas de taille ni de place), et ses
 //!   boutons se posent en bas, ou juste sous le texte, ou plus bas encore, là où ce point n'est
 //!   pas ([`haut_des_boutons`]). En plus, les boutons ne répondent pas pendant
-//!   [`DELAI_BOUTONS`] : le second clic d'un double-clic ne confirme jamais.
+//!   [`DELAI_BOUTONS`](ic_coeur::gestes::alerte::DELAI_BOUTONS) : le second clic d'un double-clic ne confirme jamais.
 //!
 //! L'alerte montrée est gardée dans la mémoire egui du volet, d'une image à l'autre ; elle
 //! s'ouvre au clic, ou par le logiciel (`Poste::ouvrir_volet(Some(cle))`), et se retire quand
@@ -24,6 +24,7 @@ use std::time::Duration;
 
 use egui::{Key, Modifiers, Rect, RichText, Sense, Ui, vec2};
 use ic_coeur::gestes::alerte::{Gestes, Reponse, attente_des_boutons, reponse};
+use ic_coeur::theme::{couleur_du_ton, glyphe_du_ton};
 
 use crate::briques::Brique;
 use crate::dessin::couleur::couleur;
@@ -31,7 +32,7 @@ use crate::dessin::{self, Genre, icone};
 use crate::polices::semibold;
 use crate::theme::{Palette, TAILLE_TEXTE, Ton};
 
-pub use ic_coeur::gestes::alerte::{DELAI_BOUTONS, MARGE_SOURIS, haut_des_boutons};
+use ic_coeur::gestes::alerte::haut_des_boutons;
 
 /// La demande de confirmation d'un choix illustré : ce que dit l'alerte et ses deux boutons.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -105,12 +106,12 @@ pub(crate) fn ouvrir(ctx: &egui::Context, cle: &str, souris_y: Option<f32>) {
 /// Montre l'alerte du choix `cle` dans le volet de ce contexte, comme si le logiciel l'avait
 /// demandée (`Poste::ouvrir_volet(Some(cle))`) : sans point de souris à éviter. Sans effet
 /// visible si aucun choix du volet n'a cette clé et une [`Confirmation`].
-pub fn montrer(ctx: &egui::Context, cle: &str) {
+pub(crate) fn montrer(ctx: &egui::Context, cle: &str) {
     ouvrir(ctx, cle, None);
 }
 
 /// Retire l'alerte (le volet se cache, ou l'utilisateur a répondu).
-pub fn retirer(ctx: &egui::Context) {
+pub(crate) fn retirer(ctx: &egui::Context) {
     ctx.data_mut(|d| {
         d.remove::<Montree>(id_montree());
         d.remove::<[Rect; 2]>(id_boutons());
@@ -193,7 +194,13 @@ fn titre_et_phrase(ui: &mut Ui, p: &Palette, c: &Confirmation) {
     let attention = Ton::Attention;
     ui.horizontal_top(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(dessin::ETAT_ICONE, 20.0), Sense::hover());
-        icone(ui, r.center(), attention.glyphe(), 14.0, attention.couleur(p));
+        icone(
+            ui,
+            r.center(),
+            glyphe_du_ton(attention),
+            14.0,
+            couleur_du_ton(attention, p),
+        );
         ui.add(
             egui::Label::new(RichText::new(dessin::insecables(&c.titre)).font(semibold(TAILLE_TEXTE))).wrap(),
         );

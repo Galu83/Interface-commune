@@ -1,12 +1,12 @@
 //! Les traits qu'un logiciel met en œuvre, et les fonctions génériques : ce qui ne se vérifie pas
 //! d'un simple pointeur de fonction.
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use interface_commune as ic;
 
 use ic::autres_fenetres::{AutresFenetres, Cadre, Contenu, Ouverture};
-use ic::fenetres::{Demande, Evenement, Fin, Garde, Ouvreur, Reception, Supervise};
+use ic::fenetres::{Evenement, Fin, Supervise};
 use ic::parametres::Contexte;
 use ic::parametres::modele::{Instantane, page_demandee};
 
@@ -53,21 +53,6 @@ impl Supervise for Vide {
     fn attendre_un_clic(&mut self) -> bool {
         false
     }
-}
-
-impl Ouvreur for Vide {
-    fn surface(
-        &mut self,
-        _demandes: &Reception,
-        _premiere: Option<Demande>,
-    ) -> Result<Option<Demande>, (String, Option<Demande>)> {
-        Ok(None)
-    }
-    fn parametres(&mut self, _page: Option<String>) -> Result<(), String> {
-        Ok(())
-    }
-    fn secours(&mut self, _d: &Demande) {}
-    fn noter(&mut self, _ligne: String) {}
 }
 
 #[test]
@@ -146,23 +131,12 @@ fn la_boucle_des_fenetres_reste() {
         let _: fn(&T) -> bool = T::quitter;
         let _: fn(&mut T, fn() -> Instant) -> Fin = ic::fenetres::superviser_les_fenetres;
     }
-    fn ouverte<T: Ouvreur>() {
-        let _: fn(&mut T, &Reception, Option<Demande>) -> Result<Option<Demande>, (String, Option<Demande>)> =
-            T::surface;
-        let _: fn(&mut T, Option<String>) -> Result<(), String> = T::parametres;
-        let _: fn(&mut T, &Demande) = T::secours;
-        let _: fn(&mut T, String) = T::noter;
-        let _: fn(&ic::fenetres::Liens, &mut T, &Reception) = ic::fenetres::boucle_des_fenetres;
-    }
     supervisee::<Vide>();
-    ouverte::<Vide>();
     let _: fn(&mut Vide) -> (&mut dyn Supervise,) = |v| (v,);
-    let _: fn(&mut Vide) -> (&mut dyn Ouvreur,) = |v| (v,);
 }
 
 #[test]
 fn les_generiques_restent() {
-    let _: fn(&mut Garde, Option<u8>, Duration, bool) -> Option<u8> = Garde::filtrer::<u8>;
     let _: fn(&[String]) -> Option<Option<String>> = page_demandee::<String>;
     let _: fn(&[&'static str]) -> Option<Option<String>> = page_demandee::<&'static str>;
     let _: fn(u32) -> Instantane = Instantane::new::<u32>;
