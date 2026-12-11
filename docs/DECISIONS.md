@@ -14,3 +14,10 @@ par `verifier-branche`.
      les noms à cacher, ajoutés par le logiciel et lus par le fil « journal » et le crochet ;
    - trois états globaux : le verrou du crochet de plantage (`plantage.rs`), un seul pour tout le
      programme comme le crochet de Rust, et deux compteurs de son programme d'essai.
+2. **Lot 2, la sonde et le thème** (11 déc.), les six états globaux de `main` ramenés à deux :
+   - deux états globaux : `PARTAGE` (`bords/systeme/apparence/ecoute.rs`), la fenêtre qui reçoit
+     le message de Windows et celles qui suivent le thème, sur des fils sans autre lien ; et
+     `REVEILS_DE_LA_LOGIQUE` (`bords/fenetres/volet.rs`), un compteur « depuis le lancement », lu
+     par une fonction publique sans poignée, comme `IMAGES_DESSINEES` ;
+   - un `#[allow]` : `unsafe_code` dans `tests/theme_sur_message.rs`, qui envoie un vrai message de
+     Windows à la fenêtre cachée de l'essai.
