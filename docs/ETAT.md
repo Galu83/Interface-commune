@@ -1,9 +1,10 @@
 # État
 
 - **Bascule : où on en est** (11 déc. 2026) : le report de `main` est complet
-  (`docs/REPORT.md`), la condition 1 est remplie ; **la condition 2 se refait** (Vocalis : fait le
-  11 déc. sur c1d6d3e, tout passe, aucune ligne à changer ; puis KVMSoft, puis PowerPeek), et la
-  condition 4 (retour à l'ancienne version) se vérifie au même moment (Vocalis : fait) ; **la condition 5 (semaine d'essai du
+  (`docs/REPORT.md`), la condition 1 est remplie ; **la condition 2 se refait** (Vocalis et
+  KVMSoft : faits le 11 déc. sur c1d6d3e, tout passe ; PowerPeek en cours sur 41a364b), et la
+  condition 4 (retour à l'ancienne version) se vérifie au même moment (Vocalis et KVMSoft :
+  faite) ; **la condition 5 (semaine d'essai du
   propriétaire) est retirée par décision du propriétaire** (`PLAN-REFONTE.md` §6) ; **le socle est
   fini** (11 déc.) ; restent les tests de mutation sur `ic-coeur`, puis l'audit indépendant complet
   (méthode, §4 bis), qui doit dire « à la hauteur ».
@@ -35,6 +36,8 @@
 
 ## Journal des travaux
 
+- **`sonde::retenir_les_paniques` et `sonde::lieu_de_la_derniere_panique`, de nouveau publics**
+  (11 déc., signalé par KVMSoft à l'essai de la refonte).
 - **Le cœur sans fonctions mortes** (11 déc.) : huit noms qui ne servaient plus qu'à leurs essais
   sont retirés, avant les tests de mutation (`DECISIONS.md` n° 9).
 - **Recherche d'un paramètre : « œ », « æ » et « ñ »** valent « oe », « ae » et « n » (11 déc.,
