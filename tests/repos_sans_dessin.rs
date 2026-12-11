@@ -20,10 +20,11 @@
 //! essai dans ce fichier : winit n'accepte qu'une boucle de fenêtres par programme.
 
 #![cfg(windows)]
-// Dans un essai, un échec doit arrêter l'essai : `expect` y est voulu. Pourquoi `unsafe` est
-// sûr : le seul appel à Windows de ce fichier (GetProcessMemoryInfo) reçoit une structure
-// locale avec sa taille exacte et la poignée du processus courant.
-#![allow(clippy::expect_used, unsafe_code)]
+#![allow(clippy::expect_used, reason = "dans un essai, un échec doit arrêter l'essai")]
+// Pourquoi c'est sûr : le seul appel à Windows de ce fichier (GetProcessMemoryInfo) reçoit une
+// structure locale avec sa taille exacte et la poignée du processus courant.
+#![allow(unsafe_code, reason = "la mémoire du processus se lit par Windows")]
+#![allow(clippy::print_stdout, reason = "l'essai écrit ce qu'il mesure")]
 
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, mpsc};
@@ -278,8 +279,8 @@ impl Banc {
     /// Ferme la boucle des fenêtres ; rend tout le journal, pris avant.
     fn finir(&self) -> Vec<String> {
         let lignes = self.journal.lock().expect("journal").clone();
-        let _ = self.demandes.send(Demande::Quitter);
-        let _ = self.fin.recv_timeout(Duration::from_secs(5));
+        drop(self.demandes.send(Demande::Quitter));
+        self.fin.recv_timeout(Duration::from_secs(5)).unwrap_or(());
         garder_cachees(false);
         observer(None);
         lignes
@@ -305,7 +306,7 @@ fn lancer_le_volet(liens: &Arc<Liens>, journal: &Arc<Mutex<Vec<String>>>) -> (De
     let liens = liens.clone();
     std::thread::spawn(move || {
         let r = veiller(logiciel, liens, polices, &reception, None);
-        let _ = fini.send(());
+        fini.send(()).unwrap_or(());
         r.map(|_| ()).map_err(|e| e.0)
     });
     (demandes, fin)

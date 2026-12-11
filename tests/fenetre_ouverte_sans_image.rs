@@ -15,6 +15,7 @@
 //! fenêtres par programme.
 
 #![cfg(windows)]
+#![allow(clippy::print_stdout, reason = "l'essai écrit ce qu'il mesure")]
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

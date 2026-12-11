@@ -19,6 +19,12 @@
 //! }
 //! ```
 
+#![allow(
+    clippy::print_stderr,
+    clippy::print_stdout,
+    reason = "un exemple écrit ce qu'il a fait"
+)]
+
 use std::path::PathBuf;
 
 use egui::{Align2, CornerRadius, Id, Rect, Stroke, StrokeKind, pos2, vec2};

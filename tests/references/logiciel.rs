@@ -159,7 +159,7 @@ fn pastille(lettre: char, rang: usize, nom: &str, absent: bool) -> Pastille {
         cle: Some(format!("pastille_{rang}")),
         lettre,
         logo: None,
-        couleur: couleurs::palette()[rang % 10],
+        couleur: *couleurs::palette().get(rang % 10).expect("dix couleurs"),
         nom: nom.into(),
         mention: None,
         badge: None,
@@ -207,7 +207,7 @@ impl Logiciel for Fictif {
 fn briques_de_fictif() -> Vec<Brique> {
     let case = |lettre, rang: usize| Case {
         lettre: Some(lettre),
-        couleur: Some(couleurs::palette()[rang]),
+        couleur: couleurs::palette().get(rang).copied(),
         ..Default::default()
     };
     vec![
@@ -288,7 +288,7 @@ fn briques_de_fictif() -> Vec<Brique> {
 fn briques_pas_vues() -> Vec<Brique> {
     let case = |lettre, rang: usize, etat| Case {
         lettre: Some(lettre),
-        couleur: Some(couleurs::palette()[rang]),
+        couleur: couleurs::palette().get(rang).copied(),
         etat,
         ..Default::default()
     };

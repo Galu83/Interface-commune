@@ -15,8 +15,12 @@
 //!   borné aux trois quarts des cœurs, moins un).
 
 #![cfg(windows)]
-// Dans un essai, un échec doit arrêter l'essai : `expect` et `panic!` y sont voulus.
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "dans un essai, un échec doit arrêter l'essai"
+)]
+#![allow(clippy::print_stderr, reason = "l'essai dit pourquoi il arrête le programme")]
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -216,9 +220,9 @@ fn fenetres_ouvertes_et_fermees_sans_pause_ne_bloquent_jamais() {
     termine.store(true, Ordering::Release);
     fin.store(true, Ordering::Release);
     for f in fils {
-        let _ = f.join();
+        drop(f.join());
     }
-    let _ = garde.join();
+    drop(garde.join());
     resultat.expect("la boucle des fenêtres");
     assert_eq!(avance.load(Ordering::Acquire), tours, "tous les tours finis");
     let lignes = journal.lock().expect("journal").clone();

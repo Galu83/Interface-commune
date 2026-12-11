@@ -8,6 +8,12 @@
 //! jusqu'à la première image visible (opacité > 0), jusqu'à « lisible » (opacité ≥ 80 %),
 //! jusqu'à la fin de l'animation, et le plus long écart entre deux images.
 
+#![allow(
+    clippy::print_stderr,
+    clippy::print_stdout,
+    reason = "un exemple écrit ce qu'il a fait"
+)]
+
 #[cfg(windows)]
 mod mesure {
     use std::sync::atomic::Ordering;
@@ -69,8 +75,8 @@ mod mesure {
         let lisible = images.iter().find(|i| !i.mise_en_place && i.opacite >= 204);
         let finie = images.iter().find(|i| i.finie);
         let ecarts: Vec<f64> = images
-            .windows(2)
-            .map(|w| ms(w[1].depuis_clic.saturating_sub(w[0].depuis_clic)))
+            .array_windows()
+            .map(|[avant, apres]| ms(apres.depuis_clic.saturating_sub(avant.depuis_clic)))
             .collect();
         let pire = ecarts.iter().copied().fold(0.0, f64::max);
         let animees = images.iter().filter(|i| !i.mise_en_place).count();
@@ -135,7 +141,7 @@ mod mesure {
         let (l2, li2) = (logiciel.clone(), liens.clone());
         let fil = std::thread::spawn(move || {
             let r = veiller(l2, li2, polices, &reception, None);
-            let _ = fini.send(());
+            fini.send(()).unwrap_or(());
             r.map(|_| ()).map_err(|e| e.0)
         });
         let debut = Instant::now();
@@ -185,8 +191,8 @@ mod mesure {
             let v = images.lock().map(|v| v.clone()).unwrap_or_default();
             resumer(s, &v);
         }
-        let _ = demandes.send(Demande::Quitter);
-        let _ = fin.recv_timeout(Duration::from_secs(5));
+        drop(demandes.send(Demande::Quitter));
+        fin.recv_timeout(Duration::from_secs(5)).unwrap_or(());
         observer(None);
         drop(fil);
     }

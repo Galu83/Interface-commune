@@ -6,12 +6,12 @@
 //! copie, dans un dossier temporaire, de trois polices du PC).
 
 #![cfg(windows)]
-// Dans un essai, un échec doit arrêter l'essai (`expect`) ; `WINDIR` se change par
-// `set_var`, qui demande `unsafe`.
-#![allow(clippy::expect_used, unsafe_code)]
+#![allow(clippy::expect_used, reason = "dans un essai, un échec doit arrêter l'essai")]
+#![allow(unsafe_code, reason = "`WINDIR` se change par `set_var`")]
+#![allow(clippy::print_stderr, reason = "l'essai dit quand il est sauté")]
 
-// Le logiciel inventé des images de référence, partagé : ce fichier n'en prend qu'une partie.
-#[allow(dead_code)]
+// Le logiciel inventé des images de référence, partagé.
+#[allow(dead_code, reason = "ce fichier n'en prend qu'une partie")]
 #[path = "references/logiciel.rs"]
 mod logiciel;
 

@@ -15,6 +15,12 @@
 //! // sinon « Rechercher un paramètre » ne trouve pas la page.
 //! ```
 
+#![allow(
+    clippy::print_stderr,
+    clippy::print_stdout,
+    reason = "un exemple écrit ce qu'il a fait"
+)]
+
 use std::path::PathBuf;
 
 use interface_commune::capture::{self, Options};

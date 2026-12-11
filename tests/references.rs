@@ -19,8 +19,12 @@
 //! mêmes polices.
 
 #![cfg(windows)]
-// Dans un essai, une image illisible doit faire échouer l'essai.
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "une image illisible doit faire échouer l'essai"
+)]
+#![allow(clippy::print_stderr, reason = "l'essai dit ce qu'il saute ou réécrit")]
 
 #[path = "references/logiciel.rs"]
 mod logiciel;
@@ -137,27 +141,8 @@ fn toutes_les_images() -> Vec<(String, Image)> {
         "parametres-general-clair-150".into(),
         capture::parametres(reglages, Some("general"), a_150(clair())),
     );
-    // La page Mise à jour, dans chacun de ses états.
-    for (nom, e) in [
-        ("inconnu", EtatMiseAJour::Inconnu),
-        ("recherche", EtatMiseAJour::Recherche),
-        ("prete", EtatMiseAJour::Prete("2.5.0".into())),
-        (
-            "erreur",
-            EtatMiseAJour::Erreur("Le serveur ne répond pas.".into()),
-        ),
-        ("coupee", EtatMiseAJour::Coupee),
-        (
-            "information",
-            EtatMiseAJour::Information("Une information inventée.".into()),
-        ),
-    ] {
-        let l = Fictif::avec_mise_a_jour(e);
-        let cle = interface_commune::parametres::modele::MISE_A_JOUR;
-        ajouter(
-            format!("mise-a-jour-{nom}-clair"),
-            capture::parametres(&l, Some(cle), clair()),
-        );
+    for (nom, image) in images_mise_a_jour() {
+        ajouter(nom, image);
     }
     // La carte « Conserver ces modifications ? ».
     let mut s = Parametres::new(reglages, Some("general"));
@@ -189,6 +174,34 @@ fn toutes_les_images() -> Vec<(String, Image)> {
         ajouter(nom, image);
     }
     images
+}
+
+/// La page Mise à jour, dans chacun de ses états.
+fn images_mise_a_jour() -> Vec<(String, Result<Image, String>)> {
+    [
+        ("inconnu", EtatMiseAJour::Inconnu),
+        ("recherche", EtatMiseAJour::Recherche),
+        ("prete", EtatMiseAJour::Prete("2.5.0".into())),
+        (
+            "erreur",
+            EtatMiseAJour::Erreur("Le serveur ne répond pas.".into()),
+        ),
+        ("coupee", EtatMiseAJour::Coupee),
+        (
+            "information",
+            EtatMiseAJour::Information("Une information inventée.".into()),
+        ),
+    ]
+    .into_iter()
+    .map(|(nom, e)| {
+        let l = Fictif::avec_mise_a_jour(e);
+        let cle = interface_commune::parametres::modele::MISE_A_JOUR;
+        (
+            format!("mise-a-jour-{nom}-clair"),
+            capture::parametres(&l, Some(cle), clair()),
+        )
+    })
+    .collect()
 }
 
 /// Les fenêtres toutes faites, les contrôles et les cases d'un écran débranché.
@@ -263,7 +276,7 @@ fn cases_debranchees(ui: &mut egui::Ui, p: &interface_commune::Palette) {
     use interface_commune::briques::{self, Brique, Case};
     let case = |lettre, rang: usize, place: Option<[i32; 4]>, debranche: bool| Case {
         lettre: Some(lettre),
-        couleur: Some(couleurs::palette()[rang]),
+        couleur: couleurs::palette().get(rang).copied(),
         place,
         debranche,
         ..Default::default()
@@ -465,15 +478,15 @@ fn ecart(attendue: &Image, rendue: &Image) -> Option<(String, Option<Image>)> {
     }
     let mut image = rendue.clone();
     let mut differents = 0;
-    for (i, (a, r)) in attendue.rvba.chunks(4).zip(rendue.rvba.chunks(4)).enumerate() {
+    let pixels = attendue.rvba.chunks(4).zip(rendue.rvba.chunks(4));
+    for ((a, r), px) in pixels.zip(image.rvba.chunks_mut(4)) {
         let loin = a.iter().zip(r).any(|(x, y)| x.abs_diff(*y) > ECART_PERMIS);
-        let px = &mut image.rvba[i * 4..i * 4 + 4];
         if loin {
             differents += 1;
             px.copy_from_slice(&[255, 0, 0, 255]);
-        } else {
+        } else if let &mut [rouge, vert, bleu, _] = px {
             // Le reste en gris pâle, pour voir où sont les écarts.
-            let g = (u16::from(px[0]) + u16::from(px[1]) + u16::from(px[2])) / 6 + 128;
+            let g = (u16::from(rouge) + u16::from(vert) + u16::from(bleu)) / 6 + 128;
             px.copy_from_slice(&[g as u8, g as u8, g as u8, 255]);
         }
     }
@@ -509,7 +522,7 @@ fn le_rendu_reste_celui_des_references() {
     let images = toutes_les_images();
 
     if std::env::var("REFERENCES").as_deref() == Ok("refaire") {
-        let _ = std::fs::remove_dir_all(&images_dossier);
+        drop(std::fs::remove_dir_all(&images_dossier));
         for (nom, image) in &images {
             image
                 .enregistrer(&images_dossier.join(format!("{nom}.png")))
@@ -529,7 +542,7 @@ fn le_rendu_reste_celui_des_references() {
     if attendue.replace("\r\n", "\n") != empreinte {
         let ici = dossier_des_captures("references-ici");
         for (nom, image) in &images {
-            let _ = image.enregistrer(&ici.join(format!("{nom}.png")));
+            drop(image.enregistrer(&ici.join(format!("{nom}.png"))));
         }
         eprintln!(
             "Polices différentes de celles des références : comparaison sautée (images rendues dans {}).\nAttendu :\n{attendue}Ici :\n{empreinte}",
@@ -539,7 +552,7 @@ fn le_rendu_reste_celui_des_references() {
     }
 
     let ecarts_dossier = dossier_des_captures("references-ecarts");
-    let _ = std::fs::remove_dir_all(&ecarts_dossier);
+    drop(std::fs::remove_dir_all(&ecarts_dossier));
     let mut fautes = Vec::new();
     for (nom, rendue) in &images {
         let Some(reference) = lire(&images_dossier.join(format!("{nom}.png"))) else {
@@ -547,9 +560,9 @@ fn le_rendu_reste_celui_des_references() {
             continue;
         };
         if let Some((pourquoi, image_ecart)) = ecart(&reference, rendue) {
-            let _ = rendue.enregistrer(&ecarts_dossier.join(format!("{nom}.png")));
+            drop(rendue.enregistrer(&ecarts_dossier.join(format!("{nom}.png"))));
             if let Some(i) = image_ecart {
-                let _ = i.enregistrer(&ecarts_dossier.join(format!("{nom}-ecarts.png")));
+                drop(i.enregistrer(&ecarts_dossier.join(format!("{nom}-ecarts.png"))));
             }
             fautes.push(format!("{nom} : {pourquoi}"));
         }

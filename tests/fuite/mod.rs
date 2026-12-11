@@ -7,6 +7,7 @@
 //! sont créées et dessinées mais jamais montrées (`autres_fenetres::garder_cachees`).
 
 #![allow(unsafe_code, reason = "retrouver une fenêtre par son titre, cliquer sa croix")]
+#![allow(clippy::print_stderr, reason = "l'essai écrit ce qu'il mesure")]
 #![allow(
     dead_code,
     reason = "partagé par plusieurs essais : chacun n'en prend qu'une partie"
@@ -95,7 +96,7 @@ pub fn cliquer_la_croix(h: isize) {
     use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
     // SAFETY: un message sans pointeur, posté à une fenêtre de l'essai.
-    let _ = unsafe { PostMessageW(Some(HWND(h as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+    drop(unsafe { PostMessageW(Some(HWND(h as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0)) });
 }
 
 fn memoire() -> f64 {

@@ -7,11 +7,12 @@
 //! déplacement, le message reçu par la copie déjà lancée) reste aux essais de GitHub.
 
 #![cfg(windows)]
-// Dans un essai, un échec doit arrêter l'essai ; le verrou et le DPI se lisent par Windows.
-#![allow(clippy::expect_used, unsafe_code)]
+#![allow(clippy::expect_used, reason = "dans un essai, un échec doit arrêter l'essai")]
+#![allow(unsafe_code, reason = "le verrou et le DPI se lisent par Windows")]
+#![allow(clippy::print_stderr, reason = "l'essai dit quand il est sauté")]
 
-// Le logiciel inventé des images de référence, partagé : ce fichier n'en prend qu'une partie.
-#[allow(dead_code)]
+// Le logiciel inventé des images de référence, partagé.
+#[allow(dead_code, reason = "ce fichier n'en prend qu'une partie")]
 #[path = "references/logiciel.rs"]
 mod logiciel;
 
@@ -141,7 +142,7 @@ fn c18_une_seule_copie_par_session() {
         unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, &n) }
             .map(|h| {
                 // SAFETY: poignée ouverte juste au-dessus, fermée une fois.
-                let _ = unsafe { CloseHandle(h) };
+                drop(unsafe { CloseHandle(h) });
             })
             .is_ok()
     };
@@ -317,10 +318,11 @@ fn c98_espace_insecable_avant_l_unite() {
         let tout = format!("{t:#?}");
         for ligne in tout.lines() {
             for (i, _) in ligne.match_indices(' ') {
-                let avant = &ligne[..i];
+                let (avant, apres) = ligne.split_at(i);
                 let nombre = avant.ends_with("{}") || avant.ends_with(|c: char| c.is_ascii_digit());
-                let mot: String = ligne[i + 1..]
+                let mot: String = apres
                     .chars()
+                    .skip(1)
                     .take_while(|c| c.is_alphanumeric() || *c == '%')
                     .collect();
                 if nombre && UNITES.contains(&mot.as_str()) {

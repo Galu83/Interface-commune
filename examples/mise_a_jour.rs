@@ -6,6 +6,12 @@
 //! erreur) : `cargo run --example mise_a_jour [-- <dossier>]` (sans dossier : le dossier
 //! temporaire).
 
+#![allow(
+    clippy::print_stderr,
+    clippy::print_stdout,
+    reason = "un exemple écrit ce qu'il a fait"
+)]
+
 use std::path::PathBuf;
 use std::sync::Mutex;
 

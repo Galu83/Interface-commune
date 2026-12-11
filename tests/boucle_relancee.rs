@@ -12,6 +12,7 @@
 //! winit n'accepte qu'une boucle de fenêtres par programme.
 
 #![cfg(windows)]
+#![allow(clippy::print_stderr, reason = "l'essai écrit ce qu'il mesure")]
 
 mod fuite;
 

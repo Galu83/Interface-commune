@@ -10,8 +10,7 @@
 //! par programme.
 
 #![cfg(windows)]
-// Dans un essai, un échec doit arrêter l'essai : `expect` y sont voulus.
-#![allow(clippy::expect_used)]
+#![allow(clippy::expect_used, reason = "dans un essai, un échec doit arrêter l'essai")]
 
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, mpsc};
@@ -91,7 +90,7 @@ fn les_parametres_s_ouvrent_au_premier_essai() {
     let (l2, li2) = (logiciel.clone(), liens.clone());
     let fil = std::thread::spawn(move || {
         let r = veiller(l2, li2, polices, &reception, None);
-        let _ = fini.send(format!("{:?}", r.as_ref().map(|_| ()).map_err(|e| e.0.clone())));
+        drop(fini.send(format!("{:?}", r.as_ref().map(|_| ()).map_err(|e| e.0.clone()))));
         r.map(|_| ()).map_err(|e| e.0)
     });
     // Au repos : la fenêtre principale est prête (cachée).
@@ -117,8 +116,8 @@ fn les_parametres_s_ouvrent_au_premier_essai() {
 
     liens.autres.tout_fermer();
     std::thread::sleep(Duration::from_millis(400));
-    let _ = demandes.send(Demande::Quitter);
-    let _ = fin.recv_timeout(Duration::from_secs(5));
+    drop(demandes.send(Demande::Quitter));
+    drop(fin.recv_timeout(Duration::from_secs(5)));
     garder_cachees(false);
     observer(None);
     drop(fil);

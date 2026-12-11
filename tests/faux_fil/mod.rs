@@ -42,7 +42,7 @@ impl FauxFil {
             while demandes.recv().is_ok() {
                 sonde::battement();
                 sonde::au_repos();
-                let _ = pret.send(());
+                pret.send(()).unwrap_or(());
             }
         });
         let fil = FauxFil {

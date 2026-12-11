@@ -2,8 +2,7 @@
 //! (souris, clavier), la carte avec la bulle « Annuler » en option, la pastille d'une carte.
 //! Logiciel et valeurs inventés.
 
-// Dans un essai, un échec doit arrêter l'essai : `expect` y sont voulus.
-#![allow(clippy::expect_used)]
+#![allow(clippy::expect_used, reason = "dans un essai, un échec doit arrêter l'essai")]
 
 use std::sync::Mutex;
 
@@ -303,7 +302,7 @@ fn cliquer(ctx: &egui::Context, s: &mut Parametres, l: &Exemple, rang: usize) {
         "deux rangées : {}",
         pleins.len()
     );
-    let au = pleins[rang];
+    let au = *pleins.get(rang).expect("le rond à cliquer");
     let _ = image(ctx, s, l, vec![Event::PointerMoved(au)]);
     let _ = image(ctx, s, l, vec![bouton(au, true)]);
     let _ = image(ctx, s, l, vec![bouton(au, false)]);

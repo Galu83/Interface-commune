@@ -30,6 +30,11 @@
     clippy::panic,
     reason = "tout échec doit arrêter l'essai, aussi hors du `#[test]`"
 )]
+#![allow(
+    clippy::let_underscore_must_use,
+    reason = "un appel de Windows qui échoue se voit à ce que l'essai vérifie ensuite"
+)]
+#![allow(clippy::print_stderr, reason = "l'essai dit ce qu'il fait")]
 // Pourquoi c'est sûr : les appels Windows de ce fichier ne reçoivent que des structures
 // locales bien remplies (SendInput, GetWindowRect…) et des poignées lues juste avant.
 #![allow(

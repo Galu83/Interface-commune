@@ -21,6 +21,7 @@
 //! qu'une boucle de fenêtres par programme.
 
 #![cfg(windows)]
+#![allow(clippy::print_stdout, reason = "l'essai écrit ce qu'il mesure")]
 
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Condvar, Mutex};

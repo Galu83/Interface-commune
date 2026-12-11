@@ -13,6 +13,12 @@
 //! page.changer_a_confirmer("affichage.mode", "Mode d'affichage", avant, apres);
 //! ```
 
+#![allow(
+    clippy::print_stderr,
+    clippy::print_stdout,
+    reason = "un exemple écrit ce qu'il a fait"
+)]
+
 use std::path::PathBuf;
 use std::sync::Mutex;
 

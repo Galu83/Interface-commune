@@ -17,6 +17,12 @@
 //! }
 //! ```
 
+#![allow(
+    clippy::print_stderr,
+    clippy::print_stdout,
+    reason = "un exemple écrit ce qu'il a fait"
+)]
+
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -38,7 +44,11 @@ struct Exemple {
 
 impl Exemple {
     fn rang(&self, pc: usize) -> usize {
-        self.rangs.lock().map_or(0, |r| r[pc])
+        self.rangs
+            .lock()
+            .ok()
+            .and_then(|r| r.get(pc).copied())
+            .unwrap_or(0)
     }
 }
 
@@ -65,7 +75,7 @@ impl Reglages for Exemple {
                 cle: None,
                 lettre: lettre.chars().next().unwrap_or('?'),
                 logo: None,
-                couleur: palette()[self.rang(i)],
+                couleur: palette().get(self.rang(i)).copied().unwrap_or(interface_commune::Rgb(0, 0, 0)),
                 nom: nom.into(),
                 mention: None,
                 badge: None,
@@ -100,9 +110,9 @@ impl Reglages for Exemple {
         if let (Some(i), Valeur::Nombre(n)) = (cle.strip_prefix("couleur."), valeur)
             && let Ok(i) = i.parse::<usize>()
             && let Ok(mut r) = self.rangs.lock()
-            && i < 2
+            && let Some(rang) = r.get_mut(i)
         {
-            r[i] = n as usize;
+            *rang = n as usize;
         }
     }
 }

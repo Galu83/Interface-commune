@@ -51,7 +51,9 @@ mod demo {
                     (6.0..26.0).contains(&fx) && (6.0..26.0).contains(&fy)
                 });
                 let i = (y * t + x) * 4;
-                px[i..i + 4].copy_from_slice(&[c, c, c, a]);
+                if let Some(point) = px.get_mut(i..i + 4) {
+                    point.copy_from_slice(&[c, c, c, a]);
+                }
             }
         }
         px
@@ -385,7 +387,7 @@ mod demo {
             poste: Mutex::new(Some(horloge.poste())),
             place: Mutex::new(None),
         });
-        let _ = horloge.lancer(exemple, parametres::modele::page_demandee(&args));
+        drop(horloge.lancer(exemple, parametres::modele::page_demandee(&args)));
     }
 }
 

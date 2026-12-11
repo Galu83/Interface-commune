@@ -4,12 +4,13 @@
 //! partagent, dans `tests/sans_fenetre/commun.rs`. La hauteur du volet (briques qui défilent,
 //! pied fixe) est dans `sans_fenetre/hauteur_bornee.rs`.
 
-// Dans un essai, un verrou empoisonné doit faire échouer l'essai.
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "un verrou empoisonné doit faire échouer l'essai"
+)]
 
-// Le logiciel inventé et les images sans fenêtre, partagés avec `sans_fenetre_parametres.rs` :
-// chaque fichier d'essais n'en prend qu'une partie, le reste n'y sert pas.
-#[allow(dead_code)]
+// Le logiciel inventé et les images sans fenêtre, partagés avec `sans_fenetre_parametres.rs`.
+#[allow(dead_code, reason = "chaque fichier d'essais n'en prend qu'une partie")]
 #[path = "sans_fenetre/commun.rs"]
 mod commun;
 #[path = "sans_fenetre/hauteur_bornee.rs"]
@@ -189,7 +190,7 @@ fn captures_pour_la_documentation() {
             .any(|f| f.ends_with("parametres-mise-a-jour-sombre.png"))
     );
     if std::env::var_os("CAPTURES_VERS").is_none() {
-        let _ = std::fs::remove_dir_all(&dossier);
+        drop(std::fs::remove_dir_all(&dossier));
     }
 }
 

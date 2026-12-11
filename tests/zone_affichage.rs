@@ -5,9 +5,12 @@
 //! gardée pour tout le programme.
 
 #![cfg(windows)]
-// Dans un essai, un échec doit arrêter l'essai (`expect`) ; le message et sa boucle
-// passent par Windows (`unsafe`).
-#![allow(clippy::expect_used, unsafe_code)]
+#![allow(clippy::expect_used, reason = "dans un essai, un échec doit arrêter l'essai")]
+#![allow(unsafe_code, reason = "le message et sa boucle passent par Windows")]
+#![allow(
+    clippy::let_underscore_must_use,
+    reason = "`TranslateMessage` dit seulement s'il a traduit une touche"
+)]
 
 use std::time::Duration;
 

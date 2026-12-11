@@ -9,6 +9,8 @@
 //!
 //! `cargo run --example volet_pastilles [dossier]` (Windows : il faut les polices Segoe).
 
+#![allow(clippy::print_stdout, reason = "un exemple écrit ce qu'il a fait")]
+
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
@@ -72,8 +74,8 @@ impl Logiciel for Partage {
         ];
         v.extend(choix_a_deux_ecrans(pas_vus));
         v.extend(choix_sur_le_plan(pas_vus));
-        if pas_vus {
-            a_confirmer(&mut v[2]);
+        if pas_vus && let Some(bureau) = v.get_mut(2) {
+            a_confirmer(bureau);
         }
         if n == 4 {
             v.push(choix(
@@ -99,13 +101,17 @@ const ORDINATEURS: [(char, &str); 4] = [('F', "Fixe"), ('P', "Portable"), ('T', 
 /// La rangée des `n` premiers ordinateurs, en pastilles.
 fn ordinateurs(n: usize, pas_vus: bool) -> Brique {
     let couleurs = couleurs_pastilles();
-    let pastilles = (0..n)
-        .map(|i| Pastille {
+    let pastilles = ORDINATEURS
+        .into_iter()
+        .zip(couleurs)
+        .take(n)
+        .enumerate()
+        .map(|(i, ((lettre, nom), couleur))| Pastille {
             cle: Some(format!("pc{i}")),
-            lettre: ORDINATEURS[i].0,
+            lettre,
             logo: None,
-            couleur: couleurs[i],
-            nom: ORDINATEURS[i].1.into(),
+            couleur,
+            nom: nom.into(),
             mention: (i == 0).then(|| "ce PC".into()),
             badge: (pas_vus && i == 1).then_some(Badge::Attention),
             glyphe: (i == 0).then_some('\u{E962}'),
@@ -121,9 +127,9 @@ fn ordinateurs(n: usize, pas_vus: bool) -> Brique {
 /// Un écran de l'ordinateur `i`. Ceux du Portable (le second) : pas vus quand il ne les voit plus.
 fn ecran(i: usize, pas_vus: bool) -> Case {
     Case {
-        lettre: Some(ORDINATEURS[i].0),
+        lettre: ORDINATEURS.get(i).map(|(lettre, _)| *lettre),
         logo: None,
-        couleur: Some(couleurs_pastilles()[i]),
+        couleur: couleurs_pastilles().get(i).copied(),
         etat: if pas_vus && i == 1 {
             EtatCase::PasVue
         } else {

@@ -6,12 +6,13 @@
 //! langue, le brouillon. La navigation est dans `sans_fenetre_parametres/navigation.rs`, les pages
 //! communes dans `sans_fenetre_parametres/pages_communes.rs`.
 
-// Dans un essai, un verrou empoisonné doit faire échouer l'essai.
-#![allow(clippy::expect_used)]
+#![allow(
+    clippy::expect_used,
+    reason = "un verrou empoisonné doit faire échouer l'essai"
+)]
 
-// Le logiciel inventé et les images sans fenêtre, partagés avec `sans_fenetre.rs` : chaque
-// fichier d'essais n'en prend qu'une partie, le reste n'y sert pas.
-#[allow(dead_code)]
+// Le logiciel inventé et les images sans fenêtre, partagés avec `sans_fenetre.rs`.
+#[allow(dead_code, reason = "chaque fichier d'essais n'en prend qu'une partie")]
 #[path = "sans_fenetre/commun.rs"]
 mod commun;
 #[path = "sans_fenetre_parametres/navigation.rs"]

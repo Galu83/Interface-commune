@@ -160,7 +160,7 @@ unsafe extern "system" fn examiner(h: HWND, lp: LPARAM) -> BOOL {
     let mut tampon = [0u16; 256];
     // SAFETY: un tampon local, donné avec sa taille.
     let n = unsafe { GetWindowTextW(h, &mut tampon) };
-    let titre = String::from_utf16_lossy(&tampon[..n.max(0) as usize]);
+    let titre = String::from_utf16_lossy(tampon.get(..n.max(0) as usize).unwrap_or_default());
     if titre == r.titre {
         r.trouvee = Some(h);
         return BOOL(0);
@@ -208,7 +208,7 @@ pub fn module_charge(nom: &str) -> String {
     let mut tampon = [0u16; 512];
     // SAFETY: un tampon local, donné avec sa taille ; un module qui ne serait plus chargé donne 0.
     let long = unsafe { GetModuleFileNameW(Some(m), &mut tampon) } as usize;
-    String::from_utf16_lossy(&tampon[..long.min(512)])
+    String::from_utf16_lossy(tampon.get(..long.min(512)).unwrap_or_default())
 }
 
 /// Une photo de la fenêtre (pixels de l'écran) dans `captures/`, pour comprendre un échec :
@@ -260,8 +260,10 @@ pub fn photographier(h: HWND, nom: &str) {
         ReleaseDC(None, ecran);
     }
     for p in px.chunks_mut(4) {
-        p.swap(0, 2);
-        p[3] = 255;
+        if let [bleu, _, rouge, opacite] = p {
+            std::mem::swap(bleu, rouge);
+            *opacite = 255;
+        }
     }
     let dossier = std::path::Path::new("captures");
     let _ = std::fs::create_dir_all(dossier);

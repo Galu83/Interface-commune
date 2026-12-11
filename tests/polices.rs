@@ -2,6 +2,8 @@
 //! bibliothèque existent dans les polices de Windows. Le texte est pris dans tous ses
 //! fichiers : chaque caractère est vérifié, commentaires compris.
 
+#![allow(clippy::print_stderr, reason = "l'essai dit quand il est sauté")]
+
 use interface_commune::{icones, verification};
 
 const SOURCES: [(&str, &str); 41] = [

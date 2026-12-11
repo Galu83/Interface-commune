@@ -53,7 +53,7 @@ pub fn lire_texte() -> Option<String> {
             }
             let tout = std::slice::from_raw_parts(place, GlobalSize(bloc) / 2);
             let fin = tout.iter().position(|u| *u == 0).unwrap_or(tout.len());
-            let texte = String::from_utf16_lossy(&tout[..fin]);
+            let texte = String::from_utf16_lossy(tout.get(..fin).unwrap_or_default());
             let _ = GlobalUnlock(bloc);
             Some(texte)
         }

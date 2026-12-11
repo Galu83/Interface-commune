@@ -16,10 +16,18 @@
 //! non par un logiciel, est dans `compatibilite/api`. Ces modules ne vérifient que
 //! les noms et les types, pas le comportement (les autres essais s'en chargent).
 #![cfg(windows)]
-// Chaque chemin importé (`use … as _`) sert seulement à vérifier qu'il existe encore.
-#![allow(unused_imports)]
-// Les signatures vérifiées sont recopiées telles quelles : longues, sans alias exprès.
-#![allow(clippy::type_complexity)]
+#![allow(
+    unused_imports,
+    reason = "chaque chemin importé sert seulement à vérifier qu'il existe encore"
+)]
+#![allow(
+    clippy::type_complexity,
+    reason = "les signatures vérifiées sont recopiées telles quelles, sans alias"
+)]
+#![allow(
+    clippy::let_underscore_must_use,
+    reason = "un `let _` n'y sert qu'à vérifier un type : rien n'est lancé"
+)]
 
 use interface_commune::Identite;
 

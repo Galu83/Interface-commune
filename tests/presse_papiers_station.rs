@@ -14,6 +14,11 @@
     clippy::panic,
     reason = "tout échec doit arrêter l'essai, qui n'a pas de `#[test]` (`harness = false`)"
 )]
+#![allow(
+    clippy::let_underscore_must_use,
+    reason = "un appel de Windows qui échoue se voit à ce que l'essai vérifie ensuite"
+)]
+#![allow(clippy::print_stdout, reason = "l'essai dit ce qu'il fait")]
 // Pourquoi c'est sûr : les appels Windows de ce fichier ne reçoivent que des structures locales
 // bien remplies et des poignées qu'il vient d'ouvrir.
 #![allow(
@@ -210,7 +215,7 @@ fn garde(nom: &str) {
         .expect("nom de la station courante");
     }
     let fin = texte.iter().position(|u| *u == 0).unwrap_or(0);
-    let ici = String::from_utf16_lossy(&texte[..fin]);
+    let ici = String::from_utf16_lossy(texte.get(..fin).unwrap_or_default());
     assert!(
         nom.starts_with("essai-") && ici == nom,
         "mauvaise station : le presse-papiers n'est pas touché"

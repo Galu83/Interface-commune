@@ -12,8 +12,11 @@
 //! Le compilateur tient déjà le cœur (une crate sans dépendance) ; cet essai le redit, avec
 //! un message clair, et tient seul la frontière entre le dessin et les bords, qui vivent dans
 //! la même crate.
-// Dans un essai, un échec doit arrêter l'essai : `expect` et `panic!` y sont voulus.
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "dans un essai, un échec doit arrêter l'essai"
+)]
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -65,13 +68,13 @@ fn sources(dossier: &Path) -> Vec<PathBuf> {
 fn sans_commentaires(texte: &str) -> String {
     let mut code = String::new();
     let mut reste = texte;
-    while let Some(i) = reste.find("/*") {
-        code.push_str(&reste[..i]);
-        reste = reste[i..].find("*/").map_or("", |j| &reste[i + j + 2..]);
+    while let Some((avant, commentaire)) = reste.split_once("/*") {
+        code.push_str(avant);
+        reste = commentaire.split_once("*/").map_or("", |(_, apres)| apres);
     }
     code.push_str(reste);
     code.lines()
-        .map(|l| l.find("//").map_or(l, |i| &l[..i]))
+        .map(|l| l.split_once("//").map_or(l, |(avant, _)| avant))
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -85,8 +88,9 @@ fn est_identifiant(c: char) -> bool {
 fn contient(code: &str, motif: &str) -> bool {
     let fin_en_mot = motif.chars().last().is_some_and(est_identifiant);
     code.match_indices(motif).any(|(i, _)| {
-        let avant = code[..i].chars().last().is_none_or(|c| !est_identifiant(c));
-        let apres = code[i + motif.len()..].chars().next();
+        let (debut, suite) = code.split_at(i);
+        let avant = debut.chars().last().is_none_or(|c| !est_identifiant(c));
+        let apres = suite.strip_prefix(motif).and_then(|s| s.chars().next());
         avant && (!fin_en_mot || apres.is_none_or(|c| !est_identifiant(c)))
     })
 }
@@ -112,11 +116,10 @@ fn dependances_verrouillees(paquet: &str) -> Vec<String> {
         .split("[[package]]")
         .find(|b| b.lines().any(|l| l.trim() == entete))
         .unwrap_or_else(|| panic!("{paquet} absent de Cargo.lock"));
-    let Some(debut) = bloc.find("dependencies = [") else {
+    let Some((_, liste)) = bloc.split_once("dependencies = [") else {
         return Vec::new();
     };
-    let liste = &bloc[debut..];
-    let liste = &liste[..liste.find(']').unwrap_or(liste.len())];
+    let liste = liste.split_once(']').map_or(liste, |(avant, _)| avant);
     liste
         .split('"')
         .skip(1)

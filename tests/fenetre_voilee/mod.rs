@@ -192,7 +192,7 @@ impl Montage {
     pub fn finir(&self) -> Vec<String> {
         self.liens.fermer_la_fenetre();
         let toutes = self.tout_le_journal();
-        let _ = self.demandes.send(Demande::Quitter);
+        drop(self.demandes.send(Demande::Quitter));
         let fin = self.fin.recv_timeout(PLAFOND);
         observer(None);
         assert!(matches!(fin, Ok(Ok(()))), "la boucle des fenêtres : {fin:?}");
@@ -229,15 +229,18 @@ fn lancer_le_volet(
     let liens = liens.clone();
     std::thread::spawn(move || {
         let r = if supervisee {
-            lancer_le_fil_des_fenetres(logiciel, liens, reception, Box::new(|_| {}))
-                .and_then(|f| f.join().map_err(|_| "le fil des fenêtres a paniqué".into()))
+            lancer_le_fil_des_fenetres(logiciel, liens, reception, Box::new(|_| {})).and_then(|f| {
+                f.join()
+                    .ok()
+                    .ok_or_else(|| "le fil des fenêtres a paniqué".into())
+            })
         } else {
             let _surveille = inscrire_le_fil_des_fenetres(&liens);
             veiller(logiciel, liens, polices, &reception, None)
                 .map(|_| ())
                 .map_err(|e| e.0)
         };
-        let _ = fini.send(r);
+        drop(fini.send(r));
     });
     (demandes, fin)
 }

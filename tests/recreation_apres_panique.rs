@@ -7,8 +7,11 @@
 //! n'accepte qu'une boucle de fenêtres par programme.
 
 #![cfg(windows)]
-// Dans un essai, un échec doit arrêter l'essai : `expect` et `panic!` y sont voulus.
-#![allow(clippy::expect_used, clippy::panic)]
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "dans un essai, un échec doit arrêter l'essai"
+)]
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 

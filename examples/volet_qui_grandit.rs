@@ -5,6 +5,8 @@
 //!
 //! `cargo run --example volet_qui_grandit [dossier]` (Windows : il faut les polices Segoe).
 
+#![allow(clippy::print_stdout, reason = "un exemple écrit ce qu'il a fait")]
+
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
