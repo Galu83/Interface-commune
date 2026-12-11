@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
 use ic_coeur::gestes::rouverture::Rouverture;
+use ic_coeur::gestes::secours::{Fautes, Relance};
 
 use super::delais::{attente_avant_creation, depuis_le_changement};
 use super::fenetre::Fenetre;
@@ -33,6 +34,9 @@ pub(super) struct Marques {
     pub(super) pas_avant: Mutex<Option<Instant>>,
     /// Depuis quand elle est à l'écran (C-141).
     a_l_ecran: ALEcran,
+    /// Les fois où son dessin a fait perdre la boucle des fenêtres (C-143). Par le fil des
+    /// fenêtres seulement ; verrou tenu le temps d'un échange.
+    fautes: Mutex<Fautes<Instant>>,
 }
 
 /// Depuis quand une fenêtre est à l'écran ; `None` : elle n'y est pas (encore). Le fil des
@@ -94,6 +98,16 @@ impl Marques {
         self.a_reprendre.store(false, Ordering::Release);
         *verrou(&self.pas_avant) = None;
         self.presence(false);
+    }
+
+    /// Son dessin fait perdre la boucle des fenêtres (C-143).
+    pub(super) fn fautive(&self) {
+        verrou(&self.fautes).noter(Instant::now());
+    }
+
+    /// La boucle est relancée : que devient-elle (C-143) ?
+    pub(super) fn relancer(&self) -> Relance {
+        verrou(&self.fautes).relancer()
     }
 
     /// Elle est dessinée.

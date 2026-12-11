@@ -1,27 +1,35 @@
 //! La boucle des fenêtres perdue (une panique, une fenêtre fermée par Windows) puis relancée : les
-//! fenêtres du logiciel restent, celles de Windows sont mortes avec leur boucle (C-135).
+//! fenêtres du logiciel restent, celles de Windows sont mortes avec leur boucle (C-135). La
+//! fenêtre dont le dessin a fait perdre la boucle deux fois de suite est fermée (C-143) ; c'est
+//! le cœur qui le dit ([`ic_coeur::gestes::secours::Fautes`]).
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+use ic_coeur::gestes::secours::{Relance, phrase_fenetre_fautive};
 
 use super::AutresFenetres;
 #[cfg(windows)]
 use super::fenetre::PRISES;
 use super::registre::Partagee;
+use crate::bords::fenetres::supervision::cause_de_panique;
 use crate::bords::verrou::verrou;
 
 impl AutresFenetres {
     /// Une autre boucle que la dernière fois (son contexte egui est neuf) : les fenêtres de Windows
-    /// sont oubliées, les fenêtres ouvertes sont recréées et montrées, les fenêtres gardées
-    /// lâchées (C-135).
+    /// sont oubliées, les fenêtres ouvertes sont recréées et montrées (sauf une fenêtre fautive,
+    /// fermée), les fenêtres gardées lâchées (C-135).
     pub(super) fn suivre_la_boucle(&self, ctx: &egui::Context) {
         if !self.boucle_relancee(ctx) {
             return;
         }
-        let (fenetres, garees) = {
+        let (ouvertes, partantes, garees) = {
             let r = verrou(&self.registre);
-            let partantes = r.partantes.iter().map(|(_, f)| f.clone());
-            let fenetres: Vec<Partagee> = r.fenetres.values().cloned().chain(partantes).collect();
-            (fenetres, std::mem::take(&mut *verrou(&self.garage)))
+            let ouvertes: Vec<(String, Partagee)> =
+                r.fenetres.iter().map(|(c, f)| (c.clone(), f.clone())).collect();
+            let partantes = r.partantes.clone();
+            (ouvertes, partantes, std::mem::take(&mut *verrou(&self.garage)))
         };
-        for f in &fenetres {
+        for (_, f) in ouvertes.iter().chain(&partantes) {
             let hwnd = f.avec(|g| g.oublier_windows()).flatten();
             f.marques.oubliee();
             if let Some(h) = hwnd {
@@ -33,6 +41,11 @@ impl AutresFenetres {
         }
         #[cfg(windows)]
         verrou(&PRISES).retain(|h| crate::systeme::fenetre_existe(*h));
+        for (cle, f) in ouvertes {
+            if f.marques.relancer() == Relance::Fermer {
+                self.fermer_la_fautive(&cle, f);
+            }
+        }
     }
 
     /// Cette boucle remplace-t-elle celle qui a dessiné la dernière fois ?
@@ -46,5 +59,31 @@ impl AutresFenetres {
             b.replace(ctx.clone())
         };
         ancienne.is_some()
+    }
+
+    /// Ferme une fenêtre dont le dessin a fait perdre la boucle deux fois de suite (C-143) ; une
+    /// ouverture de la même clé qui attendait prend sa place (C-134). Son contenu l'apprend comme
+    /// d'habitude, puis il est détruit, hors de tout verrou. Il vient de paniquer : chaque appel
+    /// est rattrapé, une panique de plus n'emporte pas la relance.
+    fn fermer_la_fautive(&self, cle: &str, f: Partagee) {
+        verrou(&self.registre).oter(cle, &f);
+        let titre = f.avec(|g| g.titre.clone()).unwrap_or_else(|| cle.into());
+        crate::sonde::noter(phrase_fenetre_fautive(&titre));
+        let _ = f.avec(|g| {
+            rattraper(&titre, || {
+                // Fermée sans lui demander son avis : le refus ne compte pas.
+                let _ = g.contenu.peut_fermer(true);
+            });
+            rattraper(&titre, || g.contenu.fermee(None));
+        });
+        rattraper(&titre, || drop(f));
+    }
+}
+
+/// Fait `quoi` ; une panique est rattrapée et écrite au journal, avec le titre de la fenêtre.
+fn rattraper(titre: &str, quoi: impl FnOnce()) {
+    if let Err(p) = catch_unwind(AssertUnwindSafe(quoi)) {
+        let cause = cause_de_panique(&*p);
+        crate::sonde::noter(format!("Fenêtre « {titre} », en se fermant : {cause}."));
     }
 }

@@ -130,7 +130,8 @@ impl AutresFenetres {
     /// Sans ce garde-fou, la panique emportait toute la boucle des fenêtres (le volet et le
     /// petit menu étaient recréés, à froid, au milieu du changement d'affichage). Ici, la
     /// fenêtre attend [`NOUVEL_ESSAI`] et réessaie ; après [`CREATIONS_MAX`] échecs de suite,
-    /// elle est fermée. Une panique du contenu lui-même (son dessin a commencé) suit son cours.
+    /// elle est fermée. Une panique du contenu lui-même (son dessin a commencé) suit son cours ;
+    /// la fenêtre en garde la trace.
     fn image_ou_essai(&self, ctx: &egui::Context, cle: &str, f: &Partagee, palette: &Palette) -> Apres {
         // `None` : déjà en main, un contenu fait dessiner les fenêtres pendant son propre dessin.
         let Some(constructeur) = f.avec(|g| g.ouverture.constructeur()) else {
@@ -150,7 +151,11 @@ impl AutresFenetres {
                 *verrou(&f.marques.pas_avant) = None;
                 apres
             }
-            Err(p) if dessinee.get() => resume_unwind(p),
+            Err(p) if dessinee.get() => {
+                // Elle emporte la boucle : deux fois de suite, elle sera fermée (C-143).
+                f.marques.fautive();
+                resume_unwind(p)
+            }
             Err(_) => self.creation_ratee(f),
         }
     }

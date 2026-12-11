@@ -8,6 +8,7 @@
 use crate::bords::fenetres::faux_moteur::{CREATION_RATEE, CROIX, contexte, image};
 
 mod garage;
+mod relance;
 mod rouverte;
 mod verrous;
 

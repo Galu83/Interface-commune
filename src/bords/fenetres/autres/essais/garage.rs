@@ -50,7 +50,7 @@ fn fenetre_gardee_reprise_seulement_de_la_meme_forme() {
 }
 
 /// Au garage, une fenêtre de Windows inventée, façonnée par `ouverture`, sous la clé « x ».
-fn garer(f: &AutresFenetres, ouverture: Ouverture) {
+pub(super) fn garer(f: &AutresFenetres, ouverture: Ouverture) {
     let gardee = Gardee {
         hwnd: 1,
         ouverture,
