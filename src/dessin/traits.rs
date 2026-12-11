@@ -36,6 +36,15 @@ pub trait Reglages: Send + Sync + 'static {
         Vec::new()
     }
 
+    /// Les mots qui font trouver, par « Rechercher un paramètre », ce que le logiciel montre à lui
+    /// dans la page commune de cette clé : l'Accueil, Général, Mise à jour, À propos
+    /// (`parametres::modele::{ACCUEIL, GENERAL, MISE_A_JOUR, A_PROPOS}`). Facultatif : aucun par
+    /// défaut. Demandés quand la navigation est faite, pas à chaque image. Les pages propres
+    /// portent les leurs ([`Page::avec_mots`]).
+    fn mots_communs(&self, _cle: &str) -> Vec<String> {
+        Vec::new()
+    }
+
     /// Dessine une page propre (ou l'Accueil), sous son titre.
     fn dessiner_page(&self, _cle: &str, _ui: &mut egui::Ui, _page: &mut parametres::Contexte) {}
 

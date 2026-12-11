@@ -172,6 +172,15 @@ fn toutes_les_images() -> Vec<(String, Image)> {
         "parametres-conserver-clair".into(),
         capture::parametres_de(&mut s, reglages, clair()),
     );
+    // Une recherche qui ne trouve rien.
+    let mut s = Parametres::new(reglages, Some("general"));
+    s.recherche = "introuvable".into();
+    for o in [clair(), sombre()] {
+        ajouter(
+            format!("parametres-recherche-vide-{}", theme(o)),
+            capture::parametres_de(&mut s, reglages, o),
+        );
+    }
     for (nom, image) in images_des_fenetres(&fictif)
         .into_iter()
         .chain(images_ecrans_pas_vus())

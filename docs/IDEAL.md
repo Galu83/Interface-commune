@@ -117,7 +117,7 @@ dessin, les six derniers dans les bords.
 #### E. Le modèle des Paramètres
 - **Rôle** : tout ce qui se décide dans les Paramètres sans les dessiner : la liste des pages
   (Accueil facultatif, pages du logiciel, puis Général, Mise à jour, À propos), la navigation, la
-  recherche (dès 7 pages, accents et majuscules sans importance, sections trouvées), le point
+  recherche (toujours montrée, accents et majuscules sans importance, sections trouvées), le point
   d'alerte, la page demandée (`--parametres <page>`, notification), « Annuler » (6 s, un geste =
   une bulle, brouillon entier), « Conserver ces modifications ? » (15 s, une à la fois),
   « Redémarrer maintenant », la présentation de la page Mise à jour (état → icône, titre, ligne

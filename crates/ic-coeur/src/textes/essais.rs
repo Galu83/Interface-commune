@@ -33,6 +33,7 @@ fn deux_langues_completes() {
             t.mise_a_jour,
             t.a_propos,
             t.rechercher_un_parametre,
+            t.aucun_parametre_trouve,
             t.active,
             t.desactive,
             t.modifie,
@@ -252,7 +253,7 @@ fn les_deux_catalogues_ont_les_memes_champs_et_aucun_vide() {
     let (fr, en) = (champs(&FRANCAIS), champs(&ANGLAIS));
     assert_eq!(
         fr.len(),
-        93,
+        94,
         "un champ ajouté ou retiré : mettre à jour cet essai"
     );
     let noms = |c: &[(String, String)]| c.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>();

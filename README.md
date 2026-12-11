@@ -20,7 +20,7 @@ l'horloge de Windows : la même allure Windows 11, le même comportement, écrit
   lignes en plus (Ouvrir le journal…), Quitter. Sans OpenGL : le menu de secours de Windows.
 - **Les Paramètres** (`parametres`), squelette du point 7, au dessin de PowerPeek : en-tête
   avec le vrai logo, le nom et « Version x.y.z », navigation à gauche (lignes de 38 points,
-  colonne qui s'élargit pour un long nom, recherche dès 7 pages, point d'alerte), pages
+  colonne qui s'élargit pour un long nom, recherche toujours montrée, point d'alerte), pages
   Général, Mise à jour et À propos juste après celles du logiciel, cartes, interrupteurs,
   effet immédiat avec la bulle « Annuler » (6 s), bandeau « Redémarrer maintenant », taille et
   place de la fenêtre retenues, `--parametres <page>`. Utilisables seuls (trait `Reglages`),

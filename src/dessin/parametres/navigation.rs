@@ -78,20 +78,25 @@ impl Parametres {
         }
     }
 
-    /// Toute la colonne : l'en-tête, la recherche (dès sept pages), puis les pages.
+    /// Toute la colonne : l'en-tête, la recherche, puis les pages (ou la phrase qui dit qu'aucune
+    /// n'a été trouvée).
     pub(super) fn navigation(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages) {
         self.entete_navigation(ui, p, l);
-        if coeur::recherche_montree(&self.pages) {
-            ui.add(
-                egui::TextEdit::singleline(&mut self.recherche)
-                    .hint_text(self.textes.rechercher_un_parametre)
-                    .min_size(vec2(0.0, 32.0))
-                    .desired_width(f32::INFINITY)
-                    .char_limit(60),
-            );
+        ui.add(
+            egui::TextEdit::singleline(&mut self.recherche)
+                .hint_text(self.textes.rechercher_un_parametre)
+                .min_size(vec2(0.0, 32.0))
+                .desired_width(f32::INFINITY)
+                .char_limit(60),
+        );
+        ui.add_space(6.0);
+        let lignes = coeur::lignes_de_navigation(&self.pages, &self.recherche);
+        if lignes.is_empty() {
+            let phrase = RichText::new(self.textes.aucun_parametre_trouve);
             ui.add_space(6.0);
+            ui.label(phrase.color(couleur(p.texte_secondaire)));
         }
-        for ligne in coeur::lignes_de_navigation(&self.pages, &self.recherche) {
+        for ligne in lignes {
             if ligne.espace_avant {
                 // Les trois pages communes, juste après les pages propres, séparées d'elles.
                 ui.add_space(ESPACE_COMMUNES);

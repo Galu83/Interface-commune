@@ -172,7 +172,7 @@ complète, bloc par bloc, est au §13.
 #### E. Le modèle des Paramètres
 - **Rôle** : tout ce qui se décide dans les Paramètres sans les dessiner :
   - la liste des pages (Accueil facultatif, pages du logiciel, puis Général, Mise à jour,
-    À propos), la navigation, la recherche (dès 7 pages, accents et majuscules sans importance,
+    À propos), la navigation, la recherche (toujours montrée, accents et majuscules sans importance,
     sections trouvées), le point d'alerte, la page demandée (`--parametres <page>`,
     notification), le suivi des pages arrivées après l'ouverture ;
   - **« Annuler », règle C-70 telle quelle** : un réglage change tout de suite ; la bulle

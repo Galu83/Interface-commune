@@ -7,7 +7,7 @@
 //!   arrivées après l'ouverture ([`Suivi`], [`page_suivie`]) ;
 //! - [`recherche`] : « Rechercher un paramètre », accents et majuscules sans importance, les
 //!   sections repliables trouvées ;
-//! - [`colonne`] : la colonne de navigation, ses lignes montrées (recherche dès 7 pages, espace avant les pages
+//! - [`colonne`] : la colonne de navigation, ses lignes montrées (recherche, espace avant les pages
 //!   communes), la largeur qui suit les noms des pages (C-80) ;
 //! - [`annuler`] : la bulle « Annuler » (C-70 : 6 s, deux changements de suite gardent l'« avant »
 //!   du premier, un brouillon revient entier) ;
@@ -36,9 +36,7 @@ pub mod pages;
 pub mod recherche;
 
 pub use annuler::{Annulable, Annulation, Changement, DUREE_ANNULER};
-pub use colonne::{
-    LigneNavigation, PAGES_POUR_RECHERCHE, largeur_navigation, lignes_de_navigation, recherche_montree,
-};
+pub use colonne::{LigneNavigation, largeur_navigation, lignes_de_navigation};
 pub use conserver::{AConfirmer, Confirmation, DUREE_CONSERVER, Retour};
 pub use envois::{Envoi, noter_redemarrage};
 pub use mise_a_jour::{
@@ -46,7 +44,7 @@ pub use mise_a_jour::{
     ligne_grise_mise_a_jour, presentation_mise_a_jour, texte_mise_a_jour,
 };
 pub use pages::{
-    A_PROPOS, ACCUEIL, GENERAL, MISE_A_JOUR, PageSuivie, Suivi, navigation, page_accueil, page_demandee,
-    page_suivie, pages_communes, rang_de_cle, rang_de_page,
+    A_PROPOS, ACCUEIL, GENERAL, MISE_A_JOUR, PageSuivie, Suivi, ajouter_mots_communs, navigation,
+    page_accueil, page_demandee, page_suivie, pages_communes, rang_de_cle, rang_de_page,
 };
 pub use recherche::{chercher, section_trouvee, simplifier};

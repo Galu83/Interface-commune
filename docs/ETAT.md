@@ -57,6 +57,11 @@
 
 ## Journal des travaux
 
+- **La recherche des Paramètres, toujours montrée** (11 déc., demande du propriétaire, branche
+  `recherche-parametres`) : le seuil de sept pages disparaît ; « Aucun paramètre trouvé » ; un
+  logiciel peut donner les mots de ce qu'il ajoute aux pages communes (`Reglages::mots_communs`).
+  Vingt images refaites, deux neuves (`PLAN-REFONTE.md` §5, R3) ; `MIGRATION.md` dit ce que chaque
+  logiciel reverra à la bascule.
 - **Le report de `main`, lot 8 : la clôture** (11 déc., travail d'un sous-agent, branche
   `report/lot-8`) : l'API publique de `main` (1 564 noms, relevés par rustdoc) comparée à celle de
   la refonte. Deux façades différaient et sont rendues : les quatre types de

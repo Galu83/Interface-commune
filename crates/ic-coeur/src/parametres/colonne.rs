@@ -10,15 +10,6 @@ use crate::theme::mesures::{
     TAILLE_LOGO,
 };
 
-/// Le champ « Rechercher un paramètre » est montré à partir de ce nombre de pages (règles :
-/// plus de six).
-pub const PAGES_POUR_RECHERCHE: usize = 7;
-
-/// Le champ « Rechercher un paramètre » est-il montré ?
-pub fn recherche_montree(pages: &[Page]) -> bool {
-    pages.len() >= PAGES_POUR_RECHERCHE
-}
-
 /// Une ligne montrée dans la navigation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LigneNavigation {
@@ -30,12 +21,10 @@ pub struct LigneNavigation {
 }
 
 /// Les lignes de la navigation : toutes les pages, ou, quand quelque chose est tapé dans
-/// « Rechercher un paramètre » (montré dès [`PAGES_POUR_RECHERCHE`] pages), celles qui le
-/// contiennent. Les trois pages communes sont séparées des pages propres, sauf pendant une
-/// recherche.
+/// « Rechercher un paramètre », celles qui le contiennent (aucune, peut-être). Les trois pages
+/// communes sont séparées des pages propres, sauf pendant une recherche.
 pub fn lignes_de_navigation(pages: &[Page], recherche: &str) -> Vec<LigneNavigation> {
-    let trouvees =
-        (recherche_montree(pages) && !recherche.trim().is_empty()).then(|| chercher(pages, recherche));
+    let trouvees = (!recherche.trim().is_empty()).then(|| chercher(pages, recherche));
     let communes = pages.len().saturating_sub(3);
     (0..pages.len())
         .filter(|i| trouvees.as_ref().is_none_or(|t| t.contains(i)))

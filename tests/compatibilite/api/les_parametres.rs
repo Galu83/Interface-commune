@@ -197,7 +197,6 @@ mod parametres {
             ic::parametres::modele::A_PROPOS,
             ic::parametres::CLE_FENETRE,
         ];
-        let _: usize = ic::parametres::modele::PAGES_POUR_RECHERCHE;
         let _: [Duration; 2] = [
             ic::parametres::modele::DUREE_ANNULER,
             ic::parametres::modele::DUREE_CONSERVER,

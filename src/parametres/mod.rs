@@ -8,7 +8,7 @@
 //!   PowerPeek) : lignes de 38 points, icônes, petite barre d'accent sur la page choisie ;
 //!   l'Accueil facultatif, les pages propres, puis, séparées par 6 points, toujours Général,
 //!   Mise à jour et À propos (juste après, jamais collées au bas de la fenêtre) ;
-//! - « Rechercher un paramètre » dès sept pages ;
+//! - « Rechercher un paramètre », toujours là ;
 //! - une carte par réglage, effet immédiat, bulle « Annuler », bandeau de redémarrage ;
 //! - « Conserver ces modifications ? » (15 s, retour automatique) pour un réglage qui peut
 //!   couper l'écran, la souris, le clavier ou la liaison ([`Contexte::changer_a_confirmer`]) ;

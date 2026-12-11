@@ -15,16 +15,6 @@ fn propres() -> Vec<Page> {
     ]
 }
 
-/// Quatre pages propres, huit en tout : de quoi montrer « Rechercher un paramètre ».
-fn beaucoup() -> Vec<Page> {
-    let mut v: Vec<Page> = ["un", "deux", "trois"]
-        .iter()
-        .map(|c| Page::new(c, c, '\u{E713}'))
-        .collect();
-    v.push(Page::new("ecrans", "Écrans", '\u{E7F4}').avec_mots(&["Luminosité"]));
-    v
-}
-
 /// L'Accueil en premier, les pages propres, puis toujours Général, Mise à jour, À propos,
 /// avec ces noms et ces icônes (E713, E895, E946).
 #[test]
@@ -116,27 +106,37 @@ fn lignes_et_espace_avant_les_pages_communes() {
     assert!(lignes_de_navigation(&seules, "").iter().all(|x| !x.espace_avant));
 }
 
-/// Le champ de recherche n'apparaît qu'à partir de sept pages ; avant, un texte tapé ne
-/// filtre rien. Pendant une recherche : les pages trouvées seules, sans espace.
+/// C-68 : la recherche marche quel que soit le nombre de pages (ici trois, puis six) ; elle ne
+/// montre que les pages trouvées, sans espace.
 #[test]
-fn recherche_montree_a_partir_de_sept_pages() {
-    let peu = navigation(&FRANCAIS, true, &propres());
-    assert!(!recherche_montree(&peu));
-    assert_eq!(lignes_de_navigation(&peu, "luminosite").len(), peu.len());
-    let n = navigation(&FRANCAIS, true, &beaucoup());
-    assert_eq!(n.len(), PAGES_POUR_RECHERCHE + 1);
-    assert!(recherche_montree(&n));
-    let l = lignes_de_navigation(&n, "luminosite");
-    assert_eq!(
-        l,
-        [LigneNavigation {
-            rang: 4,
-            espace_avant: false
-        }]
-    );
+fn la_recherche_marche_avec_peu_de_pages() {
+    let ligne = |rang| LigneNavigation {
+        rang,
+        espace_avant: false,
+    };
+    let seules = navigation(&FRANCAIS, false, &[]);
+    assert_eq!(lignes_de_navigation(&seules, "langue"), [ligne(0)]);
+    let n = navigation(&FRANCAIS, true, &propres());
+    assert_eq!(lignes_de_navigation(&n, "luminosite"), [ligne(1)]);
+    assert_eq!(lignes_de_navigation(&n, "general"), [ligne(3)]);
     // Des espaces seuls : pas une recherche.
     assert_eq!(lignes_de_navigation(&n, "   ").len(), n.len());
     assert!(lignes_de_navigation(&n, "introuvable").is_empty());
+}
+
+/// C-68 : ce que le logiciel ajoute à une page commune se trouve par ses mots ; les pages
+/// propres n'en reçoivent pas par là.
+#[test]
+fn les_mots_des_pages_communes_se_cherchent() {
+    let mut n = navigation(&FRANCAIS, true, &propres());
+    assert!(chercher(&n, "reglage invente").is_empty());
+    ajouter_mots_communs(&mut n, |cle| vec![format!("Réglage inventé {cle}")]);
+    assert_eq!(chercher(&n, "reglage invente"), [0, 3, 4, 5]);
+    for (cle, rang) in [(ACCUEIL, 0), (GENERAL, 3), (MISE_A_JOUR, 4), (A_PROPOS, 5)] {
+        assert_eq!(chercher(&n, &format!("invente {cle}")), [rang]);
+    }
+    // Les mots de la bibliothèque restent.
+    assert_eq!(chercher(&n, "demarrer avec windows"), [3]);
 }
 
 /// C-80 : la largeur suit l'en-tête et le plus long nom de page, marges comprises, arrondie

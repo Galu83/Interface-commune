@@ -51,6 +51,8 @@ pub struct Textes {
     pub mise_a_jour: &'static str,
     pub a_propos: &'static str,
     pub rechercher_un_parametre: &'static str,
+    /// À la place des pages, quand aucune ne contient ce qui est tapé.
+    pub aucun_parametre_trouve: &'static str,
 
     // Contrôles
     pub active: &'static str,

@@ -14,9 +14,8 @@ use std::time::Instant;
 // Le contrat (bloc A), repris du cœur à ce chemin.
 pub use ic_coeur::contrat::{Instantane, Page, Valeur};
 pub use ic_coeur::parametres::{
-    A_PROPOS, ACCUEIL, Changement, DUREE_ANNULER, DUREE_CONSERVER, GENERAL, MISE_A_JOUR,
-    PAGES_POUR_RECHERCHE, Retour, chercher, navigation, page_accueil, page_demandee, pages_communes,
-    rang_de_page, section_trouvee, simplifier,
+    A_PROPOS, ACCUEIL, Changement, DUREE_ANNULER, DUREE_CONSERVER, GENERAL, MISE_A_JOUR, Retour, chercher,
+    navigation, page_accueil, page_demandee, pages_communes, rang_de_page, section_trouvee, simplifier,
 };
 
 /// Le changement qu'on peut encore annuler ([`ic_coeur::parametres::Annulable`]).

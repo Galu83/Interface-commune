@@ -988,6 +988,36 @@ choix, la barre à seuils, le nuancier, les couleurs et les traits sont rangés 
   `\u{A0}` (« 42\u{A0}% »). Aucune image de référence ne change (`tests/references` vert : les
   images du volet restent les mêmes).
 
+## La recherche des Paramètres, toujours montrée (branche `recherche-parametres`, pour tous)
+
+Demande du propriétaire (11 déc.). « Rechercher un paramètre » est montré quel que soit le nombre
+de pages ; quand rien ne convient, la colonne dit « Aucun paramètre trouvé ». Rien à changer, sauf :
+
+- **`parametres::modele::PAGES_POUR_RECHERCHE` disparaît.** KVMSoft s'en sert dans un essai
+  (`crates/kvmsoft/src/interface/logiciel/tests/pages.rs`, ligne 33) : retirer cette ligne, le
+  champ est toujours là.
+- **`Textes` gagne `aucun_parametre_trouve`** : seul un logiciel qui écrit un `Textes` complet
+  (sans `..textes::FRANCAIS`) l'ajoute.
+- **Nouveau, facultatif : `Reglages::mots_communs(cle)`**, les mots de ce que le logiciel ajoute à
+  l'Accueil, à Général, à Mise à jour ou à À propos (`parametres::modele::{ACCUEIL, GENERAL,
+  MISE_A_JOUR, A_PROPOS}`). Sans elle, ces ajouts ne se trouvent pas par la recherche. Une page
+  propre garde `Page::avec_mots`.
+
+  ```rust
+  fn mots_communs(&self, cle: &str) -> Vec<String> {
+      match cle {
+          modele::GENERAL => vec!["Un réglage ajouté".into()],
+          _ => Vec::new(),
+      }
+  }
+  ```
+
+À revoir dans chaque logiciel, puisque la recherche se voit désormais partout :
+
+- **KVMSoft** : l'essai ci-dessus ; ses ajouts aux pages communes ;
+- **PowerPeek** : les mots de ses trois pages, trop peu nombreux ; ses ajouts aux pages communes ;
+- **Vocalis** : son Accueil, qui n'a aucun mot ; ses ajouts aux pages communes.
+
 ## Pour tous
 
 - `deny.toml` : `allow-git` pour ce dépôt seul.

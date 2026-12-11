@@ -60,6 +60,16 @@ pub fn navigation(t: &Textes, accueil: bool, propres: &[Page]) -> Vec<Page> {
     v
 }
 
+/// Ajoute aux pages communes (l'Accueil, Général, Mise à jour, À propos) les mots que le logiciel
+/// donne pour ce qu'il y montre à lui (`mots`, par la clé de la page). Les pages propres portent
+/// déjà les leurs ([`Page::avec_mots`]).
+pub fn ajouter_mots_communs(pages: &mut [Page], mots: impl Fn(&str) -> Vec<String>) {
+    let communes = [ACCUEIL, GENERAL, MISE_A_JOUR, A_PROPOS];
+    for p in pages.iter_mut().filter(|p| communes.contains(&p.cle.as_str())) {
+        p.mots.extend(mots(&p.cle));
+    }
+}
+
 /// La ligne de commande demande-t-elle les Paramètres ? `None` : non ; `Some(None)` : oui,
 /// sans page ; `Some(Some(clé))` : à cette page (`--parametres <page>`, ou
 /// `--parametres=<page>`). Une clé est bornée à 40 caractères simples ; une autre valeur

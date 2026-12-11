@@ -76,13 +76,20 @@ fn numero_d_ouverture() -> u64 {
     std::collections::hash_map::RandomState::new().hash_one(0u8)
 }
 
+/// La navigation, avec les mots que le logiciel donne pour les pages communes.
+fn navigation_de(l: &dyn Reglages, textes: &Textes, accueil: bool, propres: &[Page]) -> Vec<Page> {
+    let mut pages = modele::navigation(textes, accueil, propres);
+    coeur::ajouter_mots_communs(&mut pages, |cle| l.mots_communs(cle));
+    pages
+}
+
 impl Parametres {
     pub fn new(l: &dyn Reglages, page: Option<&str>) -> Parametres {
         let textes = l.textes().clone();
         let accueil = l.accueil();
         let propres = l.pages();
         let faite_avec = Suivi::de(accueil, &propres);
-        let pages = modele::navigation(&textes, accueil, &propres);
+        let pages = navigation_de(l, &textes, accueil, &propres);
         let page = modele::rang_de_page(&pages, page);
         Parametres {
             pages,
@@ -157,7 +164,7 @@ impl Parametres {
         if !memes_pages {
             self.faite_avec = Suivi::de(accueil, &propres);
         }
-        self.pages = modele::navigation(&self.textes, accueil, &propres);
+        self.pages = navigation_de(l, &self.textes, accueil, &propres);
         match coeur::page_suivie(&self.pages, &cle) {
             PageSuivie::Gardee(i) => self.page = i,
             PageSuivie::Perdue(i) => {
