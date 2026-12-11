@@ -12,8 +12,8 @@
 
 - **Le report de `main` dans la refonte : complet** (lots 0 à 8, 11 déc.) jusqu'à d59c147. Ce que
   `main` reçoit ensuite se reporte aussitôt (`docs/REPORT.md` §2). L'API de `main` est gardée nom
-  par nom (`tests/compatibilite/api/`), aux deux méthodes retirées exprès près
-  (`PLAN-REFONTE.md` §4, ligne 2).
+  par nom (`tests/compatibilite/api/`), sauf les deux méthodes retirées exprès et les noms que
+  personne ne prend, rendus internes (`PLAN-REFONTE.md` §4, lignes 1 à 3).
 - **À faire après la bascule : le lecteur d'écran** (C8, demandé par l'Atelier Master le 10 déc.,
   venu de KVMSoft ; pas urgent) : activer la fonction `accesskit` d'eframe (le pont vers UI
   Automation), pour que les lecteurs d'écran lisent les fenêtres. Risque : avec UI Automation,
@@ -26,19 +26,17 @@
      (`accesskit_winit`, `accesskit_windows`), taille de l'exe mesurée avant et après ;
   3. une relecture de sécurité, puis l'accord de l'Atelier Master.
   **D'ici là, aucun projet n'active `accesskit`** : Cargo l'allumerait pour tout l'espace.
-- **Seuils dépassés** (recomptés le 11 déc., après les découpes du socle ; 800 lignes au plus par
-  fichier, 600 visées ; 80 par fonction) : il ne reste que `tests/compatibilite.rs`, 647 lignes,
-  et ses deux `les_noms_et_les_signatures_restent`, 94 et 91.
 - **Les contrôles de `main` pas encore dans `refonte`** : depuis 9c8a656, `main` refuse aussi
   pour `interface-commune` un `#[allow]` sans raison et un `unsafe` sans commentaire
   (`allow_attributes_without_reason`, `undocumented_unsafe_blocks`). Ici, seuls les paquets du
   journal les ont ; à allumer à l'étape du socle.
-- **Plus de noms publics que dans `main`**, que personne ne prend : `GenreEtat::icone_et_couleur`,
-  `clics::Evenement::nom`, `fenetres::NonLues::refusee`, `fenetres::Pertes::nombre`,
-  `menu::Ligne::en_gras`, `parametres::modele::Retour::envois` (et son type `Envoi`) : des méthodes
-  du cœur, visibles à travers les façades. Sans danger ; à rendre internes avec les 213 de
-  `PLAN-REFONTE.md` §4, ligne 1, pas encore faits (ni le retrait de `theme::HAUTEUR_LIGNE`,
-  ligne 3).
+- **Des noms qui n'ont plus d'usage hors de leurs essais** (relevé du 11 déc., en rendant internes
+  les noms que personne ne prend, `REPORT.md` §7) ; à garder ou à retirer :
+  - dans le cœur : `gestes::aiguilleur::SuiviDesIcones::nombre`, `gestes::clics::evenement`,
+    `gestes::sonde::Surveillance::des_delais`, `placement::plan::Rectangle::{RIEN, taille,
+    contient, touche}`, `theme::texte_sur` ;
+  - dans la bibliothèque, gardés publics parce que la façon 2 du bloc J les annonce :
+    `fenetres::{Supervise, superviser_les_fenetres, Fin, Perte, Reprise, Evenement}`.
 - **Huit vérifications à la main jamais faites** (C-123, C-126, C-127, C-130, C-131, C-132, C-137,
   C-138) : un essai automatique garde chacune de ces lignes ; l'audit de la bascule doit le
   savoir.

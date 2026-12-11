@@ -431,3 +431,44 @@ Les quatre choix proposés ci-dessous sont retenus.
 4. **Les champs ajoutés à `ChoixIllustre`, `Case` et `Pastille`** (lot 1) empêchent de compiler un
    logiciel qui les construit champ par champ : déjà vrai et déjà annoncé dans `main`
    (`MIGRATION.md`) ; la condition 2 se refait donc sur les logiciels à jour.
+
+## 7. Les noms rendus internes (11 déc.)
+
+Le relevé de `PLAN-REFONTE.md` §4, ligne 1, refait sur l'API d'aujourd'hui et sur le `main` des
+trois logiciels, recompilés contre elle. **307 chemins publics de moins : de 1 617 à 1 310**
+(types, champs, variantes, méthodes, fonctions, constantes ; un nom repris à deux chemins y
+compte deux fois). Un type cité emporte ses champs, ses variantes et ses méthodes.
+`theme::HAUTEUR_LIGNE` a disparu (ligne 3).
+
+| Module | Compte | Noms devenus internes ou retirés |
+|---|---|---|
+| la racine | 3 | `GenreEtat::icone_et_couleur`, `Identite::logo_rvba`, `Rgb::luminance` |
+| `alerte` | 5 | `DELAI_BOUTONS`, `MARGE_SOURIS`, `haut_des_boutons`, `montrer`, `retirer` |
+| `apparence` | 2 | `est_un_message_du_theme`, `Apparence::force` |
+| `autres_fenetres` | 12 | `APRES_DESTRUCTION`, `CREATIONS_MAX`, `DESTRUCTION_MAX`, `affichage_change`, `attente_apres_destruction`, `id_de`, `AutresFenetres::{ouvrir_boite, prochaine_image, reveiller, reveiller_dans}`, `Ouverture::{constructeur, meme_forme}` |
+| `bandeau` | 1 | `couleur_glyphe` |
+| `briques` | 4 | `largeur`, `Ton::{couleur, fond_bandeau, glyphe}` |
+| `clics` | 2 | `evenement`, `Evenement::nom` |
+| `dessin` | 7 | `ETAT_ICONE`, `entete_section`, `etat_long`, `largeur_interrupteur_ecrit`, `largeur_ligne`, `ligne`, `ligne_menu_grasse` |
+| `fenetres` | 71 | `ANTI_REBOND`, `Appuis`, `Clic`, `DejaMontree`, `GARDE`, `GARDE_MAX`, `Garde`, `GardeDuFil`, `LENTE`, `Mesure`, `NonLues`, `Ouvreur`, `Pertes`, `RAFALE`, `RECREATIONS_EN_RAFALE`, `Reveil`, `Suite`, `boucle_des_fenetres`, `cause_de_panique`, `decider_le_clic`, `deja_montree`, `est_dehors`, `fermer_sur_appui`, `nom_de`, `ouvrir_le_volet`, `phrase_deja_montree`, `phrase_demande_oubliee`, `phrase_lue_en_retard`, `phrase_ouverture_annulee`, `phrase_pas_lues_a_la_sortie`, `suite`, `Liens::{alerte_voulue, fenetre, ferme_a, quitter, juste_fermee, mettre_devant, poser_alerte, poser_en_cours, prendre_alerte, prendre_en_cours}`, `Reception::{lecteur, racine, recevoir}` |
+| `horloge` | 6 | `ARGUMENTS_MAX`, `ARGUMENTS_OCTETS_MAX`, `ATTENTE_FERMETURE`, `DELAI_ICONE`, `Recepteur`, `RecepteurArguments` |
+| `icones` | 22 | `ACCUEIL`, `ANNULER`, `A_PROPOS`, `CLAVIER`, `COCHE`, `DEBRANCHE`, `DEMARRAGE`, `DOSSIER`, `FERMER`, `INSTALLER`, `JOURNAL`, `LANGUE`, `LICENCE`, `LUNE`, `MISE_A_JOUR`, `NOTIFICATIONS`, `OUVRIR`, `PROBLEME`, `QUITTER`, `RECHERCHER`, `RETABLIR`, `RETOUR` |
+| `menu` | 3 | `ACTIONS_PROPRES_MAX`, `LIGNES_EN_PLUS_MAX`, `Ligne::en_gras` |
+| `menu_choix` | 3 | `ECART_ANCRE`, `LIGNE_DOUBLE`, `MARGE_FENETRE` |
+| `mesures` | 38 | `ESPACE_COMMUNES`, `ILLUSTRE_BARRE`, `ILLUSTRE_CASE_ECART`, `ILLUSTRE_CASE_H`, `ILLUSTRE_CASE_L`, `ILLUSTRE_LARGEUR`, `ILLUSTRE_LIGNE`, `LIGNE_ARRONDI`, `LIGNE_ECART`, `LIGNE_ICONE`, `LIGNE_ICONE_X`, `LIGNE_MARGE_DROITE`, `LIGNE_TEXTE_X`, `MENU_LARGEUR`, `MENU_MARGE`, `NAVIGATION_DROITE`, `NAVIGATION_LARGEUR_MAX`, `NAVIGATION_LARGEUR_MIN`, `NAVIGATION_LIGNE`, `NAVIGATION_MARGES`, `NAVIGATION_TEXTE_X`, `RAYON_ALERTE`, `SEPARATEUR`, `TAILLE_LOGO`, `TAILLE_NOM`, `VOLET_BARRE`, `VOLET_ECART`, `VOLET_ENTETE_DROITE`, `VOLET_ENTETE_ECART`, `VOLET_LARGEUR`, `VOLET_LIGNE`, `VOLET_MARGE`, `VOLET_MARGE_ETAT`, `VOLET_RACCOURCI`, `VOLET_ROUE`, `VOLET_SECTION`, `VOLET_SEGMENTS`, `VOLET_SOUS_LIGNE` |
+| `nuancier` | 3 | `dessiner_pastille`, `grille`, `pastille` |
+| `parametres` | 25 | `ESPACE_COMMUNES`, `LIGNE_NAVIGATION`, `TAILLE`, `TAILLE_LOGO`, `TAILLE_MIN`, `TAILLE_NOM`, `fenetre::fenetre_parametres`, `modele::Page`, `modele::Valeur`, `modele::simplifier`, `Parametres::{brouillon_a_confirmer, changer_groupe, changer_groupe_a_confirmer, conserver, tic}`, `modele::Retour::envois` |
+| `pastilles` | 6 | `dessiner_choix`, `dessiner_pastilles`, `largeur_choix`, `largeur_pastilles`, `texte_x`, `titre_section` |
+| `place` | 21 | `Cote`, `ECART_VOLET`, `RETENIR_APRES`, `Retenue`, `SuiviDePlace`, `cote_de_la_barre`, `garder_visible`, `placer`, `placer_au_point`, `placer_contre_l_icone`, `PlacementVolet::{ecart_px, hauteur_max_points, placer}` |
+| `polices` | 1 | `titre` |
+| `seuils` | 2 | `deplacer`, `texte_sur` |
+| `sonde` | 10 | `Creation`, `Fil`, `SEUIL_DE_CREATION`, `Surveillance`, `creation`, `est_une_veille`, `lieu_de_la_derniere_panique`, `retenir_les_paniques` |
+| `surface` | 4 | `couleur_etat`, `dessiner_menu`, `dessiner_volet`, `largeur` |
+| `systeme` | 15 | `Reveil`, `bouton_enfonce`, `cacher`, `centree`, `habiller`, `marquer_reduite`, `montrer_sans_activer`, `premier_plan`, `sans_cadre`, `sans_focus`, `taille_fenetre`, `transparente` |
+| `theme` | 15 | `FERMETURE_FONDU_MS`, `HAUTEUR_LIGNE`, `Image`, `OUVERTURE_FONDU_MS`, `OUVERTURE_OPACITE_DE_DEPART`, `contraste`, `fermeture`, `ouverture`, `ralenti_a_l_arrivee`, `Rgb::luminance`, `Ton::{couleur, fond_bandeau, glyphe}` |
+| `toutes_faites` | 14 | `HAUTEUR_MAX`, `LARGEUR_SIMPLE`, `barre_avancement`, `mots`, `EtatLecture::{mot_vu, zone_vue}`, `EtatSimple::{hauteur, abandonner, champ, choix, confirmation}`, `Ton::{couleur, fond_bandeau, glyphe}` |
+| `volet` | 4 | `IMAGE_DE_FONDU`, `PAS_DE_VEILLE`, `faire`, `fleches_en_tab` |
+| `zone` | 8 | `ICONES_MAX`, `INFOBULLE_MAX`, `raccourcir`, `texte_menu`, `FenetresCommunes::{demandes, ouvrir_le_logiciel}`, `Message::de`, `Zone::guid` |
+
+Dans le cœur (`ic-coeur`), de 1 040 à 983 : un nom n'y est public que si la bibliothèque le prend.
+Les méthodes du cœur qui se voyaient à travers les façades y sont des fonctions libres.

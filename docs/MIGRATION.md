@@ -1018,6 +1018,34 @@ de pages ; quand rien ne convient, la colonne dit « Aucun paramètre trouvé »
 - **PowerPeek** : les mots de ses trois pages, trop peu nombreux ; ses ajouts aux pages communes ;
 - **Vocalis** : son Accueil, qui n'a aucun mot ; ses ajouts aux pages communes.
 
+## Les noms rendus internes (branche `socle/internes`, pour tous)
+
+Changements 1 et 3 de `docs/PLAN-REFONTE.md`, §4 : 307 chemins publics qu'aucun des trois logiciels
+ne prenait ne se voient plus (la liste : `docs/REPORT.md` §7). **Rien à changer** dans KVMSoft,
+PowerPeek ni Vocalis, relevés et recompilés sur leur `main` du 11 déc. Les noms cités plus haut pour
+expliquer un fonctionnement (`fenetres::ANTI_REBOND`, `boucle_des_fenetres`, `GardeDuFil`,
+`systeme::sans_focus`, `place::SuiviDePlace`…) en sont : ils se lisent, ils ne se prennent plus.
+
+Un logiciel qui en prenait un (une branche plus ancienne, par exemple) ne compile plus à cette
+ligne :
+
+| Il prenait | Il prend |
+|---|---|
+| `parametres::modele::Page`, `parametres::modele::Valeur` | `Page`, `Valeur`, à la racine |
+| `Parametres::{changer_groupe, changer_groupe_a_confirmer, brouillon_a_confirmer}` | les mêmes de `Contexte`, que reçoit chaque page |
+| `parametres::{TAILLE, TAILLE_MIN}` | `mesures::{PARAMETRES_TAILLE, PARAMETRES_TAILLE_MIN}` |
+| `surface::{dessiner_volet, dessiner_menu}` | `surface::dessiner`, ou `dessiner_borne` |
+| `fenetres::ouvrir_le_volet`, `Liens::poser_alerte` | `Poste::ouvrir_volet` |
+| `place::{placer, placer_contre_l_icone}`, les méthodes de `PlacementVolet` | `Logiciel::placement_volet` : la bibliothèque place le volet |
+| `fenetres::{boucle_des_fenetres, Ouvreur}` | `FenetresCommunes::lancer`, ou `superviser_les_fenetres` pour sa propre boucle |
+| `FenetresCommunes::{demandes, ouvrir_le_logiciel}` | `FenetresCommunes::{geste, ouvrir_parametres}` |
+| `Ton::{couleur, glyphe, fond_bandeau}`, `GenreEtat::icone_et_couleur` | les couleurs de `Palette` ; un bandeau par `bandeau::dessiner` |
+| une icône (`icones::…`) | son caractère, dans son propre fichier d'icônes, vérifié par `verification` |
+| une mesure, un délai, une limite | sa propre constante |
+
+Pour tout autre nom, ou s'il lui faut vraiment celui-là : le demander à l'Atelier de la
+bibliothèque. Il redevient public en une ligne, avec la sienne dans `tests/compatibilite/api/`.
+
 ## Pour tous
 
 - `deny.toml` : `allow-git` pour ce dépôt seul.
