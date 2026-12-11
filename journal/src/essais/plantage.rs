@@ -2,15 +2,15 @@
 //! cacher manquent, quand le fil « journal » est mort. Les vrais plantages, d'un vrai programme,
 //! sont dans `tests/`.
 
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{sleep, spawn};
 use std::time::{Duration, Instant};
 
 use journal_commun_coeur::forme::Niveau;
 
 use super::outils::*;
-use crate::partage::{Depot, Ordre, Partage, Tour};
+use crate::partage::{Depot, Ordre, Partage, Tour, attendre, verrou};
 use crate::plantage::{ATTENTE, Accident, secourir};
 use crate::plume::Cahier;
 
@@ -265,6 +265,37 @@ fn une_file_empoisonnee_sert_encore() {
     vider(&j);
     secourir(j.partage(), &accident(false));
     assert_eq!(b.lignes(JOURNAL).len(), 2);
+}
+
+/// Un verrou empoisonné n'écourte aucune attente : un réveil pour rien, et elle reprend ; sans
+/// réveil, elle va jusqu'au bout de son temps.
+#[test]
+fn un_verrou_empoisonne_s_attend_jusqu_au_bout() {
+    let m = Arc::new((Mutex::new(false), Condvar::new()));
+    let autre = Arc::clone(&m);
+    let fil = spawn(move || {
+        let _tenu = autre.0.lock().unwrap();
+        panic!("en tenant le verrou (voulu par l'essai)");
+    });
+    assert!(fil.join().is_err());
+
+    let peu = Duration::from_millis(30);
+    let depart = Instant::now();
+    drop(attendre(&m.1, verrou(&m.0), peu, |fini| !*fini));
+    assert!(depart.elapsed() >= peu);
+
+    let autre = Arc::clone(&m);
+    let fil = spawn(move || {
+        for _ in 0..5 {
+            sleep(peu);
+            autre.1.notify_all();
+        }
+        *verrou(&autre.0) = true;
+        autre.1.notify_all();
+    });
+    let fini = *attendre(&m.1, verrou(&m.0), LONGTEMPS, |fini| !*fini);
+    assert!(fini, "l'attente s'est arrêtée trop tôt");
+    fil.join().unwrap();
 }
 
 /// Le fil « journal » est mort pour de bon : ce qui a été perdu est dit, et le plantage écrit.
