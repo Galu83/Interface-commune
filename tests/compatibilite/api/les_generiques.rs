@@ -64,6 +64,7 @@ fn reglages_reste() {
         let _: fn(&T) = T::rechercher_mise_a_jour;
         let _: fn(&T) -> bool = T::accueil;
         let _: fn(&T) -> Vec<ic::Page> = T::pages;
+        let _: fn(&T, &str) -> Vec<String> = T::mots_communs;
         let _: fn(&T, &str, &mut egui::Ui, &mut Contexte<'_>) = T::dessiner_page;
         let _: [fn(&T, &mut egui::Ui, &mut Contexte<'_>); 4] = [
             T::dessiner_general,

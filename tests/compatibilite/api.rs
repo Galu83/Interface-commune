@@ -1,8 +1,9 @@
 //! Toute l'API publique de `main`, nom par nom (C-114), relevée le 11 déc. 2026 par la
 //! documentation de Rust (`rustdoc`, sortie JSON) de ses sources : chaque module, fonction,
 //! méthode, type, champ, variante, constante et trait, à chacun de ses chemins, avec sa signature.
-//! Seules manquent, exprès, les deux méthodes de `Logiciel` que la refonte retire
-//! (`docs/PLAN-REFONTE.md`, §4) : `dessiner_rapides` et `largeur_rapides`.
+//! S'y ajoutent les noms que `main` n'avait pas. Manquent, exprès, les deux méthodes de `Logiciel`
+//! que la refonte retire (`docs/PLAN-REFONTE.md`, §4), `dessiner_rapides` et `largeur_rapides`, et
+//! les noms rendus internes (`docs/MIGRATION.md`, « Les noms rendus internes »).
 //!
 //! Comment chaque nom est vérifié (rien n'est exécuté, tout est dans les types) :
 //! - une fonction, une méthode : rangée dans un pointeur de fonction de sa signature ;

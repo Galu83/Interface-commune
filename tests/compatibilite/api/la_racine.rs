@@ -5,6 +5,12 @@ mod racine {
     use interface_commune as ic;
 
     #[test]
+    fn les_fonctions_restent() {
+        let _: fn(&str, &str, char) -> ic::Page = ic::Page::new;
+        let _: fn(ic::Page, &[&str]) -> ic::Page = ic::Page::avec_mots;
+    }
+
+    #[test]
     fn les_champs_restent_1() {
         let _ = |v: &ic::Identite| {
             let ic::Identite {
@@ -104,6 +110,15 @@ mod racine {
             let ic::FenetrePrincipale { clic_gauche } = v;
             let _: &bool = clic_gauche;
         };
+        let _ = |v: &ic::Page| {
+            let ic::Page {
+                cle,
+                titre,
+                icone,
+                mots,
+            } = v;
+            let _: (&String, &String, &char, &Vec<String>) = (cle, titre, icone, mots);
+        };
     }
 
     #[test]
@@ -125,6 +140,20 @@ mod racine {
                     let _: String = a0;
                 }
                 E::Information(a0) => {
+                    let _: String = a0;
+                }
+            };
+        }
+        {
+            use ic::Valeur as E;
+            let _ = |e: ic::Valeur| match e {
+                E::Booleen(a0) => {
+                    let _: bool = a0;
+                }
+                E::Nombre(a0) => {
+                    let _: f64 = a0;
+                }
+                E::Texte(a0) => {
                     let _: String = a0;
                 }
             };
@@ -245,7 +274,7 @@ mod textes {
     #[test]
     fn les_champs_restent_2() {
         let _ = |v: &ic::textes::Textes| {
-            let _: [&'static str; 43] = [
+            let _: [&'static str; 44] = [
                 v.maj_prete,
                 v.maj_erreur,
                 v.derniere_recherche,
@@ -289,6 +318,7 @@ mod textes {
                 v.signaler_enregistrement_refuse,
                 v.signaler_fichier,
                 v.signaler_genre_fichier,
+                v.aucun_parametre_trouve,
             ];
         };
     }

@@ -68,12 +68,11 @@ fn etat() -> ic::Etat {
     }
 }
 
+/// Le dessin, le volet et le clic qui l'ouvre.
 #[test]
-fn les_noms_et_les_signatures_restent() {
+fn le_dessin_et_le_volet_restent() {
     let _ = <Imite as ic::Logiciel>::placement_volet;
     let _ = ic::Palette::de;
-    let _ = <Imite as ic::Reglages>::action;
-    let _ = <Imite as ic::Reglages>::peut_fermer;
     let _ = ic::apparence::Apparence::new;
     let _: fn(ic::Rgb) -> egui::Color32 = ic::apparence::couleur;
     let _: fn(
@@ -108,21 +107,22 @@ fn les_noms_et_les_signatures_restent() {
     ) -> (Option<ic::surface::Choisi>, egui::Vec2) = ic::surface::dessiner_borne;
     let _ = ic::theme::Surface::Menu;
     let _ = ic::theme::Surface::Volet;
-    let _: fn(&str, &str, &str) -> u128 = ic::zone::guid_stable;
-    // Ajoutés le 25 nov. 2026 (PowerPeek en refonte, sur la rev e077572).
+    let logiciel = Imite(super::identite());
+    let _: &dyn ic::Logiciel = &logiciel;
+}
+
+/// La boucle du logiciel : les fenêtres de la bibliothèque, ses Paramètres, son échelle.
+#[test]
+fn les_fenetres_et_les_reglages_restent() {
+    let _ = <Imite as ic::Reglages>::action;
+    let _ = <Imite as ic::Reglages>::peut_fermer;
     let _ = ic::Page::new;
     let _: ic::fenetres::Ouvert = Default::default();
     let _ = ic::fenetres::Ouvert::Parametres;
-    let _ = [
-        ic::zone::Bouton::Gauche,
-        ic::zone::Bouton::Droit,
-        ic::zone::Bouton::Milieu,
-    ];
     let _: fn(&dyn ic::Reglages, bool) -> ic::autres_fenetres::Ouverture = ic::parametres::fenetre::ouverture;
     let _: fn(&dyn ic::Reglages, Option<&std::path::Path>, &str) -> Option<std::path::PathBuf> =
         ic::parametres::fenetre::choisir_dossier;
     let _: fn(&dyn ic::Reglages) -> String = ic::parametres::Parametres::titre_fenetre;
-    // La boucle du logiciel : les fenêtres de la bibliothèque, ses Paramètres, son échelle.
     let _: fn(&ic::autres_fenetres::AutresFenetres, Option<egui::Context>) =
         ic::autres_fenetres::AutresFenetres::lier;
     let _: fn(&ic::autres_fenetres::AutresFenetres, &egui::Context, &ic::Palette) =
@@ -137,7 +137,18 @@ fn les_noms_et_les_signatures_restent() {
     let _: fn(&mut ic::parametres::Parametres, &mut egui::Ui, &ic::Palette, &dyn ic::Reglages) =
         ic::parametres::Parametres::dessiner;
     let _: fn(isize) -> bool = ic::echelle::suivre_windows;
-    // La supervision de sa boucle : le trait (ses quatre méthodes) et la fonction.
+}
+
+/// La supervision de sa boucle (le trait, ses quatre méthodes et la fonction), l'icône, et la sonde
+/// des fils branchée sur son journal.
+#[test]
+fn la_supervision_et_la_sonde_restent() {
+    let _: fn(&str, &str, &str) -> u128 = ic::zone::guid_stable;
+    let _ = [
+        ic::zone::Bouton::Gauche,
+        ic::zone::Bouton::Droit,
+        ic::zone::Bouton::Milieu,
+    ];
     let _: fn(&mut FaussesFenetres) -> Result<(), String> =
         <FaussesFenetres as ic::fenetres::Supervise>::boucle;
     let _: fn(&mut FaussesFenetres, &ic::fenetres::Evenement) =
@@ -158,8 +169,6 @@ fn les_noms_et_les_signatures_restent() {
     let _: fn(&'static str) = ic::sonde::etape;
     let _: fn(fn(String)) = ic::sonde::brancher_le_journal;
     let _: fn(ic::sonde::Delais) = ic::sonde::regler;
-    let logiciel = Imite(super::identite());
-    let _: &dyn ic::Logiciel = &logiciel;
 }
 
 /// PowerPeek prend egui en direct (ses pages propres, ses dessins) : la version d'egui fait

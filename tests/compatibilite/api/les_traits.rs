@@ -93,6 +93,8 @@ savent!(groupe_8: Clone Debug PartialEq Send Sync UnwindSafe RefUnwindSafe =>
     ic::briques::Brique,
     ic::briques::Geste,
     ic::menu_choix::Ligne,
+    ic::Page,
+    ic::Valeur,
     ic::theme::Palette,
     ic::toutes_faites::Bouton,
     ic::toutes_faites::Clic,

@@ -66,15 +66,13 @@ fn etat() -> ic::Etat {
     }
 }
 
+/// Le dessin : les couleurs, les contrôles, les mesures du thème qu'il reprend pour ses dessins.
 #[test]
-fn les_noms_et_les_signatures_restent() {
-    let _ = ic::Communs::default;
-    let _ = ic::Page::new;
+fn le_dessin_reste() {
     let _ = ic::Palette::de;
     let _: fn() -> ic::theme::ChoixWindows = ic::apparence::choix_windows;
     let _: fn(ic::Rgb) -> egui::Color32 = ic::apparence::couleur;
     let _: fn() -> [ic::Rgb; 10] = ic::apparence::couleurs_pastilles;
-    let _ = ic::cles::NOTIFICATIONS_ESSAYER;
     let _: fn(&mut egui::Ui, &ic::Palette, &[ic::Rgb], Option<usize>, &str) -> Option<usize> =
         ic::couleurs::choisir_couleur;
     let _: fn() -> [ic::Rgb; 10] = ic::couleurs::palette;
@@ -94,10 +92,28 @@ fn les_noms_et_les_signatures_restent() {
     let _: fn(&mut egui::Ui, &ic::Palette, &ic::Textes, &mut bool) -> egui::Response =
         ic::dessin::interrupteur_ecrit;
     let _: fn(&mut egui::Ui, &str) = ic::dessin::titre_section;
-    let _ = ic::horloge::Horloge::new;
-    let _: fn(&str, &ic::horloge::Reveil) -> Result<ic::horloge::Unique, bool> =
-        ic::horloge::instance_unique_avec;
-    let _: fn() = ic::horloge::reglage_dpi;
+    let _: fn(ic::Rgb) -> ic::Rgb = ic::pastilles::couleur_lettre;
+    let _: fn(char) -> bool = ic::polices::icone_disponible;
+    let _: fn(f32) -> egui::FontId = ic::polices::semibold;
+    let _: fn(Option<char>, Option<char>, fn(char) -> bool) -> Option<ic::pastilles::Marque> =
+        ic::pastilles::marque;
+    // Les mesures du thème que KVMSoft reprend pour ses propres dessins.
+    let _: [u8; 2] = [ic::theme::ARRONDI_CARTE, ic::theme::ARRONDI_CONTROLE];
+    let _: [f32; 6] = [
+        ic::theme::TAILLE_TITRE,
+        ic::theme::TAILLE_TITRE_VOLET,
+        ic::theme::TAILLE_SECTION,
+        ic::theme::TAILLE_TEXTE,
+        ic::theme::TAILLE_PETIT,
+        ic::theme::TAILLE_EXPLICATION,
+    ];
+}
+
+/// Les fenêtres, les Paramètres et ses pages.
+#[test]
+fn les_fenetres_et_les_reglages_restent() {
+    let _ = ic::Communs::default;
+    let _ = ic::Page::new;
     let _ = ic::parametres::Parametres::new;
     let _: fn(&dyn ic::Reglages, Option<&std::path::Path>, &str) -> Option<std::path::PathBuf> =
         ic::parametres::fenetre::choisir_dossier;
@@ -106,12 +122,7 @@ fn les_noms_et_les_signatures_restent() {
     let _: fn(&ic::Textes, bool, &[ic::Page]) -> Vec<ic::Page> = ic::parametres::modele::navigation;
     let _: fn(&[ic::Page], Option<&str>) -> usize = ic::parametres::modele::rang_de_page;
     let _: fn(&str, &str, &[&str]) -> bool = ic::parametres::modele::section_trouvee;
-    let _: fn(ic::Rgb) -> ic::Rgb = ic::pastilles::couleur_lettre;
     let _: fn(ic::place::Place) -> Option<ic::place::Place> = ic::place::place_valable;
-    let _: fn(char) -> bool = ic::polices::icone_disponible;
-    let _: fn(f32) -> egui::FontId = ic::polices::semibold;
-    let _: fn(&'static str) -> ic::sonde::Imbriquee = ic::sonde::imbriquee;
-    let _: fn(&std::path::Path) -> bool = ic::systeme::disque_local;
     let _: fn(
         &mut egui::Ui,
         &ic::Palette,
@@ -119,10 +130,6 @@ fn les_noms_et_les_signatures_restent() {
         &ic::toutes_faites::Simple,
         &mut ic::toutes_faites::EtatSimple,
     ) -> Option<ic::toutes_faites::Clic> = ic::toutes_faites::dessiner_simple;
-    let _: fn(&[char]) -> Result<Vec<char>, String> = ic::verification::logos_absents;
-    // Ajoutés le 25 nov. 2026 (KVMSoft sur la rev e077572).
-    let _: fn(Option<char>, Option<char>, fn(char) -> bool) -> Option<ic::pastilles::Marque> =
-        ic::pastilles::marque;
     let _: fn(
         &ic::autres_fenetres::AutresFenetres,
         &str,
@@ -132,8 +139,23 @@ fn les_noms_et_les_signatures_restent() {
         fn(ic::toutes_faites::Reponse),
     ) -> Option<ic::toutes_faites::FenetreSimple> = ic::toutes_faites::ouvrir_simple;
     let _: fn(&str, [f32; 2]) -> ic::autres_fenetres::Ouverture = ic::autres_fenetres::Ouverture::new;
+    let logiciel = Imite(super::identite());
+    let _: &dyn ic::Logiciel = &logiciel;
+}
+
+/// L'icône, la sonde et Windows, dont ses tests qui n'attendent jamais : une horloge à soi, une sonde
+/// réglée.
+#[test]
+fn l_icone_et_la_sonde_restent() {
+    let _ = ic::cles::NOTIFICATIONS_ESSAYER;
+    let _ = ic::horloge::Horloge::new;
+    let _: fn(&str, &ic::horloge::Reveil) -> Result<ic::horloge::Unique, bool> =
+        ic::horloge::instance_unique_avec;
+    let _: fn() = ic::horloge::reglage_dpi;
+    let _: fn(&'static str) -> ic::sonde::Imbriquee = ic::sonde::imbriquee;
+    let _: fn(&std::path::Path) -> bool = ic::systeme::disque_local;
+    let _: fn(&[char]) -> Result<Vec<char>, String> = ic::verification::logos_absents;
     let _: fn(u32, usize, isize) -> Option<ic::zone::FinDeSession> = ic::zone::FinDeSession::de;
-    // Les tests de KVMSoft qui n'attendent jamais : une horloge à soi, une sonde réglée.
     let _: fn(&str) -> ic::horloge::Horloge = ic::horloge::Horloge::new;
     let _: fn(&'static str, Option<Box<dyn Fn() + Send + Sync>>) -> ic::sonde::Inscription =
         ic::sonde::inscrire;
@@ -145,18 +167,6 @@ fn les_noms_et_les_signatures_restent() {
         pas: std::time::Duration::ZERO,
         blocage: std::time::Duration::ZERO,
     };
-    // Les mesures du thème que KVMSoft reprend pour ses propres dessins.
-    let _: [u8; 2] = [ic::theme::ARRONDI_CARTE, ic::theme::ARRONDI_CONTROLE];
-    let _: [f32; 6] = [
-        ic::theme::TAILLE_TITRE,
-        ic::theme::TAILLE_TITRE_VOLET,
-        ic::theme::TAILLE_SECTION,
-        ic::theme::TAILLE_TEXTE,
-        ic::theme::TAILLE_PETIT,
-        ic::theme::TAILLE_EXPLICATION,
-    ];
-    let logiciel = Imite(super::identite());
-    let _: &dyn ic::Logiciel = &logiciel;
 }
 
 /// Promesse de format : KVMSoft envoie à un autre PC le rang (0 à 9) de la couleur d'un
