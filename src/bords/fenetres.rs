@@ -15,6 +15,7 @@
 //!   fenêtre attrapée (C-62) ;
 //! - `volet` : la fenêtre du volet et du petit menu (sous Windows) ;
 //! - `parametres` : la fenêtre des Paramètres, dans l'une ou l'autre boucle (sous Windows) ;
+//! - `signaler` : la fenêtre « Signaler un problème » (sous Windows) ;
 //! - [`toutes_faites`] : la poignée et l'ouverture des fenêtres toutes faites ;
 //! - `faux_moteur` (essais) : le faux moteur qui tient la place d'eframe et de Windows.
 //!
@@ -29,6 +30,8 @@ pub(crate) mod canal;
 pub(crate) mod liens;
 #[cfg(windows)]
 pub(crate) mod parametres;
+#[cfg(windows)]
+pub(crate) mod signaler;
 pub(crate) mod supervision;
 pub(crate) mod surveillance;
 pub(crate) mod toutes_faites;

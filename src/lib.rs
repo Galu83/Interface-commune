@@ -78,6 +78,8 @@ pub mod seuils {
     //! `src/dessin/seuils.rs`, bloc F ; le déplacement d'une limite dans le cœur).
     pub use crate::dessin::seuils::*;
 }
+#[cfg(windows)]
+pub mod signaler;
 pub mod sonde;
 pub mod surface {
     //! Le contenu du volet et du petit menu, dessiné par egui sans rien savoir de la fenêtre

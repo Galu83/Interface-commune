@@ -7,7 +7,7 @@
 //! Les contrôles se lisent ici (`dessin::bouton`, `dessin::carte`…). Les autres parties du
 //! dessin gardent leur chemin d'aujourd'hui, à la racine de la bibliothèque : [`crate::briques`],
 //! [`crate::pastilles`], [`crate::menu_choix`], [`crate::seuils`], [`crate::nuancier`],
-//! [`crate::couleurs`], [`crate::bandeau`], [`crate::alerte`], [`crate::touches`], [`crate::surface`] (le volet et le petit menu, bloc G),
+//! [`crate::couleurs`], [`crate::bandeau`], [`crate::alerte`], `signaler`, [`crate::touches`], [`crate::surface`] (le volet et le petit menu, bloc G),
 //! [`crate::parametres`] et [`crate::toutes_faites`] (bloc H),
 //! [`crate::capture`] (les captures sans fenêtre, bloc I),
 //! `apparence::couleur`, et les traits
@@ -28,6 +28,7 @@ pub(crate) mod nuancier;
 pub(crate) mod parametres;
 pub(crate) mod pastilles;
 pub(crate) mod seuils;
+pub(crate) mod signaler;
 pub(crate) mod surface;
 pub(crate) mod touches;
 pub(crate) mod toutes_faites;
