@@ -213,11 +213,17 @@ impl Liens {
         ic_coeur::gestes::ouverture::juste_fermee(fermee, surface, Instant::now())
     }
 
+    /// Le contexte egui, le verrou rendu : egui ne s'appelle jamais en le tenant (il réveille le
+    /// moteur des fenêtres, et un autre fil qui veut le contexte attendrait ; C-133).
+    fn contexte_egui(&self) -> Option<egui::Context> {
+        verrou(&self.contexte).clone()
+    }
+
     /// Redessine les fenêtres ouvertes : à appeler quand l'état du logiciel change (le volet,
     /// les Paramètres et les autres fenêtres le montrent aussitôt : elles sont dessinées avec
     /// la fenêtre principale).
     pub fn redessiner(&self) {
-        if let Some(c) = verrou(&self.contexte).as_ref() {
+        if let Some(c) = self.contexte_egui() {
             c.request_repaint();
         }
     }
@@ -251,8 +257,47 @@ impl Liens {
         self.quitter.store(true, Ordering::Release);
         self.surface_prete.store(0, Ordering::Release);
         self.fermer.store(true, Ordering::Release);
-        if let Some(c) = verrou(&self.contexte).as_ref() {
+        if let Some(c) = self.contexte_egui() {
             c.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+    }
+}
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+    use std::sync::atomic::AtomicU32;
+
+    /// C-133 : le verrou du contexte n'est pas tenu pendant qu'egui est appelé, ni pour redessiner,
+    /// ni pour fermer.
+    #[test]
+    fn egui_est_appele_sans_le_verrou_du_contexte() {
+        let gestes: [(&str, fn(&Liens)); 3] = [
+            ("redessiner", Liens::redessiner),
+            ("fermer_la_fenetre", Liens::fermer_la_fenetre),
+            ("tout_fermer", Liens::tout_fermer),
+        ];
+        for (nom, geste) in gestes {
+            let liens = Arc::new(Liens::default());
+            let ctx = egui::Context::default();
+            let (appels, tenu) = (Arc::<AtomicU32>::default(), Arc::<AtomicBool>::default());
+            let (l2, a2, t2) = (liens.clone(), appels.clone(), tenu.clone());
+            ctx.set_request_repaint_callback(move |_| {
+                a2.fetch_add(1, Ordering::AcqRel);
+                if l2.contexte.try_lock().is_err() {
+                    t2.store(true, Ordering::Release);
+                }
+            });
+            *verrou(&liens.contexte) = Some(ctx);
+            geste(&liens);
+            assert!(
+                appels.load(Ordering::Acquire) > 0,
+                "{nom} : egui n'est pas appelé"
+            );
+            assert!(!tenu.load(Ordering::Acquire), "{nom} : verrou tenu");
+            // Le contexte tient les liens, et les liens le contexte : séparés.
+            let contexte = verrou(&liens.contexte).take();
+            drop(contexte);
         }
     }
 }
