@@ -79,6 +79,8 @@ pub mod seuils {
     pub use crate::dessin::seuils::*;
 }
 #[cfg(windows)]
+pub mod presse_papiers;
+#[cfg(windows)]
 pub mod signaler;
 pub mod sonde;
 pub mod surface {

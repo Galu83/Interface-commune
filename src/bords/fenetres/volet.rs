@@ -348,13 +348,16 @@ pub fn veiller(
     let (l2, liens2) = (logiciel.clone(), liens.clone());
     let nom = logiciel.identite().nom.clone();
     crate::sonde::etape("volet : création de la fenêtre et du contexte OpenGL");
+    let mut options = options(viewport);
+    crate::presse_papiers::laisser_les_raccourcis(&mut options);
     let r = eframe::run_native(
         &nom,
-        options(viewport),
+        options,
         Box::new(move |cc| {
             cc.egui_ctx.set_fonts(polices);
             let apparence = Apparence::new(None);
             apparence.appliquer(&cc.egui_ctx);
+            crate::presse_papiers::brancher(&cc.egui_ctx);
             *verrou(&liens2.contexte) = Some(cc.egui_ctx.clone());
             liens2.autres.lier(Some(cc.egui_ctx.clone()));
             // Une demande envoyée réveille cette fenêtre, même cachée.

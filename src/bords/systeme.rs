@@ -17,7 +17,7 @@
 //! - [`reveil`] : le réveil du fil des fenêtres ;
 //! - [`dossier`] : le sélecteur de dossier, jamais sur un chemin lent (C-111) ;
 //! - [`enregistrer_sous`] : la boîte « Enregistrer sous » ; [`presse_papiers`] : le presse-papiers
-//!   (C-137, C-138) ;
+//!   (C-137, C-138, C-142) ;
 //! - [`registre`] : le thème lu dans le registre ;
 //! - [`apparence`] : le thème suivi en direct ; [`polices`] : les polices de Windows (C-92).
 

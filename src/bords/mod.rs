@@ -6,6 +6,7 @@
 //!   (bloc J) ;
 //! - `icone` : les icônes près de l'horloge, `horloge::Horloge` et `zone::Zone` (bloc M) ;
 //! - `poste` : le guichet des messages de Windows (`horloge::Poste`, bloc K) ;
+//! - `presse_papiers` : le copier-coller des champs (C-142) ;
 //! - `reprise` : le dessin des fenêtres attend la fin d'un réveil de Windows ;
 //! - `signe` : le signe de vie du fil des fenêtres, sans image (C-132) ;
 //! - `sonde` : la sonde des fils, le chien de garde et le journal (bloc O) ;
@@ -19,6 +20,8 @@ pub(crate) mod fenetres;
 pub(crate) mod icone;
 #[cfg(windows)]
 pub(crate) mod poste;
+#[cfg(windows)]
+pub(crate) mod presse_papiers;
 pub(crate) mod reprise;
 #[cfg(windows)]
 pub(crate) mod signe;

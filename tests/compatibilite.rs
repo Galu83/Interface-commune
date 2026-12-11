@@ -792,6 +792,8 @@ mod report_lot_3 {
     }
 }
 
-// Lot 6 du report de `main` : la fenêtre « Signaler un problème » (C-136 à C-140), dans son fichier.
+// Le report de `main`, un fichier par lot : 6 (« Signaler un problème »), 7 (le presse-papiers).
+#[path = "compatibilite/presse_papiers.rs"]
+mod presse_papiers;
 #[path = "compatibilite/signaler.rs"]
 mod signaler_un_probleme;
