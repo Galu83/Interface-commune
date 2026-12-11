@@ -19,6 +19,7 @@ use super::cachee::{ClasseDejaLa, fenetre_cachee};
 use super::dossier::{disque_local, dossier_de_depart, racine_de_lecteur};
 use super::echelle::suivre_windows;
 use super::fenetre::{CLASSE_WINIT, fenetre_du_fil, hwnd, rect_fenetre};
+use crate::bords::ignorer::ignorer;
 
 extern "system" fn par_defaut(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     // SAFETY: les paramètres viennent de Windows et sont rendus tels quels à la procédure par
@@ -41,7 +42,7 @@ fn cachee(classe: &str, titre: &str) -> isize {
 fn detruire(fenetres: &[isize]) {
     for &h in fenetres {
         // SAFETY: fenêtres créées par l'essai, sur ce fil.
-        let _ = unsafe { DestroyWindow(hwnd(h)) };
+        ignorer(unsafe { DestroyWindow(hwnd(h)) }, "fenêtre déjà détruite");
     }
 }
 
@@ -98,7 +99,10 @@ extern "system" fn comme_winit(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
     if m == WM_DPICHANGED {
         let [x, y, cx, cy] = POSE_PAR_WINIT;
         // SAFETY: fenêtre de ce fil, jamais montrée ; rien n'est activé.
-        let _ = unsafe { SetWindowPos(h, None, x, y, cx, cy, SWP_NOZORDER | SWP_NOACTIVATE) };
+        ignorer(
+            unsafe { SetWindowPos(h, None, x, y, cx, cy, SWP_NOZORDER | SWP_NOACTIVATE) },
+            "l'essai regarde ensuite où elle est",
+        );
         return LRESULT(0);
     }
     par_defaut(h, m, w, l)
@@ -153,17 +157,20 @@ fn le_changement_d_echelle_suit_windows() {
     );
     // Hors d'un changement d'échelle, la fenêtre suivie va où on la pose.
     // SAFETY: fenêtre de ce fil, jamais montrée.
-    let _ = unsafe {
-        SetWindowPos(
-            hwnd(suivie),
-            None,
-            10,
-            20,
-            300,
-            200,
-            SWP_NOZORDER | SWP_NOACTIVATE,
-        )
-    };
+    ignorer(
+        unsafe {
+            SetWindowPos(
+                hwnd(suivie),
+                None,
+                10,
+                20,
+                300,
+                200,
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+        },
+        "l'essai regarde ensuite où elle est",
+    );
     assert_eq!(rect_fenetre(suivie), Some([10, 20, 310, 220]));
     detruire(&[suivie, temoin]);
 }
@@ -205,7 +212,7 @@ fn redirection_jamais_locale() {
     /// `CREATE_NO_WINDOW` : aucune fenêtre ne s'ouvre.
     const SANS_FENETRE: u32 = 0x0800_0000;
     let d = std::env::temp_dir().join(format!("interface-commune-jonction-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
+    ignorer(std::fs::remove_dir_all(&d), "le dossier n'existe pas encore");
     let cible = d.join("cible");
     std::fs::create_dir_all(cible.join("dedans")).expect("dossier");
     let jonction = d.join("jonction");
@@ -236,7 +243,10 @@ fn redirection_jamais_locale() {
     // Retirer la jonction ne touche pas à sa cible.
     std::fs::remove_dir(&jonction).expect("jonction retirée");
     assert!(cible.join("dedans").is_dir());
-    let _ = std::fs::remove_dir_all(&d);
+    ignorer(
+        std::fs::remove_dir_all(&d),
+        "un reste de dossier ne gêne pas l'essai",
+    );
 }
 
 /// Savoir si un lecteur est un disque fixe n'attend pas le réseau : toutes les lettres,

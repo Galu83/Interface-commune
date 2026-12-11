@@ -17,6 +17,7 @@ use super::decodage::{
     WM_MENU_DE_SECOURS, alimentation, destinataire,
 };
 use super::fil::{ATTENTE_FERMETURE, attendre_la_fin};
+use crate::bords::ignorer::ignorer;
 use crate::bords::unique::WM_OUVRIR_PARAMETRES;
 
 /// Veille, reprise et écran : ce que la bibliothèque lit d'un `WM_POWERBROADCAST`.
@@ -104,7 +105,7 @@ fn messages_de_windows_au_logiciel() {
 fn fenetre_bloquee_ne_retient_pas_la_fermeture() {
     let (lacher, attend) = std::sync::mpsc::channel::<()>();
     let bloque = std::thread::spawn(move || {
-        let _ = attend.recv();
+        ignorer(attend.recv(), "canal fermé ou signal reçu : le fil finit");
     });
     let debut = Instant::now();
     assert!(!attendre_la_fin(bloque, Duration::from_millis(150)));
@@ -113,7 +114,7 @@ fn fenetre_bloquee_ne_retient_pas_la_fermeture() {
         duree >= Duration::from_millis(150) && duree < Duration::from_secs(3),
         "{duree:?}"
     );
-    let _ = lacher.send(());
+    ignorer(lacher.send(()), "le fil a déjà fini");
     // Un fil qui finit vite est attendu et joint.
     let vite = std::thread::spawn(|| ());
     assert!(attendre_la_fin(vite, Duration::from_secs(5)));

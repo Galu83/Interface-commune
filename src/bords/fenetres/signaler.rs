@@ -22,6 +22,7 @@ use ic_coeur::gestes::signaler::{Attente, Copies, sortie as octets};
 use super::autres::{AutresFenetres, Cadre, Contenu, Ouverture};
 use super::parametres::icone_fenetre;
 use crate::apparence::{choix_windows, couleur};
+use crate::bords::ignorer::ignorer;
 use crate::dessin::signaler::{EtatSignaler, Geste, dessiner};
 use crate::place::Place;
 use crate::{Reglages, Textes};
@@ -114,8 +115,10 @@ impl ContenuSignaler {
             nom,
             Box::new(move || {
                 let resultat = catch_unwind(AssertUnwindSafe(travail)).unwrap_or(si_plante);
-                // Fenêtre fermée entre-temps : plus personne n'attend ce résultat.
-                let _ = envoi.send(resultat);
+                ignorer(
+                    envoi.send(resultat),
+                    "fenêtre fermée entre-temps : plus personne n'attend ce résultat",
+                );
                 bord.redessiner();
             }),
         );

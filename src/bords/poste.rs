@@ -22,6 +22,7 @@ use std::sync::{Arc, Mutex};
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 
+use crate::bords::ignorer::ignorer;
 use crate::bords::systeme::fenetre::hwnd;
 use crate::bords::verrou::verrou;
 use crate::fenetres::{Demandes, Liens};
@@ -118,7 +119,10 @@ impl Reveiller for ReveilParMessage {
         if h != 0 {
             // SAFETY: la fenêtre est celle du logiciel ; PostMessageW n'attend rien et
             // accepte une fenêtre déjà détruite (il échoue simplement).
-            let _ = unsafe { PostMessageW(Some(hwnd(h)), self.message, WPARAM(self.jeton), LPARAM(0)) };
+            ignorer(
+                unsafe { PostMessageW(Some(hwnd(h)), self.message, WPARAM(self.jeton), LPARAM(0)) },
+                "fenêtre de l'icône déjà détruite : plus rien à réveiller",
+            );
         }
     }
 }

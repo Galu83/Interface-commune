@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use ic_coeur::gestes::sonde as coeur;
 
+use crate::bords::ignorer::ignorer;
 use crate::bords::verrou::verrou;
 
 use super::{FILS, Fil, delais, noter};
@@ -61,7 +62,10 @@ impl Surveillance {
         let mut signaux = 0;
         for f in fils.iter().filter(|f| !f.est_au_repos()) {
             if let Some(r) = &f.reveil {
-                let _ = r.try_send(());
+                ignorer(
+                    r.try_send(()),
+                    "un signal attend déjà d'être lu, ou le fil est fini",
+                );
                 signaux += 1;
             }
         }
@@ -76,22 +80,25 @@ pub(super) fn demarrer_la_surveillance() {
     static UNE_FOIS: OnceLock<()> = OnceLock::new();
     UNE_FOIS.get_or_init(|| {
         let d = delais();
-        let _ = std::thread::Builder::new().name("sonde".into()).spawn(move || {
-            let mut s = Surveillance::avec_pas(d.blocage, d.pas);
-            let mut avant = Instant::now();
-            loop {
-                std::thread::sleep(d.pas);
-                let maintenant = Instant::now();
-                if coeur::est_une_veille(maintenant.saturating_duration_since(avant), d.pas) {
-                    // Une reprise que Windows n'aurait pas signalée (WM_POWERBROADCAST) : le
-                    // dessin des fenêtres attend aussi la fin du réveil.
-                    crate::bords::reprise::reveil();
+        ignorer(
+            std::thread::Builder::new().name("sonde".into()).spawn(move || {
+                let mut s = Surveillance::avec_pas(d.blocage, d.pas);
+                let mut avant = Instant::now();
+                loop {
+                    std::thread::sleep(d.pas);
+                    let maintenant = Instant::now();
+                    if coeur::est_une_veille(maintenant.saturating_duration_since(avant), d.pas) {
+                        // Une reprise que Windows n'aurait pas signalée (WM_POWERBROADCAST) : le
+                        // dessin des fenêtres attend aussi la fin du réveil.
+                        crate::bords::reprise::reveil();
+                    }
+                    avant = maintenant;
+                    let fils: Vec<Arc<Fil>> = verrou(&FILS).clone();
+                    let _ = s.tour_et_reveils(maintenant, &fils, &mut noter);
                 }
-                avant = maintenant;
-                let fils: Vec<Arc<Fil>> = verrou(&FILS).clone();
-                let _ = s.tour_et_reveils(maintenant, &fils, &mut noter);
-            }
-        });
+            }),
+            "sans ce fil, rien n'est surveillé, le logiciel marche",
+        );
     });
 }
 
@@ -161,22 +168,25 @@ fn demarrer_le_chien_des_creations() {
     // ÉTAT GLOBAL : un seul chien des créations pour tout le programme.
     static UNE_FOIS: OnceLock<()> = OnceLock::new();
     UNE_FOIS.get_or_init(|| {
-        let _ = std::thread::Builder::new()
-            .name("chien-des-creations".into())
-            .spawn(|| {
-                let mut dernier = Instant::now();
-                loop {
-                    let seuil = seuil_de_creation();
-                    let pas = coeur::pas_des_creations(seuil);
-                    std::thread::sleep(pas);
-                    let lignes = {
-                        let mut l = verrou(&CREATIONS);
-                        coeur::tour_des_creations(&mut l, Instant::now(), &mut dernier, pas, seuil)
-                    };
-                    for ligne in lignes {
-                        noter(ligne);
+        ignorer(
+            std::thread::Builder::new()
+                .name("chien-des-creations".into())
+                .spawn(|| {
+                    let mut dernier = Instant::now();
+                    loop {
+                        let seuil = seuil_de_creation();
+                        let pas = coeur::pas_des_creations(seuil);
+                        std::thread::sleep(pas);
+                        let lignes = {
+                            let mut l = verrou(&CREATIONS);
+                            coeur::tour_des_creations(&mut l, Instant::now(), &mut dernier, pas, seuil)
+                        };
+                        for ligne in lignes {
+                            noter(ligne);
+                        }
                     }
-                }
-            });
+                }),
+            "sans ce fil, rien n'est surveillé, le logiciel marche",
+        );
     });
 }

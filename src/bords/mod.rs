@@ -5,6 +5,7 @@
 //! - `fenetres` : les boucles des fenêtres, le volet, les Paramètres, les autres fenêtres
 //!   (bloc J) ;
 //! - `icone` : les icônes près de l'horloge, `horloge::Horloge` et `zone::Zone` (bloc M) ;
+//! - `ignorer` : un résultat lâché exprès, avec la raison ;
 //! - `poste` : le guichet des messages de Windows (`horloge::Poste`, bloc K) ;
 //! - `presse_papiers` : le copier-coller des champs (C-142) ;
 //! - `reprise` : le dessin des fenêtres attend la fin d'un réveil de Windows ;
@@ -18,6 +19,7 @@
 pub(crate) mod fenetres;
 #[cfg(windows)]
 pub(crate) mod icone;
+pub(crate) mod ignorer;
 #[cfg(windows)]
 pub(crate) mod poste;
 #[cfg(windows)]

@@ -18,6 +18,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
+use crate::bords::ignorer::ignorer;
+
 /// `CF_UNICODETEXT` de Windows : un texte en UTF-16 terminé par un zéro.
 const CF_UNICODETEXT: u32 = 13;
 /// Un autre programme tient le presse-papiers : nouvel essai, 10 fois au plus.
@@ -71,7 +73,7 @@ fn texte_ouvert(max: usize) -> Option<String> {
         }
         let combien = (GlobalSize(bloc) / size_of::<u16>()).min(max);
         let unites = std::slice::from_raw_parts(place.cast::<u16>(), combien).to_vec();
-        let _ = GlobalUnlock(bloc);
+        ignorer(GlobalUnlock(bloc), "déverrouillé, il rend une « erreur » vide");
         unites
     };
     Some(texte_des_unites(&unites))
@@ -113,7 +115,7 @@ impl Windows {
 impl Drop for Windows {
     fn drop(&mut self) {
         // SAFETY: fenêtre créée par `new` sur ce fil, détruite une seule fois.
-        let _ = unsafe { DestroyWindow(self.fenetre) };
+        ignorer(unsafe { DestroyWindow(self.fenetre) }, "fenêtre déjà détruite");
     }
 }
 
@@ -147,7 +149,7 @@ impl PressePapiers for Windows {
 
     fn fermer(&mut self) {
         // SAFETY: simple appel ; sans effet si le presse-papiers n'est pas ouvert par ce fil.
-        let _ = unsafe { CloseClipboard() };
+        ignorer(unsafe { CloseClipboard() }, "il n'était plus ouvert par ce fil");
     }
 }
 
@@ -162,15 +164,14 @@ fn poser(numero: u32, octets: &[u8]) -> bool {
         };
         let place = GlobalLock(bloc);
         if place.is_null() {
-            let _ = GlobalFree(Some(bloc));
+            ignorer(GlobalFree(Some(bloc)), "au pire, un bloc de mémoire perdu");
             return false;
         }
         std::ptr::copy_nonoverlapping(octets.as_ptr(), place.cast::<u8>(), octets.len());
-        // Déverrouillé, `GlobalUnlock` rend une « erreur » vide : sans importance.
-        let _ = GlobalUnlock(bloc);
+        ignorer(GlobalUnlock(bloc), "déverrouillé, il rend une « erreur » vide");
         let posee = SetClipboardData(numero, Some(HANDLE(bloc.0))).is_ok();
         if !posee {
-            let _ = GlobalFree(Some(bloc));
+            ignorer(GlobalFree(Some(bloc)), "au pire, un bloc de mémoire perdu");
         }
         posee
     }

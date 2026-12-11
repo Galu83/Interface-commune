@@ -24,6 +24,7 @@ use ic_coeur::gestes::presse_papiers::{self as coeur, Collage, Geste, TEXTE_MAX,
 
 use super::systeme::presse_papiers as systeme;
 use super::verrou::sans_poison;
+use crate::bords::ignorer::ignorer;
 
 /// Pour un logiciel qui ouvre sa fenêtre lui-même : egui laisse les raccourcis au greffon. Va
 /// toujours avec [`brancher`] ; l'un sans l'autre, plus rien ne se copie.
@@ -113,8 +114,7 @@ fn fil(acces: &dyn Acces, ordres: &mpsc::Receiver<Ordre>) {
                 let texte = (!coeur::trop_tard(depuis, Instant::now()))
                     .then(|| acces.lire())
                     .flatten();
-                // Plus personne n'attend : sans importance.
-                let _ = reponse.send(texte);
+                ignorer(reponse.send(texte), "plus personne n'attend");
                 ctx.request_repaint_of(vue);
             }
             Ordre::Ecrire { depuis, texte } => {

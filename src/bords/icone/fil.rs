@@ -11,6 +11,7 @@ use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 
 use super::decodage::{WM_MENU_DE_SECOURS, jeton};
 use crate::Logiciel;
+use crate::bords::ignorer::ignorer;
 use crate::fenetres::{self, Demande, Liens, Ouvreur, Reception};
 use crate::systeme::hwnd;
 
@@ -27,7 +28,7 @@ pub(crate) fn attendre_la_fin(fil: std::thread::JoinHandle<()>, delai: Duration)
         }
         std::thread::sleep(Duration::from_millis(10));
     }
-    let _ = fil.join();
+    ignorer(fil.join(), "fini ou planté, le fil ne retient plus la fermeture");
     true
 }
 
@@ -91,14 +92,17 @@ pub(crate) fn secours_de_l_horloge(liens: Arc<Liens>) -> Secours {
         let h = liens.fenetre.load(Ordering::Acquire);
         if h != 0 {
             // SAFETY: comme `ReveilParMessage::reveiller` (le guichet).
-            let _ = unsafe {
-                PostMessageW(
-                    Some(hwnd(h)),
-                    WM_MENU_DE_SECOURS,
-                    WPARAM(jeton()),
-                    LPARAM(lp as isize),
-                )
-            };
+            ignorer(
+                unsafe {
+                    PostMessageW(
+                        Some(hwnd(h)),
+                        WM_MENU_DE_SECOURS,
+                        WPARAM(jeton()),
+                        LPARAM(lp as isize),
+                    )
+                },
+                "fenêtre de l'icône déjà détruite : le logiciel se ferme",
+            );
         }
     })
 }

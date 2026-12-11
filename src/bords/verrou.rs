@@ -33,17 +33,21 @@ pub(crate) fn ecriture<T>(r: &RwLock<T>) -> RwLockWriteGuard<'_, T> {
 #[cfg(test)]
 mod essais {
     use super::*;
+    use crate::bords::ignorer::ignorer;
     use std::sync::{Arc, Condvar};
     use std::time::Duration;
 
     /// Empoisonne `m` : un fil panique en le tenant.
     fn empoisonner<T: Send + 'static>(m: &Arc<Mutex<T>>) {
         let m2 = m.clone();
-        let _ = std::thread::spawn(move || {
-            let _g = m2.lock();
-            panic!("panique voulue de l'essai");
-        })
-        .join();
+        ignorer(
+            std::thread::spawn(move || {
+                let _g = m2.lock();
+                panic!("panique voulue de l'essai");
+            })
+            .join(),
+            "la panique est voulue",
+        );
         assert!(m.is_poisoned());
     }
 
@@ -59,11 +63,14 @@ mod essais {
     fn lecture_et_ecriture_reprises_apres_une_panique() {
         let r = Arc::new(RwLock::new(1));
         let r2 = r.clone();
-        let _ = std::thread::spawn(move || {
-            let _g = r2.write();
-            panic!("panique voulue de l'essai");
-        })
-        .join();
+        ignorer(
+            std::thread::spawn(move || {
+                let _g = r2.write();
+                panic!("panique voulue de l'essai");
+            })
+            .join(),
+            "la panique est voulue",
+        );
         assert!(r.is_poisoned());
         *ecriture(&r) += 1;
         assert_eq!(*lecture(&r), 2);

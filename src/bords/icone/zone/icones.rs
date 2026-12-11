@@ -21,6 +21,7 @@ use super::super::decodage::{
 };
 use super::super::image::{Image, icone_windows};
 use super::Zone;
+use crate::bords::ignorer::ignorer;
 use crate::place::Rect;
 use ic_coeur::contrat::Niveau;
 
@@ -82,7 +83,7 @@ impl Zone {
         }
         let Some(message) = self.message_libre() else {
             // SAFETY: icône créée ci-dessus, jamais donnée à Windows.
-            let _ = unsafe { DestroyIcon(hicon) };
+            ignorer(unsafe { DestroyIcon(hicon) }, "au pire, une image perdue");
             return false;
         };
         let ident = Ident::Guid(self.guid(id));
@@ -282,7 +283,7 @@ fn detruire_image(hicon: Option<HICON>) {
         && !h.0.is_null()
     {
         // SAFETY: image créée pour la zone, qui n'est plus utilisée (remplacée ou retirée).
-        let _ = unsafe { DestroyIcon(h) };
+        ignorer(unsafe { DestroyIcon(h) }, "au pire, une image perdue");
     }
 }
 

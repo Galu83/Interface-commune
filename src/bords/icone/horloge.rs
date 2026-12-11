@@ -14,6 +14,7 @@ use std::sync::Arc;
 use super::decodage::{WM_COMMANDE, jeton};
 use super::fil::{ATTENTE_FERMETURE, attendre_la_fin, lancer_le_fil_des_fenetres, secours_de_l_horloge};
 use crate::Logiciel;
+use crate::bords::ignorer::ignorer;
 use crate::bords::poste::{Poste, ReveilParMessage};
 use crate::bords::systeme::echelle::reglage_dpi;
 use crate::fenetres::{self, Demande, Liens, Reception};
@@ -132,7 +133,10 @@ impl Horloge {
             crate::systeme::sans_fantome();
         }
         if let Some(page) = parametres {
-            let _ = poste.demandes().send(Demande::Parametres(page));
+            ignorer(
+                poste.demandes().send(Demande::Parametres(page)),
+                "le fil des fenêtres, lancé plus bas, tient encore l'autre bout",
+            );
         }
         // La sonde des fils écrit dans le journal du logiciel (clics, boucles imbriquées, blocages).
         let pour_la_sonde = logiciel.clone();
@@ -146,7 +150,10 @@ impl Horloge {
         let pour_noter = logiciel.clone();
         let r = boucle(&nom, logiciel, poste.clone(), messages, arguments);
         poste.liens().tout_fermer();
-        let _ = poste.demandes().send(Demande::Quitter);
+        ignorer(
+            poste.demandes().send(Demande::Quitter),
+            "le fil des fenêtres est déjà fini",
+        );
         if !attendre_la_fin(fil, ATTENTE_FERMETURE) {
             pour_noter.noter("Une fenêtre ne répond plus : le logiciel se ferme sans l'attendre.".into());
         }

@@ -496,13 +496,13 @@ mod tests {
     fn les_limites_vont_avec_les_zones() {
         let ctx = Context::default();
         let p = palette();
-        let _ = ctx.run_ui(RawInput::default(), |ui| {
+        drop(ctx.run_ui(RawInput::default(), |ui| {
             let mut s = [10u8];
             let zones = [Zone {
                 nom: "a",
                 couleur: Rgb(0, 0, 0),
             }; 3];
             barre_seuils(ui, &p, "x", &zones, &mut s, &Options::default());
-        });
+        }));
     }
 }

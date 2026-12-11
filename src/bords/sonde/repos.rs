@@ -11,6 +11,7 @@ use std::sync::atomic::Ordering;
 use ic_coeur::gestes::sonde as coeur;
 
 use super::{COURANT, FILS, Fil};
+use crate::bords::ignorer::ignorer;
 use crate::bords::verrou::verrou;
 
 impl Fil {
@@ -82,13 +83,16 @@ pub(crate) fn etat_du_fil_nomme(nom: &str) -> Option<(bool, &'static str)> {
 /// travail l'attend ([`attendre_le_fil`]). Sans effet pour un fil non inscrit.
 pub(crate) fn signe_de_vie() {
     // `try_with` : appelé par Windows, peut-être pendant la fin du fil.
-    let _ = COURANT.try_with(|c| {
-        if let Ok(c) = c.try_borrow()
-            && let Some(f) = c.as_ref()
-        {
-            f.signe();
-        }
-    });
+    ignorer(
+        COURANT.try_with(|c| {
+            if let Ok(c) = c.try_borrow()
+                && let Some(f) = c.as_ref()
+            {
+                f.signe();
+            }
+        }),
+        "le fil se termine : plus rien à signaler",
+    );
 }
 
 /// Du travail attend le fil inscrit sous ce nom (une demande vient de lui être envoyée) : la

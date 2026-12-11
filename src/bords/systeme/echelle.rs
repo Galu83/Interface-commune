@@ -22,12 +22,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SWP_NOMOVE, SWP_NOSIZE, WINDOWPOS, WM_DPICHANGED, WM_NCDESTROY, WM_WINDOWPOSCHANGING,
 };
 
+use crate::bords::ignorer::ignorer;
 use crate::place::{Rect, place_au_changement_d_echelle};
 
 /// Avant toute fenêtre : chaque écran à sa propre échelle (sinon Windows étire tout).
 pub fn reglage_dpi() {
     // SAFETY: simple appel sans pointeur ; un échec (déjà réglé) est sans conséquence.
-    let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+    ignorer(
+        unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) },
+        "déjà réglé",
+    );
 }
 
 /// Le numéro de notre sous-classe (une fenêtre peut en avoir plusieurs).
@@ -93,7 +97,10 @@ unsafe extern "system" fn procedure(
             // SAFETY: la fenêtre est encore valable pendant WM_NCDESTROY ; on retire notre
             // propre sous-classe.
             unsafe {
-                let _ = RemoveWindowSubclass(h, Some(procedure), ID);
+                ignorer(
+                    RemoveWindowSubclass(h, Some(procedure), ID),
+                    "la fenêtre disparaît avec sa sous-classe",
+                );
                 DefSubclassProc(h, message, wparam, lparam)
             }
         }

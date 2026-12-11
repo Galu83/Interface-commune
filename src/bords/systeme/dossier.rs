@@ -8,6 +8,7 @@ use windows::Win32::Storage::FileSystem::GetDriveTypeW;
 use windows::core::HSTRING;
 
 use super::fenetre::hwnd;
+use crate::bords::ignorer::ignorer;
 
 /// Le sélecteur de dossier de Windows (« Choisir… ») : le dossier choisi, ou `None` si
 /// l'utilisateur annule. `proprietaire` : la fenêtre (HWND) au-dessus de laquelle il s'ouvre,
@@ -39,7 +40,10 @@ pub fn choisir_dossier(proprietaire: Option<isize>, depart: Option<&Path>, titre
             dialogue
                 .SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)
                 .ok()?;
-            let _ = dialogue.SetTitle(&HSTRING::from(titre));
+            ignorer(
+                dialogue.SetTitle(&HSTRING::from(titre)),
+                "refusé : le titre de Windows",
+            );
             // Toujours un dossier de départ, sur un disque de ce PC : sans lui, Windows
             // rouvrirait de lui-même le dernier dossier choisi, peut-être un partage réseau
             // muet, qui ferait attendre ce fil de 20 à 60 s.
@@ -47,7 +51,7 @@ pub fn choisir_dossier(proprietaire: Option<isize>, depart: Option<&Path>, titre
                 let element: Option<IShellItem> =
                     SHCreateItemFromParsingName(&HSTRING::from(d.as_os_str()), None).ok();
                 if let Some(e) = element {
-                    let _ = dialogue.SetFolder(&e);
+                    ignorer(dialogue.SetFolder(&e), "refusé : le dossier de Windows");
                 }
             }
             // Une erreur si l'utilisateur annule.

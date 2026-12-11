@@ -19,6 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::BOOL;
 
+use crate::bords::ignorer::ignorer;
 use crate::place::{Place, Rect};
 
 /// Une poignée de fenêtre, depuis le nombre que la bibliothèque garde.
@@ -42,17 +43,23 @@ pub(crate) fn habiller(h: isize, sombre: bool) {
     // SAFETY: valeurs locales passées avec leur taille exacte ; une version de Windows qui
     // ne connaît pas l'attribut renvoie une erreur sans effet.
     unsafe {
-        let _ = DwmSetWindowAttribute(
-            hwnd(h),
-            DWMWA_WINDOW_CORNER_PREFERENCE,
-            (&raw const coins).cast(),
-            size_of_val(&coins) as u32,
+        ignorer(
+            DwmSetWindowAttribute(
+                hwnd(h),
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                (&raw const coins).cast(),
+                size_of_val(&coins) as u32,
+            ),
+            "refusé (Windows 10) : les coins restent carrés",
         );
-        let _ = DwmSetWindowAttribute(
-            hwnd(h),
-            DWMWA_USE_IMMERSIVE_DARK_MODE,
-            (&raw const sombre).cast(),
-            size_of_val(&sombre) as u32,
+        ignorer(
+            DwmSetWindowAttribute(
+                hwnd(h),
+                DWMWA_USE_IMMERSIVE_DARK_MODE,
+                (&raw const sombre).cast(),
+                size_of_val(&sombre) as u32,
+            ),
+            "refusé (vieux Windows) : la barre de titre reste claire",
         );
     }
 }
@@ -74,7 +81,10 @@ pub fn deplacer(h: isize, x: i32, y: i32, dessus: bool) {
         drapeaux |= SWP_NOZORDER;
     }
     // SAFETY: fenêtre d'egui vivante ; simples valeurs.
-    let _ = unsafe { SetWindowPos(hwnd(h), apres, x, y, 0, 0, drapeaux) };
+    ignorer(
+        unsafe { SetWindowPos(hwnd(h), apres, x, y, 0, 0, drapeaux) },
+        "fenêtre déjà détruite",
+    );
 }
 
 /// Voile la fenêtre (le compositeur ne la dessine plus à l'écran, même montrée) ou lève le
@@ -98,7 +108,10 @@ pub fn voiler(h: isize, voile: bool) -> bool {
 /// Met la fenêtre au premier plan.
 pub(crate) fn premier_plan(h: isize) {
     // SAFETY: fenêtre d'egui vivante ; Windows refuse sans dommage s'il n'est pas d'accord.
-    let _ = unsafe { SetForegroundWindow(hwnd(h)) };
+    ignorer(
+        unsafe { SetForegroundWindow(hwnd(h)) },
+        "Windows garde le premier plan à un autre programme",
+    );
 }
 
 /// La fenêtre ne prend plus jamais le premier plan (`WS_EX_NOACTIVATE`) : un clic dessus
@@ -131,14 +144,17 @@ pub(crate) fn sans_cadre(h: isize) -> bool {
         // puis recalcul du cadre sans bouger, ni changer la taille, ni prendre le premier plan.
         unsafe {
             SetWindowLongPtrW(hwnd(h), GWL_STYLE, apres);
-            let _ = SetWindowPos(
-                hwnd(h),
-                None,
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+            ignorer(
+                SetWindowPos(
+                    hwnd(h),
+                    None,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+                ),
+                "le style est relu juste après",
             );
         }
     }
@@ -152,7 +168,10 @@ pub(crate) fn sans_cadre(h: isize) -> bool {
 /// l'application où l'on écrit, même avec `WS_EX_NOACTIVATE`.
 pub(crate) fn montrer_sans_activer(h: isize) {
     // SAFETY: simples valeurs ; une poignée périmée est refusée par Windows, sans effet.
-    let _ = unsafe { ShowWindow(hwnd(h), SW_SHOWNOACTIVATE) };
+    ignorer(
+        unsafe { ShowWindow(hwnd(h), SW_SHOWNOACTIVATE) },
+        "elle était peut-être déjà montrée (ce n'est pas une erreur)",
+    );
 }
 
 /// Cache la fenêtre tout de suite (sans attendre l'image suivante d'egui). Cachée, eframe la
@@ -160,7 +179,10 @@ pub(crate) fn montrer_sans_activer(h: isize) {
 /// ([`marquer_reduite`]).
 pub(crate) fn cacher(h: isize) {
     // SAFETY: fenêtre d'egui vivante, sur son propre fil ; ShowWindow ne fait que la cacher.
-    let _ = unsafe { ShowWindow(hwnd(h), SW_HIDE) };
+    ignorer(
+        unsafe { ShowWindow(hwnd(h), SW_HIDE) },
+        "elle était peut-être déjà cachée (ce n'est pas une erreur)",
+    );
 }
 
 /// Marque la fenêtre **cachée** comme réduite (le style `WS_MINIMIZE`, posé seul : elle n'est
@@ -271,7 +293,10 @@ pub fn reveiller(h: isize) {
         if pid != std::process::id() {
             return;
         }
-        let _ = ShowWindowAsync(f, SW_SHOWNOACTIVATE);
+        ignorer(
+            ShowWindowAsync(f, SW_SHOWNOACTIVATE),
+            "fenêtre détruite entre-temps",
+        );
     }
 }
 
@@ -279,17 +304,20 @@ pub fn reveiller(h: isize) {
 /// son rang.
 pub fn poser(h: isize, p: Place) {
     // SAFETY: fenêtre d'egui vivante ; simples valeurs.
-    let _ = unsafe {
-        SetWindowPos(
-            hwnd(h),
-            None,
-            p[0],
-            p[1],
-            p[2],
-            p[3],
-            SWP_NOZORDER | SWP_NOACTIVATE,
-        )
-    };
+    ignorer(
+        unsafe {
+            SetWindowPos(
+                hwnd(h),
+                None,
+                p[0],
+                p[1],
+                p[2],
+                p[3],
+                SWP_NOZORDER | SWP_NOACTIVATE,
+            )
+        },
+        "fenêtre déjà détruite",
+    );
 }
 
 /// La classe des fenêtres de winit (toutes celles d'egui). Les fenêtres cachées que le pilote
@@ -336,7 +364,10 @@ pub fn fenetre_du_fil(titre: &str, prises: &[isize]) -> Option<isize> {
     };
     // SAFETY: `chaque` ne garde pas le pointeur au-delà de l'appel (EnumThreadWindows rend la
     // main une fois les fenêtres vues) ; `r` vit jusque-là.
-    let _ = unsafe { EnumThreadWindows(GetCurrentThreadId(), Some(chaque), LPARAM((&raw mut r) as isize)) };
+    ignorer(
+        unsafe { EnumThreadWindows(GetCurrentThreadId(), Some(chaque), LPARAM((&raw mut r) as isize)) },
+        "arrêtée dès la fenêtre trouvée (ce n'est pas une erreur)",
+    );
     (r.trouvee != 0).then_some(r.trouvee)
 }
 

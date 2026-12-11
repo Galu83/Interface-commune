@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use super::super::registre::{Ouverte, Partagee};
 use super::*;
+use crate::bords::ignorer::ignorer;
 
 /// Le plus long qu'on attend un essai de verrous : au-delà, il est figé (son fil est laissé).
 const FIGE: Duration = Duration::from_secs(10);
@@ -19,7 +20,7 @@ pub(super) fn sans_se_figer(nom: &str, quoi: impl FnOnce() + Send + 'static) {
     let (fini, fin) = channel();
     let fil = std::thread::spawn(move || {
         quoi();
-        let _ = fini.send(());
+        ignorer(fini.send(()), "l'essai a déjà échoué : il n'attend plus");
     });
     match fin.recv_timeout(FIGE) {
         Ok(()) => fil.join().expect("le fil de l'essai"),
@@ -145,7 +146,7 @@ fn un_autre_fil_agit_pendant_le_dessin() {
             let autre = std::thread::spawn(move || {
                 en_dessin.recv().expect("le dessin a commencé");
                 geste(&f2);
-                let _ = fait.send(());
+                ignorer(fait.send(()), "l'essai a déjà échoué : il n'attend plus");
             });
             let _ = image(&ctx, &f);
             autre.join().expect("l'autre fil");
@@ -181,7 +182,7 @@ fn egui_est_appele_sans_verrou() {
         let autre = std::thread::spawn(move || {
             en_appel.recv().expect("egui est appelé");
             f2.lier(None);
-            let _ = fait.send(());
+            ignorer(fait.send(()), "l'essai a déjà échoué : il n'attend plus");
         });
         f.lier(Some(ctx.clone()));
         autre.join().expect("l'autre fil");

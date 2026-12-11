@@ -8,6 +8,8 @@ use windows::Win32::System::Threading::{
     GR_GDIOBJECTS, GR_USEROBJECTS, GetCurrentProcess, GetGuiResources, GetProcessHandleCount,
 };
 
+use crate::bords::ignorer::ignorer;
+
 /// Ce que le processus tient en ce moment, pour chercher une fuite : la mémoire privée (celle
 /// que le Gestionnaire des tâches montre), les objets USER (fenêtres, menus…) et GDI, les
 /// poignées. Chaque nombre vaut 0 si Windows ne l'a pas donné.
@@ -36,7 +38,10 @@ pub fn ressources() -> Ressources {
     let memoire = unsafe { GetProcessMemoryInfo(moi, (&raw mut m).cast::<PROCESS_MEMORY_COUNTERS>(), m.cb) };
     let mut poignees = 0u32;
     // SAFETY: un entier local ; pseudo-poignée du processus courant.
-    let _ = unsafe { GetProcessHandleCount(moi, &mut poignees) };
+    ignorer(
+        unsafe { GetProcessHandleCount(moi, &mut poignees) },
+        "refusé : le nombre reste à 0",
+    );
     // SAFETY: simple question sur le processus courant (pseudo-poignée).
     let objets_user = unsafe { GetGuiResources(moi, GR_USEROBJECTS) };
     // SAFETY: simple question sur le processus courant (pseudo-poignée).

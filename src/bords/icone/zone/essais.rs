@@ -15,6 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::{HICON, PostMessageW, SendMessageW,
 use super::super::image::Image;
 use super::icones::{APPELS, PREMIER_MESSAGE};
 use super::*;
+use crate::bords::ignorer::ignorer;
 
 #[test]
 fn image_depuis_rvba() {
@@ -100,7 +101,10 @@ fn gestes_recus_par_la_fenetre_cachee() {
     // SAFETY: boucle des messages de ce fil, sur un MSG local.
     unsafe {
         while PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() {
-            let _ = TranslateMessage(&m);
+            ignorer(
+                TranslateMessage(&m),
+                "faux : ce message ne donne pas de caractère",
+            );
             DispatchMessageW(&m);
         }
     }
@@ -136,7 +140,10 @@ fn distribuer() {
     // SAFETY: boucle des messages de ce fil, sur un MSG local.
     unsafe {
         while PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() {
-            let _ = TranslateMessage(&m);
+            ignorer(
+                TranslateMessage(&m),
+                "faux : ce message ne donne pas de caractère",
+            );
             DispatchMessageW(&m);
         }
     }

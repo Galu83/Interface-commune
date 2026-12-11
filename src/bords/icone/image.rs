@@ -9,6 +9,7 @@ use windows::Win32::UI::HiDpi::{GetDpiForSystem, GetSystemMetricsForDpi};
 use windows::Win32::UI::WindowsAndMessaging::{CreateIconIndirect, HICON, ICONINFO, SM_CXSMICON};
 
 use crate::Logiciel;
+use crate::bords::ignorer::ignorer;
 
 /// Une image d'icône : `taille` × `taille` pixels en BGRA (alpha non prémultiplié), lignes
 /// de haut en bas.
@@ -55,7 +56,7 @@ pub(crate) fn icone_windows(taille: i32, px: &[u8]) -> Option<HICON> {
     unsafe {
         let couleur = CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0).ok()?;
         if bits.is_null() {
-            let _ = DeleteObject(HGDIOBJ(couleur.0));
+            ignorer(DeleteObject(HGDIOBJ(couleur.0)), "au pire, une image perdue");
             return None;
         }
         std::ptr::copy_nonoverlapping(px.as_ptr(), bits.cast::<u8>(), px.len());
@@ -68,8 +69,8 @@ pub(crate) fn icone_windows(taille: i32, px: &[u8]) -> Option<HICON> {
             ..Default::default()
         };
         let icone = CreateIconIndirect(&ii).ok();
-        let _ = DeleteObject(HGDIOBJ(couleur.0));
-        let _ = DeleteObject(HGDIOBJ(masque.0));
+        ignorer(DeleteObject(HGDIOBJ(couleur.0)), "au pire, une image perdue");
+        ignorer(DeleteObject(HGDIOBJ(masque.0)), "au pire, une image perdue");
         icone
     }
 }

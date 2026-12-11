@@ -24,6 +24,7 @@ use super::super::image::fabriquer_icone;
 use super::super::zone::{Ident, Zone};
 use super::{MessageWindows, Recepteur, RecepteurArguments};
 use crate::Logiciel;
+use crate::bords::ignorer::ignorer;
 use crate::bords::poste::{AuClic, Commande, Poste};
 use crate::bords::systeme::cachee::ClasseDejaLa;
 use crate::bords::unique::{WM_OUVRIR_PARAMETRES, classe, lire_arguments};
@@ -119,7 +120,10 @@ impl Principal {
             WM_TIMER => {
                 // La minuterie de l'icône (les autres vont au logiciel).
                 // SAFETY: minuterie de cette fenêtre.
-                let _ = unsafe { KillTimer(Some(self.zone.hwnd()), MINUTERIE_ICONE) };
+                ignorer(
+                    unsafe { KillTimer(Some(self.zone.hwnd()), MINUTERIE_ICONE) },
+                    "minuterie déjà arrêtée",
+                );
                 self.icone_attendue = false;
                 self.changer_icone();
             }
@@ -396,13 +400,16 @@ fn creer(
     // (`crate::reprise`). L'inscription vit autant que la fenêtre. Sans elle (refusée), seules
     // la veille et la reprise comptent.
     // SAFETY: fenêtre de ce fil, qui vient d'être créée ; GUID constant.
-    let _ = unsafe {
-        windows::Win32::System::Power::RegisterPowerSettingNotification(
-            HANDLE(zone.hwnd().0),
-            &ECRAN_DE_LA_CONSOLE,
-            DEVICE_NOTIFY_WINDOW_HANDLE,
-        )
-    };
+    ignorer(
+        unsafe {
+            windows::Win32::System::Power::RegisterPowerSettingNotification(
+                HANDLE(zone.hwnd().0),
+                &ECRAN_DE_LA_CONSOLE,
+                DEVICE_NOTIFY_WINDOW_HANDLE,
+            )
+        },
+        "refusée : seules la veille et la reprise comptent",
+    );
     let barre_sombre = choix_windows().barre_sombre;
     let icone = fabriquer_icone(&*logiciel, barre_sombre);
     // L'icône seule garde son numéro (sans GUID) et son message de rappel.
@@ -448,7 +455,10 @@ pub(super) fn boucle(
         "icône",
         Some(Box::new(move || {
             // SAFETY: PostMessageW n'attend rien et accepte une fenêtre déjà détruite (il échoue).
-            let _ = unsafe { PostMessageW(Some(hwnd(h_reveil)), WM_NULL, WPARAM(0), LPARAM(0)) };
+            ignorer(
+                unsafe { PostMessageW(Some(hwnd(h_reveil)), WM_NULL, WPARAM(0), LPARAM(0)) },
+                "fenêtre de l'icône déjà détruite",
+            );
         })),
     );
     // Les messages de la fenêtre passent d'abord par l'état du fil principal ; pendant qu'il
@@ -472,7 +482,10 @@ pub(super) fn boucle(
         while GetMessageW(&mut m, None, 0, 0).as_bool() {
             crate::sonde::battement();
             crate::sonde::etape("traitement d'un message");
-            let _ = TranslateMessage(&m);
+            ignorer(
+                TranslateMessage(&m),
+                "faux : ce message ne donne pas de caractère",
+            );
             DispatchMessageW(&m);
             crate::sonde::etape("attente d'un message");
             crate::sonde::au_repos();

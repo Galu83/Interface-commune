@@ -13,6 +13,7 @@ use super::codage::{
     ARGUMENTS_MAX, ARGUMENTS_OCTETS_MAX, MARQUE_ARGUMENTS, coder_arguments, nom_de_la_fenetre, nom_du_verrou,
 };
 use super::*;
+use crate::bords::ignorer::ignorer;
 
 /// Un nom de logiciel inventé, propre à cet essai et à ce processus.
 fn nom_d_essai(quoi: &str) -> String {
@@ -26,7 +27,7 @@ fn verrou_present(espace: &str, nom: &str) -> bool {
     unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, &n) }
         .map(|h| {
             // SAFETY: poignée ouverte juste au-dessus, fermée une fois.
-            let _ = unsafe { CloseHandle(h) };
+            ignorer(unsafe { CloseHandle(h) }, "poignée déjà fermée");
         })
         .is_ok()
 }

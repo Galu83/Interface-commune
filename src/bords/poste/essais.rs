@@ -9,6 +9,7 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Barrier, Mutex};
 
 use super::*;
+use crate::bords::ignorer::ignorer;
 use crate::fenetres::{Demande, Reception, canal};
 use crate::horloge::Horloge;
 
@@ -24,7 +25,7 @@ impl Reveiller for FauxReveil {
     fn reveiller(&self) {
         self.compte.fetch_add(1, Ordering::SeqCst);
         if let Some(s) = self.signal.lock().unwrap().as_ref() {
-            let _ = s.send(());
+            ignorer(s.send(()), "le faux fil a déjà fini");
         }
     }
 }

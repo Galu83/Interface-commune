@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use super::decodage::{Evenement, Message};
 use super::fil::{ATTENTE_FERMETURE, Secours, attendre_la_fin, lancer_le_fil_des_fenetres};
 use crate::Logiciel;
+use crate::bords::ignorer::ignorer;
 use crate::fenetres::{self, Aiguillage, Demande, Demandes, Liens, envoyer_le_clic};
 use crate::zone::Zone;
 use ic_coeur::gestes::aiguilleur::{
@@ -160,7 +161,10 @@ impl FenetresCommunes {
         let liens = Arc::new(Liens::default());
         liens.fenetre.store(zone.fenetre(), Ordering::Release);
         if let Some(page) = parametres {
-            let _ = demandes.send(Demande::Parametres(page));
+            ignorer(
+                demandes.send(Demande::Parametres(page)),
+                "le fil des fenêtres, lancé plus bas, tient encore l'autre bout",
+            );
         }
         // La sonde des fils écrit dans le journal du logiciel, comme avec `Horloge`.
         let pour_la_sonde = logiciel.clone();
@@ -207,7 +211,10 @@ impl FenetresCommunes {
 
     fn arreter(&mut self) -> bool {
         self.liens.tout_fermer();
-        let _ = self.demandes.send(Demande::Quitter);
+        ignorer(
+            self.demandes.send(Demande::Quitter),
+            "le fil des fenêtres est déjà fini",
+        );
         let Some(fil) = self.fil.take() else {
             return true;
         };

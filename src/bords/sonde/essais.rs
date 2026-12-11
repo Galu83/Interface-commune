@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use super::chien::{Surveillance, regler_le_seuil_de_creation};
 use super::*;
+use crate::bords::ignorer::ignorer;
 
 mod repos;
 
@@ -199,7 +200,7 @@ fn la_boucle_reelle_dit_le_blocage_et_la_reprise() {
         battement();
         etape("étape d'essai");
         // Bloqué : plus de battement, jusqu'au signal.
-        let _ = rx.recv();
+        ignorer(rx.recv(), "signal reçu ou canal fermé : le fil repart");
         // Reparti : il bat de nouveau, jusqu'à ce que l'essai ferme le canal.
         while !matches!(rx.try_recv(), Err(std::sync::mpsc::TryRecvError::Disconnected)) {
             battement();
@@ -247,7 +248,10 @@ fn le_chien_ecrit_la_creation_qui_dure() {
 fn lieu_de_la_panique_garde_pour_le_fil() {
     retenir_les_paniques();
     let r = std::thread::spawn(|| {
-        let _ = std::panic::catch_unwind(|| panic!("essai"));
+        ignorer(
+            std::panic::catch_unwind(|| panic!("essai")),
+            "la panique est voulue, seul son lieu compte",
+        );
         (lieu_de_la_derniere_panique(), lieu_de_la_derniere_panique())
     })
     .join()

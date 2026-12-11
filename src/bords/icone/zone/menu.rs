@@ -10,6 +10,7 @@ use windows::core::{HSTRING, PCWSTR};
 
 use super::super::decodage::{LigneMenu, cles, texte_menu};
 use super::Zone;
+use crate::bords::ignorer::ignorer;
 
 impl Zone {
     /// Le menu gris de Windows au point `point` (pixels réels), jusqu'au choix : la clé de
@@ -40,7 +41,10 @@ impl Zone {
             };
             let mut n = 0usize;
             remplir(m, lignes, defaut, &mut n);
-            let _ = SetForegroundWindow(self.fenetre);
+            ignorer(
+                SetForegroundWindow(self.fenetre),
+                "refusé : le menu s'ouvre quand même",
+            );
             let _imbriquee = crate::sonde::imbriquee(etiquette);
             let c = TrackPopupMenu(
                 m,
@@ -53,8 +57,11 @@ impl Zone {
             )
             .0 as usize;
             // Recommandé par Windows : que le menu se ferme bien au clic suivant ailleurs.
-            let _ = PostMessageW(Some(self.fenetre), WM_NULL, WPARAM(0), LPARAM(0));
-            let _ = DestroyMenu(m);
+            ignorer(
+                PostMessageW(Some(self.fenetre), WM_NULL, WPARAM(0), LPARAM(0)),
+                "refusé : le menu se ferme un clic plus tard",
+            );
+            ignorer(DestroyMenu(m), "menu déjà détruit");
             c
         };
         let cle = toutes.get(choix.checked_sub(1)?)?;
@@ -72,7 +79,10 @@ unsafe fn remplir(m: HMENU, lignes: &[LigneMenu], defaut: Option<&str>, n: &mut 
         match l {
             LigneMenu::Trait => {
                 // SAFETY: voir la fonction.
-                let _ = unsafe { AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null()) };
+                ignorer(
+                    unsafe { AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR::null()) },
+                    "refusée : le menu s'ouvre sans ce trait",
+                );
             }
             LigneMenu::Choix {
                 cle,
@@ -89,10 +99,16 @@ unsafe fn remplir(m: HMENU, lignes: &[LigneMenu], defaut: Option<&str>, n: &mut 
                     f |= MF_GRAYED;
                 }
                 // SAFETY: voir la fonction ; la chaîne vit pendant l'appel.
-                let _ = unsafe { AppendMenuW(m, f, *n, &HSTRING::from(texte_menu(texte))) };
+                ignorer(
+                    unsafe { AppendMenuW(m, f, *n, &HSTRING::from(texte_menu(texte))) },
+                    "refusée : le menu s'ouvre sans cette ligne",
+                );
                 if defaut.is_some_and(|d| d == cle) {
                     // SAFETY: voir la fonction ; `*n` est le numéro de la ligne ajoutée.
-                    let _ = unsafe { SetMenuDefaultItem(m, *n as u32, 0) };
+                    ignorer(
+                        unsafe { SetMenuDefaultItem(m, *n as u32, 0) },
+                        "refusé : la ligne n'est pas en gras",
+                    );
                 }
             }
             LigneMenu::Sous { texte, actif, lignes } => {
@@ -107,7 +123,10 @@ unsafe fn remplir(m: HMENU, lignes: &[LigneMenu], defaut: Option<&str>, n: &mut 
                     f |= MF_GRAYED;
                 }
                 // SAFETY: voir la fonction.
-                let _ = unsafe { AppendMenuW(m, f, s.0 as usize, &HSTRING::from(texte_menu(texte))) };
+                ignorer(
+                    unsafe { AppendMenuW(m, f, s.0 as usize, &HSTRING::from(texte_menu(texte))) },
+                    "refusé : le menu s'ouvre sans ce sous-menu",
+                );
             }
         }
     }

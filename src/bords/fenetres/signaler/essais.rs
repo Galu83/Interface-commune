@@ -8,6 +8,7 @@ use egui::{Event, Key, Modifiers};
 use ic_coeur::gestes::signaler::Avis;
 
 use super::*;
+use crate::bords::ignorer::ignorer;
 use crate::dessin::signaler::essais::{CTRL, copies_d_egui};
 use crate::dessin::signaler::{BoutonSignaler, Ecran};
 use crate::textes::FRANCAIS;
@@ -293,7 +294,7 @@ impl DossierDEssai {
             .join(".local")
             .join("essais")
             .join(format!("{nom}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
+        ignorer(std::fs::remove_dir_all(&d), "le dossier n'existe pas encore");
         std::fs::create_dir_all(&d).expect("dossier d'essai");
         DossierDEssai(d)
     }
@@ -301,7 +302,10 @@ impl DossierDEssai {
 
 impl Drop for DossierDEssai {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+        ignorer(
+            std::fs::remove_dir_all(&self.0),
+            "un reste de dossier ne gêne pas l'essai",
+        );
     }
 }
 

@@ -6,6 +6,7 @@ use std::cell::RefCell;
 use ic_coeur::gestes::sonde::lieu_court;
 
 use super::COURANT;
+use crate::bords::ignorer::ignorer;
 
 // ÉTAT GLOBAL : posé par le crochet de panique, qui ne reçoit aucun paramètre ; un par fil.
 thread_local! {
@@ -24,11 +25,14 @@ pub(crate) fn retenir_les_paniques() {
         std::panic::set_hook(Box::new(move |info| {
             if let Some(l) = info.location() {
                 let lieu = lieu_court(l.file(), l.line());
-                let _ = DERNIERE_PANIQUE.try_with(|d| {
-                    if let Ok(mut d) = d.try_borrow_mut() {
-                        *d = Some(lieu);
-                    }
-                });
+                ignorer(
+                    DERNIERE_PANIQUE.try_with(|d| {
+                        if let Ok(mut d) = d.try_borrow_mut() {
+                            *d = Some(lieu);
+                        }
+                    }),
+                    "le fil se termine : plus rien à garder",
+                );
             }
             ancien(info);
         }));

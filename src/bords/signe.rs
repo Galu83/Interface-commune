@@ -12,6 +12,8 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_NCDESTROY, WM_NULL};
 
+use crate::bords::ignorer::ignorer;
+
 /// Le numéro de notre sous-classe (une fenêtre peut en avoir plusieurs).
 const ID: usize = 0x5349_474E;
 
@@ -44,7 +46,10 @@ unsafe extern "system" fn procedure(
         WM_NCDESTROY => {
             // SAFETY: la fenêtre est encore valable pendant WM_NCDESTROY ; on retire notre
             // propre sous-classe.
-            let _ = unsafe { RemoveWindowSubclass(h, Some(procedure), ID) };
+            ignorer(
+                unsafe { RemoveWindowSubclass(h, Some(procedure), ID) },
+                "la fenêtre disparaît avec sa sous-classe",
+            );
         }
         _ => {}
     }

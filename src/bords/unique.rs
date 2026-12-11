@@ -27,6 +27,8 @@ use windows::core::{HSTRING, PCWSTR};
 
 use ic_coeur::contrat::Reveil;
 
+use crate::bords::ignorer::ignorer;
+
 mod codage;
 #[cfg(test)]
 mod essais;
@@ -57,7 +59,7 @@ impl Drop for Unique {
     fn drop(&mut self) {
         // SAFETY: poignée créée par `prendre_le_verrou`, rangée dans un seul `Unique`, fermée
         // une seule fois.
-        let _ = unsafe { CloseHandle(self.0) };
+        ignorer(unsafe { CloseHandle(self.0) }, "poignée déjà fermée");
     }
 }
 

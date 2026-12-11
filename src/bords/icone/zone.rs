@@ -24,6 +24,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::HSTRING;
 
 use super::decodage::{Evenement, FinDeSession, Message};
+use crate::bords::ignorer::ignorer;
 use crate::bords::systeme::apparence::{EcouteDeWindows, ecouter_windows, message_de_windows};
 use crate::bords::systeme::cachee::{ClasseDejaLa, fenetre_cachee};
 pub(crate) use icones::Ident;
@@ -202,7 +203,7 @@ impl Zone {
         // détruite.
         unsafe {
             SetWindowLongPtrW(self.fenetre, GWLP_USERDATA, 0);
-            let _ = DestroyWindow(self.fenetre);
+            ignorer(DestroyWindow(self.fenetre), "fenêtre déjà détruite");
         }
     }
 }
@@ -218,7 +219,10 @@ fn decoder(h: HWND, id: &str, ident: Ident, wp: WPARAM, lp: LPARAM) -> Option<Ev
     let rect = rect_icone(h, ident).unwrap_or_else(|| {
         let mut s = POINT::default();
         // SAFETY: POINT local.
-        let _ = unsafe { GetCursorPos(&mut s) };
+        ignorer(
+            unsafe { GetCursorPos(&mut s) },
+            "refusé (bureau verrouillé) : le point reste à (0, 0)",
+        );
         [s.x - 8, s.y - 8, s.x + 8, s.y + 8]
     });
     Some(Evenement {

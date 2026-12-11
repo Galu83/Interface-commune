@@ -10,6 +10,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::PCWSTR;
 
+use crate::bords::ignorer::ignorer;
+
 /// Le réveil du fil des fenêtres (un événement Windows). Entre deux fenêtres, ce fil attend
 /// une demande ; il doit pourtant répondre aux messages que Windows envoie à la fenêtre
 /// cachée que winit lui laisse (« Winit Thread Event Target ») : sinon Windows le croit bloqué,
@@ -27,7 +29,10 @@ impl Reveil {
     pub(crate) fn sonner(&self) {
         if self.0 != 0 {
             // SAFETY: événement créé par `new`, ouvert jusqu'à `Drop`.
-            let _ = unsafe { SetEvent(HANDLE(self.0 as *mut _)) };
+            ignorer(
+                unsafe { SetEvent(HANDLE(self.0 as *mut _)) },
+                "refusé : l'attente finit seule à son délai",
+            );
         }
     }
 
@@ -47,7 +52,10 @@ impl Reveil {
         // messages envoyés, n'en retire aucun de la file.
         let resultat = unsafe {
             let r = MsgWaitForMultipleObjects(poignees, false, ms, QS_SENDMESSAGE);
-            let _ = PeekMessageW(&mut m, None, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
+            ignorer(
+                PeekMessageW(&mut m, None, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE),
+                "seuls comptent les messages envoyés, traités pendant l'appel",
+            );
             r
         };
         if resultat == WAIT_FAILED {
@@ -68,7 +76,10 @@ impl Drop for Reveil {
     fn drop(&mut self) {
         if self.0 != 0 {
             // SAFETY: événement créé par `new`, fermé une seule fois.
-            let _ = unsafe { CloseHandle(HANDLE(self.0 as *mut _)) };
+            ignorer(
+                unsafe { CloseHandle(HANDLE(self.0 as *mut _)) },
+                "poignée déjà fermée",
+            );
         }
     }
 }

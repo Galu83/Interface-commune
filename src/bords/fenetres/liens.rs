@@ -11,6 +11,7 @@ use ic_coeur::gestes::ouverture::{Clic, Ouvert, decider_le_clic};
 
 use super::autres::AutresFenetres;
 use super::canal::{Demandes, Reception};
+use crate::bords::ignorer::ignorer;
 use crate::bords::verrou::verrou;
 use crate::place::Rect;
 use crate::theme::Surface;
@@ -255,7 +256,10 @@ impl Liens {
             }
             self.mettre_devant();
         } else {
-            let _ = demandes.send(Demande::Parametres(page));
+            ignorer(
+                demandes.send(Demande::Parametres(page)),
+                "plus de fil des fenêtres : le logiciel se ferme",
+            );
         }
     }
 
