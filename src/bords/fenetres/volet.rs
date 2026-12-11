@@ -298,8 +298,10 @@ fn ouvrir_parametres(liens: &Arc<Liens>, logiciel: &Arc<dyn Logiciel>, page: Opt
 }
 
 mod app;
+mod demandes;
 mod fenetre;
 mod memoire;
+mod repos;
 mod veille;
 
 pub use memoire::{MemoireEgui, memoire_egui};

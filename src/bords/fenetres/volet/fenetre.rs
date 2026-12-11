@@ -1,5 +1,6 @@
 //! La fenêtre du volet et du petit menu ([`Volet`]) : sa préparation au repos, sa mise en
-//! place, son animation d'ouverture, son clavier et son fondu de fermeture.
+//! place, son animation d'ouverture, son clavier et son fondu de fermeture. Ce qu'elle fait des
+//! demandes reçues est dans `demandes.rs`, son repos dans `repos.rs`.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -8,19 +9,16 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Key, ViewportCommand};
-use ic_coeur::gestes::sonde::{cause_au_repos, fois_a_noter};
 use ic_coeur::theme::avancer;
 
 use super::{
-    AU_REPOS, DEJA_OUVERTE, DEJA_PREPAREE, Etape, IMAGE_DE_FONDU, Montrer, Sortie, Veilleur, centre, discret,
-    faire, nom_etape, noter, ouvrir_parametres, rang,
+    DEJA_OUVERTE, DEJA_PREPAREE, Etape, IMAGE_DE_FONDU, Montrer, Sortie, Veilleur, centre, discret, faire,
+    noter, ouvrir_parametres, rang,
 };
 use crate::Logiciel;
 use crate::apparence::Apparence;
 use crate::bords::verrou::verrou;
-use crate::fenetres::{
-    Demande, GARDE, GARDE_MAX, Garde, LENTE, Liens, Mesure, Ouvert, Reception, Suite, suite,
-};
+use crate::fenetres::{Demande, GARDE, GARDE_MAX, Garde, LENTE, Liens, Mesure, Ouvert, Reception};
 use crate::place::placer_au_point;
 use crate::surface::Choisi;
 use crate::systeme;
@@ -77,88 +75,10 @@ impl Volet<'_> {
         }
     }
 
-    fn montree(&self) -> Option<Surface> {
+    pub(super) fn montree(&self) -> Option<Surface> {
         match &self.etape {
             Etape::MiseEnPlace { m, .. } | Etape::Montree { m, .. } => Some(m.surface),
             _ => None,
-        }
-    }
-
-    /// Lit les demandes arrivées, sans attendre.
-    pub(super) fn lire(&mut self, ctx: &egui::Context) {
-        while self.sortie_voulue.is_none() {
-            match self.demandes.prendre() {
-                Ok(Some(d)) => self.recevoir(ctx, d),
-                Ok(None) => break,
-                Err(()) => {
-                    self.cacher_tout_de_suite(ctx);
-                    self.sortir(ctx);
-                    break;
-                }
-            }
-        }
-    }
-
-    fn recevoir(&mut self, ctx: &egui::Context, d: Demande) {
-        match suite(&d, self.montree()) {
-            Suite::Ignorer => {}
-            Suite::Montrer(s) => {
-                let Some(m) = Montrer::de(&d) else { return };
-                // Une autre surface montrée, ou en train de se fermer : cachée tout de suite.
-                self.cacher_tout_de_suite(ctx);
-                if self.sortie_voulue.is_some() {
-                    // Ce que la fermeture avait choisi demande une autre fenêtre.
-                    self.sortir(ctx);
-                    return;
-                }
-                let liens = &self.liens;
-                liens.fermer.store(false, Ordering::Release);
-                liens.mettre(Ouvert::Surface(s));
-                self.a_eu_le_focus = false;
-                self.focus_redemande = false;
-                // Refait par le fil des fenêtres si la fenêtre est perdue avant de se montrer.
-                liens.poser_en_cours(Some(d.clone()));
-                self.sortie.borrow_mut().en_cours = Some(d);
-                self.etape = Etape::MiseEnPlace { m, images: 0 };
-                // Visible, mais encore invisible (opacité 0) : elle reçoit de quoi se
-                // dessiner tout de suite.
-                if let (Some(h), true) = (self.hwnd, self.transparente) {
-                    systeme::transparente(h, 0);
-                }
-                self.vue = 0;
-                if let Some(h) = self.hwnd {
-                    // Plus marquée réduite : montrée, elle le serait en icône.
-                    systeme::demarquer_reduite(h);
-                }
-                match (discret(), self.hwnd) {
-                    (true, Some(h)) => systeme::montrer_sans_activer(h),
-                    _ => ctx.send_viewport_cmd(ViewportCommand::Visible(true)),
-                }
-                ctx.request_repaint();
-            }
-            Suite::Parametres => {
-                // Le volet ou le petit menu montré se ferme ; les Paramètres s'ouvrent à côté,
-                // dans la même boucle.
-                if let Etape::Montree { .. } = self.etape {
-                    self.commencer_fermeture(ctx, None);
-                } else if let Etape::MiseEnPlace { .. } = self.etape {
-                    self.cacher_tout_de_suite(ctx);
-                }
-                let page = match d {
-                    Demande::Parametres(p) => p,
-                    _ => None,
-                };
-                ouvrir_parametres(&self.liens, &self.logiciel, page);
-            }
-            Suite::Sortir => {
-                self.sortie_voulue = Some(d);
-                if let Etape::Montree { .. } = self.etape {
-                    self.commencer_fermeture(ctx, None);
-                } else if !matches!(self.etape, Etape::Fermeture { .. }) {
-                    self.cacher_tout_de_suite(ctx);
-                    self.sortir(ctx);
-                }
-            }
         }
     }
 
@@ -199,68 +119,6 @@ impl Volet<'_> {
         self.sortie.borrow_mut().en_cours = None;
         liens.poser_en_cours(None);
         self.etape = Etape::Cachee;
-    }
-
-    /// Au repos (cachée, aucune autre fenêtre ouverte ni à faire), la fenêtre est marquée
-    /// réduite : eframe ne fait plus que sa logique à chaque réveil (demandes lues, aucun
-    /// dessin ni échange des tampons ; voir `systeme::marquer_reduite`). Reposée à chaque
-    /// réveil : winit retire la marque quand il change un réglage de la fenêtre. Retirée avant
-    /// de la montrer ([`Volet::recevoir`]) ; une autre fenêtre à ouvrir garde ses images
-    /// (`RequestPaintWhileHidden`). Rend `true` si la fenêtre est au repos.
-    pub(super) fn sans_dessin_au_repos(&self) -> bool {
-        if let (Etape::Cachee, Some(h)) = (&self.etape, self.hwnd)
-            && self.sortie_voulue.is_none()
-            && self.liens.autres.cles().is_empty()
-            && !self.liens.autres.a_faire()
-        {
-            systeme::marquer_reduite(h);
-            return true;
-        }
-        false
-    }
-
-    /// Une image complète alors que rien n'est ouvert : comptée par cause
-    /// ([`ImagesAuRepos`](super::ImagesAuRepos)) et notée au journal la 1re, la 10e, la
-    /// 100e… fois, avec l'état de la fenêtre. Une image faite pendant une activité (préparation,
-    /// surface ou autre fenêtre ouverte ou à faire), ou moins de
-    /// [`CALME`](ic_coeur::gestes::sonde::CALME) après, n'est pas du repos
-    /// ([`cause_au_repos`]).
-    pub(super) fn diagnostiquer_le_repos(&mut self) {
-        if matches!(self.etape, Etape::Preparation(_))
-            || self.liens.ouvert() != Ouvert::Rien
-            || !self.liens.autres.cles().is_empty()
-            || self.liens.autres.a_faire()
-        {
-            self.activite_a = Instant::now();
-            return;
-        }
-        let (visible, style) = self.hwnd.map(systeme::visible_et_style).unwrap_or((false, 0));
-        let cachee = matches!(self.etape, Etape::Cachee);
-        let calme = self.activite_a.elapsed();
-        if cachee && visible {
-            // L'image qui cache la fenêtre : la fermeture se finit.
-            self.activite_a = Instant::now();
-        }
-        let Some(cause) = cause_au_repos(cachee, self.marquee_au_reveil, visible, calme) else {
-            return;
-        };
-        let Some(compte) = AU_REPOS.get(cause.rang()) else {
-            return;
-        };
-        let n = compte.fetch_add(1, Ordering::AcqRel).saturating_add(1);
-        if fois_a_noter(n) {
-            let cause = cause.nom();
-            noter(
-                &self.logiciel,
-                format!(
-                    "Volet au repos : image complète n° {n} ({cause}) ; étape {}, visible {visible}, \
-                     style 0x{style:08x}, marquée au réveil {:?}, autres fenêtres à faire {}.",
-                    nom_etape(&self.etape),
-                    self.marquee_au_reveil,
-                    self.liens.autres.a_faire()
-                ),
-            );
-        }
     }
 
     /// Rend la main au fil des fenêtres (la fenêtre est déjà cachée) : fin du programme, les

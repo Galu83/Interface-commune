@@ -30,7 +30,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use interface_commune::autres_fenetres::garder_cachees;
-use interface_commune::fenetres::{Demande, Liens, canal};
+use interface_commune::fenetres::{Demande, Demandes, Liens, canal};
 use interface_commune::parametres::CLE_FENETRE;
 use interface_commune::systeme;
 use interface_commune::theme::Surface;
@@ -184,62 +184,56 @@ fn vraies_images_au_repos(liens: &Liens) -> (u64, u64) {
     vraie
 }
 
-#[test]
-fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
-    let vues: Arc<Mutex<Vec<ImageVue>>> = Arc::default();
-    let v2 = vues.clone();
-    // Mode d'essai : rien n'est montré, le clavier reste où il est.
-    observer(Some(Box::new(move |i| {
-        if let Ok(mut v) = v2.lock() {
-            v.push(i);
+/// La fenêtre du volet, préparée sur son fil, et de quoi l'observer.
+struct Banc {
+    liens: Arc<Liens>,
+    demandes: Demandes,
+    journal: Arc<Mutex<Vec<String>>>,
+    vues: Arc<Mutex<Vec<ImageVue>>>,
+    fin: mpsc::Receiver<()>,
+}
+
+impl Banc {
+    /// Prépare la fenêtre du volet, voilée, et attend qu'elle soit prête.
+    fn preparer() -> Banc {
+        let vues: Arc<Mutex<Vec<ImageVue>>> = Arc::default();
+        let v2 = vues.clone();
+        // Mode d'essai : rien n'est montré, le clavier reste où il est.
+        observer(Some(Box::new(move |i| {
+            if let Ok(mut v) = v2.lock() {
+                v.push(i);
+            }
+        })));
+        garder_cachees(true);
+        let journal = Arc::new(Mutex::new(Vec::<String>::new()));
+        let liens = Arc::new(Liens::default());
+        let (demandes, fin) = lancer_le_volet(&liens, &journal);
+        let debut = Instant::now();
+        while liens.surface_prete.load(Ordering::Acquire) == 0 {
+            assert!(
+                debut.elapsed() < Duration::from_secs(10) && fin.try_recv().is_err(),
+                "la fenêtre principale n'a pas été préparée : {:#?}",
+                journal.lock().expect("journal")
+            );
+            std::thread::sleep(Duration::from_millis(10));
         }
-    })));
-    garder_cachees(true);
-    let journal = Arc::new(Mutex::new(Vec::<String>::new()));
-    let liens = Arc::new(Liens::default());
-    let (demandes, reception) = canal();
-    let logiciel: Arc<dyn Logiciel> = Arc::new(Essai {
-        identite: Identite {
-            nom: "Essai".into(),
-            version: "0.0.0".into(),
-            licence: "MIT".into(),
-            description: "Repos sans dessin.".into(),
-            icone,
-            logo: None,
-        },
-        journal: journal.clone(),
-    });
-    let polices = polices::polices().expect("polices");
-    let (fini, fin) = mpsc::channel();
-    let (l2, li2) = (logiciel.clone(), liens.clone());
-    let fil = std::thread::spawn(move || {
-        let r = veiller(l2, li2, polices, &reception, None);
-        let _ = fini.send(());
-        r.map(|_| ()).map_err(|e| e.0)
-    });
-    let debut = Instant::now();
-    while liens.surface_prete.load(Ordering::Acquire) == 0 {
-        assert!(
-            debut.elapsed() < Duration::from_secs(10) && fin.try_recv().is_err(),
-            "la fenêtre principale n'a pas été préparée : {:#?}",
-            journal.lock().expect("journal")
-        );
-        std::thread::sleep(Duration::from_millis(10));
+        std::thread::sleep(Duration::from_millis(300));
+        Banc {
+            liens,
+            demandes,
+            journal,
+            vues,
+            fin,
+        }
     }
-    std::thread::sleep(Duration::from_millis(300));
-    let mut bilan = Vec::new();
 
-    // 1. Au repos après la préparation.
-    bilan.push(repos_court(&liens, "repos après la préparation"));
-
-    // 2. Le volet puis le petit menu s'ouvrent encore (la marque est retirée avant de montrer),
-    //    puis le repos revient.
-    let e = systeme::ecran_autour(0, 0).expect("un écran").0;
-    let icone_px = [e[2] - 80, e[3] - 40, e[2] - 56, e[3] - 16];
-    let ancre = [e[2] - 68, e[3] - 28];
-    let mut ouvertures = Vec::new();
-    for s in [Surface::Volet, Surface::Menu] {
-        if let Ok(mut v) = vues.lock() {
+    /// Ouvre la surface `s` comme l'icône, puis la ferme ; rend vrai si elle s'est ouverte
+    /// jusqu'au bout.
+    fn ouvrir_puis_fermer(&self, s: Surface) -> bool {
+        let e = systeme::ecran_autour(0, 0).expect("un écran").0;
+        let icone_px = [e[2] - 80, e[3] - 40, e[2] - 56, e[3] - 16];
+        let ancre = [e[2] - 68, e[3] - 28];
+        if let Ok(mut v) = self.vues.lock() {
             v.clear();
         }
         let clic = Instant::now();
@@ -254,38 +248,90 @@ fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
                 clic,
             },
         };
-        demandes.send(d).expect("demande envoyée");
+        self.demandes.send(d).expect("demande envoyée");
         // Comme l'icône : la fenêtre prête est montrée tout de suite, encore invisible.
-        systeme::reveiller(liens.surface_prete.load(Ordering::Acquire));
+        systeme::reveiller(self.liens.surface_prete.load(Ordering::Acquire));
         std::thread::sleep(Duration::from_millis(900));
-        let finie = vues
+        let finie = self
+            .vues
             .lock()
             .map(|v| v.iter().any(|i| i.surface == s && i.finie))
             .unwrap_or(false);
-        ouvertures.push((s, finie));
-        liens.fermer.store(true, Ordering::Release);
-        liens.redessiner();
+        self.liens.fermer.store(true, Ordering::Release);
+        self.liens.redessiner();
         std::thread::sleep(Duration::from_millis(600));
-        bilan.push(repos_court(
-            &liens,
-            match s {
-                Surface::Volet => "repos après le volet",
-                Surface::Menu => "repos après le petit menu",
-            },
-        ));
+        finie
     }
 
+    /// Ouvre les Paramètres depuis le repos, puis les ferme ; rend vrai s'ils se sont ouverts.
+    fn ouvrir_puis_fermer_les_parametres(&self) -> bool {
+        self.demandes
+            .send(Demande::Parametres(None))
+            .expect("demande envoyée");
+        std::thread::sleep(Duration::from_millis(1_800));
+        let ouverts = self.liens.autres.ouverte(CLE_FENETRE);
+        self.liens.autres.tout_fermer();
+        std::thread::sleep(Duration::from_millis(600));
+        ouverts
+    }
+
+    /// Ferme la boucle des fenêtres ; rend tout le journal, pris avant.
+    fn finir(&self) -> Vec<String> {
+        let lignes = self.journal.lock().expect("journal").clone();
+        let _ = self.demandes.send(Demande::Quitter);
+        let _ = self.fin.recv_timeout(Duration::from_secs(5));
+        garder_cachees(false);
+        observer(None);
+        lignes
+    }
+}
+
+/// Lance le fil des fenêtres : de quoi lui envoyer des demandes, et le signal de sa fin.
+fn lancer_le_volet(liens: &Arc<Liens>, journal: &Arc<Mutex<Vec<String>>>) -> (Demandes, mpsc::Receiver<()>) {
+    let (demandes, reception) = canal();
+    let logiciel: Arc<dyn Logiciel> = Arc::new(Essai {
+        identite: Identite {
+            nom: "Essai".into(),
+            version: "0.0.0".into(),
+            licence: "MIT".into(),
+            description: "Repos sans dessin.".into(),
+            icone,
+            logo: None,
+        },
+        journal: journal.clone(),
+    });
+    let polices = polices::polices().expect("polices");
+    let (fini, fin) = mpsc::channel();
+    let liens = liens.clone();
+    std::thread::spawn(move || {
+        let r = veiller(logiciel, liens, polices, &reception, None);
+        let _ = fini.send(());
+        r.map(|_| ()).map_err(|e| e.0)
+    });
+    (demandes, fin)
+}
+
+#[test]
+fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
+    let banc = Banc::preparer();
+    let liens = &banc.liens;
+    // 1. Au repos après la préparation.
+    let mut bilan = vec![repos_court(liens, "repos après la préparation")];
+
+    // 2. Le volet puis le petit menu s'ouvrent encore (la marque est retirée avant de montrer),
+    //    puis le repos revient.
+    let volet = banc.ouvrir_puis_fermer(Surface::Volet);
+    bilan.push(repos_court(liens, "repos après le volet"));
+    let menu = banc.ouvrir_puis_fermer(Surface::Menu);
+    bilan.push(repos_court(liens, "repos après le petit menu"));
+
     // 3. Les Paramètres s'ouvrent depuis le repos, se ferment, puis le repos revient.
-    demandes.send(Demande::Parametres(None)).expect("demande envoyée");
-    std::thread::sleep(Duration::from_millis(1_800));
-    let parametres = liens.autres.ouverte(CLE_FENETRE);
-    liens.autres.tout_fermer();
-    std::thread::sleep(Duration::from_millis(600));
-    bilan.push(repos_court(&liens, "repos après les Paramètres"));
+    let parametres = banc.ouvrir_puis_fermer_les_parametres();
+    bilan.push(repos_court(liens, "repos après les Paramètres"));
 
     // 4. Endurance : 10 s de repos, réveillée toutes les 10 ms.
     bilan.push(repos(
-        &liens,
+        liens,
         "endurance (10 s, réveil toutes les 10 ms)",
         Duration::from_secs(10),
         Duration::from_millis(10),
@@ -297,16 +343,11 @@ fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
     println!("mémoire tenue par egui : {egui:?}");
 
     // 5. Les vraies images au repos sont comptées, puis le repos revient.
-    let vraie = vraies_images_au_repos(&liens);
-    bilan.push(repos_court(&liens, "repos après les vraies images"));
-    let lignes = journal.lock().expect("journal").clone();
-    let _ = demandes.send(Demande::Quitter);
-    let _ = fin.recv_timeout(Duration::from_secs(5));
-    garder_cachees(false);
-    observer(None);
-    drop(fil);
+    let vraie = vraies_images_au_repos(liens);
+    bilan.push(repos_court(liens, "repos après les vraies images"));
+    let lignes = banc.finir();
 
-    for (s, finie) in &ouvertures {
+    for (s, finie) in [(Surface::Volet, volet), (Surface::Menu, menu)] {
         assert!(finie, "{s:?} ne s'est pas ouvert jusqu'au bout : {lignes:#?}");
     }
     assert!(parametres, "les Paramètres ne se sont pas ouverts : {lignes:#?}");
@@ -325,6 +366,11 @@ fn au_repos_la_fenetre_cachee_ne_dessine_rien() {
         vraie.0,
         vraie.1
     );
+    aucune_image(&bilan);
+}
+
+/// Aucun des repos n'a fait d'image complète.
+fn aucune_image(bilan: &[Repos]) {
     let fautes: Vec<String> = bilan
         .iter()
         .filter(|r| r.images > 0)
