@@ -7,8 +7,10 @@
 
 use crate::bords::fenetres::faux_moteur::{CREATION_RATEE, CROIX, contexte, image};
 
-use super::delais::VERIFICATION;
+use super::delais::{NOUVEL_ESSAI, VERIFICATION};
 use super::*;
+use crate::place::Place;
+use egui::ViewportCommand;
 
 #[derive(Clone, Default)]
 struct Trace(Arc<Mutex<Vec<String>>>);
