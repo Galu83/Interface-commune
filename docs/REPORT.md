@@ -29,7 +29,7 @@ Les règles du report :
 
 Sur les 54 à reporter, 24 sont ceux du journal commun, repris d'un coup (lot 0).
 
-**Où on en est** (compte du relevé, ci-dessus, mis à part) : lots 0 (26 commits) et 1 reportés le 11 déc.
+**Où on en est** (compte du relevé, ci-dessus, mis à part) : lots 0 (26 commits), 1 et 2 reportés le 11 déc.
 
 ## 2. Chaque commit de `main`
 
@@ -47,27 +47,27 @@ de `refonte`, pas seulement dans son historique.
 | 7 | 1942c8d | README : le plancher 4ff5e52 pour les logiciels | — | reporté (lot 0) |
 | 8 | acc0646 | Le compteur du repos ne compte plus les transitions | C-125 | reporté par 5b454f0 |
 | 9 | 840d398 | `volet::memoire_egui` : la mémoire tenue par egui | C-125 | reporté par 6fe2ba3 |
-| 10 | ed3544f | Plus aucun réveil de la logique au repos | C-126, C-127, C-128 | à reporter (lot 2) |
-| 11 | d0b2642 | Documents de C-126 à C-128, C-90 reformulé | C-90, C-126 à C-128 | à reporter (lot 2) |
-| 12 | a11419a | Les fonctions d'essai le disent ; compteur global justifié | C-128 | à reporter (lot 2) |
+| 10 | ed3544f | Plus aucun réveil de la logique au repos | C-126, C-127, C-128 | reporté (lot 2) |
+| 11 | d0b2642 | Documents de C-126 à C-128, C-90 reformulé | C-90, C-126 à C-128 | reporté (lot 2) |
+| 12 | a11419a | Les fonctions d'essai le disent ; compteur global justifié | C-128 | reporté (lot 2) |
 | 13 | b329ebe | La fenêtre préparée est aussitôt cachée pour Windows | C-129 | à reporter (lot 3) |
 | 14 | 8040ebf | État de `main` ; anciennes entrées passées dans `HISTORIQUE.md` | — | sans objet, parce que `refonte` tient son propre état |
 | 15 | ceda741 | État de `main` : fenêtre vue par PowerPeek, piste abandonnée | — | sans objet, parce qu'aucun code n'en est sorti |
-| 16 | 8ceed3b | Une demande d'ouverture perdue laisse une trace | C-130 | à reporter (lot 3 ; la part de la sonde au lot 2) |
+| 16 | 8ceed3b | Une demande d'ouverture perdue laisse une trace | C-130 | à reporter (lot 3) ; la part de la sonde : reportée (lot 2) |
 | 17 | 8f529c3 | État de `main` : C-130 et la remarque du Master | C-130 | sans objet, parce que la remarque est au § 4 |
 | 18 | 3d61373 | La fenêtre fermée est gardée cachée, puis reprise | C-131 | à reporter (lot 4) |
 | 19 | e157648 | Documents de C-131 : comportements, migration | C-131 | à reporter (lot 4) |
 | 20 | 3528e59 | État de `main` : C-131 intégré | — | sans objet, parce que `refonte` tient son propre état |
 | 21 | 21e42b2 | Point ouvert : lecteur d'écran, après la bascule | — | à reporter (lot 8 : le point ouvert, dans `ETAT.md`) |
-| 22 | 9b13dd4 | Une fenêtre ouverte n'est plus redessinée par la sonde | C-132 | à reporter (lot 2) |
+| 22 | 9b13dd4 | Une fenêtre ouverte n'est plus redessinée par la sonde | C-132 | reporté (lot 2) |
 | 23 | 46ed806 | État de `main` : C-132 intégré | — | sans objet, parce que `refonte` tient son propre état |
 | 24 | df96578 | Autres fenêtres : plus d'interblocage pendant un dessin | C-133 | à reporter (lot 4) |
-| 25 | b7a1473 | Points de la relecture de C-133, sonde comprise | C-133 | à reporter (lot 4 ; la part de la sonde au lot 2) |
+| 25 | b7a1473 | Points de la relecture de C-133, sonde comprise | C-133 | à reporter (lot 4) ; la part de la sonde : reportée (lot 2) |
 | 26 | 1c1dee2 | État de `main` : C-133 intégré | — | sans objet, parce que `refonte` tient son propre état |
 | 27 | 0e23ac2 | Une fenêtre rouverte pendant sa fermeture n'est plus perdue | C-134 | à reporter (lot 5) |
 | 28 | fd82a84 | Boucle relancée : les fenêtres ouvertes sont remontrées | C-135 | à reporter (lot 5) |
 | 29 | 82706c8 | Deux remplacements de suite gardent la fenêtre de Windows | C-134 | à reporter (lot 5) |
-| 30 | 9c870ba | La sonde n'écrit plus d'heure au journal | C-107 | à reporter (lot 2) |
+| 30 | 9c870ba | La sonde n'écrit plus d'heure au journal | C-107 | reporté (lot 2) |
 | 31 | 4fb4aa7 | État de `main` : C-134, C-135, remarque du Master | C-135 | sans objet, parce que la remarque est au § 4 |
 | 32 | cd6c22b | Une fenêtre qui s'ouvre a toujours sa poignée | C-134 | à reporter (lot 5) |
 | 33 | 1042ff2 | Un contenu refusé est lâché hors du registre | C-134 | à reporter (lot 5) |
@@ -96,7 +96,7 @@ de `refonte`, pas seulement dans son historique.
 | 56 | 0128ca8 | Journal : organigramme, version 7 | — | reporté (lot 0) |
 | 57 | e602673 | Journal : les essais des dates en deux morceaux | — | reporté (lot 0) |
 | 58 | 21ae02b | Journal : limites et conditions d'adoption, écrites | — | reporté (lot 0) |
-| 59 | 15f8b6b | Mémoire d'egui dès la 2e image ; essais tous lancés | C-125 | à reporter (lot 3) ; `--no-fail-fast` : reporté (lot 0) |
+| 59 | 15f8b6b | Mémoire d'egui dès la 2e image ; essais tous lancés | C-125 | reporté (lots 0 et 2) |
 | 60 | 0d3933e | Essais du journal : des chemins que `mklink` comprend | — | reporté (lot 0) |
 | 61 | bcca7f7 | Copier, couper, coller avec les autres logiciels | C-142 | à reporter (lot 7) |
 | 62 | 501dee2 | Essai des vraies fenêtres : copier, coller au clavier | C-142 | à reporter (lot 7) |
@@ -248,10 +248,9 @@ et `tests/compatibilite.rs` (chaque lot ajoute un bloc à lui, sous un commentai
 | C-129 : cachée pour Windows dès la préparation | `src/bords/fenetres/volet/` |
 | C-130 : `NonLues`, `DejaMontree`, `deja_montree`, `phrase_*`, `DEMANDE_OUBLIEE` | `ic_coeur::gestes` (`demandes.rs`, neuf), l'instant par `Horodatage` ; façades dans `fenetres` |
 | C-130 : `Demandes::send`, `Reception::attente` | `src/bords/fenetres/canal.rs` |
-| C-125 : mesure de la mémoire d'egui à la 2e image (15f8b6b) | `volet/memoire.rs` : `image % 60 == 1`, au lieu de `is_multiple_of(60)` |
 
 - **Essais** : `tests/volet_cache_au_repos.rs`, `tests/demande_pas_lue.rs`,
-  `tests/volet_apres_parametres.rs`, `la_premiere_mesure_compte_les_polices`,
+  `tests/volet_apres_parametres.rs`,
   `horloge::volet_ouvert_par_le_logiciel`, `fenetres::ouvrir_le_volet_par_le_logiciel`.
 - **Pièges** : `tests/repos_sans_dessin.rs` de la refonte est plus complet que celui de `main` :
   on garde **celui de la refonte**. `NonLues` et `DejaMontree` lisent l'heure dans `main` : au
