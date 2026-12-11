@@ -234,8 +234,6 @@ pub struct EnCreation<T> {
     /// Le nom que le logiciel a donné à sa fenêtre.
     pub nom: String,
     pub debut: T,
-    /// L'heure du début, en secondes UTC depuis le 1er janvier 1970 (pour le journal).
-    pub debut_utc: u64,
     /// Déjà écrite au journal ?
     pub signalee: bool,
 }
@@ -253,10 +251,9 @@ pub fn lignes_des_creations<T: Horodatage>(
         if duree >= seuil && !c.signalee {
             c.signalee = true;
             lignes.push(format!(
-                "Fenêtre « {} » : sa création dure depuis {} s (commencée à {} UTC) ; le fil des fenêtres ne rend plus la main.",
+                "Fenêtre « {} » : sa création dure depuis {} s ; le fil des fenêtres ne rend plus la main.",
                 c.nom,
-                duree.as_secs(),
-                heure_du_jour(c.debut_utc)
+                duree.as_secs()
             ));
         }
     }
@@ -291,9 +288,8 @@ pub fn tour_des_creations<T: Horodatage>(
 pub fn fin_de_creation<T: Horodatage>(c: &EnCreation<T>, maintenant: T) -> Option<String> {
     c.signalee.then(|| {
         format!(
-            "Fenêtre « {} » : la création, commencée à {} UTC, s'est enfin terminée après {} s.",
+            "Fenêtre « {} » : la création s'est enfin terminée après {} s.",
             c.nom,
-            heure_du_jour(c.debut_utc),
             maintenant.depuis_ou_zero(c.debut).as_secs()
         )
     })
@@ -377,15 +373,11 @@ pub fn cause_au_repos(
     }
 }
 
-/// L'heure UTC du jour, `14:03:22`, de secondes UTC depuis le 1er janvier 1970.
-pub fn heure_du_jour(secondes_utc: u64) -> String {
-    let s = secondes_utc % 86_400;
-    format!("{:02}:{:02}:{:02}", s / 3600, (s / 60) % 60, s % 60)
-}
-
-/// La ligne d'un clic reçu par l'icône (`"gauche"`, `"droit"`, `"double"`…).
-pub fn ligne_du_clic(quel: &str, secondes_utc: u64) -> String {
-    format!("Icône : clic {quel} reçu à {} UTC.", heure_du_jour(secondes_utc))
+/// La ligne d'un clic reçu par l'icône (`"gauche"`, `"droit"`, `"double"`…). Sans heure : le
+/// journal du logiciel met la sienne, et une heure UTC à côté d'une heure locale dirait le
+/// fuseau.
+pub fn ligne_du_clic(quel: &str) -> String {
+    format!("Icône : clic {quel} reçu.")
 }
 
 /// La ligne du début d'une boucle imbriquée.

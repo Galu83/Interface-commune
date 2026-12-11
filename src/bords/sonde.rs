@@ -14,7 +14,7 @@ use std::cell::RefCell;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, RwLock};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::Instant;
 
 use ic_coeur::gestes::sonde as coeur;
 
@@ -65,14 +65,10 @@ pub(crate) fn noter(ligne: String) {
     }
 }
 
-/// L'heure de maintenant en secondes UTC (le cœur n'a pas d'horloge).
-fn secondes_utc(t: SystemTime) -> u64 {
-    t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
-}
-
-/// Un clic reçu par l'icône (`"gauche"`, `"droit"`, `"double"`…), avec l'heure.
+/// Un clic reçu par l'icône (`"gauche"`, `"droit"`, `"double"`…). Sans heure : le journal du
+/// logiciel met la sienne, et une heure UTC à côté d'une heure locale dirait le fuseau.
 pub fn clic(quel: &'static str) {
-    noter(coeur::ligne_du_clic(quel, secondes_utc(SystemTime::now())));
+    noter(coeur::ligne_du_clic(quel));
 }
 
 // ---------------------------------------------------------------------------------------

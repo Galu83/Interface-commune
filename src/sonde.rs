@@ -2,7 +2,8 @@
 //! réagit plus, le volet qui ne s'ouvre plus) et où il est pris.
 //!
 //! Trois choses, toutes écrites au journal du logiciel par [`crate::Logiciel::noter`] :
-//! - **les clics** de l'icône (gauche, droit, double), avec l'heure ([`clic`]) ;
+//! - **les clics** de l'icône (gauche, droit, double), sans heure : le journal du
+//!   logiciel met la sienne ([`clic`]) ;
 //! - **les boucles imbriquées** : un appel qui fait tourner sa propre boucle de messages
 //!   (menu de Windows, sélecteur de dossier…) est entouré de [`imbriquee`] : une ligne au
 //!   début (le nom), une à la fin (la durée) ;

@@ -100,11 +100,7 @@ fn le_journal_branche_recoit_les_lignes() {
     debrancher();
     noter("perdue".into());
     let p = premier.lock().unwrap().clone();
-    assert_eq!(p.len(), 1, "{p:?}");
-    assert!(
-        p[0].starts_with("Icône : clic essai reçu à ") && p[0].ends_with(" UTC."),
-        "{p:?}"
-    );
+    assert_eq!(p, ["Icône : clic essai reçu."], "ni heure ni fuseau");
     assert_eq!(*second.lock().unwrap(), ["une ligne d'essai"]);
 }
 

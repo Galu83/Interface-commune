@@ -4,13 +4,13 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
 use ic_coeur::gestes::sonde as coeur;
 
 use crate::bords::verrou::verrou;
 
-use super::{FILS, Fil, delais, noter, secondes_utc};
+use super::{FILS, Fil, delais, noter};
 
 // ---------------------------------------------------------------------------------------
 // La surveillance des fils
@@ -118,7 +118,7 @@ static PROCHAINE_CREATION: AtomicU64 = AtomicU64::new(1);
 /// Une création de fenêtre en cours : à garder pendant tout l'appel qui crée la fenêtre.
 /// Si l'appel dure plus de [`coeur::SEUIL_DE_CREATION`] (il ne rend jamais la main : un
 /// blocage dans la création de la fenêtre ou de son contexte OpenGL, sans panique ni erreur),
-/// un fil à part écrit au journal le nom de la fenêtre et l'heure du début ; puis une ligne
+/// un fil à part écrit au journal le nom de la fenêtre et depuis quand elle dure ; puis une ligne
 /// quand l'appel finit, avec la durée. Le nom est celui que le logiciel a donné à sa fenêtre.
 pub struct Creation {
     id: u64,
@@ -131,7 +131,6 @@ pub fn creation(nom: &str) -> Creation {
         id,
         nom: nom.to_string(),
         debut: Instant::now(),
-        debut_utc: secondes_utc(SystemTime::now()),
         signalee: false,
     });
     demarrer_le_chien_des_creations();

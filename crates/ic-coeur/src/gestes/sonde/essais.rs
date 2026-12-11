@@ -193,13 +193,13 @@ fn en_creation(id: u64, nom: &str, debut: Duration) -> EnCreation<Duration> {
         id,
         nom: nom.into(),
         debut,
-        debut_utc: 14 * 3600 + 3 * 60 + 22,
         signalee: false,
     }
 }
 
-/// C-108 : une création de fenêtre qui dure donne une seule ligne, avec le nom et l'heure du
-/// début ; rien pour une création courte ; la fin est dite seulement après l'alerte.
+/// C-108 : une création de fenêtre qui dure donne une seule ligne, avec le nom et la durée ;
+/// rien pour une création courte ; la fin est dite seulement après l'alerte. Ni heure UTC ni
+/// fuseau : le journal du logiciel met son heure.
 #[test]
 fn creation_longue_donne_une_ligne() {
     let mut l = vec![en_creation(1, "Paramètres", s(0)), en_creation(2, "Courte", s(5))];
@@ -209,7 +209,7 @@ fn creation_longue_donne_une_ligne() {
     assert_eq!(
         v,
         [
-            "Fenêtre « Paramètres » : sa création dure depuis 6 s (commencée à 14:03:22 UTC) ; le fil des fenêtres ne rend plus la main."
+            "Fenêtre « Paramètres » : sa création dure depuis 6 s ; le fil des fenêtres ne rend plus la main."
         ]
     );
     assert!(
@@ -220,7 +220,7 @@ fn creation_longue_donne_une_ligne() {
     assert_eq!(
         fin_de_creation(&l[0], s(61)).as_deref(),
         Some(
-            "Fenêtre « Paramètres » : la création, commencée à 14:03:22 UTC, s'est enfin terminée après 61 s."
+            "Fenêtre « Paramètres » : la création s'est enfin terminée après 61 s."
         )
     );
 }
@@ -254,15 +254,10 @@ fn pas_du_chien_des_creations() {
     assert_eq!(pas_des_creations(s(60)), s(1));
 }
 
-/// Les autres lignes, mot pour mot.
+/// Les autres lignes, mot pour mot (celle d'un clic n'a pas d'heure).
 #[test]
 fn les_autres_lignes() {
-    assert_eq!(heure_du_jour(14 * 3600 + 3 * 60 + 22), "14:03:22");
-    assert_eq!(heure_du_jour(86_400 + 59), "00:00:59");
-    assert_eq!(
-        ligne_du_clic("droit", 9 * 3600),
-        "Icône : clic droit reçu à 09:00:00 UTC."
-    );
+    assert_eq!(ligne_du_clic("droit"), "Icône : clic droit reçu.");
     assert_eq!(
         debut_d_imbriquee("menu d'essai"),
         "Boucle imbriquée « menu d'essai » : début."
