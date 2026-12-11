@@ -122,6 +122,7 @@ ba8187d..main`.
 | 73 | 0271f2f | Journal commun : une attente ne s'arrête plus trop tôt après un plantage | — | reporté (lot 8) |
 | 74 | d59c147 | État de `main` : cette attente | — | sans objet, parce que `refonte` tient son propre état |
 | 75 | e44bc5c | Plantage : jamais un texte de l'utilisateur dans le journal | C-144 | reporté ; ici, aussi pour une fenêtre fautive qui se ferme (C-143) |
+| 76 | 262ae1f | Journal : plus aucune DLL du réseau (le nom à cacher vient du registre du PC) | — | reporté tel quel |
 
 ## 3. Les lots, dans l'ordre
 
@@ -172,7 +173,8 @@ et `tests/compatibilite.rs` (chaque lot ajoute un bloc à lui, sous un commentai
 - **GitHub** : garder de la refonte `--workspace`, la tâche « cœur sous Linux » et
   `branches: [main, refonte]` ; ajouter `--no-fail-fast` (15f8b6b).
 - **Pièges** : les règles `[workspace.lints]` de `main` ne s'appliquent qu'aux paquets du journal
-  (`lints.workspace = true`) : ne pas les étendre ici à la bibliothèque. `--workspace` fait
+  (`lints.workspace = true`) : ne pas les étendre ici à la bibliothèque (fait depuis, à l'étape du
+  socle, 11 déc.). `--workspace` fait
   désormais passer le journal dans chaque vérification ; la tâche Linux reste sur `ic-coeur`.
 - **Fini quand** : tous les essais passent, et
   `git diff main -- journal docs/ORGANIGRAMME-JOURNAL.md` est vide.
