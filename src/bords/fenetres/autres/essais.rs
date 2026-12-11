@@ -12,7 +12,7 @@ mod relance;
 mod rouverte;
 mod verrous;
 
-use super::delais::{NOUVEL_ESSAI, VERIFICATION};
+use super::delais::{NOUVEL_ESSAI, PREMIER_NOUVEL_ESSAI, VERIFICATION};
 use super::*;
 use crate::place::Place;
 use egui::ViewportCommand;
@@ -68,9 +68,14 @@ fn creation_ratee_sans_panique_puis_nouvel_essai() {
         f.ouverte("p"),
         "une création ratée : la fenêtre attend un nouvel essai"
     );
-    // Elle attend ~500 ms : les images qui suivent ne refont pas l'essai (ni ne le
+    // Le premier nouvel essai vient aussitôt (l'image était sans doute hors du contexte de winit).
+    let attente = f.prochaine_image().expect("un nouvel essai est à faire");
+    assert!(attente <= PREMIER_NOUVEL_ESSAI, "{attente:?}");
+    // Le deuxième échec attend ~1 s : les images qui suivent ne refont pas l'essai (ni ne le
     // comptent comme un échec de plus), et la fenêtre principale est réveillée après
     // l'attente, pas tout de suite.
+    f.sans_attente();
+    let _ = image(&ctx, &f);
     let attente = f.prochaine_image().expect("un nouvel essai est à faire");
     assert!(attente > std::time::Duration::from_millis(100), "{attente:?}");
     assert!(attente <= NOUVEL_ESSAI, "{attente:?}");

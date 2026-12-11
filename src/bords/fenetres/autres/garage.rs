@@ -171,7 +171,11 @@ impl AutresFenetres {
     /// détruit. `vue` : elle a été montrée à egui dans cette image.
     pub(super) fn ranger(&self, ctx: &egui::Context, cle: &str, f: &Fenetre, vue: bool) {
         let Some(h) = f.hwnd else { return };
-        if !self.cacher(ctx, cle, h, &f.ouverture, vue) {
+        // Fermée pendant sa toute première image : jamais peinte encore. Marquée réduite avant de
+        // l'être, elle le resterait (Windows refuse ensuite de retirer la marque) : elle s'ouvrirait
+        // en icône. `montrer_vide` la marque à l'image suivante.
+        let jamais_peinte = vue && f.images <= 1 && !f.reprise;
+        if !self.cacher(ctx, cle, h, &f.ouverture, vue, !jamais_peinte) {
             self.detruite(h);
             return;
         }
@@ -187,8 +191,17 @@ impl AutresFenetres {
     }
 
     /// Cache la fenêtre de Windows `h` pour la garder. `false` si elle ne peut pas l'être (déjà
-    /// détruite, réduite ou agrandie) : egui la détruit alors.
-    fn cacher(&self, ctx: &egui::Context, cle: &str, h: isize, ouverture: &Ouverture, vue: bool) -> bool {
+    /// détruite, réduite ou agrandie) : egui la détruit alors. `marquer` : elle peut être
+    /// marquée réduite dès maintenant.
+    fn cacher(
+        &self,
+        ctx: &egui::Context,
+        cle: &str,
+        h: isize,
+        ouverture: &Ouverture,
+        vue: bool,
+        marquer: bool,
+    ) -> bool {
         if !au_depart(h).gardable() {
             return false;
         }
@@ -198,8 +211,12 @@ impl AutresFenetres {
         {
             crate::systeme::voiler(h, true);
             crate::systeme::cacher(h);
-            crate::systeme::marquer_reduite(h);
+            if marquer {
+                crate::systeme::marquer_reduite(h);
+            }
         }
+        #[cfg(not(windows))]
+        let _ = marquer;
         ctx.send_viewport_cmd_to(id_de(cle), ViewportCommand::Visible(false));
         // Pas montrée à egui dans cette image (fermée sans être dessinée) : montrée maintenant,
         // sinon il la détruirait à la fin de l'image.

@@ -9,8 +9,23 @@ use crate::bords::verrou::verrou;
 /// Les créations ratées de suite après lesquelles une fenêtre est abandonnée (fermée).
 pub const CREATIONS_MAX: u32 = 3;
 
-/// L'attente avant un nouvel essai de création.
-pub(super) const NOUVEL_ESSAI: std::time::Duration = std::time::Duration::from_millis(500);
+/// L'attente avant un nouvel essai de création, après le premier échec. Courte : il n'est le plus
+/// souvent dû qu'à une image faite hors du contexte de winit (`reveil.rs`), et l'essai suivant,
+/// réveillé par un message, est dans le bon.
+pub(super) const PREMIER_NOUVEL_ESSAI: std::time::Duration = std::time::Duration::from_millis(20);
+
+/// L'attente avant un nouvel essai, après un autre échec de suite : le pilote graphique est
+/// peut-être en train de se refaire.
+pub(super) const NOUVEL_ESSAI: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// L'attente avant un nouvel essai, après `ratees` échecs de suite.
+pub(super) const fn attente_du_nouvel_essai(ratees: u32) -> std::time::Duration {
+    if ratees <= 1 {
+        PREMIER_NOUVEL_ESSAI
+    } else {
+        NOUVEL_ESSAI
+    }
+}
 
 /// Après un changement d'affichage de Windows (`WM_DISPLAYCHANGE` : écran retiré, rendu, autre
 /// résolution), une fenêtre qui n'existe pas encore n'est créée qu'au bout de ce temps : le

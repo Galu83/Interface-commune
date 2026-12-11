@@ -32,6 +32,7 @@ use std::sync::{Arc, Mutex};
 
 use fuite::{Boucle, cliquer_la_croix, fenetre_de_titre, ouverture_vide};
 use interface_commune::autres_fenetres::{AutresFenetres, Cadre, Contenu, GARAGE_MAX, Ouverture};
+use interface_commune::place::Place;
 use interface_commune::textes::FRANCAIS;
 use interface_commune::toutes_faites::{FenetreLecture, Lecture, Simple, ouvrir_lecture, ouvrir_simple};
 use interface_commune::{Textes, systeme};
@@ -108,6 +109,56 @@ fn rouvrir_pendant_la_fermeture(boucle: &Boucle, suite: Ouverture, croix: bool) 
     let apres = vu.dessinee(boucle);
     boucle.fermer("rouvre");
     (avant, apres)
+}
+
+/// Un contenu qui ferme sa fenêtre dès sa première image et rouvre aussitôt la même clé.
+struct Eclair {
+    autres: AutresFenetres,
+    avant: Arc<AtomicIsize>,
+    apres: Vu,
+}
+
+impl Contenu for Eclair {
+    fn dessiner(&mut self, _: &mut egui::Ui, cadre: &mut Cadre<'_>) {
+        self.avant
+            .store(cadre.hwnd.unwrap_or_default(), Ordering::Release);
+        cadre.fermer();
+    }
+
+    fn fermee(&mut self, _: Option<Place>) {
+        let contenu = Rouvre {
+            autres: self.autres.clone(),
+            suite: None,
+            vu: self.apres.clone(),
+        };
+        self.autres.ouvrir("eclair", ouverture_vide(), contenu);
+    }
+}
+
+/// C-131 : fermée dès sa première image, puis rouverte : la même fenêtre de Windows, qui n'est pas
+/// réduite (elle s'ouvrirait en icône, et ne serait plus gardée).
+fn fermee_des_sa_premiere_image(boucle: &Boucle) {
+    let (avant, apres) = (Arc::<AtomicIsize>::default(), Vu::default());
+    let contenu = Eclair {
+        autres: boucle.autres().clone(),
+        avant: avant.clone(),
+        apres: apres.clone(),
+    };
+    boucle.autres().ouvrir("eclair", ouverture_vide(), contenu);
+    let rouverte = apres.dessinee(boucle);
+    let avant = avant.load(Ordering::Acquire);
+    assert!(
+        avant != 0 && avant == rouverte,
+        "fermée à sa première image : {avant} puis {rouverte}"
+    );
+    assert!(!systeme::vue_reduite(rouverte), "rouverte réduite");
+    boucle.fermer("eclair");
+    assert_eq!(
+        boucle.ouvrir_vide("eclair", ouverture_vide()),
+        rouverte,
+        "pas gardée"
+    );
+    boucle.fermer("eclair");
 }
 
 /// La fenêtre de Windows de ce titre, une fois là.
@@ -251,6 +302,7 @@ fn rouvertes_pendant_leur_fermeture(boucle: &Boucle) {
         s1.is_some() && s1 == s2,
         "fenêtre simple remplacée : {s1:?} puis {s2:?}"
     );
+    fermee_des_sa_premiere_image(boucle);
     let (l1, l3) = deux_remplacements(boucle);
     assert!(
         l1.is_some() && l1 == l3,
@@ -315,8 +367,12 @@ fn une_fenetre_rouverte_reprend_sa_fenetre_de_windows() {
     assert_ne!(neuve, ancienne, "une autre forme a repris la fenêtre gardée");
     assert_eq!(au_plus, GARAGE_MAX, "fenêtres gardées");
     assert!(la_derniere_reste, "la dernière fenêtre fermée n'est pas gardée");
+    // Une création ratée une fois puis réussie est permise : l'image où elle est tentée est
+    // parfois faite hors du contexte de winit (C-60).
     assert!(
-        journal.iter().all(|l| !l.contains("pas pu la créer")),
+        journal
+            .iter()
+            .all(|l| !l.contains("pas pu la créer") || l.contains("(essai 1 sur")),
         "{journal:?}"
     );
 }

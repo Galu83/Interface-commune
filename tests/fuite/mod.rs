@@ -70,13 +70,24 @@ fn pente(points: &[(f64, f64)]) -> f64 {
     if den == 0.0 { 0.0 } else { num / den }
 }
 
-/// La fenêtre de Windows de ce titre (cachée ou non), s'il y en a une.
+/// La fenêtre de Windows de ce titre (cachée ou non), s'il y en a une **dans ce programme** : le
+/// même essai, lancé ailleurs au même moment (une autre copie de travail), en a du même titre.
 pub fn fenetre_de_titre(titre: &str) -> Option<isize> {
-    use windows::Win32::UI::WindowsAndMessaging::FindWindowW;
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowThreadProcessId};
     use windows::core::{HSTRING, PCWSTR};
-    // SAFETY: simple question à Windows ; le titre vit pendant l'appel.
-    let h = unsafe { FindWindowW(PCWSTR::null(), &HSTRING::from(titre)) }.ok()?;
-    Some(h.0 as isize)
+    let titre = HSTRING::from(titre);
+    let mut apres = None;
+    loop {
+        // SAFETY: simple question à Windows ; le titre vit pendant l'appel.
+        let h = unsafe { FindWindowExW(None, apres, PCWSTR::null(), &titre) }.ok()?;
+        let mut programme = 0;
+        // SAFETY: simple question à Windows ; `programme` est local.
+        unsafe { GetWindowThreadProcessId(h, Some(&mut programme)) };
+        if programme == std::process::id() {
+            return Some(h.0 as isize);
+        }
+        apres = Some(h);
+    }
 }
 
 /// Un clic sur la croix de cette fenêtre.

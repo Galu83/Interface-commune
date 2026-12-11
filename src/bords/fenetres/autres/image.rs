@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use egui::ViewportId;
 
-use super::delais::{CREATIONS_MAX, NOUVEL_ESSAI, SUIVI_DE_LA_REPRISE, depuis_le_changement};
+use super::delais::{CREATIONS_MAX, SUIVI_DE_LA_REPRISE, attente_du_nouvel_essai, depuis_le_changement};
 use super::fenetre::Apres;
 use super::registre::Partagee;
 use super::{AutresFenetres, id_de};
@@ -129,7 +129,7 @@ impl AutresFenetres {
     /// rend la main sans dessiner, et egui panique (« the user callback was never called »).
     /// Sans ce garde-fou, la panique emportait toute la boucle des fenêtres (le volet et le
     /// petit menu étaient recréés, à froid, au milieu du changement d'affichage). Ici, la
-    /// fenêtre attend [`NOUVEL_ESSAI`] et réessaie ; après [`CREATIONS_MAX`] échecs de suite,
+    /// fenêtre attend [`attente_du_nouvel_essai`] et réessaie ; après [`CREATIONS_MAX`] échecs de suite,
     /// elle est fermée. Une panique du contenu lui-même (son dessin a commencé) suit son cours ;
     /// la fenêtre en garde la trace.
     fn image_ou_essai(&self, ctx: &egui::Context, cle: &str, f: &Partagee, palette: &Palette) -> Apres {
@@ -165,7 +165,6 @@ impl AutresFenetres {
         // Panique rattrapée : son lieu ne doit pas être pris, plus tard, pour celui
         // d'une autre panique (la sonde le garde pour le journal).
         let _ = crate::sonde::lieu_de_la_derniere_panique();
-        *verrou(&f.marques.pas_avant) = Some(Instant::now() + NOUVEL_ESSAI);
         let compter = f.avec(|g| {
             g.ratees = g.ratees.saturating_add(1);
             (g.ratees, g.titre.clone())
@@ -173,6 +172,8 @@ impl AutresFenetres {
         let Some((n, titre)) = compter else {
             return Apres::Garder;
         };
+        let attente = attente_du_nouvel_essai(n);
+        *verrou(&f.marques.pas_avant) = Some(Instant::now() + attente);
         if n >= CREATIONS_MAX {
             crate::sonde::noter(format!(
                 "Fenêtre « {titre} » : Windows n'a pas pu la créer ({n} essais de suite) ; fermée."
@@ -181,9 +182,9 @@ impl AutresFenetres {
         } else {
             crate::sonde::noter(format!(
                 "Fenêtre « {titre} » : Windows n'a pas pu la créer (essai {n} sur {CREATIONS_MAX}) ; nouvel essai dans {} ms.",
-                NOUVEL_ESSAI.as_millis()
+                attente.as_millis()
             ));
-            self.reveiller_dans(NOUVEL_ESSAI);
+            self.reveiller_dans(attente);
             Apres::Garder
         }
     }
