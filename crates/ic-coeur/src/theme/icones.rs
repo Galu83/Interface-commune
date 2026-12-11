@@ -21,7 +21,7 @@ pub const ACCUEIL: char = '\u{E80F}';
 /// État « prêt », et le choix actif d'une liste.
 pub const COCHE: char = '\u{E73E}';
 /// État « à regarder » (orange).
-pub(crate) const ATTENTION: char = '\u{E7BA}';
+pub const ATTENTION: char = '\u{E7BA}';
 /// État « problème » (rouge).
 pub(crate) const PROBLEME: char = '\u{E783}';
 /// « Ouvrir le journal ».

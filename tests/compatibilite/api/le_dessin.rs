@@ -122,7 +122,12 @@ mod icones {
 
     #[test]
     fn les_constantes_restent() {
-        let _: [char; 3] = [ic::icones::REGLAGES, ic::icones::CHEVRON, ic::icones::ECLAIR];
+        let _: [char; 4] = [
+            ic::icones::REGLAGES,
+            ic::icones::CHEVRON,
+            ic::icones::ECLAIR,
+            ic::icones::ATTENTION,
+        ];
         let _: [char; 26] = ic::icones::TOUTES;
     }
 }

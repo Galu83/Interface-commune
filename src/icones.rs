@@ -7,4 +7,4 @@
 //! [`crate::verification`].
 
 pub(crate) use ic_coeur::theme::icones::*;
-pub use ic_coeur::theme::icones::{CHEVRON, ECLAIR, REGLAGES, TOUTES};
+pub use ic_coeur::theme::icones::{ATTENTION, CHEVRON, ECLAIR, REGLAGES, TOUTES};
