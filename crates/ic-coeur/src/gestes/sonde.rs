@@ -51,6 +51,10 @@ pub struct Releve<K, T> {
     pub cle: K,
     /// Le nom du fil, écrit dans le code.
     pub nom: &'static str,
+    /// Il attend son prochain message et n'a rien d'autre à faire : il n'est pas bloqué (C-126).
+    /// Lu **avant** le compteur : un fil qui repart entre les deux lectures a déjà fait avancer
+    /// son compteur.
+    pub au_repos: bool,
     /// Son compteur de battements (il avance à chaque tour de sa boucle).
     pub battements: u64,
     /// Sa dernière étape posée ; vide s'il n'en a posé aucune.
@@ -108,6 +112,14 @@ impl Constat {
     }
 }
 
+/// Un fil répond à ses messages sans faire un tour de sa boucle : est-ce un signe de vie qui
+/// compte (C-132) ? Pas si du travail l'attend (`attendu`) : il doit le faire, pas seulement
+/// répondre ; sauf dans une boucle imbriquée (un sélecteur de dossier…), d'où il ne peut pas le
+/// faire avant d'en sortir. `dans_une_boucle_imbriquee` n'est lu que s'il le faut.
+pub fn signe_compte(attendu: bool, dans_une_boucle_imbriquee: impl FnOnce() -> bool) -> bool {
+    !attendu || dans_une_boucle_imbriquee()
+}
+
 /// Le suivi d'un fil d'un tour à l'autre.
 #[derive(Debug, Clone, Copy)]
 struct Suivi<T> {
@@ -119,7 +131,8 @@ struct Suivi<T> {
 }
 
 /// La décision « bloqué » : un compteur immobile depuis le délai de blocage donne un
-/// [`Constat::Bloque`] (un seul par blocage), puis un [`Constat::Repart`] quand il bouge.
+/// [`Constat::Bloque`] (un seul par blocage), puis un [`Constat::Repart`] quand il bouge. Un fil
+/// au repos ([`Releve::au_repos`]) n'est jamais bloqué.
 #[derive(Debug, Clone)]
 pub struct Surveillance<K, T> {
     blocage: Duration,
@@ -192,7 +205,8 @@ impl<K: Copy + Eq, T: Horodatage> Surveillance<K, T> {
             return None;
         };
         let s = &mut self.suivis[i].1;
-        if f.battements != s.dernier {
+        if f.battements != s.dernier || f.au_repos {
+            // Il a battu, ou il attend son prochain message : la mesure repart d'ici.
             let repart = s.signale.then(|| Constat::Repart {
                 fil: f.nom,
                 apres: maintenant.depuis_ou_zero(s.depuis),

@@ -9,6 +9,8 @@ use std::time::Duration;
 use super::chien::regler_le_seuil_de_creation;
 use super::*;
 
+mod repos;
+
 /// Les essais qui touchent à l'état global (journal, fils inscrits, délais) se suivent, avec
 /// des délais courts : la surveillance réelle n'est lancée qu'une fois pour le programme.
 // ÉTAT GLOBAL (essais seulement) : un verrou qui fait passer ces essais l'un après l'autre.

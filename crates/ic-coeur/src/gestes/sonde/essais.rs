@@ -14,6 +14,7 @@ fn fil(cle: u8, nom: &'static str, battements: u64) -> Releve<u8, Duration> {
     Releve {
         cle,
         nom,
+        au_repos: false,
         battements,
         etape: "",
         imbriquee: None,
@@ -105,6 +106,70 @@ fn deux_fils_un_seul_bloque() {
         v,
         ["Le fil « fenêtres » ne répond plus depuis 15 s : dernière étape : aucune."]
     );
+}
+
+/// C-126 : un fil au repos n'est jamais dit bloqué, même des heures durant ; dès qu'il repart
+/// puis reste pris, il l'est après le délai, compté depuis qu'il a quitté le repos.
+#[test]
+fn un_fil_au_repos_n_est_pas_dit_bloque() {
+    let mut f = fil(1, "fenêtres", 1);
+    f.au_repos = true;
+    let mut sv = Surveillance::avec_pas(s(15), s(5));
+    for i in 0..720u64 {
+        assert!(sv.tour(s(5 * i), &[f]).is_empty(), "au tour {i}");
+    }
+    f.au_repos = false;
+    f.battements = 2;
+    f.etape = "SwapBuffers";
+    for d in [0, 5, 10] {
+        assert!(sv.tour(s(3_600 + d), &[f]).is_empty(), "à {d} s");
+    }
+    assert_eq!(
+        lignes(&sv.tour(s(3_615), &[f])),
+        ["Le fil « fenêtres » ne répond plus depuis 15 s : dernière étape : SwapBuffers."]
+    );
+}
+
+/// C-126 : un fil dit bloqué qui finit par se reposer est dit reparti.
+#[test]
+fn un_fil_bloque_qui_se_repose_est_dit_reparti() {
+    let mut f = fil(1, "icône", 1);
+    let mut sv = Surveillance::new(s(15));
+    assert!(sv.tour(s(0), &[f]).is_empty());
+    assert_eq!(sv.tour(s(15), &[f]).len(), 1);
+    f.au_repos = true;
+    assert_eq!(
+        sv.tour(s(25), &[f]),
+        [Constat::Repart {
+            fil: "icône",
+            apres: s(25)
+        }]
+    );
+}
+
+/// C-130 : un fil au repos que du travail attend n'est plus au repos, sans avoir battu : il est
+/// dit bloqué s'il ne bat pas dans le délai, compté depuis son dernier tour au repos.
+#[test]
+fn un_fil_sorti_du_repos_sans_battre_est_dit_bloque() {
+    let mut f = fil(1, "fenêtres", 1);
+    f.au_repos = true;
+    let mut sv = Surveillance::avec_pas(s(15), s(5));
+    for i in 0..12u64 {
+        assert!(sv.tour(s(5 * i), &[f]).is_empty());
+    }
+    f.au_repos = false;
+    assert!(sv.tour(s(60), &[f]).is_empty());
+    assert!(sv.tour(s(65), &[f]).is_empty());
+    assert_eq!(sv.tour(s(70), &[f]).len(), 1);
+}
+
+/// C-132, C-133 : répondre à un message compte, sauf si du travail attend le fil ; dans une
+/// boucle imbriquée, répondre compte toujours.
+#[test]
+fn un_signe_de_vie_ne_cache_pas_un_travail_en_attente() {
+    assert!(signe_compte(false, || unreachable!("lu pour rien")));
+    assert!(!signe_compte(true, || false));
+    assert!(signe_compte(true, || true));
 }
 
 /// Un fil qui sort de la surveillance est oublié : réinscrit sous la même clé, il repart de
@@ -208,9 +273,7 @@ fn creation_longue_donne_une_ligne() {
     let v = lignes_des_creations(&mut l, s(6), SEUIL_DE_CREATION);
     assert_eq!(
         v,
-        [
-            "Fenêtre « Paramètres » : sa création dure depuis 6 s ; le fil des fenêtres ne rend plus la main."
-        ]
+        ["Fenêtre « Paramètres » : sa création dure depuis 6 s ; le fil des fenêtres ne rend plus la main."]
     );
     assert!(
         lignes_des_creations(&mut l, s(60), SEUIL_DE_CREATION)
@@ -219,9 +282,7 @@ fn creation_longue_donne_une_ligne() {
     );
     assert_eq!(
         fin_de_creation(&l[0], s(61)).as_deref(),
-        Some(
-            "Fenêtre « Paramètres » : la création s'est enfin terminée après 61 s."
-        )
+        Some("Fenêtre « Paramètres » : la création s'est enfin terminée après 61 s.")
     );
 }
 

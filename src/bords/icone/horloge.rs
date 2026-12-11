@@ -560,8 +560,9 @@ fn boucle(
 ) -> Result<(), String> {
     let principal = Rc::new(RefCell::new(creer(nom, logiciel, poste, messages, arguments)?));
     let h_reveil = principal.try_borrow().map_err(|e| e.to_string())?.zone.fenetre();
-    // Surveillé : sa boucle de messages bat à chaque message ; un message vide (WM_NULL) posté par
-    // la surveillance le tire de son attente.
+    // Surveillé : sa boucle de messages bat à chaque message et se dit au repos avant d'attendre
+    // le suivant (la surveillance ne la réveille pas pour rien) ; prise ailleurs (une boucle
+    // imbriquée…), un message vide (WM_NULL) posté par la surveillance la tire de son attente.
     let _surveille = crate::sonde::inscrire(
         "icône",
         Some(Box::new(move || {
@@ -586,12 +587,14 @@ fn boucle(
     // SAFETY: boucle des messages classique de ce fil, sur un MSG local.
     unsafe {
         crate::sonde::etape("attente d'un message");
+        crate::sonde::au_repos();
         while GetMessageW(&mut m, None, 0, 0).as_bool() {
             crate::sonde::battement();
             crate::sonde::etape("traitement d'un message");
             let _ = TranslateMessage(&m);
             DispatchMessageW(&m);
             crate::sonde::etape("attente d'un message");
+            crate::sonde::au_repos();
         }
     }
     // La zone retire l'icône et détruit la fenêtre, si `fermer` ne l'a pas déjà fait.

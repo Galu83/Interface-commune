@@ -7,6 +7,7 @@
 //! - `icone` : les icônes près de l'horloge, `horloge::Horloge` et `zone::Zone` (bloc M) ;
 //! - `poste` : le guichet des messages de Windows (`horloge::Poste`, bloc K) ;
 //! - `reprise` : le dessin des fenêtres attend la fin d'un réveil de Windows ;
+//! - `signe` : le signe de vie du fil des fenêtres, sans image (C-132) ;
 //! - `sonde` : la sonde des fils, le chien de garde et le journal (bloc O) ;
 //! - `systeme` : fenêtres, écran, échelle, thème, polices, sélecteur de dossier (bloc L) ;
 //! - `unique` : une seule copie du logiciel (bloc N) ;
@@ -19,6 +20,8 @@ pub(crate) mod icone;
 #[cfg(windows)]
 pub(crate) mod poste;
 pub(crate) mod reprise;
+#[cfg(windows)]
+pub(crate) mod signe;
 pub(crate) mod sonde;
 pub(crate) mod systeme;
 pub(crate) mod unique;

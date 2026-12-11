@@ -671,6 +671,9 @@ fn appeler_le_complement(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LR
 /// thème et la surveillance d'un message reçu pendant l'attente se posent ici, une seule fois
 /// (`tests/etages.rs` le garde).
 extern "system" fn procedure(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    // Un message envoyé par un autre fil est traité ici pendant l'attente de la boucle (au
+    // repos pour la sonde) : surveillé le temps du traitement.
+    let _traitement = crate::bords::sonde::traitement();
     // Un changement de réglage de Windows : le thème est relu s'il a changé (`apparence`) ;
     // traitement ordinaire ensuite (le logiciel garde ses propres messages).
     message_de_windows(msg);

@@ -10,6 +10,7 @@
 //!   perdue recréée, le dernier filet du fil ;
 //! - [`supervision`] : la façon 2, une boucle tenue par le logiciel (`superviser_les_fenetres`,
 //!   `Supervise`) ;
+//! - [`surveillance`] : le fil des fenêtres inscrit à la sonde (C-126) ;
 //! - [`autres`] : les autres fenêtres dans la même boucle (`AutresFenetres`), une panique par
 //!   fenêtre attrapée (C-62) ;
 //! - `volet` : la fenêtre du volet et du petit menu (sous Windows) ;
@@ -29,6 +30,7 @@ pub(crate) mod liens;
 #[cfg(windows)]
 pub(crate) mod parametres;
 pub(crate) mod supervision;
+pub(crate) mod surveillance;
 pub(crate) mod toutes_faites;
 #[cfg(windows)]
 pub(crate) mod volet;

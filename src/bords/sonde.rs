@@ -8,10 +8,11 @@
 //! pour les logiciels.
 //!
 //! - [`chien`] : la surveillance des fils et le chien des créations de fenêtre ;
+//! - [`repos`] : le fil qui attend son prochain message, et celui que du travail attend ;
 //! - [`panique`] : le lieu de la dernière panique de chaque fil.
 
 use std::cell::RefCell;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Instant;
@@ -22,10 +23,13 @@ use crate::bords::verrou::{ecriture, lecture, verrou};
 
 mod chien;
 mod panique;
+mod repos;
 
 pub use chien::{Creation, Surveillance, creation};
 pub use ic_coeur::gestes::sonde::{Delais, SEUIL_DE_CREATION, est_une_veille};
 pub use panique::{etape_du_fil, lieu_de_la_derniere_panique, retenir_les_paniques};
+pub(crate) use repos::{attendre_le_fil, fil_attendu, signe_de_vie, traitement};
+pub use repos::{au_repos, fil_au_repos};
 
 // ÉTAT GLOBAL : posé par `regler`, fonction publique appelée avant le lancement, lu par le fil
 // de surveillance à son démarrage.
@@ -89,6 +93,12 @@ struct EtatDuFil {
 pub struct Fil {
     nom: &'static str,
     battements: AtomicU64,
+    /// Le fil attend son prochain message ([`au_repos`]) : ni surveillé ni réveillé jusqu'à
+    /// son prochain battement.
+    au_repos: AtomicBool,
+    /// Du travail l'attend ([`attendre_le_fil`]) : jusqu'à son prochain battement, un simple
+    /// signe de vie ([`signe_de_vie`]) ne compte pas.
+    attendu: AtomicBool,
     etat: Mutex<EtatDuFil>,
     /// Le signal qui réveille le fil s'il dort (un fil à l'arrêt entre deux messages ne bat pas
     /// tout seul). Le réveil lui-même tourne sur un petit fil à part : la surveillance envoie
@@ -114,12 +124,17 @@ impl Fil {
         Arc::new(Fil {
             nom,
             battements: AtomicU64::new(0),
+            au_repos: AtomicBool::new(false),
+            attendu: AtomicBool::new(false),
             etat: Mutex::new(EtatDuFil::default()),
             reveil,
         })
     }
 
+    /// Un tour de la boucle : le fil travaille (il n'est plus au repos).
     fn battre(&self) {
+        self.au_repos.store(false, Ordering::Release);
+        self.attendu.store(false, Ordering::Release);
         self.battements.fetch_add(1, Ordering::Release);
     }
 
@@ -146,9 +161,13 @@ impl Fil {
     /// est inscrit.
     fn releve(self: &Arc<Fil>) -> coeur::Releve<usize, Instant> {
         let e = self.etat();
+        // Le repos d'abord, puis le compteur : un fil qui repart entre les deux lectures a déjà
+        // fait avancer son compteur.
+        let au_repos = self.est_au_repos();
         coeur::Releve {
             cle: Arc::as_ptr(self) as usize,
             nom: self.nom,
+            au_repos,
             battements: self.battements.load(Ordering::Acquire),
             etape: e.etape,
             imbriquee: e.imbriquee,

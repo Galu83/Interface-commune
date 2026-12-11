@@ -206,15 +206,17 @@ impl Volet<'_> {
     /// dessin ni échange des tampons ; voir `systeme::marquer_reduite`). Reposée à chaque
     /// réveil : winit retire la marque quand il change un réglage de la fenêtre. Retirée avant
     /// de la montrer ([`Volet::recevoir`]) ; une autre fenêtre à ouvrir garde ses images
-    /// (`RequestPaintWhileHidden`).
-    pub(super) fn sans_dessin_au_repos(&self) {
+    /// (`RequestPaintWhileHidden`). Rend `true` si la fenêtre est au repos.
+    pub(super) fn sans_dessin_au_repos(&self) -> bool {
         if let (Etape::Cachee, Some(h)) = (&self.etape, self.hwnd)
             && self.sortie_voulue.is_none()
             && self.liens.autres.cles().is_empty()
             && !self.liens.autres.a_faire()
         {
             systeme::marquer_reduite(h);
+            return true;
         }
+        false
     }
 
     /// Une image complète alors que rien n'est ouvert : comptée par cause
@@ -301,6 +303,7 @@ impl Volet<'_> {
         if self.transparente
             && let Some(h) = self.hwnd
         {
+            self.liens.ecouter_la_surface(h);
             self.liens.surface_prete.store(h, Ordering::Release);
             self.liens.autres.racine(h);
             self.demandes.racine(h);

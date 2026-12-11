@@ -46,20 +46,25 @@ impl Surveillance {
         }
     }
 
-    /// Un tour, puis le signal de réveil de chaque fil (il a un pas entier pour battre avant le
-    /// tour suivant). Le signal n'attend jamais : un réveil bloqué n'arrête que lui.
+    /// Un tour, puis le signal de réveil de chaque fil qui n'est pas au repos (il a un pas
+    /// entier pour battre avant le tour suivant). Un fil au repos ([`super::au_repos`]) n'est
+    /// jamais réveillé : il attend un message, il n'est pas bloqué. Rend le nombre de signaux
+    /// envoyés. Le signal n'attend jamais : un réveil bloqué n'arrête que lui.
     pub(super) fn tour_et_reveils(
         &mut self,
         maintenant: Instant,
         fils: &[Arc<Fil>],
         ecrire: &mut dyn FnMut(String),
-    ) {
+    ) -> usize {
         self.tour(maintenant, fils, ecrire);
-        for f in fils {
+        let mut signaux = 0;
+        for f in fils.iter().filter(|f| !f.est_au_repos()) {
             if let Some(r) = &f.reveil {
                 let _ = r.try_send(());
+                signaux += 1;
             }
         }
+        signaux
     }
 }
 
@@ -83,7 +88,7 @@ pub(super) fn demarrer_la_surveillance() {
                 }
                 avant = maintenant;
                 let fils: Vec<Arc<Fil>> = verrou(&FILS).clone();
-                s.tour_et_reveils(maintenant, &fils, &mut noter);
+                let _ = s.tour_et_reveils(maintenant, &fils, &mut noter);
             }
         });
     });

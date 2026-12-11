@@ -133,18 +133,9 @@ fn fil_des_fenetres(logiciel: Arc<dyn Logiciel>, liens: Arc<Liens>, reception: R
     crate::sonde::retenir_les_paniques();
     let pour_la_garde = logiciel.clone();
     let _garde = fenetres::GardeDuFil::new(liens.clone(), move |t| pour_la_garde.noter(t));
-    // Surveillé : une image demandée le réveille s'il dort (le volet caché ne tourne qu'à la demande).
-    let pour_reveiller = liens.clone();
-    let _surveille = crate::sonde::inscrire(
-        "fenêtres",
-        Some(Box::new(move || {
-            if let Ok(c) = pour_reveiller.contexte.try_lock()
-                && let Some(c) = c.as_ref()
-            {
-                c.request_repaint();
-            }
-        })),
-    );
+    // Surveillé, jusqu'à la sortie du fil, panique comprise : réveillé s'il dort sans être au
+    // repos (le volet caché ne tourne qu'à la demande).
+    let _surveille = fenetres::inscrire_le_fil_des_fenetres(&liens);
     match crate::polices::polices() {
         Ok(polices) => {
             let mut f = Fenetres {

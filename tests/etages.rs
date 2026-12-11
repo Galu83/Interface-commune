@@ -273,7 +273,7 @@ fn l_ecoute_de_la_fenetre_cachee_se_pose_une_seule_fois() {
         // La sonde, où `traitement` est écrit et essayé.
         .filter(|f| !f.starts_with(racine.join("src/bords/sonde")))
         .collect();
-    for appel in ["message_de_windows(", "ecouter_windows("] {
+    for appel in ["message_de_windows(", "ecouter_windows(", "sonde::traitement("] {
         let mut ou = Vec::new();
         for chemin in &fichiers {
             let texte = fs::read_to_string(chemin).unwrap_or_else(|e| panic!("{chemin:?} : {e}"));

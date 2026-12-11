@@ -111,6 +111,9 @@ pub struct Liens {
     /// principal la montre lui-même au clic, encore transparente, pour qu'elle se dessine
     /// tout de suite.
     pub surface_prete: AtomicIsize,
+    /// La fenêtre du volet qui répond aux demandes de signe de vie de la sonde (`bords::signe`,
+    /// C-132) ; valable seulement si c'est aussi [`Liens::surface_prete`].
+    pub(super) surface_a_l_ecoute: AtomicIsize,
     /// Le logiciel se ferme : le fil des fenêtres ne prépare plus rien.
     pub quitter: AtomicBool,
     /// Le volet ou le petit menu montré doit se fermer.

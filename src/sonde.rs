@@ -1,7 +1,7 @@
 //! La sonde des fils : dit au journal quand un fil du logiciel reste pris (l'icône qui ne
 //! réagit plus, le volet qui ne s'ouvre plus) et où il est pris.
 //!
-//! Trois choses, toutes écrites au journal du logiciel par [`crate::Logiciel::noter`] :
+//! Ce qu'elle suit, écrit au journal du logiciel par [`crate::Logiciel::noter`] :
 //! - **les clics** de l'icône (gauche, droit, double), sans heure : le journal du
 //!   logiciel met la sienne ([`clic`]) ;
 //! - **les boucles imbriquées** : un appel qui fait tourner sa propre boucle de messages
@@ -12,7 +12,12 @@
 //!   tour de SA boucle. Toutes les 5 s, la surveillance lit les compteurs ; un compteur immobile
 //!   depuis 15 s donne une ligne (une seule par blocage), puis une ligne quand le fil repart,
 //!   avec la durée totale. La ligne dit la **dernière étape** du fil ([`etape`]) et, s'il est
-//!   dans une boucle imbriquée, laquelle et depuis combien de temps.
+//!   dans une boucle imbriquée, laquelle et depuis combien de temps ;
+//! - **le repos** : un fil qui n'a plus rien à faire jusqu'au prochain message le dit
+//!   ([`au_repos`]) juste avant d'attendre. Un fil au repos n'est pas bloqué : la surveillance
+//!   ne le compte pas et **ne le réveille pas** (ni message, ni image demandée) ; son prochain
+//!   [`battement`] le remet sous surveillance. Un fil qui ne dit jamais son repos est réveillé
+//!   à chaque tour, comme avant, pour qu'il batte.
 //!
 //! Les lignes ne contiennent jamais rien de l'utilisateur (frappes, textes, chemins) : seulement
 //! des noms écrits dans le code (`&'static str`).
@@ -37,11 +42,13 @@
 //!
 //! Un fil du projet qui a sa propre boucle s'inscrit pareil : `let _fil = sonde::inscrire(
 //! "mon fil", None);` puis `sonde::battement()` à chaque tour, `sonde::etape("…")` avant un
-//! appel à risque et `let _g = sonde::imbriquee("…");` autour d'un appel à boucle propre.
+//! appel à risque et `let _g = sonde::imbriquee("…");` autour d'un appel à boucle propre ; et,
+//! s'il attend ses messages, `sonde::au_repos()` juste avant d'attendre (il n'est alors plus
+//! réveillé par la surveillance).
 
 pub(crate) use crate::bords::sonde::noter;
 pub use crate::bords::sonde::{
-    Creation, Delais, Fil, Imbriquee, Inscription, SEUIL_DE_CREATION, Surveillance, battement,
-    brancher_le_journal, clic, creation, est_une_veille, etape, etape_du_fil, imbriquee, inscrire,
-    lieu_de_la_derniere_panique, regler, retenir_les_paniques,
+    Creation, Delais, Fil, Imbriquee, Inscription, SEUIL_DE_CREATION, Surveillance, au_repos, battement,
+    brancher_le_journal, clic, creation, est_une_veille, etape, etape_du_fil, fil_au_repos, imbriquee,
+    inscrire, lieu_de_la_derniere_panique, regler, retenir_les_paniques,
 };

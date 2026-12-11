@@ -41,3 +41,4 @@ pub use crate::bords::fenetres::boucle::*;
 pub use crate::bords::fenetres::canal::*;
 pub use crate::bords::fenetres::liens::*;
 pub use crate::bords::fenetres::supervision::*;
+pub use crate::bords::fenetres::surveillance::inscrire_le_fil_des_fenetres;

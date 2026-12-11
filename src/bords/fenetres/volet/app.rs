@@ -7,11 +7,28 @@ use eframe::egui::{self, ViewportCommand};
 
 use super::fenetre::Volet;
 use super::memoire::{MESURE_EGUI_TOUTES_LES, mesurer_egui};
-use super::{Etape, IMAGES_DESSINEES, ImageVue, OBSERVATEUR, discret, fleches_en_tab, rang, voilee};
+use super::{
+    Etape, IMAGES_DESSINEES, ImageVue, OBSERVATEUR, REVEILS_DE_LA_LOGIQUE, discret, fleches_en_tab, rang,
+    voilee,
+};
 use crate::apparence::couleur;
+use crate::bords::fenetres::surveillance::FIL_DES_FENETRES;
 use crate::bords::verrou::verrou;
 use crate::surface;
 use crate::systeme::{self, hwnd_de};
+
+/// Le début d'une image complète : comptée, la mémoire d'egui mesurée de temps en temps, et le
+/// fil surveillé.
+fn commencer_l_image(ctx: &egui::Context) {
+    let image = IMAGES_DESSINEES.fetch_add(1, Ordering::AcqRel);
+    if image.is_multiple_of(MESURE_EGUI_TOUTES_LES) {
+        mesurer_egui(ctx, image.saturating_add(1));
+    }
+    // Une image complète suit la logique (qui a pu dire le fil au repos) : le dessin,
+    // OpenGL et l'échange des tampons restent surveillés.
+    crate::sonde::battement();
+    crate::sonde::etape("volet : dessin de l'image");
+}
 
 impl eframe::App for Volet<'_> {
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw_input: &mut egui::RawInput) {
@@ -25,6 +42,7 @@ impl eframe::App for Volet<'_> {
     /// Appelé avant chaque image, et seul quand la fenêtre est vue réduite (cachée au repos,
     /// [`Volet::sans_dessin_au_repos`]) : lit les demandes.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        REVEILS_DE_LA_LOGIQUE.fetch_add(1, Ordering::AcqRel);
         crate::sonde::battement();
         crate::sonde::etape("volet : début de l'image");
         self.marquee_au_reveil = self.hwnd.map(systeme::vue_reduite);
@@ -60,6 +78,8 @@ impl eframe::App for Volet<'_> {
             if dans.is_zero() {
                 ctx.send_viewport_cmd(ViewportCommand::RequestPaintWhileHidden);
                 ctx.request_repaint();
+                // Cette image est attendue (elle bat elle-même) : perdue, la sonde la redemande.
+                crate::bords::sonde::attendre_le_fil(FIL_DES_FENETRES);
             } else {
                 // Une création différée est reprise par un réveil par message, jamais par
                 // une repeinture hors du contexte de winit (la fenêtre ne pourrait pas être
@@ -67,15 +87,16 @@ impl eframe::App for Volet<'_> {
                 self.liens.autres.reveiller_dans(dans);
             }
         }
-        self.sans_dessin_au_repos();
+        if self.sans_dessin_au_repos() {
+            // Plus rien à faire jusqu'au prochain réveil (eframe ne fait aucune image d'une
+            // fenêtre marquée réduite ; s'il en fait une quand même, `ui` rebat) : la sonde ne
+            // dit pas ce fil bloqué et ne le réveille plus.
+            crate::sonde::au_repos();
+        }
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
-        let image = IMAGES_DESSINEES.fetch_add(1, Ordering::AcqRel);
-        if image.is_multiple_of(MESURE_EGUI_TOUTES_LES) {
-            mesurer_egui(ui.ctx(), image.saturating_add(1));
-        }
-        crate::sonde::etape("volet : dessin de l'image");
+        commencer_l_image(ui.ctx());
         let ctx = ui.ctx().clone();
         if self.hwnd.is_none() {
             self.hwnd = hwnd_de(frame);
@@ -112,7 +133,7 @@ impl eframe::App for Volet<'_> {
                 if let Some(h) = self.hwnd {
                     systeme::cacher(h);
                 }
-                self.sans_dessin_au_repos();
+                let _ = self.sans_dessin_au_repos();
             }
             Etape::MiseEnPlace { m, images } => self.mettre_en_place(&ctx, m, images),
             Etape::Montree { .. } => self.montree_image(ui, action),
