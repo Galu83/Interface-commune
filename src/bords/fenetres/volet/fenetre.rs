@@ -18,7 +18,9 @@ use super::{
 use crate::Logiciel;
 use crate::apparence::Apparence;
 use crate::bords::verrou::verrou;
-use crate::fenetres::{Demande, GARDE, GARDE_MAX, Garde, LENTE, Liens, Mesure, Ouvert, Reception};
+use crate::fenetres::{
+    Demande, GARDE, GARDE_MAX, Garde, LENTE, Liens, Mesure, Ouvert, Reception, phrase_ouverture_annulee,
+};
 use crate::place::placer_au_point;
 use crate::surface::Choisi;
 use crate::systeme;
@@ -63,6 +65,8 @@ pub(super) struct Volet<'a> {
     /// La dernière activité (ouverture, fermeture, autre fenêtre) : le repos commence
     /// [`CALME`](ic_coeur::gestes::sonde::CALME) après (diagnostic des images au repos).
     pub(super) activite_a: Instant,
+    /// Les demandes laissées sans être lues à la fermeture de la fenêtre ont été notées.
+    pub(super) pas_lues_notees: bool,
 }
 
 impl Volet<'_> {
@@ -249,7 +253,11 @@ impl Volet<'_> {
     pub(super) fn mettre_en_place(&mut self, ctx: &egui::Context, m: Montrer, images: u8) {
         let images = images.saturating_add(1);
         if self.liens.fermer.swap(false, Ordering::AcqRel) {
-            // Un nouveau clic sur l'icône avant même l'apparition : on n'ouvre pas.
+            // Un nouveau clic sur l'icône avant même l'apparition : on n'ouvre pas. Noté au
+            // journal (C-130) : sans cela, un clic « perdu » ne laissait aucune trace.
+            let depuis = m.recue.elapsed();
+            let phrase = phrase_ouverture_annulee(m.surface, images.saturating_sub(1), depuis);
+            noter(&self.logiciel, phrase);
             self.cacher(ctx, m.surface);
             return;
         }

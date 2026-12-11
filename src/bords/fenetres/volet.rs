@@ -384,6 +384,7 @@ pub fn veiller(
                 veilleur,
                 marquee_au_reveil: None,
                 activite_a: Instant::now(),
+                pas_lues_notees: false,
             }))
         }),
     );

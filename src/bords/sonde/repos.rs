@@ -71,6 +71,12 @@ pub fn fil_au_repos(nom: &str) -> Option<bool> {
     fil_nomme(nom).map(|f| f.est_au_repos())
 }
 
+/// Le fil inscrit sous ce nom : au repos ou non, et sa dernière étape (`None` : aucun fil de
+/// ce nom). Pour le journal.
+pub(crate) fn etat_du_fil_nomme(nom: &str) -> Option<(bool, &'static str)> {
+    fil_nomme(nom).map(|f| (f.est_au_repos(), f.etat().etape))
+}
+
 /// Le fil appelant répond à ses messages (un message vide de la surveillance) : il n'est pas
 /// bloqué, sans avoir fait un tour de sa boucle. Ne change pas son repos ; ne compte pas si du
 /// travail l'attend ([`attendre_le_fil`]). Sans effet pour un fil non inscrit.

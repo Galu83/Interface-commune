@@ -6,8 +6,11 @@ use std::sync::atomic::Ordering;
 use eframe::egui::{self, ViewportCommand};
 
 use super::fenetre::Volet;
-use super::{Etape, Montrer, discret, ouvrir_parametres};
-use crate::fenetres::{Demande, Ouvert, Suite, suite};
+use super::{Etape, Montrer, discret, noter, ouvrir_parametres};
+use crate::fenetres::{
+    DEMANDE_OUBLIEE, DejaMontree, Demande, Ouvert, Suite, deja_montree, phrase_deja_montree,
+    phrase_lue_en_retard, phrase_pas_lues_a_la_sortie, suite,
+};
 use crate::systeme;
 use crate::theme::Surface;
 
@@ -23,8 +26,21 @@ impl Volet<'_> {
         }
     }
 
-    /// Lit les demandes arrivées, sans attendre.
+    /// Lit les demandes arrivées, sans attendre. Une demande lue en retard, ou laissée sans
+    /// être lue parce que la fenêtre se ferme, est notée au journal (C-130).
     pub(super) fn lire(&mut self, ctx: &egui::Context) {
+        if let Some(attente) = self.demandes.attente() {
+            if self.sortie_voulue.is_some() {
+                if !self.pas_lues_notees {
+                    self.pas_lues_notees = true;
+                    noter(&self.logiciel, phrase_pas_lues_a_la_sortie(attente));
+                }
+                return;
+            }
+            if attente >= DEMANDE_OUBLIEE {
+                noter(&self.logiciel, phrase_lue_en_retard(attente));
+            }
+        }
         while self.sortie_voulue.is_none() {
             match self.demandes.prendre() {
                 Ok(Some(d)) => self.recevoir(ctx, d),
@@ -39,7 +55,11 @@ impl Volet<'_> {
     }
 
     pub(super) fn recevoir(&mut self, ctx: &egui::Context, d: Demande) {
-        match suite(&d, self.montree()) {
+        let mut suite = suite(&d, self.montree());
+        if suite == Suite::Ignorer {
+            suite = self.deja_montree(ctx);
+        }
+        match suite {
             Suite::Ignorer => {}
             Suite::Montrer(s) => {
                 let Some(m) = Montrer::de(&d) else { return };
@@ -97,6 +117,44 @@ impl Volet<'_> {
                     self.cacher_tout_de_suite(ctx);
                     self.sortir(ctx);
                 }
+            }
+        }
+    }
+
+    /// Une demande pour la surface déjà montrée ([`Suite::Ignorer`]) : jamais ignorée en
+    /// silence (C-130). Encore en mise en place, elle est relancée : la fenêtre est montrée de
+    /// nouveau et une image demandée (une ouverture restée en route, faute d'image, repart au
+    /// clic suivant au lieu de l'attendre pour toujours). Dite montrée mais cachée pour Windows,
+    /// elle est rouverte (rend [`Suite::Montrer`]). Montrée et visible, la demande est en double.
+    /// Chaque cas est noté au journal.
+    fn deja_montree(&mut self, ctx: &egui::Context) -> Suite {
+        let (m, mise_en_place) = match &self.etape {
+            Etape::MiseEnPlace { m, .. } => (*m, true),
+            Etape::Montree { m, .. } => (*m, false),
+            Etape::Preparation(_) | Etape::Cachee | Etape::Fermeture { .. } => return Suite::Ignorer,
+        };
+        let visible = self.hwnd.is_some_and(|h| systeme::visible_et_style(h).0);
+        let que_faire = deja_montree(mise_en_place, visible);
+        let phrase = phrase_deja_montree(m.surface, que_faire, m.recue.elapsed());
+        noter(&self.logiciel, phrase);
+        match que_faire {
+            DejaMontree::Rien => Suite::Ignorer,
+            DejaMontree::Relancer => {
+                if let Some(h) = self.hwnd {
+                    systeme::demarquer_reduite(h);
+                    if discret() {
+                        systeme::montrer_sans_activer(h);
+                    } else {
+                        ctx.send_viewport_cmd(ViewportCommand::Visible(true));
+                    }
+                }
+                ctx.request_repaint();
+                Suite::Ignorer
+            }
+            DejaMontree::Rouvrir => {
+                // Cachée sans fondu ; la demande l'ouvre de nouveau, en entier.
+                self.cacher_tout_de_suite(ctx);
+                Suite::Montrer(m.surface)
             }
         }
     }

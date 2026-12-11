@@ -386,6 +386,21 @@ fn ouvrir_le_volet_par_le_logiciel() {
     assert!(liens.egui_impossible.load(Ordering::Acquire));
 }
 
+/// C-130 : le canal tient le compte des demandes envoyées et pas encore lues.
+#[test]
+fn le_canal_compte_les_demandes_pas_lues() {
+    let (demandes, reception) = canal();
+    assert_eq!(reception.attente(), None);
+    demandes.send(volet()).unwrap();
+    demandes.send(menu()).unwrap();
+    assert!(reception.attente().is_some());
+    assert!(matches!(reception.prendre(), Ok(Some(Demande::Volet { .. }))));
+    assert!(reception.attente().is_some());
+    assert!(matches!(reception.recevoir(), Some(Demande::Menu { .. })));
+    assert_eq!(reception.attente(), None);
+    assert_eq!(reception.prendre(), Ok(None));
+}
+
 /// Clic gauche : le volet ; clic droit : le petit menu ; une autre fenêtre : on rend la
 /// main. Un deuxième clic pendant l'ouverture ne rouvre rien.
 #[test]

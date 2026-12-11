@@ -4,8 +4,14 @@
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, SendError, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
+use ic_coeur::gestes::demandes::phrase_demande_oubliee;
+
+use super::NonLues;
 use super::liens::Demande;
+use super::surveillance::FIL_DES_FENETRES;
+use crate::bords::sonde;
 #[cfg(not(windows))]
 use crate::bords::verrou::sans_poison;
 use crate::bords::verrou::verrou;
@@ -31,7 +37,7 @@ impl Reveil {
     }
 
     pub fn attendre(&self, ms: u32) {
-        let attente = std::time::Duration::from_millis(u64::from(ms));
+        let attente = Duration::from_millis(u64::from(ms));
         let (mut s, _) = sans_poison(self.cv.wait_timeout_while(verrou(&self.sonne), attente, |s| !*s));
         *s = false;
     }
@@ -50,11 +56,22 @@ pub struct Demandes {
     lecteur: Lecteur,
     /// La fenêtre principale de la boucle (HWND ; 0 tant qu'elle n'est pas prête).
     racine: Arc<std::sync::atomic::AtomicIsize>,
+    non_lues: Arc<Mutex<NonLues>>,
 }
 
 impl Demandes {
     pub fn send(&self, d: Demande) -> Result<(), SendError<Demande>> {
+        self.compter_l_envoi();
         let r = self.envoi.send(d);
+        if r.is_ok() {
+            // Du travail attend le fil des fenêtres : la sonde le surveille de nouveau, même
+            // s'il s'était dit au repos ; s'il ne lit pas la demande, elle le dit bloqué, avec
+            // sa dernière étape. Jamais pour un envoi raté : plus personne ne lit, un fil au
+            // repos encore inscrit serait dit bloqué à tort.
+            sonde::attendre_le_fil(FIL_DES_FENETRES);
+        } else {
+            verrou(&self.non_lues).refusee();
+        }
         self.reveil.sonner();
         if let Some(c) = verrou(&self.lecteur).as_ref() {
             c.request_repaint();
@@ -71,6 +88,24 @@ impl Demandes {
         }
         r
     }
+
+    /// Compte une demande qui part, avant son envoi. Une demande d'avant, restée pas lue trop
+    /// longtemps, est notée au journal (C-130) : le fil des fenêtres ne lit plus ses demandes, et
+    /// sans cette ligne rien ne le disait (chaque clic était noté par la sonde, puis plus rien).
+    fn compter_l_envoi(&self) {
+        let maintenant = Instant::now();
+        let oubliee = {
+            let mut n = verrou(&self.non_lues);
+            let oubliee = n.oubliee(maintenant);
+            n.envoyee(maintenant);
+            oubliee
+        };
+        // Hors du verrou : le journal est au logiciel.
+        if let Some((attente, non_lues)) = oubliee {
+            let fil = sonde::etat_du_fil_nomme(FIL_DES_FENETRES);
+            sonde::noter(phrase_demande_oubliee(attente, non_lues, fil));
+        }
+    }
 }
 
 /// La réception des demandes, côté fil des fenêtres.
@@ -79,6 +114,7 @@ pub struct Reception {
     reveil: Arc<Reveil>,
     lecteur: Lecteur,
     racine: Arc<std::sync::atomic::AtomicIsize>,
+    non_lues: Arc<Mutex<NonLues>>,
 }
 
 impl Reception {
@@ -88,10 +124,23 @@ impl Reception {
     #[allow(clippy::result_unit_err)]
     pub fn prendre(&self) -> Result<Option<Demande>, ()> {
         match self.reception.try_recv() {
-            Ok(d) => Ok(Some(d)),
+            Ok(d) => {
+                self.lue();
+                Ok(Some(d))
+            }
             Err(TryRecvError::Empty) => Ok(None),
             Err(TryRecvError::Disconnected) => Err(()),
         }
+    }
+
+    fn lue(&self) {
+        verrou(&self.non_lues).lue();
+    }
+
+    /// Depuis combien de temps la plus ancienne demande envoyée attend d'être lue (`None` :
+    /// aucune n'attend).
+    pub fn attente(&self) -> Option<Duration> {
+        verrou(&self.non_lues).attente(Instant::now())
     }
 
     /// La fenêtre principale de la boucle, prête (HWND ; 0 : plus aucune) : chaque demande
@@ -109,7 +158,10 @@ impl Reception {
     pub fn recevoir(&self) -> Option<Demande> {
         loop {
             match self.reception.try_recv() {
-                Ok(d) => return Some(d),
+                Ok(d) => {
+                    self.lue();
+                    return Some(d);
+                }
                 Err(TryRecvError::Disconnected) => return None,
                 Err(TryRecvError::Empty) => {
                     crate::sonde::battement();
@@ -126,18 +178,21 @@ pub fn canal() -> (Demandes, Reception) {
     let reveil = Arc::new(Reveil::default());
     let lecteur = Lecteur::default();
     let racine = Arc::new(std::sync::atomic::AtomicIsize::new(0));
+    let non_lues = Arc::new(Mutex::new(NonLues::default()));
     (
         Demandes {
             envoi,
             reveil: reveil.clone(),
             lecteur: lecteur.clone(),
             racine: racine.clone(),
+            non_lues: non_lues.clone(),
         },
         Reception {
             reception,
             reveil,
             lecteur,
             racine,
+            non_lues,
         },
     )
 }

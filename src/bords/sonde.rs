@@ -28,7 +28,7 @@ mod repos;
 pub use chien::{Creation, Surveillance, creation};
 pub use ic_coeur::gestes::sonde::{Delais, SEUIL_DE_CREATION, est_une_veille};
 pub use panique::{etape_du_fil, lieu_de_la_derniere_panique, retenir_les_paniques};
-pub(crate) use repos::{attendre_le_fil, fil_attendu, signe_de_vie, traitement};
+pub(crate) use repos::{attendre_le_fil, etat_du_fil_nomme, fil_attendu, signe_de_vie, traitement};
 pub use repos::{au_repos, fil_au_repos};
 
 // ÉTAT GLOBAL : posé par `regler`, fonction publique appelée avant le lancement, lu par le fil

@@ -28,17 +28,21 @@
 //! Refonte, bloc J : le code vit dans `crate::bords::fenetres`, avec les bords
 //! Windows des fenêtres ; il est repris ici, aux mêmes chemins.
 
-// La décision d'un clic, la garde, les pertes et leur reprise : calcul pur, dans le cœur
-// (bloc D), repris ici à leurs chemins d'avant.
+// La décision d'un clic, la garde, les demandes pas lues, les pertes et leur reprise : calcul pur,
+// dans le cœur (bloc D), repris ici à leurs chemins d'avant.
+pub use ic_coeur::gestes::demandes::{
+    DEMANDE_OUBLIEE, DejaMontree, deja_montree, nom_de, phrase_deja_montree, phrase_demande_oubliee,
+    phrase_lue_en_retard, phrase_ouverture_annulee, phrase_pas_lues_a_la_sortie,
+};
 pub use ic_coeur::gestes::ouverture::{
     ANTI_REBOND, Appuis, Clic, GARDE, GARDE_MAX, Garde, LENTE, Mesure, Ouvert, decider_le_clic, est_dehors,
     fermer_sur_appui,
 };
 pub use ic_coeur::gestes::secours::{Evenement, Fin, Perte, RAFALE, RECREATIONS_EN_RAFALE, Reprise};
 
-pub use crate::bords::fenetres::Pertes;
 pub use crate::bords::fenetres::boucle::*;
 pub use crate::bords::fenetres::canal::*;
 pub use crate::bords::fenetres::liens::*;
 pub use crate::bords::fenetres::supervision::*;
 pub use crate::bords::fenetres::surveillance::inscrire_le_fil_des_fenetres;
+pub use crate::bords::fenetres::{NonLues, Pertes};

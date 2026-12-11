@@ -8,6 +8,7 @@
 //! - [`alerte`] : l'alerte du volet, la place de ses boutons, leur délai, la réponse (C-122) ;
 //! - [`ouverture`] : la décision d'un clic, l'anti-rebond, la garde, le clic en dehors ;
 //! - [`secours`] : les pertes de fenêtres, la rafale, la reprise ;
+//! - [`demandes`] : les demandes d'ouverture pas lues, ou pour la surface déjà montrée (C-130) ;
 //! - [`icone`] : l'info-bulle et le délai contre le clignotement ;
 //! - [`menu`] : les lignes du petit menu et ses actions (`Action`, venue du contrat) ;
 //! - [`choix`] : le menu de choix au clavier (bloc F) ;
@@ -21,6 +22,7 @@ pub mod alerte;
 pub mod choix;
 pub mod clavier;
 pub mod clics;
+pub mod demandes;
 pub mod icone;
 pub mod menu;
 pub mod ouverture;
