@@ -29,7 +29,9 @@ Les règles du report :
 
 Sur les 54 à reporter, 24 sont ceux du journal commun, repris d'un coup (lot 0).
 
-**Où on en est** (compte du relevé, ci-dessus, mis à part) : lots 0 (26 commits), 1, 2, 3, 4, 6, 7 et 5 reportés le 11 déc.
+**Où on en est** (compte du relevé, ci-dessus, mis à part) : **complet**. Les lots 0 à 8 sont
+reportés (11 déc.), jusqu'à 7a1c773 (72 commits) ; ce que `main` reçoit ensuite s'ajoute à la fin
+du § 2.
 
 ## 2. Chaque commit de `main`
 
@@ -58,7 +60,7 @@ de `refonte`, pas seulement dans son historique.
 | 18 | 3d61373 | La fenêtre fermée est gardée cachée, puis reprise | C-131 | reporté (lot 4) |
 | 19 | e157648 | Documents de C-131 : comportements, migration | C-131 | reporté (lot 4) |
 | 20 | 3528e59 | État de `main` : C-131 intégré | — | sans objet, parce que `refonte` tient son propre état |
-| 21 | 21e42b2 | Point ouvert : lecteur d'écran, après la bascule | — | à reporter (lot 8 : le point ouvert, dans `ETAT.md`) |
+| 21 | 21e42b2 | Point ouvert : lecteur d'écran, après la bascule | — | reporté (lot 8 : le point ouvert, dans `ETAT.md`) |
 | 22 | 9b13dd4 | Une fenêtre ouverte n'est plus redessinée par la sonde | C-132 | reporté (lot 2) |
 | 23 | 46ed806 | État de `main` : C-132 intégré | — | sans objet, parce que `refonte` tient son propre état |
 | 24 | df96578 | Autres fenêtres : plus d'interblocage pendant un dessin | C-133 | reporté (lot 4) |
@@ -116,6 +118,7 @@ ba8187d..main`.
 | N° | Commit | Ce qu'il fait | Comportements | État dans `refonte` |
 |---|---|---|---|---|
 | 71 | 9c8a656 | Les 106 refus : raisons, `SAFETY`, états globaux, plafonds | — | sans objet, parce que `refonte` n'en a aucun ; un plafond de `main` n'y passe pas |
+| 72 | 7a1c773 | État de `main` : les 106 refus réglés | — | sans objet, parce que `refonte` tient son propre état |
 
 ## 3. Les lots, dans l'ordre
 
@@ -339,7 +342,7 @@ et `tests/compatibilite.rs` (chaque lot ajoute un bloc à lui, sous un commentai
 ### Lot 8 — La clôture (seul, à la fin)
 
 - Les commits de `main` arrivés entre-temps, ajoutés au § 2 et reportés.
-- `docs/COMPORTEMENTS.md` : les 142 lignes, noms d'essais de la refonte, bilan refait ;
+- `docs/COMPORTEMENTS.md` : les 143 lignes, noms d'essais de la refonte, bilan refait ;
   `docs/MIGRATION.md` (les fiches de `main` depuis « Un PC qui ne voit pas ses écrans »),
   `docs/CARTE.md`, `docs/ORGANIGRAMME.md` §7, le point ouvert du lecteur d'écran (21e42b2).
 - `tests/compatibilite.rs` relu contre l'API publique de `main`, nom par nom.

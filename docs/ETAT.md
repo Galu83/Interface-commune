@@ -1,25 +1,69 @@
 # État
 
-- **Bascule : où on en est** (1er déc. 2026, Atelier Master) : conditions 1 à 3 remplies (les
-  trois logiciels passent sur une branche à eux) ; condition 4 (retour à l'ancienne version)
-  demandée aux trois Ateliers ; **condition 5 (semaine d'essai du propriétaire) retirée par
-  décision du propriétaire** (`PLAN-REFONTE.md` §6) ; restent les tests de mutation sur
-  `ic-coeur`, puis l'audit indépendant complet (méthode, §4 bis), qui doit dire « à la hauteur ».
+- **Bascule : où on en est** (11 déc. 2026) : le report de `main` est complet
+  (`docs/REPORT.md`), la condition 1 est remplie ; **la condition 2 est à refaire** (Vocalis, puis
+  KVMSoft, puis PowerPeek : leurs essais datent d'avant le report), et la condition 4 (retour à
+  l'ancienne version) se vérifie au même moment ; **la condition 5 (semaine d'essai du
+  propriétaire) est retirée par décision du propriétaire** (`PLAN-REFONTE.md` §6) ; restent les
+  seuils dépassés (ci-dessous), les tests de mutation sur `ic-coeur`, puis l'audit indépendant
+  complet (méthode, §4 bis), qui doit dire « à la hauteur ».
 
 ## Points ouverts
 
-- **Le report de `main` dans la refonte** (11 déc., demandé par l'Atelier Master) : 54 commits sur
-  70 à reporter, en 9 lots ; la liste, l'ordre, les pièges et les choix faits : `docs/REPORT.md`.
-- **Seuils dépassés, à régler au découpage de la refonte** (6 déc., accord de l'Atelier Master
-  à cette condition : le découpage n'est fini que quand l'essai est sous 80 lignes et
-  `fenetre.rs` sous 600) :
-  - `tests/repos_sans_dessin.rs`, la fonction `au_repos_la_fenetre_cachee_ne_dessine_rien` :
-    **150 lignes** pour un seuil de 80 (131 avant le report du compteur) ;
-  - `src/bords/fenetres/volet/fenetre.rs` : **685 lignes** pour 600 visés (plafond 800) ;
-  - `src/bords/fenetres/volet/app.rs`, la fonction `ui` : **79 lignes**, juste sous 80 (à ne
-    plus allonger).
+- **Le report de `main` dans la refonte : complet** (lots 0 à 8, 11 déc.) jusqu'à 7a1c773. Ce que
+  `main` reçoit ensuite se reporte aussitôt (`docs/REPORT.md` §2). L'API de `main` est gardée nom
+  par nom (`tests/compatibilite/api/`), aux deux méthodes retirées exprès près
+  (`PLAN-REFONTE.md` §4, ligne 2).
+- **À faire après la bascule : le lecteur d'écran** (C8, demandé par l'Atelier Master le 10 déc.,
+  venu de KVMSoft ; pas urgent) : activer la fonction `accesskit` d'eframe (le pont vers UI
+  Automation), pour que les lecteurs d'écran lisent les fenêtres. Risque : avec UI Automation,
+  tout programme de la session peut « invoquer » un bouton sans clic, et nos gardes contre les
+  clics simulés (`GARDE`, 250 ms) ne voient pas ces actions. Dans cet ordre :
+  1. une garde commune : un bouton marqué « sensible » refuse l'action « clic » venue d'AccessKit
+     (ou ne l'expose pas) et la note au journal, sans donnée privée ; essais : un « clic »
+     AccessKit sur un bouton sensible ne fait rien, sur un bouton ordinaire il marche ;
+  2. alors seulement, la fonction activée ici ; cargo deny et licences vérifiés
+     (`accesskit_winit`, `accesskit_windows`), taille de l'exe mesurée avant et après ;
+  3. une relecture de sécurité, puis l'accord de l'Atelier Master.
+  **D'ici là, aucun projet n'active `accesskit`** : Cargo l'allumerait pour tout l'espace.
+- **Seuils dépassés, à régler à l'étape suivante** (recomptés le 11 déc. sur le code du report ;
+  800 lignes au plus par fichier, 600 visées ; 80 par fonction) :
+  - un fichier au-dessus de 800 : `tests/sans_fenetre_parametres.rs`, **820** ;
+  - au-dessus de 600 : `src/dessin/menu_choix.rs` 764, `src/bords/icone/zone.rs` 724,
+    `tests/sans_fenetre.rs` 705, `src/dessin/briques.rs` 659, `tests/compatibilite.rs` 647,
+    `src/bords/icone/horloge.rs` 623, `src/bords/icone/zone/essais.rs` 620 ;
+  - fonctions au-dessus de 80, toutes d'essais ou d'exemples : `briques` de
+    `examples/volet_pastilles.rs` 126, `deux_langues_completes` de
+    `crates/ic-coeur/src/textes/essais.rs` 106, les deux `les_noms_et_les_signatures_restent` de
+    `tests/compatibilite.rs` 94 et 91, `lancer` de `examples/mesure_ouverture.rs` 93 ;
+  - **réglés par le report** : l'essai de `tests/repos_sans_dessin.rs` (150 lignes, plus aucune
+    fonction au-dessus de 80) et `src/bords/fenetres/volet/fenetre.rs` (685, aujourd'hui 559) ;
+    `ui` de `volet/app.rs` en a 76.
+- **Les contrôles de `main` pas encore dans `refonte`** : depuis 9c8a656, `main` refuse aussi
+  pour `interface-commune` un `#[allow]` sans raison et un `unsafe` sans commentaire
+  (`allow_attributes_without_reason`, `undocumented_unsafe_blocks`). Ici, seuls les paquets du
+  journal les ont ; à allumer à l'étape du socle.
+- **Plus de noms publics que dans `main`**, que personne ne prend : `GenreEtat::icone_et_couleur`,
+  `clics::Evenement::nom`, `fenetres::NonLues::refusee`, `fenetres::Pertes::nombre`,
+  `menu::Ligne::en_gras`, `parametres::modele::Retour::envois` (et son type `Envoi`) : des méthodes
+  du cœur, visibles à travers les façades. Sans danger ; à rendre internes avec les 213 de
+  `PLAN-REFONTE.md` §4, ligne 1, pas encore faits (ni le retrait de `theme::HAUTEUR_LIGNE`,
+  ligne 3).
+- **C-124, un branchement sans essai à lui** (comme dans `main`) : le calcul de la place loin de
+  l'icône est essayé, son appel à la création de la fenêtre (`autres/fenetre.rs`) ne l'est pas.
+- **Huit vérifications à la main jamais faites** (C-123, C-126, C-127, C-130, C-131, C-132, C-137,
+  C-138) : un essai automatique garde chacune de ces lignes ; l'audit de la bascule doit le
+  savoir.
 
 ## Journal des travaux
+
+- **Le report de `main`, lot 8 : la clôture** (11 déc., travail d'un sous-agent, branche
+  `report/lot-8`) : l'API publique de `main` (1 564 noms, relevés par rustdoc) comparée à celle de
+  la refonte. Deux façades différaient et sont rendues : les quatre types de
+  `parametres::modele` qui avaient gagné un paramètre (`Annulable`, `Annulation`, `AConfirmer`,
+  `Confirmation`), et `Poste`, qui n'était plus `UnwindSafe`. Chaque nom a maintenant son essai
+  (`tests/compatibilite/api/`, qui compile aussi contre `main`). Documents relus contre le code :
+  comportements, migration, carte, organigramme.
 
 - **Reporté de `main` dans la refonte : le compteur des images au repos sans les transitions,
   et `memoire_egui`** (6 déc., travail d'un sous-agent, intégré par l'Atelier : 6fe2ba3 ;

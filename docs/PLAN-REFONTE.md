@@ -187,23 +187,25 @@ l'Atelier Master.
 On bascule les logiciels sur la nouvelle version seulement quand **toutes** ces conditions sont
 remplies, chacune vérifiée et notée dans `docs/ETAT.md` :
 
-1. **Chaque comportement passe** dans la nouvelle version : les 116 lignes de `COMPORTEMENTS.md`,
-   chacune par son essai (110 automatiques sur le PC sans fenêtre, 4 en vérification GitHub, 2 à
-   la main par le propriétaire) ; les images de référence passent, aux seuls écarts du §5 près ;
-   `tests/compatibilite.rs` compile.
+1. **Chaque comportement passe** dans la nouvelle version : les 143 lignes de `COMPORTEMENTS.md`,
+   chacune par son essai (137 automatiques sur le PC sans fenêtre, 4 en vérification GitHub, 2 à
+   la main par le propriétaire) ; les 50 images de référence passent, aux seuls écarts du §5
+   près ; `tests/compatibilite.rs`, étendu à toute l'API de `main`, compile. (116 lignes et
+   32 images quand ce plan a été écrit ; le reste est venu de `main`, `docs/REPORT.md` §5.)
 2. **Les trois logiciels compilent et passent leurs propres tests** sur une branche à eux qui
    pointe sur la refonte, avant tout changement de `rev` sur leur `main`. Pour **PowerPeek**, cela
    comprend **ses images de référence** : il compare ses pages au pixel avant chaque dépôt, et
    elles passent sans être refaites (aux seuls écarts du §5 près, chacun montré à son Atelier).
-   **Essais du 26 nov.**, sur le rev `e750cb1` de `refonte` : **KVMSoft** passe sans aucun
-   changement de code (620 tests, clippy et deny au vert) ; **PowerPeek** passe aussi (849
-   tests ; les écarts d'images annoncés sont acceptés). Vocalis reste à essayer.
+   **À refaire** : les essais d'avant datent du 26 nov. (rev `e750cb1` de `refonte`, KVMSoft et
+   PowerPeek passaient), donc d'avant le report de `main`. Dans l'ordre : **Vocalis, KVMSoft,
+   PowerPeek**, chacun d'abord à jour de `main` (les champs ajoutés à `ChoixIllustre`, `Case` et
+   `Pastille`, `MIGRATION.md`).
 3. **La reprise des réglages et des données** : sans objet pour la bibliothèque, qui n'écrit
    aucun fichier (principe 4) ; vérifié pour chaque logiciel par ses propres tests sur une copie
    inventée de chacun de ses formats (place retenue, réglages), comme sa fiche le demande.
 4. **Le retour à l'ancienne version est essayé** : remettre l'ancien `rev` dans un logiciel, le
    compiler, le lancer ; ses fichiers écrits par la nouvelle version se relisent (aucun format
-   n'a changé).
+   n'a changé). **À vérifier au même moment que la condition 2**, logiciel par logiciel.
 5. ~~**L'essai du propriétaire** : il utilise chaque logiciel une semaine sur la nouvelle version
    (volet, petit menu, Paramètres, notifications, fermeture de session), et rien ne manque.~~
    **Retirée par décision du propriétaire du 1er déc. 2026** : pas de semaine d'essai avant la
