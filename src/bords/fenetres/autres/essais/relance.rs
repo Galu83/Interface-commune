@@ -154,41 +154,45 @@ fn une_fenetre_fautive_est_fermee_a_la_deuxieme_perte() {
 /// sa place (C-134).
 #[test]
 fn une_fenetre_fautive_laisse_la_place_a_celle_demandee() {
-    let f = AutresFenetres::default();
-    ouvrir_fautive(&f, "x", false);
-    assert!(boucle_neuve(&f));
-    let neuve = Trace::default();
-    assert!(!f.ouvrir("x", petite("X"), sain("neuve", &neuve)), "déjà ouverte");
-    assert!(boucle_neuve(&f));
-    assert!(!boucle_neuve(&f));
-    assert_eq!(*verrou(&neuve.0), ["neuve image 1 montrée false"]);
+    sans_se_figer("fenêtre fautive, et une demande", || {
+        let f = AutresFenetres::default();
+        ouvrir_fautive(&f, "x", false);
+        assert!(boucle_neuve(&f));
+        let neuve = Trace::default();
+        assert!(!f.ouvrir("x", petite("X"), sain("neuve", &neuve)), "déjà ouverte");
+        assert!(boucle_neuve(&f));
+        assert!(!boucle_neuve(&f));
+        assert_eq!(*verrou(&neuve.0), ["neuve image 1 montrée false"]);
+    });
 }
 
 /// C-143, « de suite » : le compte retombe quand une autre cause fait perdre la boucle, et quand
 /// la fenêtre est rouverte.
 #[test]
 fn le_compte_d_une_fenetre_fautive_retombe() {
-    // Une autre fenêtre fait perdre la boucle entre les deux.
-    let f = AutresFenetres::default();
-    let (a, _) = ouvrir_fautive(&f, "a", false);
-    let (b, _) = ouvrir_fautive(&f, "b", false);
-    assert!(boucle_neuve(&f), "a");
-    a.store(false, Ordering::Release);
-    assert!(boucle_neuve(&f), "b");
-    a.store(true, Ordering::Release);
-    assert!(boucle_neuve(&f), "a");
-    b.store(false, Ordering::Release);
-    a.store(false, Ordering::Release);
-    assert!(!boucle_neuve(&f));
-    assert_eq!(f.cles(), ["a", "b"], "ni l'une ni l'autre deux fois de suite");
-    // Fermée, puis rouverte.
-    a.store(true, Ordering::Release);
-    assert!(boucle_neuve(&f), "a");
-    f.fermer("a");
-    a.store(false, Ordering::Release);
-    assert!(!boucle_neuve(&f));
-    ouvrir_fautive(&f, "a", false);
-    assert!(boucle_neuve(&f), "a, rouverte");
-    assert!(boucle_neuve(&f), "une perte : remontrée");
-    assert_eq!(f.cles(), ["a", "b"]);
+    sans_se_figer("compte d'une fenêtre fautive", || {
+        // Une autre fenêtre fait perdre la boucle entre les deux.
+        let f = AutresFenetres::default();
+        let (a, _) = ouvrir_fautive(&f, "a", false);
+        let (b, _) = ouvrir_fautive(&f, "b", false);
+        assert!(boucle_neuve(&f), "a");
+        a.store(false, Ordering::Release);
+        assert!(boucle_neuve(&f), "b");
+        a.store(true, Ordering::Release);
+        assert!(boucle_neuve(&f), "a");
+        b.store(false, Ordering::Release);
+        a.store(false, Ordering::Release);
+        assert!(!boucle_neuve(&f));
+        assert_eq!(f.cles(), ["a", "b"], "ni l'une ni l'autre deux fois de suite");
+        // Fermée, puis rouverte.
+        a.store(true, Ordering::Release);
+        assert!(boucle_neuve(&f), "a");
+        f.fermer("a");
+        a.store(false, Ordering::Release);
+        assert!(!boucle_neuve(&f));
+        ouvrir_fautive(&f, "a", false);
+        assert!(boucle_neuve(&f), "a, rouverte");
+        assert!(boucle_neuve(&f), "une perte : remontrée");
+        assert_eq!(f.cles(), ["a", "b"]);
+    });
 }

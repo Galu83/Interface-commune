@@ -272,7 +272,8 @@ mod essais {
     /// ni pour fermer.
     #[test]
     fn egui_est_appele_sans_le_verrou_du_contexte() {
-        let gestes: [(&str, fn(&Liens)); 3] = [
+        type Geste = (&'static str, fn(&Liens));
+        let gestes: [Geste; 3] = [
             ("redessiner", Liens::redessiner),
             ("fermer_la_fenetre", Liens::fermer_la_fenetre),
             ("tout_fermer", Liens::tout_fermer),

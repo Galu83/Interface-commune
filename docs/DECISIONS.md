@@ -33,3 +33,6 @@ par `verifier-branche`.
      le fil de l'essai ;
    - `dead_code` : le montage `tests/fenetre_voilee` sert aussi à d'autres essais ; ceux-ci n'en
      prennent qu'une partie.
+5. **Lot 5, les autres fenêtres, II** (11 déc.) : rien de neuf ; dans `tests/fuite/mod.rs`, les
+   deux `#[allow]` du lot 4 couvrent un peu plus : `unsafe_code`, un clic posté sur la croix d'une
+   fenêtre de l'essai (`PostMessageW`) ; `dead_code`, tout le module, partagé par trois essais.
