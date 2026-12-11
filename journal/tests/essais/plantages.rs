@@ -35,6 +35,25 @@ fn un_fil_qui_plante_est_note() {
     rien_de_prive(&d);
 }
 
+/// Un message composé pendant la marche peut contenir un texte de l'utilisateur : seul le lieu est
+/// noté. Un message écrit d'avance dans le code est noté en entier.
+#[test]
+fn un_message_compose_n_est_pas_note() {
+    let d = Dossier::new("compose");
+    assert!(d.lancer(&["compose"]));
+    let lignes = d.journal();
+    let dits: Vec<_> = lignes
+        .iter()
+        .filter_map(|l| l.strip_prefix(PLANTAGE)?.split_once(", "))
+        .map(|(_, dit)| dit)
+        .collect();
+    let attendus = ["message non noté", "message non noté", "un message fixe"];
+    assert_eq!(dits, attendus, "{lignes:?}");
+    for mot in ["tournesol", "phrase", "dicté"] {
+        assert!(!lignes.concat().contains(mot), "« {mot} » est sorti : {lignes:?}");
+    }
+}
+
 /// Un plantage rattrapé pendant que le journal s'ouvre : rien n'est perdu, l'ordre est gardé.
 #[test]
 fn un_plantage_rattrape_ne_perd_rien() {

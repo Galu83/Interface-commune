@@ -121,6 +121,7 @@ ba8187d..main`.
 | 72 | 7a1c773 | État de `main` : les 106 refus réglés | — | sans objet, parce que `refonte` tient son propre état |
 | 73 | 0271f2f | Journal commun : une attente ne s'arrête plus trop tôt après un plantage | — | reporté (lot 8) |
 | 74 | d59c147 | État de `main` : cette attente | — | sans objet, parce que `refonte` tient son propre état |
+| 75 | e44bc5c | Plantage : jamais un texte de l'utilisateur dans le journal | C-144 | reporté ; ici, aussi pour une fenêtre fautive qui se ferme (C-143) |
 
 ## 3. Les lots, dans l'ordre
 
@@ -399,6 +400,7 @@ Seuls `entrees_fabriquees` et `presse_papiers_station` sont réservés à GitHub
 | `main` aujourd'hui (C-01 à C-142, sans trou) | 142 | 136 | 4 | 2 |
 | **Le report complet** | **142** | **136** | **4** | **2** |
 | Avec la remarque C-135 comptée (C-143) | 143 | 137 | 4 | 2 |
+| Avec la correction du plantage (C-144, 11 déc.) | 144 | 138 | 4 | 2 |
 
 - **24 lignes** entrent : C-118 à C-124 et C-126 à C-142. Les 4 de GitHub restent C-53 à C-56, les
   2 à la main C-06 et C-84. Trois lignes changent de texte : C-90, C-107, C-115. (Le bilan écrit
@@ -409,7 +411,7 @@ Seuls `entrees_fabriquees` et `presse_papiers_station` sont réservés à GitHub
   (C-123, C-126, C-127, C-130, C-131, C-132, C-137, C-138) : elles comptent comme automatiques,
   puisqu'un essai les garde ; l'audit de la bascule doit le savoir.
 
-La condition 1 se lit donc : **les 142 lignes de `COMPORTEMENTS.md` (143 avec C-143), les
+La condition 1 se lit donc : **les 142 lignes de `COMPORTEMENTS.md` (144 avec C-143 et C-144), les
 50 images, et `tests/compatibilite.rs` étendu à l'API de `main`**.
 
 ## 6. Tranché par l'Atelier (11 déc.)

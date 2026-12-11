@@ -81,7 +81,8 @@ impl Survit {
 impl Contenu for Survit {
     fn dessiner(&mut self, ui: &mut egui::Ui, cadre: &mut Cadre<'_>) {
         let paniquer = self.paniquer.swap(false, Ordering::AcqRel);
-        assert!(!paniquer, "dessin (essai)");
+        // Un texte affiché, cité par la panique : le journal ne doit pas l'avoir (C-144).
+        assert!(!paniquer, "phrase refusée : {}", String::from("tournesol dicté"));
         ui.label("Survit");
         // Voilée à chaque image, avant d'être montrée : la fenêtre que le cadre donne, et celle
         // que Windows a vraiment (pas la même, sans la correction).
@@ -113,7 +114,7 @@ impl Contenu for Fautive {
 
     fn fermee(&mut self, _: Option<Place>) {
         self.fermetures.fetch_add(1, Ordering::AcqRel);
-        assert!(self.saine, "fermeture fautive (essai)");
+        assert!(self.saine, "phrase refusée : {}", String::from("tournesol dicté"));
     }
 }
 
@@ -154,7 +155,15 @@ fn la_boucle_relancee_remontre_les_fenetres_ouvertes() {
     garder_cachees(true);
     let rouverte = boucle.ouvrir_vide("gardée", ouverture_vide());
     let rouverte_vit = systeme::fenetre_existe(rouverte);
-    boucle.quitter();
+    let journal = boucle.quitter();
+    // C-144 : aucun texte affiché, seulement le lieu ; ni pour la boucle perdue, ni pour la fenêtre
+    // fautive qui se ferme.
+    for debut in [RELANCEE, "en se fermant : "] {
+        let ligne = journal.iter().find(|l| l.contains(debut));
+        let ligne = ligne.map_or("", String::as_str);
+        assert!(ligne.contains("panique : message non noté, à "), "{journal:?}");
+    }
+    assert!(!journal.concat().contains("tournesol"), "{journal:?}");
     eprintln!("Ouverte {avant}, puis {apres} ; gardée {gardee}, puis {rouverte} (vit : {rouverte_vit}).");
     assert!(rouverte_vit, "la fenêtre rouverte est morte");
     assert_ne!(rouverte, gardee);

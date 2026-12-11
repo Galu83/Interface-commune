@@ -11,7 +11,7 @@ code de `main` et à `ANALYSE.md`. Le propriétaire a choisi le 24 novembre la *
 pendant que l'ancienne reste utilisable. `IDEAL.md` reste tel quel, comme trace.
 
 **Sources** :
-- **`docs/COMPORTEMENTS.md`** : les 143 comportements à garder (116 au jour de ce document ; le
+- **`docs/COMPORTEMENTS.md`** : les 144 comportements à garder (116 au jour de ce document ; le
   reste est venu de `main`, `docs/REPORT.md`), chacun avec son essai. C'est le
   critère de bascule (méthode, §5, étape 4) : la nouvelle bibliothèque n'en perd aucun ;
 - les filets posés sur l'ancienne (branche `claude/filets-interface`) : les **images de
@@ -732,7 +732,7 @@ trouvés sans bloc sont en gras.
 | L Système | C-92 ; C-127 (le thème sur message) ; C-112 ; **C-113** ; DPI ; DWM |
 | M Icône | **C-09** ; **C-10** ; **C-11** ; **C-13** ; C-06 (Explorateur) ; C-45 (menu de secours) ; notifications |
 | N Instance unique | C-17 ; C-18 ; arguments ; **`Reveil::Rien`** |
-| O Sonde, journal | **`sonde::regler`** (les délais) ; C-110 ; boucle imbriquée ; lieu de la panique ; le repos des fils (C-126, C-128, C-132) |
+| O Sonde, journal | **`sonde::regler`** (les délais) ; C-110 ; boucle imbriquée ; lieu de la panique, sans texte de l'utilisateur (C-144) ; le repos des fils (C-126, C-128, C-132) |
 
 Le tableau complet, comportement par comportement, reste `COMPORTEMENTS.md` (sa colonne « essai »
 dit quel fichier le vérifie) : à la fin de chaque bloc, sa session vérifie que les comportements

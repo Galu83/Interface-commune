@@ -188,8 +188,8 @@ l'Atelier Master.
 On bascule les logiciels sur la nouvelle version seulement quand **toutes** ces conditions sont
 remplies, chacune vérifiée et notée dans `docs/ETAT.md` :
 
-1. **Chaque comportement passe** dans la nouvelle version : les 143 lignes de `COMPORTEMENTS.md`,
-   chacune par son essai (137 automatiques sur le PC sans fenêtre, 4 en vérification GitHub, 2 à
+1. **Chaque comportement passe** dans la nouvelle version : les 144 lignes de `COMPORTEMENTS.md`,
+   chacune par son essai (138 automatiques sur le PC sans fenêtre, 4 en vérification GitHub, 2 à
    la main par le propriétaire) ; les 50 images de référence passent, aux seuls écarts du §5
    près ; `tests/compatibilite.rs`, étendu à toute l'API de `main`, compile. (116 lignes et
    32 images quand ce plan a été écrit ; le reste est venu de `main`, `docs/REPORT.md` §5.)

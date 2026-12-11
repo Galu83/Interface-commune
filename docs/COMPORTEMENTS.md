@@ -230,6 +230,7 @@ liste que donne `cargo test --workspace -- --list` : tous existent. Les essais e
 | C-108 | Une création de fenêtre longue donne une ligne au journal. | auto : `ic_coeur::gestes::sonde::creation_longue_donne_une_ligne`, `ic_coeur::gestes::sonde::la_veille_n_allonge_pas_une_creation`, `bords::sonde::le_chien_ecrit_la_creation_qui_dure` |
 | C-109 | Le lieu d'une panique est noté sans le chemin du PC. | auto : `ic_coeur::gestes::sonde::lieu_de_panique_sans_le_chemin_du_pc`, `bords::sonde::lieu_de_la_panique_garde_pour_le_fil` |
 | C-110 | Le journal du logiciel est branché sur celui de la bibliothèque (`brancher_le_journal`). | auto : `tests/comportements::c110_le_journal_est_branche`, `bords::sonde::le_journal_branche_recoit_les_lignes` |
+| C-144 | Le journal ne reçoit d'une panique que son lieu, l'étape, et son message s'il est fixe (écrit d'avance dans le code). Composé pendant la marche, il peut contenir un texte de l'utilisateur : « message non noté ». Vaut pour les fenêtres perdues, impossibles à ouvrir ou qui se ferment, et pour le journal commun. | auto : `tests/panique_message_compose`, `tests/boucle_relancee` (une vraie fenêtre), `journal/tests/essais/plantages` |
 | C-126 | La sonde ne réveille pas un fil au repos : la boucle de l'icône (avant `GetMessageW`) et la fenêtre du volet au repos le disent (`sonde::au_repos`) ; un fil au repos n'est ni réveillé ni dit bloqué ; dès qu'il repart puis reste pris, il est réveillé à chaque tour et dit bloqué après le délai ; un message envoyé par un autre fil et traité pendant l'attente est surveillé ; un fil qui ne dit jamais son repos est réveillé comme avant. | auto : la décision dans le cœur : `ic_coeur::gestes::sonde::essais::un_fil_au_repos_n_est_pas_dit_bloque`, `…::un_fil_bloque_qui_se_repose_est_dit_reparti`, `…::un_fil_sorti_du_repos_sans_battre_est_dit_bloque` ; les vrais fils : `bords::sonde::essais::repos::un_fil_au_repos_n_est_ni_reveille_ni_dit_bloque`, `…::le_repos_apres_un_blocage_et_les_fils_d_avant`, `…::un_fil_au_repos_attendu_est_de_nouveau_surveille`, `…::un_message_traite_pendant_l_attente_est_surveille`, `…::un_message_envoye_a_la_zone_pendant_l_attente_est_surveille` ; `tests/repos_sans_reveil`, `tests/etages::l_ecoute_de_la_fenetre_cachee_se_pose_une_seule_fois` ; la boucle de l'icône en vrai : manuel (pas fait : `Horloge` pose une icône visible) |
 | C-132 | Une fenêtre ouverte et immobile (une fenêtre du logiciel, les Paramètres, le volet) ne fait aucune image : la sonde demande son signe de vie au fil des fenêtres par un message vide (`WM_NULL`, `bords::signe`), plus par une image à chaque passage (toutes les 5 s : deux images, la fenêtre et la fenêtre principale cachée). Le fil pris dans un dessin est toujours dit bloqué ; un travail qui attend le fil (C-130) ne compte pas comme un signe de vie, et la sonde réveille alors par une image, comme avant. | auto : `tests/fenetre_ouverte_sans_image` (une fenêtre ouverte 10 s, la sonde passant toutes les 100 ms : 0 image, jamais dit bloqué ; puis pris dans un dessin : dit bloqué et reparti ; un clic ouvre le volet ; fermée : retour au repos ; sans le message vide : 89 images), `ic_coeur::gestes::sonde::essais::un_signe_de_vie_ne_cache_pas_un_travail_en_attente`, `bords::sonde::essais::repos::un_signe_de_vie_ne_change_pas_le_repos_et_ne_cache_pas_un_travail_en_attente` ; manuel : la mémoire en vrai, une fenêtre laissée ouverte (pas fait) |
 
@@ -257,13 +258,13 @@ C-75, C-76 et C-115, bloc Transversal de la refonte (défauts trouvés par l'ess
 
 ## Bilan
 
-- **143 comportements** relevés, de C-01 à C-143, sans trou (le report de `main` fini, 11 déc. 2026).
-- **137 vérifiés par un test automatique** qui tourne sur le PC (C-17, C-79 et C-142 ont en plus un
+- **144 comportements** relevés, de C-01 à C-144, sans trou (le report de `main` fini, 11 déc. 2026).
+- **138 vérifiés par un test automatique** qui tourne sur le PC (C-17, C-79 et C-142 ont en plus un
   essai sur GitHub ; C-64 se finit à la main).
 - **4 vérifiés seulement sur GitHub** (C-53 à C-56 : vraies fenêtres ou faux clics).
 - **2 à la main** : C-84, qu'aucun essai ne garde, et C-06, dont l'essai imite le redémarrage de
   l'Explorateur (le vrai reste à voir).
-- Huit des 137 ont en plus une vérification à la main **pas encore faite** : C-123, C-126, C-127,
+- Huit des 138 ont en plus une vérification à la main **pas encore faite** : C-123, C-126, C-127,
   C-130, C-131, C-132, C-137, C-138. L'audit de la bascule doit le savoir.
 - **0 sans essai.** Les 15 qui n'en avaient pas (C-17, C-18, C-25, C-78, C-79, C-80, C-90,
   C-92, C-98, C-104, C-110, C-112, C-113, C-114, C-115) ont reçu leurs essais le 25 nov. 2026
