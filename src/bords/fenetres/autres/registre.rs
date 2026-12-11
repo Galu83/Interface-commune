@@ -3,8 +3,10 @@
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
+
+use ic_coeur::gestes::rouverture::Rouverture;
 
 use super::delais::{attente_avant_creation, depuis_le_changement};
 use super::fenetre::Fenetre;
@@ -29,7 +31,13 @@ pub(super) struct Marques {
     /// Pas de nouvel essai de création avant cet instant (après une création ratée). Verrou tenu
     /// le temps de lire ou d'écrire l'heure, jamais plus.
     pub(super) pas_avant: Mutex<Option<Instant>>,
+    /// Depuis quand elle est à l'écran (C-141).
+    a_l_ecran: ALEcran,
 }
+
+/// Depuis quand une fenêtre est à l'écran ; `None` : elle n'y est pas (encore). Le fil des
+/// fenêtres l'écrit, les poignées la lisent ; verrou tenu le temps d'un échange.
+type ALEcran = Arc<Mutex<Option<Instant>>>;
 
 impl Marques {
     /// Combien de temps la création attend encore avant son nouvel essai (`None` : elle peut
@@ -60,6 +68,19 @@ impl Marques {
             .then_some(Duration::ZERO)
     }
 
+    /// Une image commence, ou la fenêtre se ferme. `montree` : ses images précédentes l'avaient
+    /// déjà montrée, et rien ne vient de la cacher ni de la faire passer devant. Vraie deux images
+    /// de suite au moins, donc : l'ordre de montrer, donné à la fin d'une image, est alors exécuté
+    /// par Windows (C-141).
+    pub(super) fn presence(&self, montree: bool) {
+        let mut depuis = verrou(&self.a_l_ecran);
+        if !montree {
+            *depuis = None;
+        } else if depuis.is_none() {
+            *depuis = Some(Instant::now());
+        }
+    }
+
     /// Sa fenêtre de Windows est une fenêtre gardée, reprise.
     pub(super) fn reprise(&self) {
         self.creee.store(true, Ordering::Release);
@@ -78,6 +99,9 @@ pub(super) struct Ouverte {
     pub(super) marques: Marques,
     /// La fenêtre, absente pendant que le fil des fenêtres l'a en main ([`Ouverte::avec`]).
     fenetre: Mutex<Option<Fenetre>>,
+    /// La même clé rouverte alors que cette fenêtre est encore là (C-134). Verrou tenu le temps
+    /// d'un échange, sous le registre ou seul ; ce qui en sort est lâché hors de tout verrou.
+    pub(super) suite: Mutex<Rouverture<Partagee>>,
 }
 
 pub(super) type Partagee = Arc<Ouverte>;
@@ -94,6 +118,7 @@ impl Ouverte {
         Arc::new(Ouverte {
             marques,
             fenetre: Mutex::new(Some(fenetre)),
+            suite: Mutex::default(),
         })
     }
 
@@ -129,19 +154,65 @@ impl Drop for EnMain<'_> {
     }
 }
 
+/// Désigne une fenêtre ouverte, et pas une autre ouverte plus tard sous la même clé.
+#[derive(Clone)]
+pub(crate) struct Jeton {
+    fenetre: Weak<Ouverte>,
+    a_l_ecran: ALEcran,
+}
+
+impl Jeton {
+    pub(super) fn de(f: &Partagee) -> Jeton {
+        Jeton {
+            fenetre: Arc::downgrade(f),
+            a_l_ecran: f.marques.a_l_ecran.clone(),
+        }
+    }
+
+    /// Depuis quand cette fenêtre est à l'écran ([`crate::toutes_faites::Poignee::montree_depuis`]).
+    pub(crate) fn montree_depuis(&self) -> Option<Instant> {
+        *verrou(&self.a_l_ecran)
+    }
+}
+
 /// Les fenêtres ouvertes, par leur clé.
 #[derive(Default)]
 pub(super) struct Registre {
     pub(super) fenetres: BTreeMap<String, Partagee>,
+    /// Les fenêtres fermées par leur poignée ([`AutresFenetres::retirer`](super::AutresFenetres::retirer)),
+    /// plus ouvertes pour personne, qui attendent que le fil des fenêtres les range.
+    pub(super) partantes: Vec<(String, Partagee)>,
 }
 
 impl Registre {
-    /// Ôte cette fenêtre, et pas une autre ouverte depuis sous la même clé. L'appelant en garde
-    /// une poignée (`f`) : son contenu n'est jamais détruit ici, sous le verrou du registre.
+    /// Ôte cette fenêtre, et pas une autre ouverte depuis sous la même clé ; celle demandée
+    /// pendant qu'elle se fermait prend sa place (C-134), sous le même verrou : aucune demande ne
+    /// tombe entre les deux. L'appelant en garde une poignée (`f`) : son contenu n'est jamais
+    /// détruit ici, sous le verrou du registre.
     pub(super) fn oter(&mut self, cle: &str, f: &Partagee) {
+        // Fermée aussi par sa poignée au même moment : rangée une seule fois.
+        self.partantes.retain(|(_, p)| !Arc::ptr_eq(p, f));
         if self.fenetres.get(cle).is_some_and(|g| Arc::ptr_eq(g, f)) {
             self.fenetres.remove(cle);
+            if let Some(suite) = verrou(&f.suite).prendre() {
+                self.fenetres.insert(cle.into(), suite);
+            }
         }
+    }
+
+    /// Met la fenêtre de ce jeton, si elle est encore ouverte, parmi les partantes. Rend
+    /// l'ouverture de la même clé qui attendait, à lâcher hors de tout verrou.
+    #[must_use = "la demande rendue est à lâcher hors de tout verrou"]
+    pub(super) fn retirer(&mut self, cle: &str, jeton: &Jeton) -> Option<Partagee> {
+        let voulue = jeton.fenetre.as_ptr();
+        if !self.fenetres.get(cle).is_some_and(|f| Arc::as_ptr(f) == voulue) {
+            return None;
+        }
+        let f = self.fenetres.remove(cle)?;
+        let suite = verrou(&f.suite).prendre();
+        f.marques.presence(false);
+        self.partantes.push((cle.into(), f));
+        suite
     }
 
     /// Ôte cette fenêtre si elle doit se fermer ; vrai si c'est le cas. Décidé et fait sous le

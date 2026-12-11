@@ -126,6 +126,58 @@ impl Evenement {
     }
 }
 
+/// Ce que devient une fenêtre quand la boucle, perdue, est relancée (C-135, C-143).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Relance {
+    /// Recréée et montrée de nouveau.
+    Recreer,
+    /// Fermée : son dessin a fait perdre la boucle deux fois de suite.
+    Fermer,
+}
+
+/// Les fois où le dessin d'une même fenêtre a fait perdre la boucle (C-143) : deux fois de suite,
+/// elle est fermée au lieu d'être remontrée, sinon elle reviendrait devant et prendrait le focus
+/// pour le perdre encore, sans fin. Le compte retombe quand une autre cause fait perdre la
+/// boucle, ou après une [`RAFALE`] sans perte ; une fenêtre rouverte en commence un neuf.
+#[derive(Debug, Clone)]
+pub struct Fautes<T> {
+    /// La perte qu'elle vient de causer, avant que la boucle soit relancée.
+    derniere: Option<T>,
+    /// Celle d'avant, si rien ne s'est passé entre les deux.
+    precedente: Option<T>,
+}
+
+// À la main, pour la même raison que `Pertes`.
+impl<T> Default for Fautes<T> {
+    fn default() -> Self {
+        Fautes {
+            derniere: None,
+            precedente: None,
+        }
+    }
+}
+
+impl<T: Horodatage> Fautes<T> {
+    /// Le dessin de cette fenêtre fait perdre la boucle.
+    pub fn noter(&mut self, maintenant: T) {
+        self.derniere = Some(maintenant);
+    }
+
+    /// La boucle est relancée, quelle que soit la cause de sa perte.
+    pub fn relancer(&mut self) -> Relance {
+        let precedente = std::mem::replace(&mut self.precedente, self.derniere.take());
+        match (precedente, self.precedente) {
+            (Some(avant), Some(t)) if t.depuis_ou_zero(avant) < RAFALE => Relance::Fermer,
+            _ => Relance::Recreer,
+        }
+    }
+}
+
+/// La ligne du journal pour une fenêtre fermée ([`Relance::Fermer`]), avec son titre.
+pub fn phrase_fenetre_fautive(titre: &str) -> String {
+    format!("Fenêtre « {titre} » : son dessin a fait perdre les fenêtres deux fois de suite ; fermée.")
+}
+
 /// Comment finit la supervision.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Fin {
@@ -216,6 +268,49 @@ mod tests {
         assert_eq!(
             e(Perte::Echec("x".into()), 0, Reprise::AuClicSuivant).phrase(),
             "Fenêtres impossibles à recréer (x) : menu de Windows pour ce clic, nouvel essai au clic suivant."
+        );
+    }
+
+    /// C-143 : la fenêtre dont le dessin fait perdre la boucle revient une fois ; la deuxième de
+    /// suite, elle est fermée.
+    #[test]
+    fn fenetre_fautive_fermee_a_la_deuxieme_perte() {
+        let mut f = Fautes::<Duration>::default();
+        assert_eq!(f.relancer(), Relance::Recreer, "elle n'a rien fait");
+        f.noter(s(0));
+        assert_eq!(f.relancer(), Relance::Recreer, "remontrée une fois");
+        f.noter(s(59));
+        assert_eq!(f.relancer(), Relance::Fermer);
+    }
+
+    /// C-143, « de suite » : le compte retombe quand une autre cause fait perdre la boucle, et
+    /// après 60 s sans perte. Une perte notée deux fois avant la relance ne compte qu'une fois.
+    #[test]
+    fn le_compte_d_une_fenetre_fautive_retombe() {
+        let mut f = Fautes::<Duration>::default();
+        f.noter(s(0));
+        assert_eq!(f.relancer(), Relance::Recreer);
+        // Une autre cause.
+        assert_eq!(f.relancer(), Relance::Recreer);
+        f.noter(s(2));
+        f.noter(s(3));
+        assert_eq!(f.relancer(), Relance::Recreer, "la première de suite");
+        // 60 s plus tard.
+        f.noter(s(63));
+        assert_eq!(f.relancer(), Relance::Recreer, "trop loin de la précédente");
+        f.noter(s(64));
+        assert_eq!(f.relancer(), Relance::Fermer);
+        // Une horloge qui recule ne fait rien oublier.
+        f.noter(s(1));
+        assert_eq!(f.relancer(), Relance::Fermer);
+    }
+
+    /// C-143 : la ligne du journal, mot pour mot.
+    #[test]
+    fn phrase_d_une_fenetre_fautive() {
+        assert_eq!(
+            phrase_fenetre_fautive("Essai"),
+            "Fenêtre « Essai » : son dessin a fait perdre les fenêtres deux fois de suite ; fermée."
         );
     }
 }

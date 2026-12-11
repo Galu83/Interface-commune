@@ -15,7 +15,7 @@ const FIGE: Duration = Duration::from_secs(10);
 const GESTE: Duration = Duration::from_secs(3);
 
 /// Fait `quoi` sur un fil à part ; l'essai échoue, au lieu de rester pris, s'il se fige.
-fn sans_se_figer(nom: &str, quoi: impl FnOnce() + Send + 'static) {
+pub(super) fn sans_se_figer(nom: &str, quoi: impl FnOnce() + Send + 'static) {
     let (fini, fin) = channel();
     let fil = std::thread::spawn(move || {
         quoi();

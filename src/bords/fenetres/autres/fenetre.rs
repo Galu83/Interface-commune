@@ -131,6 +131,7 @@ impl Fenetre {
         if reelle {
             self.windows(palette);
         }
+        let deja_montree = self.montree;
         if !self.montree {
             if reelle && self.encore_cachee() {
                 ctx.request_repaint();
@@ -139,7 +140,14 @@ impl Fenetre {
                 marques.montree.store(true, Ordering::Release);
             }
         }
-        if marques.devant.swap(false, Ordering::AcqRel) {
+        let devant = marques.devant.swap(false, Ordering::AcqRel);
+        let reduite = ui.input(|i| i.viewport().minimized) == Some(true);
+        marques.presence(deja_montree && !devant && !reduite);
+        if self.montree && (!deja_montree || devant) {
+            // L'image d'après constate qu'elle est à l'écran (C-141).
+            ctx.request_repaint();
+        }
+        if devant {
             self.passer_devant(&ctx);
         }
         self.dessiner(ui, palette)

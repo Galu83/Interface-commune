@@ -216,6 +216,8 @@ thread_local! {
     /// Le faux moteur rate la création des fenêtres (il rend la main sans dessiner, comme
     /// eframe quand Windows refuse la fenêtre ou son contexte OpenGL).
     pub(super) static CREATION_RATEE: Cell<bool> = const { Cell::new(false) };
+    /// Les fenêtres sont réduites dans la barre des tâches.
+    pub(super) static REDUITE: Cell<bool> = const { Cell::new(false) };
     /// Les ordres que les fenêtres ont donnés (taille, titre…), depuis le début.
     pub(super) static ORDRES: RefCell<Vec<(ViewportId, ViewportCommand)>> = const { RefCell::new(Vec::new()) };
 }
@@ -233,7 +235,10 @@ pub(super) fn contexte() -> egui::Context {
             viewport_id: vp.ids.this,
             ..Default::default()
         };
-        let mut info = egui::ViewportInfo::default();
+        let mut info = egui::ViewportInfo {
+            minimized: Some(REDUITE.with(Cell::get)),
+            ..Default::default()
+        };
         if CROIX.with(|c| c.borrow().contains(&vp.ids.this)) {
             info.events.push(egui::ViewportEvent::Close);
         }

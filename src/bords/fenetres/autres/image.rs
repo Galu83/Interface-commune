@@ -2,6 +2,7 @@
 //! celles qui attendent, fermer celles qui le demandent.
 
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use egui::ViewportId;
@@ -34,15 +35,27 @@ impl AutresFenetres {
         }
         // Les fenêtres ouvertes et les fenêtres gardées, relevées ensemble : une ouverture venue
         // d'un autre fil est dans l'une ou dans l'autre (C-131).
-        let (ouvertes, garees) = {
-            let r = verrou(&self.registre);
+        let (ouvertes, garees, partantes) = {
+            let mut r = verrou(&self.registre);
             let ouvertes: Vec<(String, Partagee)> =
                 r.fenetres.iter().map(|(c, f)| (c.clone(), f.clone())).collect();
-            (ouvertes, self.relever_le_garage())
+            let partantes = std::mem::take(&mut r.partantes);
+            (ouvertes, self.relever_le_garage(), partantes)
         };
+        // Les fenêtres fermées par leur poignée sont rangées d'abord (C-134).
+        for (cle, f) in &partantes {
+            self.partie(ctx, cle, f, false);
+        }
         // Les fenêtres montrées à egui dans cette image : jamais deux fois.
         let mut vues = Vec::new();
         for (cle, f) in ouvertes {
+            if partantes.iter().any(|(c, _)| *c == cle) && !f.marques.a_reprendre.load(Ordering::Acquire) {
+                // Elle remplace une fenêtre rangée à l'instant, du même nom pour egui : dessinée à
+                // l'image suivante (déjà demandée). Sauf si elle reprend une fenêtre gardée :
+                // celle-ci doit être montrée à chaque image, et ne l'a pas été par la rangée (une
+                // fenêtre gardée sous cette clé, c'est que la rangée n'en a jamais eu).
+                continue;
+            }
             if self.faire_une_image(ctx, &cle, &f, palette) {
                 vues.push(cle);
             }
@@ -68,11 +81,16 @@ impl AutresFenetres {
             self.reveiller_dans(d);
             return false;
         }
+        verrou(&f.suite).image_commencee();
         if self.dessiner(ctx, cle, f, palette) == Apres::Fermer {
             // Fermée par son contenu (ou jamais créée) : ôtée tout de suite, une ouverture de
-            // la même clé en fait une neuve.
+            // la même clé en fait une neuve, celle demandée entre-temps comprise (C-134).
             verrou(&self.registre).oter(cle, f);
             self.partie(ctx, cle, f, true);
+        } else {
+            // Elle reste : une ouverture demandée avant cette image est servie. Lâchée à la
+            // sortie, une fois le verrou rendu.
+            let _servie = verrou(&f.suite).servie();
         }
         true
     }
@@ -169,6 +187,7 @@ impl AutresFenetres {
     /// egui dans cette image. La fenêtre principale refait une image : la fenêtre fermée y est
     /// gardée, ou n'y est plus.
     fn partie(&self, ctx: &egui::Context, cle: &str, f: &Partagee, vue: bool) {
+        f.marques.presence(false);
         f.avec(|f| {
             if !f.consulte {
                 // Fermée par le logiciel ou par son contenu : le refus ne compte pas.

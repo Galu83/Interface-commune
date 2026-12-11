@@ -38,6 +38,7 @@ pub use delais::{
 pub use fenetre::{IMAGES_CACHEES, garder_cachees};
 pub use ic_coeur::gestes::garage::GARAGE_MAX;
 pub use ouverture::{Cadre, Contenu, Ouverture};
+pub(crate) use registre::Jeton;
 
 use delais::Destructions;
 use garage::Gardee;
@@ -70,45 +71,95 @@ pub fn id_de(cle: &str) -> ViewportId {
 
 impl AutresFenetres {
     /// Ouvre la fenêtre de cette clé (une seule à la fois par clé). Déjà ouverte : elle passe
-    /// devant, son contenu ne change pas, et la réponse est `false`.
+    /// devant, son contenu ne change pas, et la réponse est `false`. Si elle est justement en train
+    /// de se fermer (sa croix, son contenu), celle-ci s'ouvre à sa place (C-134), et la réponse est
+    /// `false` quand même. Le contenu d'une ouverture refusée est lâché à l'image suivante, sur
+    /// le fil des fenêtres (tout de suite, par l'appelant, si la même clé est rouverte ou
+    /// fermée avant).
     pub fn ouvrir(&self, cle: &str, ouverture: Ouverture, contenu: impl Contenu) -> bool {
         self.ouvrir_boite(cle, ouverture, Box::new(contenu))
     }
 
     /// Comme [`AutresFenetres::ouvrir`], pour un contenu déjà en boîte.
     pub fn ouvrir_boite(&self, cle: &str, ouverture: Ouverture, contenu: Box<dyn Contenu>) -> bool {
-        let nouvelle = {
+        self.ajouter(cle, ouverture, contenu, true).is_some()
+    }
+
+    /// Ouvre une fenêtre et rend son jeton. `None` : déjà ouverte, et **celle-ci ne s'ouvrira
+    /// pas**, même si l'autre se ferme au même moment : personne n'aurait de quoi la changer ni la
+    /// fermer (C-134). Son contenu est lâché tout de suite.
+    pub(crate) fn inscrire(
+        &self,
+        cle: &str,
+        ouverture: Ouverture,
+        contenu: Box<dyn Contenu>,
+    ) -> Option<Jeton> {
+        self.ajouter(cle, ouverture, contenu, false)
+    }
+
+    /// `suivre` : si la fenêtre déjà ouverte se ferme en ce moment, celle-ci prend sa place. Un
+    /// contenu refusé est lâché à la sortie, une fois le registre rendu.
+    fn ajouter(
+        &self,
+        cle: &str,
+        ouverture: Ouverture,
+        contenu: Box<dyn Contenu>,
+        suivre: bool,
+    ) -> Option<Jeton> {
+        let (jeton, _remplacee) = {
             let mut r = verrou(&self.registre);
             if let Some(f) = r.fenetres.get(cle) {
-                // Fermée mais pas encore partie : elle reste ouverte.
+                // Fermée mais pas encore partie : elle reste ouverte. Son contenu ou sa croix la
+                // ferme peut-être en ce moment : celle-ci la remplace alors.
                 f.marques.fermer.store(false, Ordering::Release);
                 f.marques.devant.store(true, Ordering::Release);
-                false
+                let remplacee = if suivre {
+                    verrou(&f.suite).demander(Ouverte::neuve(ouverture, contenu, None))
+                } else {
+                    None
+                };
+                (None, remplacee)
             } else {
                 // Une fenêtre gardée de la même clé et de la même forme est reprise (C-131).
                 let gardee = self.reprendre(cle, &ouverture);
-                r.fenetres
-                    .insert(cle.into(), Ouverte::neuve(ouverture, contenu, gardee));
-                true
+                let f = Ouverte::neuve(ouverture, contenu, gardee);
+                let jeton = Jeton::de(&f);
+                r.fenetres.insert(cle.into(), f);
+                (Some(jeton), None)
             }
         };
         self.reveiller();
-        nouvelle
+        jeton
     }
 
     /// Ferme la fenêtre de cette clé (rien si elle n'est pas ouverte).
     pub fn fermer(&self, cle: &str) {
-        if let Some(f) = verrou(&self.registre).fenetres.get(cle) {
+        // Une ouverture de la même clé qui attendait est lâchée à la sortie, hors de tout verrou.
+        let _suite = verrou(&self.registre).fenetres.get(cle).and_then(|f| {
             f.marques.fermer.store(true, Ordering::Release);
-        }
+            verrou(&f.suite).prendre()
+        });
         self.reveiller();
     }
 
     /// Ferme toutes les fenêtres.
     pub fn tout_fermer(&self) {
-        for f in verrou(&self.registre).fenetres.values() {
-            f.marques.fermer.store(true, Ordering::Release);
-        }
+        let _suites: Vec<_> = verrou(&self.registre)
+            .fenetres
+            .values()
+            .filter_map(|f| {
+                f.marques.fermer.store(true, Ordering::Release);
+                verrou(&f.suite).prendre()
+            })
+            .collect();
+        self.reveiller();
+    }
+
+    /// Ferme cette fenêtre-là, et elle seule (sa poignée le demande) : elle n'est tout de suite
+    /// plus ouverte pour personne, une ouverture de la même clé en fait une neuve (C-134) ; le fil
+    /// des fenêtres la range à l'image suivante.
+    pub(crate) fn retirer(&self, cle: &str, jeton: &Jeton) {
+        let _suite = verrou(&self.registre).retirer(cle, jeton);
         self.reveiller();
     }
 
@@ -147,8 +198,11 @@ impl AutresFenetres {
     pub fn prochaine_image(&self) -> Option<std::time::Duration> {
         let maintenant = std::time::Instant::now();
         let destruction = self.attente_destruction();
-        verrou(&self.registre)
-            .fenetres
+        let r = verrou(&self.registre);
+        if !r.partantes.is_empty() {
+            return Some(std::time::Duration::ZERO);
+        }
+        r.fenetres
             .values()
             .filter_map(|f| f.marques.a_faire_dans(maintenant, destruction))
             .min()
