@@ -132,7 +132,7 @@ de travail par projet, sur sa branche.
 
 Une fenêtre du logiciel (ou les Paramètres) dont le dessin fait perdre la boucle des fenêtres deux
 fois de suite est **fermée** au lieu d'être remontrée ; les autres reviennent, et le journal le dit
-avec son titre. Avant, elle revenait devant et prenait le focus à chaque relance. Rien à changer :
+avec sa clé. Avant, elle revenait devant et prenait le focus à chaque relance. Rien à changer :
 le contenu l'apprend comme d'habitude (`Contenu::peut_fermer(true)`, puis `fermee`), et la fenêtre
 peut être rouverte.
 

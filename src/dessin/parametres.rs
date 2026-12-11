@@ -29,6 +29,9 @@ use modele::{Annulation, Confirmation, Page};
 
 /// Le logo dessiné, gardé entre deux images (une texture par taille et par thème).
 struct Logo {
+    /// Le contexte egui de la texture : dans un autre (la boucle des fenêtres relancée, C-135),
+    /// elle ne vaut plus rien.
+    contexte: egui::Context,
     pixels: u32,
     sombre: bool,
     texture: Option<egui::TextureHandle>,
@@ -134,11 +137,6 @@ impl Parametres {
         self.aller_a(cle);
         self.recherche = tape.into();
         self.recherche_page = tape.trim().to_string();
-    }
-
-    /// Le logo est à refaire (sa texture est morte avec la boucle des fenêtres, C-135).
-    pub(crate) fn oublier_le_logo(&mut self) {
-        self.logo = None;
     }
 
     /// La clé de la page montrée.

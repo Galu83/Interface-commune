@@ -49,10 +49,9 @@ impl Parametres {
     pub(super) fn logo(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages) {
         let ppp = ui.ctx().pixels_per_point();
         let px = (TAILLE_LOGO * ppp).round().clamp(16.0, 256.0) as u32;
-        let a_refaire = self
-            .logo
-            .as_ref()
-            .is_none_or(|g| g.pixels != px || (g.sombre != p.sombre && l.identite().logo.is_none()));
+        let a_refaire = self.logo.as_ref().is_none_or(|g| {
+            g.contexte != *ui.ctx() || g.pixels != px || (g.sombre != p.sombre && l.identite().logo.is_none())
+        });
         if a_refaire {
             let texture = ic_coeur::contrat::logo_rvba(l.identite(), px, p.sombre).map(|rvba| {
                 let image = egui::ColorImage::from_rgba_unmultiplied([px as usize, px as usize], &rvba);
@@ -60,6 +59,7 @@ impl Parametres {
                     .load_texture("logo du logiciel", image, egui::TextureOptions::NEAREST)
             });
             self.logo = Some(Logo {
+                contexte: ui.ctx().clone(),
                 pixels: px,
                 sombre: p.sombre,
                 texture,
