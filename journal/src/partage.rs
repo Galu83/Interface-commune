@@ -493,14 +493,25 @@ fn verrou_patient<T>(m: &Mutex<T>, au_plus: Duration) -> Option<MutexGuard<'_, T
 }
 
 /// Attend, `au_plus` ce temps, que `encore` ne soit plus vrai.
-fn attendre<'a, T>(
+///
+/// Pas `Condvar::wait_timeout_while` : avec un verrou empoisonné, elle rend la main au premier
+/// réveil, que `encore` soit vrai ou non.
+pub(crate) fn attendre<'a, T>(
     signal: &Condvar,
-    g: MutexGuard<'a, T>,
+    mut g: MutexGuard<'a, T>,
     au_plus: Duration,
-    encore: impl FnMut(&mut T) -> bool,
+    mut encore: impl FnMut(&mut T) -> bool,
 ) -> MutexGuard<'a, T> {
-    signal
-        .wait_timeout_while(g, au_plus, encore)
-        .unwrap_or_else(PoisonError::into_inner)
-        .0
+    let depart = Instant::now();
+    while encore(&mut g) {
+        let reste = au_plus.saturating_sub(depart.elapsed());
+        if reste.is_zero() {
+            break;
+        }
+        g = signal
+            .wait_timeout(g, reste)
+            .unwrap_or_else(PoisonError::into_inner)
+            .0;
+    }
+    g
 }
