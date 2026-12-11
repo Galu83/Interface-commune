@@ -5,7 +5,7 @@
 use super::recherche::simplifier;
 use super::*;
 use crate::contrat::Page;
-use crate::textes::FRANCAIS;
+use crate::textes::{ANGLAIS, FRANCAIS};
 
 fn propres() -> Vec<Page> {
     vec![
@@ -126,6 +126,41 @@ fn la_recherche_marche_avec_peu_de_pages() {
     // Des espaces seuls : pas une recherche.
     assert_eq!(lignes_de_navigation(&n, "   ").len(), n.len());
     assert!(lignes_de_navigation(&n, "introuvable").is_empty());
+}
+
+/// C-68 : ce que la bibliothèque montre dans ses trois pages se trouve par le titre de sa carte
+/// ou par son bouton, en français et en anglais.
+#[test]
+fn les_reglages_communs_se_cherchent() {
+    for t in [&FRANCAIS, &ANGLAIS] {
+        let n = navigation(t, false, &[]);
+        let attendus: [&[&str]; 3] = [
+            &[
+                t.demarrer_avec_windows,
+                t.langue,
+                t.notifications,
+                t.journal,
+                t.ouvrir_le_journal,
+                t.effacer_le_journal,
+                t.journal_detaille,
+                t.remise_a_zero,
+                t.retablir,
+            ],
+            &[
+                t.rechercher_mise_a_jour,
+                t.chercher_mises_a_jour,
+                t.dossier_installateurs,
+                t.installer_maintenant,
+                t.nouveautes,
+            ],
+            &[t.licence, t.voir_licences, t.credits],
+        ];
+        for (rang, textes) in attendus.into_iter().enumerate() {
+            for texte in textes {
+                assert!(chercher(&n, texte).contains(&rang), "{texte}");
+            }
+        }
+    }
 }
 
 /// C-68 : ce que le logiciel ajoute à une page commune se trouve par ses mots ; les pages

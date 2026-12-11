@@ -1011,8 +1011,8 @@ de pages ; quand rien ne convient, la colonne dit « Aucun paramètre trouvé »
   (sans `..textes::FRANCAIS`) l'ajoute.
 - **Nouveau, facultatif : `Reglages::mots_communs(cle)`**, les mots de ce que le logiciel ajoute à
   l'Accueil, à Général, à Mise à jour ou à À propos (`parametres::modele::{ACCUEIL, GENERAL,
-  MISE_A_JOUR, A_PROPOS}`). Sans elle, ces ajouts ne se trouvent pas par la recherche. Une page
-  propre garde `Page::avec_mots`.
+  MISE_A_JOUR, A_PROPOS}`). Sans elle, ces ajouts ne se trouvent pas par la recherche (une carte
+  « Signaler un problème » dans Général, par exemple). Une page propre garde `Page::avec_mots`.
 
   ```rust
   fn mots_communs(&self, cle: &str) -> Vec<String> {

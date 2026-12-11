@@ -23,11 +23,16 @@ pub fn pages_communes(t: &Textes) -> [Page; 3] {
             t.demarrer_avec_windows,
             t.langue,
             t.notifications,
+            t.journal,
             t.ouvrir_le_journal,
+            t.effacer_le_journal,
+            t.journal_detaille,
+            t.remise_a_zero,
             t.retablir,
         ]),
         Page::new(MISE_A_JOUR, t.mise_a_jour, icones::MISE_A_JOUR).avec_mots(&[
             t.rechercher_mise_a_jour,
+            t.chercher_mises_a_jour,
             t.dossier_installateurs,
             t.installer_maintenant,
             t.nouveautes,
@@ -35,6 +40,7 @@ pub fn pages_communes(t: &Textes) -> [Page; 3] {
         Page::new(A_PROPOS, t.a_propos, icones::A_PROPOS).avec_mots(&[
             t.version.trim_end_matches("{}").trim(),
             t.licence,
+            t.voir_licences,
             t.credits,
         ]),
     ]
