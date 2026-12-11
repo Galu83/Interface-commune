@@ -1,5 +1,5 @@
 //! Ce que partagent `tests/fuite_autres_fenetres.rs`, `tests/fuite_autres_fenetres_endurance.rs`
-//! (C-131) et `tests/boucle_relancee.rs` (C-135) : les ouvertures-fermetures sans cesse d'une fenêtre vide et des Paramètres, avec la
+//! (C-131), `tests/boucle_relancee.rs` (C-135) et `tests/fenetre_loin_d_un_point.rs` (C-124) : les ouvertures-fermetures sans cesse d'une fenêtre vide et des Paramètres, avec la
 //! mémoire privée relevée, dans la boucle des fenêtres de la bibliothèque (le montage voilé
 //! `tests/fenetre_voilee`).
 //!
