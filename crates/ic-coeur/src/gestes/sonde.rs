@@ -254,7 +254,7 @@ pub struct EnCreation<T> {
 
 /// Les lignes à écrire à `maintenant` : une, une seule fois, pour chaque création qui dure
 /// depuis plus de `seuil`.
-pub fn lignes_des_creations<T: Horodatage>(
+pub(crate) fn lignes_des_creations<T: Horodatage>(
     l: &mut [EnCreation<T>],
     maintenant: T,
     seuil: Duration,
@@ -277,7 +277,7 @@ pub fn lignes_des_creations<T: Horodatage>(
 /// Un tour du chien de garde des créations à `maintenant` : si l'écart avec le tour précédent
 /// (`dernier`) est une veille du PC ([`est_une_veille`]), les créations en cours repartent de
 /// zéro, sans alerte (la surveillance écrit la ligne de reprise) ; sinon, les lignes de
-/// [`lignes_des_creations`].
+/// `lignes_des_creations`.
 pub fn tour_des_creations<T: Horodatage>(
     l: &mut [EnCreation<T>],
     maintenant: T,
@@ -331,7 +331,7 @@ pub fn fois_a_noter(n: u64) -> bool {
 /// fermeture, autre fenêtre) depuis ce temps : les images des transitions (celle qui cache la
 /// fenêtre, celle d'après où winit a retiré la marque en appliquant la fermeture, les réveils
 /// des autres fenêtres qui se ferment) n'en sont pas (C-125).
-pub const CALME: Duration = Duration::from_secs(1);
+pub(crate) const CALME: Duration = Duration::from_secs(1);
 
 /// La cause d'une image complète faite par la fenêtre du volet au repos
 /// (`volet::images_au_repos`, C-125).
@@ -370,7 +370,7 @@ impl CauseAuRepos {
 /// pas encore de fenêtre) ; `visible`, Windows la dit visible ; `calme`, le temps écoulé depuis
 /// la dernière activité (ouverture, fermeture, autre fenêtre ; jamais depuis la dernière image :
 /// des réveils fréquents restent comptés). `None` si ce n'est pas du repos : la fenêtre encore
-/// visible à l'étape « cachée » (c'est cette image qui la cache), ou moins de [`CALME`] depuis
+/// visible à l'étape « cachée » (c'est cette image qui la cache), ou moins de `CALME` depuis
 /// la dernière activité.
 pub fn cause_au_repos(
     cachee: bool,

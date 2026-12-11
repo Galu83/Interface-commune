@@ -38,7 +38,7 @@ impl<T: Horodatage> Pertes<T> {
 
 impl<T> Pertes<T> {
     /// Le nombre de pertes gardées (sans en compter une de plus).
-    pub fn nombre(&self) -> usize {
+    pub(crate) fn nombre(&self) -> usize {
         self.0.len()
     }
 

@@ -2,6 +2,7 @@
 //! recherche, les lignes montrées, la largeur de la colonne (C-80) et la page gardée quand la
 //! navigation est refaite.
 
+use super::recherche::simplifier;
 use super::*;
 use crate::contrat::Page;
 use crate::textes::FRANCAIS;

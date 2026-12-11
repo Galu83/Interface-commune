@@ -20,7 +20,7 @@ use std::time::Duration;
 /// `ControlFasterAnimationDuration`.
 pub const OUVERTURE_FONDU_MS: u32 = 83;
 /// L'opacité de la première image montrée (sur 255) : déjà visible, jamais transparente.
-pub const OUVERTURE_OPACITE_DE_DEPART: u8 = 128;
+pub(crate) const OUVERTURE_OPACITE_DE_DEPART: u8 = 128;
 /// À la fermeture, le volet comme le petit menu disparaissent en fondu court :
 /// `ControlFasterAnimationDuration`.
 pub const FERMETURE_FONDU_MS: u32 = 83;
@@ -84,7 +84,7 @@ pub fn fermeture(ms: u32, effets: bool) -> Image {
 /// Le plus long pas de l'animation d'une image à la suivante : une image d'un écran à 50 Hz.
 /// Une image en retard (écran qui fait attendre) avance l'animation d'un pas seulement :
 /// l'ouverture se joue toujours en entier, jamais d'un coup à la fin.
-pub const PAS_MAX: Duration = Duration::from_millis(20);
+pub(crate) const PAS_MAX: Duration = Duration::from_millis(20);
 
 /// L'animation jouée après une image de plus, arrivée `ecart` après la précédente : le temps
 /// écoulé est donné par l'appelant, jamais lu ici.

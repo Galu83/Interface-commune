@@ -69,9 +69,9 @@ impl Action {
 }
 
 /// Les actions propres au logiciel : deux au plus (règles : « une ou deux »).
-pub const ACTIONS_PROPRES_MAX: usize = 2;
+pub(crate) const ACTIONS_PROPRES_MAX: usize = 2;
 /// Les lignes communes de plus : deux au plus.
-pub const LIGNES_EN_PLUS_MAX: usize = 2;
+pub(crate) const LIGNES_EN_PLUS_MAX: usize = 2;
 
 /// Les lignes du petit menu, dans l'ordre des règles ; `None` : un trait de séparation
 /// (seulement entre les actions propres et les lignes communes). Au-delà de deux, les

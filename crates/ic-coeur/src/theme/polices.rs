@@ -18,12 +18,12 @@ pub const ICONES_FLUENT: &str = "SegoeIcons.ttf";
 pub const ICONES_MDL2: &str = "segmdl2.ttf";
 
 /// Les graisses de Segoe UI Variable : texte courant et titres (Semibold).
-pub const GRAISSE_TEXTE: f32 = 400.0;
-pub const GRAISSE_SEMIBOLD: f32 = 600.0;
+pub(crate) const GRAISSE_TEXTE: f32 = 400.0;
+pub(crate) const GRAISSE_SEMIBOLD: f32 = 600.0;
 /// Les tailles optiques de Segoe UI Variable : « Text » pour le texte, « Display » pour les
 /// grands titres.
-pub const OPTIQUE_TEXTE: f32 = 10.5;
-pub const OPTIQUE_TITRE: f32 = 36.0;
+pub(crate) const OPTIQUE_TEXTE: f32 = 10.5;
+pub(crate) const OPTIQUE_TITRE: f32 = 36.0;
 
 /// Les noms des polices posées (les clés que le dessin connaît).
 pub const TEXTE: &str = "texte";

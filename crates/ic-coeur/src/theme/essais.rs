@@ -5,7 +5,9 @@
 
 use std::time::Duration;
 
+use super::animation::{OUVERTURE_OPACITE_DE_DEPART, PAS_MAX};
 use super::couleurs::{BLANC, NOIR};
+use super::relecture::faut_relire;
 use super::*;
 
 /// Le texte est lisible sur tous les fonds, en clair comme en sombre, quel que soit

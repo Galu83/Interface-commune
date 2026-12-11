@@ -35,7 +35,7 @@ pub const SEPARATEUR: f32 = 9.0;
 pub const VOLET_LARGEUR: f32 = 320.0;
 pub const LARGEUR_MAX: f32 = 400.0;
 /// Marge autour du contenu du volet.
-pub const VOLET_MARGE: f32 = 6.0;
+pub(crate) const VOLET_MARGE: f32 = 6.0;
 /// Marge à gauche et à droite du bloc de l'état, en haut du volet.
 pub const VOLET_MARGE_ETAT: f32 = 14.0;
 /// Hauteur d'une brique du volet (interrupteur, choix, appareil, action), et du choix
@@ -75,7 +75,7 @@ pub const ILLUSTRE_BARRE: [f32; 2] = [3.0, 18.0];
 /// et la roue.
 pub const VOLET_ROUE: f32 = 36.0;
 pub const VOLET_ENTETE_DROITE: f32 = 6.0;
-pub const VOLET_ENTETE_ECART: f32 = 8.0;
+pub(crate) const VOLET_ENTETE_ECART: f32 = 8.0;
 
 // ---- Les Paramètres (PowerPeek) -------------------------------------------------------
 
@@ -90,7 +90,7 @@ pub const NAVIGATION_MARGES: [i8; 4] = [10, 6, 18, 12];
 /// Une ligne de la navigation : hauteur, début du texte, place gardée à droite.
 pub const NAVIGATION_LIGNE: f32 = 38.0;
 pub const NAVIGATION_TEXTE_X: f32 = 46.0;
-pub const NAVIGATION_DROITE: f32 = 32.0;
+pub(crate) const NAVIGATION_DROITE: f32 = 32.0;
 /// Rayon du point d'alerte (à 16 points du bord droit).
 pub const RAYON_ALERTE: f32 = 4.0;
 /// Le logo et le nom en haut de la navigation.

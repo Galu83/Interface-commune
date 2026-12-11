@@ -23,7 +23,7 @@ impl Rectangle {
         Rectangle { min, max }
     }
 
-    pub fn de_min_taille(min: [f32; 2], taille: [f32; 2]) -> Rectangle {
+    pub(crate) fn de_min_taille(min: [f32; 2], taille: [f32; 2]) -> Rectangle {
         Rectangle {
             min,
             max: [min[0] + taille[0], min[1] + taille[1]],
@@ -42,19 +42,19 @@ impl Rectangle {
         [self.largeur(), self.hauteur()]
     }
 
-    pub fn gauche(&self) -> f32 {
+    pub(crate) fn gauche(&self) -> f32 {
         self.min[0]
     }
 
-    pub fn droite(&self) -> f32 {
+    pub(crate) fn droite(&self) -> f32 {
         self.max[0]
     }
 
-    pub fn haut(&self) -> f32 {
+    pub(crate) fn haut(&self) -> f32 {
         self.min[1]
     }
 
-    pub fn bas(&self) -> f32 {
+    pub(crate) fn bas(&self) -> f32 {
         self.max[1]
     }
 
@@ -149,13 +149,13 @@ pub fn plan_des_cases(places: &[[i32; 4]], zone: Rectangle) -> Vec<Rectangle> {
 /// Le vide entre la case qui ouvre un menu de choix et le menu.
 pub const ECART_ANCRE: f32 = 4.0;
 /// Le vide gardé entre un menu de choix et le bord de la fenêtre.
-pub const MARGE_FENETRE: f32 = 4.0;
+pub(crate) const MARGE_FENETRE: f32 = 4.0;
 
 /// Où poser un menu de choix de `taille` (`[largeur, hauteur]`) pour la case `ancre`, dans
 /// `fenetre` : **sous la case** s'il y a la place, sinon **au-dessus**, sinon du côté qui en a
 /// le plus (la hauteur est alors réduite, le menu défile). Aligné sur le bord gauche de la
 /// case, ramené à gauche s'il dépasse à droite ; jamais hors de la fenêtre (marge
-/// [`MARGE_FENETRE`]).
+/// `MARGE_FENETRE`).
 pub fn placer_le_menu(ancre: Rectangle, taille: [f32; 2], fenetre: Rectangle) -> Rectangle {
     let zone = fenetre.reduit(MARGE_FENETRE);
     let largeur = taille[0].min(zone.largeur()).max(0.0);

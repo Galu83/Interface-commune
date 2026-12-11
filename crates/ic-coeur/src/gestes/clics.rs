@@ -132,11 +132,11 @@ impl<T: Horodatage> Clics<T> {
 /// Le temps du double-clic le plus court et le plus long que la bibliothèque prend de Windows
 /// (millisecondes) : un réglage hors de ces bornes (registre abîmé) ne rend jamais le
 /// double-clic impossible, ni chaque clic double.
-pub const DOUBLE_CLIC_MIN_MS: u32 = 100;
-pub const DOUBLE_CLIC_MAX_MS: u32 = 5_000;
+pub(crate) const DOUBLE_CLIC_MIN_MS: u32 = 100;
+pub(crate) const DOUBLE_CLIC_MAX_MS: u32 = 5_000;
 
 /// Le temps du double-clic, d'après celui que Windows donne (bloc L, C-112), ramené entre
-/// [`DOUBLE_CLIC_MIN_MS`] et [`DOUBLE_CLIC_MAX_MS`].
+/// `DOUBLE_CLIC_MIN_MS` et `DOUBLE_CLIC_MAX_MS`.
 pub fn temps_double_clic(windows_ms: u32) -> Duration {
     Duration::from_millis(u64::from(
         windows_ms.clamp(DOUBLE_CLIC_MIN_MS, DOUBLE_CLIC_MAX_MS),

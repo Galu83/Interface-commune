@@ -9,7 +9,7 @@ use super::Horodatage;
 
 /// Les boutons de l'alerte ne répondent pas pendant ce temps après son ouverture (secondes) :
 /// le temps de double-clic de Windows par défaut. Le second clic d'un double-clic tombe dedans.
-pub const DELAI_BOUTONS: f64 = 0.5;
+pub(crate) const DELAI_BOUTONS: f64 = 0.5;
 /// Le vide gardé autour du point de la souris : aucun bouton ne s'en approche plus (points).
 pub const MARGE_SOURIS: f32 = 8.0;
 

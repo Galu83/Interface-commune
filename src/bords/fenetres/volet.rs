@@ -169,7 +169,7 @@ pub fn reveils_de_la_logique() -> u64 {
 
 /// Les images complètes faites par la fenêtre du volet alors que rien n'est ouvert (ni volet,
 /// ni petit menu, ni autre fenêtre) depuis au moins
-/// [`CALME`](ic_coeur::gestes::sonde::CALME), par cause
+/// `ic_coeur::gestes::sonde::CALME`, par cause
 /// ([`cause_au_repos`](ic_coeur::gestes::sonde::cause_au_repos)). Diagnostic : au repos, tout
 /// doit rester à 0 ; les images des ouvertures et des fermetures n'en sont pas. Chaque cause
 /// est notée au journal la 1re, la 10e, la 100e… fois, avec l'état de la fenêtre.

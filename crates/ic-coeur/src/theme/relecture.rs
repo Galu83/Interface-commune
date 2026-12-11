@@ -12,7 +12,7 @@ use super::couleurs::{ChoixWindows, Palette};
 pub const RELECTURE: Duration = Duration::from_secs(2);
 
 /// Faut-il relire Windows, `depuis` la dernière lecture ?
-pub fn faut_relire(depuis: Duration) -> bool {
+pub(crate) fn faut_relire(depuis: Duration) -> bool {
     depuis >= RELECTURE
 }
 

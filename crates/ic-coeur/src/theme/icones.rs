@@ -15,15 +15,15 @@ pub const MISE_A_JOUR: char = '\u{E895}';
 /// La page « À propos », une information.
 pub const A_PROPOS: char = '\u{E946}';
 /// « Quitter ».
-pub const QUITTER: char = '\u{E7E8}';
+pub(crate) const QUITTER: char = '\u{E7E8}';
 /// La page « Accueil ».
 pub const ACCUEIL: char = '\u{E80F}';
 /// État « prêt », et le choix actif d'une liste.
 pub const COCHE: char = '\u{E73E}';
 /// État « à regarder » (orange).
-pub const ATTENTION: char = '\u{E7BA}';
+pub(crate) const ATTENTION: char = '\u{E7BA}';
 /// État « problème » (rouge).
-pub const PROBLEME: char = '\u{E783}';
+pub(crate) const PROBLEME: char = '\u{E783}';
 /// « Ouvrir le journal ».
 pub const JOURNAL: char = '\u{E8A5}';
 /// Le dossier des installateurs.
@@ -43,7 +43,7 @@ pub const ANNULER: char = '\u{E7A7}';
 /// Fermer une bulle ou un bandeau.
 pub const FERMER: char = '\u{E711}';
 /// « Rechercher un paramètre ».
-pub const RECHERCHER: char = '\u{E721}';
+pub(crate) const RECHERCHER: char = '\u{E721}';
 /// Le chevron « › » d'une carte qui ouvre une sous-page.
 pub const CHEVRON: char = '\u{E76C}';
 /// Le retour d'une sous-page à sa page.
@@ -60,7 +60,7 @@ pub const ECLAIR: char = '\u{E945}';
 pub const LUNE: char = '\u{E708}';
 
 /// « Ouvrir `<logiciel>` », en tête du petit menu (fenêtre principale).
-pub const OUVRIR: char = '\u{E8A7}';
+pub(crate) const OUVRIR: char = '\u{E8A7}';
 
 /// La prise d'un écran que le PC ne voit pas (case « pas vue » d'un choix illustré), barrée
 /// par la bibliothèque : « débranché ».

@@ -117,7 +117,7 @@ pub fn deja_montree(mise_en_place: bool, visible: bool) -> DejaMontree {
 }
 
 /// « le volet » ou « le petit menu », pour le journal.
-pub fn nom_de(s: Surface) -> &'static str {
+pub(crate) fn nom_de(s: Surface) -> &'static str {
     match s {
         Surface::Volet => "le volet",
         Surface::Menu => "le petit menu",

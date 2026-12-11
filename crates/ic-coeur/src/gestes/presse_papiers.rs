@@ -8,7 +8,7 @@ use super::Horodatage;
 
 /// Une demande plus vieille que cela ne se fait plus : ni un texte collé, ni une copie posée,
 /// longtemps après le geste.
-pub const LIMITE: Duration = Duration::from_secs(2);
+pub(crate) const LIMITE: Duration = Duration::from_secs(2);
 
 /// Le texte collé s'arrête là (en unités de Windows : un caractère ordinaire en fait une). Un
 /// champ d'egui deviendrait très lent bien avant.

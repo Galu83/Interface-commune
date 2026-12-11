@@ -17,7 +17,7 @@ pub mod surface;
 pub type Rect = [i32; 4];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Cote {
+pub(crate) enum Cote {
     Bas,
     Haut,
     Gauche,
@@ -26,7 +26,7 @@ pub enum Cote {
 
 /// Le côté de la barre des tâches. Barre masquée (zone de travail = écran entier) : le bord
 /// de l'écran le plus proche de l'icône.
-pub fn cote_de_la_barre(icone: Rect, ecran: Rect, travail: Rect) -> Cote {
+pub(crate) fn cote_de_la_barre(icone: Rect, ecran: Rect, travail: Rect) -> Cote {
     if travail[3] < ecran[3] {
         return Cote::Bas;
     }
@@ -56,7 +56,7 @@ pub fn cote_de_la_barre(icone: Rect, ecran: Rect, travail: Rect) -> Cote {
 /// La place (gauche, haut, largeur, hauteur) d'une fenêtre de `taille` ouverte depuis
 /// `icone`, sur l'écran `ecran` dont la zone de travail est `travail`, à `marge` pixels de la
 /// barre et des bords. Une fenêtre trop grande est rapetissée.
-pub fn placer(icone: Rect, taille: [i32; 2], ecran: Rect, travail: Rect, marge: i32) -> Rect {
+pub(crate) fn placer(icone: Rect, taille: [i32; 2], ecran: Rect, travail: Rect, marge: i32) -> Rect {
     let z = travail.map(i64::from);
     let (zg, zh) = (z[0], z[1]);
     let (zd, zb) = (z[2].max(zg + 1), z[3].max(zh + 1));
@@ -81,7 +81,7 @@ pub fn placer(icone: Rect, taille: [i32; 2], ecran: Rect, travail: Rect, marge: 
 /// Windows : son coin touche le point du clic (`point`), du côté opposé à la barre des
 /// tâches (au-dessus du clic quand la barre est en bas), vers la droite s'il y a la place,
 /// sinon vers la gauche ; toujours en entier dans la zone de travail, à `marge` pixels des
-/// bords. Le côté de la barre se déduit comme pour [`placer`] (`icone`).
+/// bords. Le côté de la barre se déduit comme pour `placer` (`icone`).
 pub fn placer_au_point(
     point: [i32; 2],
     icone: Rect,
@@ -123,7 +123,7 @@ pub fn placer_au_point(
 /// en bas, à droite quand elle est à gauche…). Une icône dans la zone de travail (barre
 /// masquée, icônes cachées sous la flèche) : au-dessus d'elle s'il y a la place, sinon
 /// dessous. Toujours en entier dans la zone ; une fenêtre trop grande est rapetissée.
-pub fn placer_contre_l_icone(icone: Rect, taille: [i32; 2], travail: Rect, marge: i32) -> Rect {
+pub(crate) fn placer_contre_l_icone(icone: Rect, taille: [i32; 2], travail: Rect, marge: i32) -> Rect {
     let z = travail.map(i64::from);
     let (zg, zh) = (z[0], z[1]);
     let (zd, zb) = (z[2].max(zg + 1), z[3].max(zh + 1));
@@ -157,18 +157,18 @@ pub fn placer_contre_l_icone(icone: Rect, taille: [i32; 2], travail: Rect, marge
 
 /// L'écart du volet avec la barre et les bords quand le logiciel n'en choisit pas (pixels,
 /// quelle que soit l'échelle de l'écran : le comportement d'avant [`PlacementVolet`]).
-pub const ECART_VOLET: i32 = 12;
+pub(crate) const ECART_VOLET: i32 = 12;
 
 /// Où et comment le volet se place (`Logiciel::placement_volet`). `Default` : comme les volets
-/// de Windows 11, collé à la barre des tâches en face de l'icône, à [`ECART_VOLET`] pixels,
+/// de Windows 11, collé à la barre des tâches en face de l'icône, à `ECART_VOLET` pixels,
 /// aussi haut que son contenu. Pour changer un seul point :
 /// `PlacementVolet { hauteur_max: Some(600.0), ..Default::default() }`.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct PlacementVolet {
-    /// Contre l'icône ([`placer_contre_l_icone`]) plutôt que contre la barre ([`placer`]).
+    /// Contre l'icône (`placer_contre_l_icone`) plutôt que contre la barre (`placer`).
     pub contre_l_icone: bool,
     /// L'écart avec l'icône (ou la barre) et les bords, en points : converti en pixels réels à
-    /// l'échelle de l'écran du volet. `None` : [`ECART_VOLET`] pixels.
+    /// l'échelle de l'écran du volet. `None` : `ECART_VOLET` pixels.
     pub ecart: Option<f32>,
     /// La hauteur maximale du volet, en points. Au-delà, l'en-tête (titre, roue) et l'état
     /// restent en place et les briques défilent. Le volet ne dépasse jamais non plus la zone de travail de
@@ -226,7 +226,7 @@ pub type Place = [i32; 4];
 /// La place d'une fenêtre est retenue ce temps après son dernier mouvement (et à sa
 /// fermeture) : un déplacement à la souris n'écrit pas les réglages à chaque pixel, et un arrêt
 /// brutal du logiciel ne perd pas la dernière place.
-pub const RETENIR_APRES: std::time::Duration = std::time::Duration::from_secs(1);
+pub(crate) const RETENIR_APRES: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// Ce qu'il faut faire de la place d'une fenêtre à cette image ([`SuiviDePlace`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -236,12 +236,12 @@ pub enum Retenue {
     /// La fenêtre a bougé : revenir dans ce temps (une image de plus), la place n'est pas
     /// encore retenue.
     Attendre(std::time::Duration),
-    /// Elle ne bouge plus depuis [`RETENIR_APRES`] : retenir sa place maintenant.
+    /// Elle ne bouge plus depuis `RETENIR_APRES` : retenir sa place maintenant.
     Retenir,
 }
 
 /// Le suivi de la place d'une fenêtre ouverte, image par image, pour la retenir
-/// [`RETENIR_APRES`] après son dernier mouvement. Du calcul pur, testé partout.
+/// `RETENIR_APRES` après son dernier mouvement. Du calcul pur, testé partout.
 /// `T` : l'instant ([`Horodatage`]).
 #[derive(Debug, Clone)]
 pub struct SuiviDePlace<T> {

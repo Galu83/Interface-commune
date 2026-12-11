@@ -3,7 +3,7 @@
 
 /// Les bornes entre lesquelles la limite `i` peut aller, ses voisines étant à leur place et
 /// `ecart` le vide minimal entre deux limites ; la barre va de 0 à `max`.
-pub fn bornes(seuils: &[u8], i: usize, ecart: u8, max: u8) -> (u8, u8) {
+pub(crate) fn bornes(seuils: &[u8], i: usize, ecart: u8, max: u8) -> (u8, u8) {
     let bas = if i == 0 {
         0
     } else {

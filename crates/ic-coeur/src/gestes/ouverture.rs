@@ -46,9 +46,9 @@ pub fn decider_le_clic(ouvert: Ouvert, surface: Surface, juste_fermee: bool) -> 
 
 /// Après la fermeture du volet ou du petit menu, un clic sur l'icône ne le rouvre pas
 /// pendant ce temps (ce clic est celui qui l'a fermé).
-pub const ANTI_REBOND: Duration = Duration::from_millis(400);
+pub(crate) const ANTI_REBOND: Duration = Duration::from_millis(400);
 
-/// `surface` s'est-elle fermée il y a moins d'[`ANTI_REBOND`] ? `fermee` : la dernière
+/// `surface` s'est-elle fermée il y a moins d'`ANTI_REBOND` ? `fermee` : la dernière
 /// fermeture (son instant et sa surface). Le clic sur l'icône qui l'a fermée en lui prenant le
 /// focus ne doit pas la rouvrir aussitôt.
 pub fn juste_fermee<T: Horodatage>(fermee: Option<(T, Surface)>, surface: Surface, maintenant: T) -> bool {
@@ -93,7 +93,7 @@ impl Garde {
 /// Le point (pixels de l'écran) est-il en dehors de la fenêtre (gauche, haut, droite, bas) ?
 /// Le bord gauche et le bord haut sont dedans, le bord droit et le bord bas dehors (comme
 /// Windows).
-pub fn est_dehors(point: [i32; 2], fenetre: Rect) -> bool {
+pub(crate) fn est_dehors(point: [i32; 2], fenetre: Rect) -> bool {
     let [x, y] = point;
     !(fenetre[0] <= x && x < fenetre[2] && fenetre[1] <= y && y < fenetre[3])
 }
@@ -142,7 +142,7 @@ pub struct Mesure {
 }
 
 impl Mesure {
-    pub fn total(&self) -> Duration {
+    pub(crate) fn total(&self) -> Duration {
         self.attente + self.mise_en_place
     }
 

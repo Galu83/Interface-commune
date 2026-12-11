@@ -48,7 +48,7 @@ pub fn nom_propose(t: &Textes, logiciel: &str) -> String {
 /// Les marques qui disent à Windows de ne garder une copie ni dans l'historique du presse-papiers
 /// (Win+V), ni en ligne (le presse-papiers partagé entre PC). Chacune vaut zéro.
 /// Source : documentation de Windows, « Clipboard Formats », formats de l'historique et du nuage.
-pub const MARQUES: [&str; 3] = [
+pub(crate) const MARQUES: [&str; 3] = [
     "ExcludeClipboardContentFromMonitorProcessing",
     "CanIncludeInClipboardHistory",
     "CanUploadToCloudClipboard",

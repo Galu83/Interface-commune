@@ -65,7 +65,7 @@ pub enum Avis {
 }
 
 impl Avis {
-    pub fn ton(&self) -> Ton {
+    pub(crate) fn ton(&self) -> Ton {
         match self {
             Avis::Preparation => Ton::EnCours,
             Avis::Copie | Avis::Enregistre => Ton::Bon,

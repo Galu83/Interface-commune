@@ -15,7 +15,7 @@ use crate::theme::mesures::{
 use crate::theme::{Surface, TAILLE_TEXTE};
 
 /// L'écart entre le gros titre et sa version (points).
-pub const ECART_VERSION: f32 = 6.0;
+pub(crate) const ECART_VERSION: f32 = 6.0;
 /// La marge au-dessus de l'en-tête du volet (points).
 pub const ENTETE_HAUT: f32 = 4.0;
 /// La marge sous l'état du volet (points).
@@ -39,7 +39,7 @@ pub fn marge(s: Surface) -> f32 {
 }
 
 /// La largeur minimale de la surface (points).
-pub fn largeur_min(s: Surface) -> f32 {
+pub(crate) fn largeur_min(s: Surface) -> f32 {
     match s {
         Surface::Volet => VOLET_LARGEUR,
         Surface::Menu => MENU_LARGEUR,

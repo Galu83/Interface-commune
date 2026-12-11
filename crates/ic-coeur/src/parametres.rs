@@ -47,4 +47,4 @@ pub use pages::{
     A_PROPOS, ACCUEIL, GENERAL, MISE_A_JOUR, PageSuivie, Suivi, ajouter_mots_communs, navigation,
     page_accueil, page_demandee, page_suivie, pages_communes, rang_de_cle, rang_de_page,
 };
-pub use recherche::{chercher, section_trouvee, simplifier};
+pub use recherche::{chercher, section_trouvee};

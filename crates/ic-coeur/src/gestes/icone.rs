@@ -46,7 +46,7 @@ pub fn copier(dest: &mut [u16], texte: &str) {
 }
 
 /// Au plus un changement d'icône par seconde (contre le clignotement).
-pub const DELAI_ICONE: Duration = Duration::from_secs(1);
+pub(crate) const DELAI_ICONE: Duration = Duration::from_secs(1);
 
 /// Le temps à attendre avant de changer l'icône, changée pour la dernière fois à `derniere` ;
 /// `None` : tout de suite.

@@ -7,7 +7,7 @@
 //!
 //! Ici aussi, parce que c'est du texte et rien d'autre :
 //! - les raccourcis en toutes lettres ([`lisible`]) ;
-//! - l'espace insécable ([`INSECABLE`]) : avant chaque unité (C-98, [`avec_unite`]), et autour
+//! - l'espace insécable (`INSECABLE`) : avant chaque unité (C-98, [`avec_unite`]), et autour
 //!   des guillemets et devant « : ; ! ? » ([`insecables`]).
 //!
 //! `interface-commune` reprend ces éléments à leurs chemins d'aujourd'hui (`textes`,
@@ -209,7 +209,7 @@ pub fn remplir(modele: &str, valeurs: &[&str]) -> String {
 /// L'espace insécable (U+00A0). Entre un nombre et son unité (C-98 : « 15\u{a0}s »,
 /// « 42\u{a0}% »), et là où la typographie française l'attend ([`insecables`]) : la ligne ne se
 /// coupe jamais à cet endroit.
-pub const INSECABLE: char = '\u{a0}';
+pub(crate) const INSECABLE: char = '\u{a0}';
 
 /// Un nombre et son unité, séparés par l'espace insécable (C-98) : « 42\u{a0}% », « 15\u{a0}s ».
 /// Sans unité, le nombre seul.

@@ -5,7 +5,7 @@
 use crate::contrat::Page;
 
 /// Minuscules sans accents, pour comparer ce qui est tapé à ce qui est écrit.
-pub fn simplifier(texte: &str) -> String {
+pub(crate) fn simplifier(texte: &str) -> String {
     texte
         .chars()
         .flat_map(char::to_lowercase)
@@ -42,7 +42,7 @@ pub fn chercher(pages: &[Page], tape: &str) -> Vec<usize> {
 
 /// Les mots tapés dans « Rechercher un paramètre » se trouvent-ils dans le titre ou dans les
 /// `mots` d'une section repliable ? Tous les mots tapés doivent s'y trouver (accents et
-/// majuscules sans importance, [`simplifier`]). Rien de tapé : non.
+/// majuscules sans importance, `simplifier`). Rien de tapé : non.
 pub fn section_trouvee(tape: &str, titre: &str, mots: &[&str]) -> bool {
     let tape = simplifier(tape);
     let mut tapes = tape.split_whitespace().peekable();

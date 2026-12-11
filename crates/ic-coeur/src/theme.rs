@@ -43,8 +43,8 @@ mod tailles;
 mod ton;
 
 pub use animation::{
-    FERMETURE_FONDU_MS, Image, OUVERTURE_FONDU_MS, OUVERTURE_OPACITE_DE_DEPART, PAS_MAX, Surface, avancer,
-    fermeture, ouverture, ralenti_a_l_arrivee,
+    FERMETURE_FONDU_MS, Image, OUVERTURE_FONDU_MS, Surface, avancer, fermeture, ouverture,
+    ralenti_a_l_arrivee,
 };
 pub use couleurs::{ChoixWindows, Palette, Rgb, contraste, couleur_lettre, couleurs_pastilles};
 pub use formes::couverture;
@@ -52,9 +52,7 @@ pub use marque::{
     EtatCase, Marque, OPACITE_DEBRANCHE, VueCase, couleurs_pas_vue, etat_montre, marque, texte_sur, vue_case,
 };
 pub use registre::choix_du_registre;
-pub use relecture::{
-    RELECTURE, SuiteDUneImage, est_un_message_du_theme, faut_relire, impose, relu, suite_d_une_image,
-};
+pub use relecture::{RELECTURE, SuiteDUneImage, est_un_message_du_theme, impose, relu, suite_d_une_image};
 pub use tailles::{
     ARRONDI_CARTE, ARRONDI_CONTROLE, TAILLE_EXPLICATION, TAILLE_PETIT, TAILLE_SECTION, TAILLE_TEXTE,
     TAILLE_TITRE, TAILLE_TITRE_VOLET,
