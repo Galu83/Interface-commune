@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use interface_commune::fenetres::{Demande, Demandes, Liens, Ouvert, canal, inscrire_le_fil_des_fenetres};
+use interface_commune::horloge::lancer_le_fil_des_fenetres;
 use interface_commune::sonde::{self, Delais};
 use interface_commune::theme::Surface;
 use interface_commune::volet::{ImageVue, observer, veiller};
@@ -79,6 +80,12 @@ impl Montage {
     /// Prépare la fenêtre du volet et attend qu'elle soit prête. `a_la_lecture` est appelée à
     /// chaque lecture de l'état du logiciel, donc à chaque image du volet.
     pub fn lancer(a_la_lecture: impl Fn(&Liens) + Send + Sync + 'static) -> Montage {
+        Montage::lancer_avec(false, a_la_lecture)
+    }
+
+    /// `supervisee` : le fil des fenêtres entier, comme dans un logiciel (perdue, la boucle est
+    /// relancée) ; sinon la fenêtre principale seule, sans filet (une panique l'arrête).
+    pub fn lancer_avec(supervisee: bool, a_la_lecture: impl Fn(&Liens) + Send + Sync + 'static) -> Montage {
         sonde::regler(Delais {
             pas: Duration::from_millis(100),
             blocage: Duration::from_secs(1),
@@ -100,7 +107,7 @@ impl Montage {
             }
         })));
         let liens = Arc::new(Liens::default());
-        let (demandes, fin) = lancer_le_volet(&liens, &journal, Box::new(a_la_lecture));
+        let (demandes, fin) = lancer_le_volet(supervisee, &liens, &journal, Box::new(a_la_lecture));
         let mut montage = Montage {
             liens,
             fenetre: 0,
@@ -193,9 +200,10 @@ impl Montage {
     }
 }
 
-/// Lance le fil des fenêtres, inscrit à la sonde comme le fait `Horloge` : de quoi lui envoyer
-/// des demandes, et le signal de sa fin.
+/// Lance le fil des fenêtres, inscrit à la sonde comme le fait `Horloge` (ou le sien, supervisé) :
+/// de quoi lui envoyer des demandes, et le signal de sa fin.
 fn lancer_le_volet(
+    supervisee: bool,
     liens: &Arc<Liens>,
     journal: &Arc<Mutex<Vec<String>>>,
     a_la_lecture: ALaLecture,
@@ -220,9 +228,16 @@ fn lancer_le_volet(
     let (fini, fin) = mpsc::channel();
     let liens = liens.clone();
     std::thread::spawn(move || {
-        let _surveille = inscrire_le_fil_des_fenetres(&liens);
-        let r = veiller(logiciel, liens, polices, &reception, None);
-        let _ = fini.send(r.map(|_| ()).map_err(|e| e.0));
+        let r = if supervisee {
+            lancer_le_fil_des_fenetres(logiciel, liens, reception, Box::new(|_| {}))
+                .and_then(|f| f.join().map_err(|_| "le fil des fenêtres a paniqué".into()))
+        } else {
+            let _surveille = inscrire_le_fil_des_fenetres(&liens);
+            veiller(logiciel, liens, polices, &reception, None)
+                .map(|_| ())
+                .map_err(|e| e.0)
+        };
+        let _ = fini.send(r);
     });
     (demandes, fin)
 }

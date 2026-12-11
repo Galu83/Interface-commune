@@ -140,6 +140,11 @@ struct ContenuSimple {
 impl Contenu for ContenuSimple {
     fn dessiner(&mut self, ui: &mut Ui, cadre: &mut Cadre<'_>) {
         let p = cadre.palette;
+        if cadre.image == 1 {
+            // Une fenêtre de Windows neuve : sa taille est à poser, son logo à refaire.
+            self.hauteur_posee = 0.0;
+            self.etat.oublier_le_logo();
+        }
         let echap = ui.input(|i| i.key_pressed(egui::Key::Escape));
         let (clic, largeur) = {
             let g = verrou(&self.partage);

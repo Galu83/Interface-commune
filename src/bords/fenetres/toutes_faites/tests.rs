@@ -230,6 +230,11 @@ fn montree_depuis_son_arrivee_a_l_ecran() {
     assert_eq!(une(&ctx), None);
     REDUITE.with(|r| r.set(false));
     assert!(une(&ctx).expect("rendue") > vue);
+    // La boucle des fenêtres perdue, puis relancée (C-135).
+    let ctx = contexte();
+    assert_eq!(une(&ctx), None);
+    assert_eq!(une(&ctx), None);
+    assert!(une(&ctx).is_some());
     // Fermée.
     p.fermer();
     assert_eq!(p.montree_depuis(), None);

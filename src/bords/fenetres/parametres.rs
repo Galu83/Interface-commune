@@ -66,6 +66,8 @@ pub struct ContenuParametres {
     suivi: SuiviDePlace,
     /// Réduite ou agrandie à la dernière image : sa place d'avant reste retenue.
     hors_place: bool,
+    /// La dernière image dessinée (`Cadre::image`).
+    image: u32,
 }
 
 impl ContenuParametres {
@@ -78,6 +80,7 @@ impl ContenuParametres {
             sombre: None,
             suivi: SuiviDePlace::default(),
             hors_place: false,
+            image: 0,
         }
     }
 }
@@ -86,6 +89,11 @@ impl Contenu for ContenuParametres {
     fn dessiner(&mut self, ui: &mut egui::Ui, cadre: &mut Cadre<'_>) {
         let ctx = ui.ctx().clone();
         let p = cadre.palette;
+        if cadre.image < self.image {
+            // Une fenêtre de Windows neuve : le logo d'une boucle perdue ne vaut plus rien (C-135).
+            self.parametres.oublier_le_logo();
+        }
+        self.image = cadre.image;
         if self.sombre.is_some_and(|s| s != p.sombre) {
             let icone = icone_fenetre(&*self.reglages, p.sombre);
             ctx.send_viewport_cmd(ViewportCommand::Icon(Some(Arc::new(icone))));

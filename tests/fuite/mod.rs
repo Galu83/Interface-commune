@@ -1,18 +1,18 @@
-//! Ce que partagent `tests/fuite_autres_fenetres.rs` et `tests/fuite_autres_fenetres_endurance.rs`
-//! (C-131) : les ouvertures-fermetures sans cesse d'une fenêtre vide et des Paramètres, avec la
+//! Ce que partagent `tests/fuite_autres_fenetres.rs`, `tests/fuite_autres_fenetres_endurance.rs`
+//! (C-131) et `tests/boucle_relancee.rs` (C-135) : les ouvertures-fermetures sans cesse d'une fenêtre vide et des Paramètres, avec la
 //! mémoire privée relevée, dans la boucle des fenêtres de la bibliothèque (le montage voilé
 //! `tests/fenetre_voilee`).
 //!
 //! Rien n'est vu : la fenêtre principale est voilée (`volet::observer`) et les autres fenêtres
 //! sont créées et dessinées mais jamais montrées (`autres_fenetres::garder_cachees`).
 
-#![allow(unsafe_code, reason = "FindWindowW, pour retrouver une fenêtre par son titre")]
+#![allow(unsafe_code, reason = "retrouver une fenêtre par son titre, cliquer sa croix")]
+#![allow(
+    dead_code,
+    reason = "partagé par plusieurs essais : chacun n'en prend qu'une partie"
+)]
 
 #[path = "../fenetre_voilee/mod.rs"]
-#[allow(
-    dead_code,
-    reason = "les gestes sur le volet servent aux autres essais du montage"
-)]
 mod fenetre_voilee;
 
 use std::collections::BTreeSet;
@@ -71,12 +71,20 @@ fn pente(points: &[(f64, f64)]) -> f64 {
 }
 
 /// La fenêtre de Windows de ce titre (cachée ou non), s'il y en a une.
-fn fenetre_de_titre(titre: &str) -> Option<isize> {
+pub fn fenetre_de_titre(titre: &str) -> Option<isize> {
     use windows::Win32::UI::WindowsAndMessaging::FindWindowW;
     use windows::core::{HSTRING, PCWSTR};
     // SAFETY: simple question à Windows ; le titre vit pendant l'appel.
     let h = unsafe { FindWindowW(PCWSTR::null(), &HSTRING::from(titre)) }.ok()?;
     Some(h.0 as isize)
+}
+
+/// Un clic sur la croix de cette fenêtre.
+pub fn cliquer_la_croix(h: isize) {
+    use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
+    // SAFETY: un message sans pointeur, posté à une fenêtre de l'essai.
+    let _ = unsafe { PostMessageW(Some(HWND(h as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0)) };
 }
 
 fn memoire() -> f64 {
@@ -123,9 +131,19 @@ impl Serie {
 pub struct Boucle(Montage);
 
 impl Boucle {
+    /// La fenêtre principale seule, sans filet : une panique l'arrête.
     pub fn lancer() -> Boucle {
+        Boucle::avec(false)
+    }
+
+    /// Le fil des fenêtres entier, comme dans un logiciel : perdue, la boucle est relancée.
+    pub fn lancer_supervisee() -> Boucle {
+        Boucle::avec(true)
+    }
+
+    fn avec(supervisee: bool) -> Boucle {
         garder_cachees(true);
-        let montage = Montage::lancer(|_| {});
+        let montage = Montage::lancer_avec(supervisee, |_| {});
         std::thread::sleep(Duration::from_millis(300));
         Boucle(montage)
     }
@@ -138,6 +156,11 @@ impl Boucle {
     /// disant quoi, avec le journal.
     pub fn attendre(&self, quoi: &str, vu: impl Fn() -> bool) {
         self.0.attendre(quoi, vu);
+    }
+
+    /// Le nombre de lignes du journal qui contiennent `texte`.
+    pub fn lignes(&self, texte: &str) -> usize {
+        self.0.lignes(texte)
     }
 
     /// Ouvre la fenêtre vide de cette clé, attend quatre images (cachées) ; rend sa fenêtre de

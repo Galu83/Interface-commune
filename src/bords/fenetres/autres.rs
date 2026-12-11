@@ -7,6 +7,7 @@
 //! - `fenetre` : une fenêtre ouverte, son image, sa fenêtre de Windows ;
 //! - `image` : une image de toutes les fenêtres, celles à créer, celles à fermer ;
 //! - `garage` : les fenêtres fermées, gardées cachées et reprises (C-131) ;
+//! - `relance` : la boucle perdue puis relancée, les fenêtres remontrées (C-135) ;
 //! - `reveil` : le réveil de la fenêtre principale, qui les dessine ;
 //! - `delais` : les attentes avant une création (création ratée, affichage changé,
 //!   destruction récente) ;
@@ -26,6 +27,7 @@ mod garage;
 mod image;
 mod ouverture;
 mod registre;
+mod relance;
 mod reveil;
 
 #[cfg(test)]
@@ -57,6 +59,8 @@ pub struct AutresFenetres {
     destructions: Arc<Mutex<Destructions>>,
     /// Les fenêtres fermées gardées cachées (C-131).
     garage: Arc<Mutex<Garage<Gardee>>>,
+    /// Le contexte egui de la boucle qui a dessiné la dernière fois (C-135).
+    boucle: Arc<Mutex<Option<egui::Context>>>,
     /// L'heure du réveil déjà programmé de la fenêtre principale ([`AutresFenetres::reveiller_dans`]).
     reveil_a: Arc<Mutex<Option<std::time::Instant>>>,
     /// Les réveils programmés qui ont sonné (essais).

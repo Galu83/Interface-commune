@@ -209,6 +209,7 @@ impl Temoin {
             ("contexte", a.contexte.try_lock().is_ok()),
             ("destructions", a.destructions.try_lock().is_ok()),
             ("garage", a.garage.try_lock().is_ok()),
+            ("boucle", a.boucle.try_lock().is_ok()),
             ("réveil", a.reveil_a.try_lock().is_ok()),
             ("fenêtre", fenetre.is_none_or(|f| Ouverte::libre(&f))),
         ];

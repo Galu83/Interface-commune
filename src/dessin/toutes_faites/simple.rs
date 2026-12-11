@@ -162,6 +162,11 @@ pub struct EtatSimple {
 }
 
 impl EtatSimple {
+    /// Le logo est à refaire (sa texture est morte avec la boucle des fenêtres, C-135).
+    pub(crate) fn oublier_le_logo(&mut self) {
+        self.logo = None;
+    }
+
     fn synchroniser(&mut self, s: &Simple) {
         match &s.champ {
             Some(c) if self.champ.as_ref().map(|x| &x.0) != Some(&c.cle) => {

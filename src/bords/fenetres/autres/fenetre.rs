@@ -232,6 +232,23 @@ impl Fenetre {
         }
     }
 
+    /// Sa fenêtre de Windows est morte avec sa boucle (C-135) : oubliée (et rendue), elle sera
+    /// créée et montrée de nouveau, sous le titre en cours.
+    pub(super) fn oublier_windows(&mut self) -> Option<isize> {
+        if self.images > 0 {
+            self.ouverture.titre = self.titre.clone();
+        } else {
+            self.titre = self.ouverture.titre.clone();
+        }
+        self.images = 0;
+        self.montree = false;
+        self.sombre = None;
+        self.voilee = None;
+        self.ratees = 0;
+        self.reprise = false;
+        self.hwnd.take()
+    }
+
     /// Sous Windows : la fenêtre retrouvée par son titre, habillée (coins, barre de titre
     /// sombre), posée à sa place ou centrée, avant d'être montrée.
     #[cfg(windows)]

@@ -123,6 +123,11 @@ impl Parametres {
         self.recherche_page = tape.trim().to_string();
     }
 
+    /// Le logo est à refaire (sa texture est morte avec la boucle des fenêtres, C-135).
+    pub(crate) fn oublier_le_logo(&mut self) {
+        self.logo = None;
+    }
+
     /// La clé de la page montrée.
     pub fn cle(&self) -> &str {
         self.pages.get(self.page).map_or("", |p| p.cle.as_str())

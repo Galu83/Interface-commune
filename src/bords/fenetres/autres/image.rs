@@ -28,6 +28,7 @@ impl AutresFenetres {
     /// qui le demandent. Aucun verrou n'est tenu pendant le dessin d'un contenu : il peut
     /// ouvrir ou fermer d'autres fenêtres.
     pub fn montrer(&self, ctx: &egui::Context, palette: &Palette) {
+        self.suivre_la_boucle(ctx);
         // Une fenêtre retirée qui n'a pas encore disparu : constatée dès qu'elle disparaît, sans
         // attendre un clic.
         if let Some(d) = self.attente_destruction() {

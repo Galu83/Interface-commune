@@ -208,7 +208,7 @@ impl AutresFenetres {
 
     /// La fenêtre de Windows `h` n'est plus montrée à egui : il la détruit à la fin de l'image,
     /// et les créations suivantes attendent sa disparition.
-    fn detruite(&self, h: isize) {
+    pub(super) fn detruite(&self, h: isize) {
         verrou(&PRISES).retain(|x| *x != h);
         verrou(&self.destructions).retiree(h, Instant::now());
     }

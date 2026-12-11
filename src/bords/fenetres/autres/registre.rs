@@ -87,6 +87,15 @@ impl Marques {
         self.a_reprendre.store(true, Ordering::Release);
     }
 
+    /// Sa fenêtre de Windows est morte avec sa boucle (C-135) : à créer et à montrer de nouveau.
+    pub(super) fn oubliee(&self) {
+        self.montree.store(false, Ordering::Release);
+        self.creee.store(false, Ordering::Release);
+        self.a_reprendre.store(false, Ordering::Release);
+        *verrou(&self.pas_avant) = None;
+        self.presence(false);
+    }
+
     /// Elle est dessinée.
     pub(super) fn dessinee(&self) {
         self.creee.store(true, Ordering::Release);
