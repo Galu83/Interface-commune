@@ -10,10 +10,6 @@ use journal_commun_coeur::forme::Heure;
 use journal_commun_coeur::nettoyage::DossierDuProfil;
 use windows::Wdk::System::SystemServices::RtlGetVersion;
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
-use windows::Win32::NetworkManagement::NetManagement::{
-    NERR_Success, NetApiBufferFree, NetUserGetInfo, USER_INFO_10,
-};
-use windows::Win32::Security::Authentication::Identity::{GetUserNameExW, NameDisplay};
 use windows::Win32::Security::Cryptography::{BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom};
 use windows::Win32::Security::{
     GetTokenInformation, IsWellKnownSid, TOKEN_ELEVATION_TYPE, TOKEN_INFORMATION_CLASS, TOKEN_QUERY,
@@ -22,6 +18,10 @@ use windows::Win32::Security::{
 };
 use windows::Win32::Storage::FileSystem::GetShortPathNameW;
 use windows::Win32::System::Com::CoTaskMemFree;
+use windows::Win32::System::Registry::{
+    HKEY, HKEY_LOCAL_MACHINE, KEY_ENUMERATE_SUB_KEYS, RRF_RT_REG_SZ, RegCloseKey, RegEnumKeyExW,
+    RegGetValueW, RegOpenKeyExW,
+};
 use windows::Win32::System::SystemInformation::{
     COMPUTER_NAME_FORMAT, ComputerNamePhysicalDnsDomain, ComputerNamePhysicalDnsHostname,
     ComputerNamePhysicalNetBIOS, GetComputerNameExW, GetLocalTime, OSVERSIONINFOW,
@@ -31,7 +31,7 @@ use windows::Win32::System::WindowsProgramming::GetUserNameW;
 use windows::Win32::UI::Shell::{
     FOLDERID_LocalAppData, FOLDERID_Profile, FOLDERID_RoamingAppData, KNOWN_FOLDER_FLAG, SHGetKnownFolderPath,
 };
-use windows::core::{HSTRING, PCWSTR, PWSTR};
+use windows::core::{HSTRING, PWSTR};
 
 use super::Compte;
 
@@ -39,6 +39,8 @@ use super::Compte;
 const NOM_MAX: u32 = 1024;
 /// Le chemin le plus long que Windows sache écrire.
 const CHEMIN_MAX: usize = 32_768;
+/// Les sessions ouvertes dont on lit le nom, au plus.
+const CLES_MAX: u32 = 64;
 
 /// L'heure locale.
 pub(super) fn heure() -> Option<Heure> {
@@ -131,13 +133,67 @@ fn nom_du_pc(format: COMPUTER_NAME_FORMAT) -> Option<String> {
     })
 }
 
-/// Le nom affiché de l'utilisateur. Windows va le demander au domaine : il peut se faire attendre
-/// longtemps.
-pub(super) fn nom_affiche() -> Option<String> {
-    nom(|tampon, taille| {
-        // SAFETY: un tampon local et sa taille, en caractères.
-        unsafe { GetUserNameExW(NameDisplay, Some(tampon), taille) }
+/// Les noms affichés à l'écran de connexion : le dernier, et celui de chaque session ouverte. Windows
+/// les garde dans son registre ; les lui demander (`netapi32`, `secur32`) pourrait passer par le
+/// réseau.
+pub(super) fn noms_affiches() -> Vec<String> {
+    let connexion = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\LogonUI";
+    let sessions = format!(r"{connexion}\SessionData");
+    let ouvertes = sous_cles(&sessions)
+        .into_iter()
+        .filter_map(|s| valeur(&format!(r"{sessions}\{s}"), "LoggedOnDisplayName"));
+    let dernier = valeur(connexion, "LastLoggedOnDisplayName");
+    dernier.into_iter().chain(ouvertes).collect()
+}
+
+/// Un texte du registre de ce PC.
+fn valeur(cle: &str, valeur: &str) -> Option<String> {
+    nom(|tampon, _| {
+        let mut octets = NOM_MAX * 2;
+        // SAFETY: deux textes finis par un zéro, gardés jusqu'à la fin de l'appel, et le tampon de
+        // `nom`, de `NOM_MAX` caractères de deux octets. Windows finit toujours le texte par un zéro.
+        let lu = unsafe {
+            RegGetValueW(
+                HKEY_LOCAL_MACHINE,
+                &HSTRING::from(cle),
+                &HSTRING::from(valeur),
+                RRF_RT_REG_SZ,
+                None,
+                Some(tampon.0.cast()),
+                Some(&raw mut octets),
+            )
+        };
+        lu.is_ok()
     })
+}
+
+/// Les clés rangées dans une clé du registre de ce PC.
+fn sous_cles(cle: &str) -> Vec<String> {
+    let mut ouverte = HKEY::default();
+    // SAFETY: un texte fini par un zéro, gardé jusqu'à la fin de l'appel ; `ouverte` reçoit une
+    // poignée, refermée plus bas.
+    let lu = unsafe {
+        RegOpenKeyExW(
+            HKEY_LOCAL_MACHINE,
+            &HSTRING::from(cle),
+            None,
+            KEY_ENUMERATE_SUB_KEYS,
+            &raw mut ouverte,
+        )
+    };
+    if lu.is_err() {
+        return Vec::new();
+    }
+    let sous_cle = |n| {
+        nom(|tampon, taille| {
+            // SAFETY: la poignée ouverte ci-dessus ; un tampon local et sa taille, en caractères.
+            unsafe { RegEnumKeyExW(ouverte, n, Some(tampon), taille, None, None, None, None) }.is_ok()
+        })
+    };
+    let noms = (0..CLES_MAX).map_while(sous_cle).collect();
+    // SAFETY: la poignée ouverte ci-dessus, refermée une seule fois. Un refus n'y change rien.
+    unsafe { RegCloseKey(ouverte) }.ok().unwrap_or_default();
+    noms
 }
 
 /// Le compte sous lequel ce programme tourne.
@@ -192,30 +248,6 @@ fn lire_jeton(jeton: HANDLE, quoi: TOKEN_INFORMATION_CLASS) -> Option<Vec<u64>> 
     fait.is_ok().then_some(tampon)
 }
 
-/// Le nom complet d'un compte de ce PC.
-pub(super) fn nom_complet(session: &str) -> Option<String> {
-    let mut rendu: *mut u8 = std::ptr::null_mut();
-    // SAFETY: un texte fini par un zéro, gardé jusqu'à la fin de l'appel ; `rendu` reçoit un
-    // tampon de Windows, libéré plus bas.
-    let code = unsafe { NetUserGetInfo(PCWSTR::null(), &HSTRING::from(session), 10, &raw mut rendu) };
-    if rendu.is_null() {
-        return None;
-    }
-    let complet = (code == NERR_Success).then(|| {
-        // SAFETY: le niveau 10 demandé rend un `USER_INFO_10`, aligné par Windows.
-        let texte = unsafe { (*rendu.cast::<USER_INFO_10>()).usri10_full_name };
-        if texte.is_null() {
-            String::new()
-        } else {
-            // SAFETY: un texte du même tampon, fini par un zéro.
-            String::from_utf16_lossy(unsafe { texte.as_wide() })
-        }
-    });
-    // SAFETY: ce tampon vient de Windows et n'est plus lu.
-    unsafe { NetApiBufferFree(Some(rendu.cast_const().cast())) };
-    complet.filter(|n| !n.is_empty())
-}
-
 /// Un nom que Windows écrit dans un tampon, fini par un zéro.
 fn nom(demander: impl FnOnce(PWSTR, *mut u32) -> bool) -> Option<String> {
     let mut taille = NOM_MAX;
@@ -226,4 +258,20 @@ fn nom(demander: impl FnOnce(PWSTR, *mut u32) -> bool) -> Option<String> {
     let fin = tampon.iter().position(|x| *x == 0)?;
     let texte = String::from_utf16_lossy(tampon.get(..fin)?);
     (!texte.is_empty()).then_some(texte)
+}
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+
+    /// Une clé et un texte que chaque Windows a.
+    #[test]
+    fn le_registre_se_lit() {
+        let windows = r"SOFTWARE\Microsoft\Windows NT";
+        assert!(sous_cles(windows).contains(&"CurrentVersion".to_string()));
+        let version = format!(r"{windows}\CurrentVersion");
+        assert!(valeur(&version, "ProductName").is_some_and(|v| v.starts_with("Windows")));
+        assert_eq!(valeur(&version, "rien de ce nom"), None);
+        assert!(sous_cles(r"SOFTWARE\rien de ce nom").is_empty());
+    }
 }

@@ -83,8 +83,7 @@ impl Bord for BordWindows {
             .into_iter()
             .filter(|(_, quoi)| *quoi == DossierDuProfil::Profil)
             .filter_map(|(chemin, _)| Some(chemin.file_name()?.to_str()?.to_string()));
-        let complet = session.as_deref().and_then(appels::nom_complet);
-        let personnes = session.iter().cloned().chain(profils).chain(complet);
+        let personnes = session.into_iter().chain(profils).chain(appels::noms_affiches());
         let mut noms: Vec<String> = personnes.flat_map(|n| avec_ses_mots(&n)).collect();
         noms.extend(appels::noms_du_pc());
         let variables = DOMAINES.iter().filter_map(|d| std::env::var(d).ok());
@@ -94,8 +93,8 @@ impl Bord for BordWindows {
     }
 
     fn noms_lents(&self) -> Vec<String> {
-        let affiche = appels::nom_affiche();
-        affiche.iter().flat_map(|n| avec_ses_mots(n)).collect()
+        // Aucun ne se fait attendre : tout se lit sur ce PC.
+        Vec::new()
     }
 
     fn compte(&self) -> Compte {

@@ -128,6 +128,10 @@
   premier et fait ces essais avant de livrer (`journal/LISEZ-MOI.md`) ; puis Vocalis et KVMSoft. Le
   service de KVMSoft reste sans. À revoir avant tout envoi en ligne : les lignes brutes d'une
   ancienne version relancée seule.
+- **Journal commun, plus aucune DLL du réseau** (11 déc., signalé par Vocalis, dont le contrôle de
+  livraison les refuse) : le nom complet de l'utilisateur était demandé à Windows par `netapi32` et
+  `secur32`, peut-être jusqu'au domaine ; il vient maintenant du registre du PC (l'écran de
+  connexion). Essai : `imports::aucune_dll_du_reseau`. À reporter dans `refonte`.
 - **Journal commun, plantage rattrapé, intégré** (11 déc., signalé par PowerPeek, accordé par le
   Master) : le crochet ne vide plus la file tant qu'on ne sait pas quoi cacher, ni au-delà d'un
   ordre ; un nom ou un numéro de six signes se cache, même derrière « # ».

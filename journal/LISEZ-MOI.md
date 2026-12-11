@@ -72,11 +72,11 @@ journal-commun = { git = "…", rev = "…" }
   logiciel survit (un plantage rattrapé), et sont perdues sinon. De même, un programme très court (moins d'une seconde) qui
   finit avant cela perd ses lignes ; il en reste « n lignes perdues », si l'arrêt lui en laisse le
   temps. Si Windows ne le dit jamais (un plantage), aucun message ne s'écrit, mais « Effacer »,
-  éteindre le mode détaillé et la déclaration marchent encore. Le nom affiché d'un compte de domaine,
-  que Windows va chercher sur le réseau, n'est attendu que 2 s : au-delà, le journal s'écrit sans le
-  cacher, le note, et le cache dès qu'il arrive. Tant qu'il n'est pas arrivé, **le rapport de
-  « Signaler un problème » ne le cache pas non plus** : l'utilisateur le relit avant d'en faire
-  quoi que ce soit.
+  éteindre le mode détaillé et la déclaration marchent encore.
+- **Rien du réseau** : le journal n'importe aucune DLL réseau, et ne demande rien au domaine du PC.
+  Le nom affiché de l'utilisateur vient de ce que Windows garde pour son écran de connexion. Si
+  Windows ne l'y garde pas (une session ouverte par un autre moyen que cet écran), **ce nom n'est pas
+  caché** : le logiciel qui le connaît le donne par `journal.cacher(nom)`.
 - Une ancienne version du logiciel, relancée après l'adoption, écrit ses lignes à elle, **pas
   nettoyées**, dans un fichier encore déclaré. Le prochain lancement principal les voit et met le
   fichier de côté ; jusque-là, KVMSoft peut les lire.
