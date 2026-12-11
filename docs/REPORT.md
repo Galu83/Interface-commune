@@ -29,7 +29,7 @@ Les règles du report :
 
 Sur les 54 à reporter, 24 sont ceux du journal commun, repris d'un coup (lot 0).
 
-**Où on en est** (compte du relevé, ci-dessus, mis à part) : lots 0 (26 commits), 1, 2 et 3 reportés le 11 déc.
+**Où on en est** (compte du relevé, ci-dessus, mis à part) : lots 0 (26 commits), 1, 2, 3 et 6 reportés le 11 déc.
 
 ## 2. Chaque commit de `main`
 
@@ -39,7 +39,7 @@ de `refonte`, pas seulement dans son historique.
 | N° | Commit | Ce qu'il fait | Comportements | État dans `refonte` |
 |---|---|---|---|---|
 | 1 | 6a05672 | `Cargo.lock` : pin-project-lite 0.2.19, versions retirées remplacées | — | reporté par e78c036 |
-| 2 | 169bb31 | Volet d'un PC qui ne voit pas ses écrans | C-118 à C-124 | reporté (lot 1) ; C-123 et la fin de C-124 : à reporter (lots 3 et 4) |
+| 2 | 169bb31 | Volet d'un PC qui ne voit pas ses écrans | C-118 à C-124 | reporté (lots 1 et 3) ; la fin de C-124 : à reporter (lot 4) |
 | 3 | 4c654e7 | `.gitignore` : le dossier `.local/` n'est jamais suivi | — | reporté (lot 0) |
 | 4 | 040f4e8 | Au repos, la fenêtre cachée ne dessine plus | C-125 | reporté par d6e7385 (son essai : 8b8b61a) |
 | 5 | 4ff5e52 | Documents de C-125 : migration et état | C-125 | reporté par 703ee2b |
@@ -81,12 +81,12 @@ de `refonte`, pas seulement dans son historique.
 | 41 | 2eee978 | Journal : organigramme version 4, carte, présentation | — | reporté (lot 0) |
 | 42 | 0c2d0f3 | Journal : l'écrivain et le bord Windows, essais compris | — | reporté (lot 0) |
 | 43 | fbf2357 | Journal : organigramme version 5, prise par un projet | — | reporté (lot 0) |
-| 44 | 3e9e5e2 | La fenêtre « Signaler un problème » | C-136 à C-140 | à reporter (lot 6) |
-| 45 | 4d06840 | Huit images de référence de « Signaler un problème » | C-136, C-140 | à reporter (lot 6) |
-| 46 | b95360e | Documents et exemple de « Signaler un problème » | C-136 à C-140 | à reporter (lot 6) |
+| 44 | 3e9e5e2 | La fenêtre « Signaler un problème » | C-136 à C-140 | reporté (lot 6) |
+| 45 | 4d06840 | Huit images de référence de « Signaler un problème » | C-136, C-140 | reporté (lot 6) |
+| 46 | b95360e | Documents et exemple de « Signaler un problème » | C-136 à C-140 | reporté (lot 6) |
 | 47 | b725a73 | Journal : le cœur après la relecture de sécurité | — | reporté (lot 0) |
 | 48 | 4cccd1c | Journal : écrivain et bord après la relecture | — | reporté (lot 0) |
-| 49 | 8d542a2 | « Enregistrer… » propose d'abord les Téléchargements | C-138 | à reporter (lot 6) |
+| 49 | 8d542a2 | « Enregistrer… » propose d'abord les Téléchargements | C-138 | reporté (lot 6) |
 | 50 | ff6bec5 | Journal : organigramme, version 6 | — | reporté (lot 0) |
 | 51 | 90ea673 | Journal : deux essais (noms, rapport qui attend) | — | reporté (lot 0) |
 | 52 | bd1f0d1 | Journal : une longue suite illisible ne ralentit plus | — | reporté (lot 0) |
