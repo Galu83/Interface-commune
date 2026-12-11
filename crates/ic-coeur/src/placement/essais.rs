@@ -424,3 +424,85 @@ proptest! {
         let _ = placer_contre_l_icone(icone, taille, travail, m);
     }
 }
+
+/// Le rectangle (gauche, haut, droite, bas) d'une fenêtre posée en `coin`.
+fn rect_pose(coin: [i32; 2], taille: [i32; 2]) -> Rect {
+    [coin[0], coin[1], coin[0] + taille[0], coin[1] + taille[1]]
+}
+
+/// Le point est-il dans la fenêtre agrandie de la marge ?
+fn couvre(coin: [i32; 2], taille: [i32; 2], point: [i32; 2]) -> bool {
+    let r = rect_pose(coin, taille);
+    r[0] - MARGE_LOIN <= point[0]
+        && point[0] < r[2] + MARGE_LOIN
+        && r[1] - MARGE_LOIN <= point[1]
+        && point[1] < r[3] + MARGE_LOIN
+}
+
+fn dans(coin: [i32; 2], taille: [i32; 2], travail: Rect) -> bool {
+    let r = rect_pose(coin, taille);
+    r[0] >= travail[0] && r[1] >= travail[1] && r[2] <= travail[2] && r[3] <= travail[3]
+}
+
+/// Loin d'un point : centrée comme avant si le point n'est pas dessous ; sinon juste au-dessus
+/// du point ; en dessous quand le dessus manque de place ; à côté quand ni l'un ni l'autre ne
+/// tient ; toujours dans la zone de travail.
+#[test]
+fn fenetre_loin_d_un_point() {
+    let travail = [0, 0, 1920, 1040];
+    let taille = [500, 300];
+    // Le point est loin : la place d'aujourd'hui.
+    assert_eq!(loin_de(taille, travail, [50, 50]), centrer(taille, travail));
+    // Au centre (le clic qui a ouvert la fenêtre) : au-dessus, à la même abscisse.
+    let c = loin_de(taille, travail, [960, 520]);
+    assert_eq!(c[0], centrer(taille, travail)[0]);
+    assert_eq!(c[1] + taille[1] + MARGE_LOIN, 520);
+    assert!(!couvre(c, taille, [960, 520]) && dans(c, taille, travail));
+    // Près du haut : pas de place au-dessus, donc en dessous.
+    let travail_bas = [0, 0, 1920, 700];
+    let point = [960, 300];
+    let c = loin_de(taille, travail_bas, point);
+    assert!(c[1] > point[1], "{c:?}");
+    assert!(!couvre(c, taille, point) && dans(c, taille, travail_bas));
+    // Une fenêtre trop haute pour le dessus comme pour le dessous : à gauche ou à droite.
+    let haute = [400, 900];
+    let c = loin_de(haute, travail, [960, 520]);
+    assert!(!couvre(c, haute, [960, 520]) && dans(c, haute, travail), "{c:?}");
+    // Un écran à gauche du principal (coordonnées négatives) : pareil.
+    let gauche = [-1920, 0, 0, 1040];
+    let c = loin_de(taille, gauche, [-960, 520]);
+    assert!(
+        !couvre(c, taille, [-960, 520]) && dans(c, taille, gauche),
+        "{c:?}"
+    );
+}
+
+/// Une fenêtre plus grande que la zone : partie de son coin, comme `centrer`, sans plantage.
+#[test]
+fn fenetre_loin_d_un_point_trop_grande() {
+    let travail = [0, 0, 800, 600];
+    let c = loin_de([1000, 900], travail, [400, 300]);
+    assert_eq!(c, [0, 0]);
+    let _ = loin_de(
+        [i32::MAX, i32::MAX],
+        [i32::MIN, i32::MIN, i32::MAX, i32::MAX],
+        [0, 0],
+    );
+}
+
+proptest! {
+    /// Quelle que soit la place du point dans un écran assez grand, la fenêtre ne le couvre
+    /// pas et reste entière dans la zone de travail.
+    #[test]
+    fn loin_de_ne_couvre_jamais_le_point(
+        x in 0i32..1920,
+        y in 0i32..1040,
+        l in 120i32..700,
+        h in 80i32..440,
+    ) {
+        let travail = [0, 0, 1920, 1040];
+        let c = loin_de([l, h], travail, [x, y]);
+        prop_assert!(!couvre(c, [l, h], [x, y]), "{:?}", c);
+        prop_assert!(dans(c, [l, h], travail), "{:?}", c);
+    }
+}

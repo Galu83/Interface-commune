@@ -380,3 +380,41 @@ pub fn centrer(taille: [i32; 2], travail: Rect) -> [i32; 2] {
     let vers_i32 = |v: i64| i32::try_from(v).unwrap_or(if v < 0 { i32::MIN } else { i32::MAX });
     [vers_i32(x), vers_i32(y)]
 }
+
+/// Le vide gardé entre une fenêtre posée loin d'un point ([`loin_de`]) et ce point (pixels).
+pub const MARGE_LOIN: i32 = 24;
+
+/// Le coin (gauche, haut) d'une fenêtre de `taille` (pixels) posée **loin de `point`** : centrée
+/// dans la zone de travail comme [`centrer`] ; si le point tombe dedans (à [`MARGE_LOIN`] près),
+/// décalée juste au-dessus du point, sinon juste en dessous, sinon à sa gauche, sinon à sa
+/// droite : la première de ces places qui tient en entier dans la zone. Si aucune ne tient, la
+/// première qui, ramenée dans la zone, ne couvre toujours pas le point ; sinon, le dessus
+/// ramené dans la zone. La taille n'est pas figée : à recalculer quand elle change.
+pub fn loin_de(taille: [i32; 2], travail: Rect, point: [i32; 2]) -> [i32; 2] {
+    let [l, h] = taille.map(|v| i64::from(v.max(1)));
+    let z = travail.map(i64::from);
+    let [px, py] = point.map(i64::from);
+    let m = i64::from(MARGE_LOIN);
+    let couvre = |c: [i64; 2]| c[0] - m <= px && px < c[0] + l + m && c[1] - m <= py && py < c[1] + h + m;
+    let tient = |c: [i64; 2]| c[0] >= z[0] && c[1] >= z[1] && c[0] + l <= z[2] && c[1] + h <= z[3];
+    let ramener = |c: [i64; 2]| [c[0].min(z[2] - l).max(z[0]), c[1].min(z[3] - h).max(z[1])];
+    let vers_i32 =
+        |c: [i64; 2]| c.map(|v| i32::try_from(v).unwrap_or(if v < 0 { i32::MIN } else { i32::MAX }));
+    let centre = centrer(taille, travail).map(i64::from);
+    if !couvre(centre) {
+        return vers_i32(centre);
+    }
+    let candidats = [
+        [centre[0], py - m - h],
+        [centre[0], py + m + 1],
+        [px - m - l, centre[1]],
+        [px + m + 1, centre[1]],
+    ];
+    let choisi = candidats
+        .iter()
+        .copied()
+        .find(|c| tient(*c) && !couvre(*c))
+        .or_else(|| candidats.iter().map(|c| ramener(*c)).find(|c| !couvre(*c)))
+        .unwrap_or_else(|| ramener(candidats[0]));
+    vers_i32(choisi)
+}

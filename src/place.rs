@@ -7,9 +7,9 @@
 //! (`std::time::Instant`).
 
 pub use ic_coeur::placement::{
-    Cote, ECART_VOLET, Place, PlacementVolet, RETENIR_APRES, Rect, Retenue, centre_de, centrer,
-    cote_de_la_barre, ecran_de, garder_visible, place_au_changement_d_echelle, place_valable, placer,
-    placer_au_point, placer_contre_l_icone,
+    Cote, ECART_VOLET, MARGE_LOIN, Place, PlacementVolet, RETENIR_APRES, Rect, Retenue, centre_de, centrer,
+    cote_de_la_barre, ecran_de, garder_visible, loin_de, place_au_changement_d_echelle, place_valable,
+    placer, placer_au_point, placer_contre_l_icone,
 };
 
 /// Le suivi de la place d'une fenêtre ouverte ([`ic_coeur::placement::SuiviDePlace`]),
