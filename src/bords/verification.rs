@@ -146,10 +146,8 @@ mod essais {
                     assert_eq!(!absents.contains(&c), polices::icone_disponible(c));
                 }
             }
-            Err(e) => {
-                eprintln!("{e} : test sauté.");
-                assert!(logos.iter().all(|&c| !polices::icone_disponible(c)));
-            }
+            // Pas de police d'icônes ici.
+            Err(_) => assert!(logos.iter().all(|&c| !polices::icone_disponible(c))),
         }
         // Un caractère qui n'existe dans aucune police d'icônes : la lettre.
         assert!(!polices::icone_disponible('\u{F8FE}'));

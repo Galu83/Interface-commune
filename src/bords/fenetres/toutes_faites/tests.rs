@@ -1,8 +1,6 @@
 //! Les essais des fenêtres toutes faites dans la boucle, sur le faux moteur egui
 //! ([`crate::bords::fenetres::faux_moteur`]).
 
-// Dans un essai, un échec doit arrêter l'essai : `unwrap` et `expect` y sont voulus.
-#![allow(clippy::expect_used, clippy::unwrap_used)]
 use super::*;
 use crate::bords::fenetres::autres::id_de;
 use crate::bords::fenetres::faux_moteur::{CROIX, ORDRES, REDUITE, contexte, image};

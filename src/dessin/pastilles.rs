@@ -131,9 +131,10 @@ pub(crate) fn titre_section(ui: &mut Ui, p: &Palette, t: &str) {
 }
 
 /// Le carré coloré d'une pastille ou d'une case : un fond, sa lettre ; absent : hachuré.
-// Chaque argument est une donnée distincte du dessin (egui, couleurs, textes) ; les regrouper
-// dans une structure n'ajouterait qu'une enveloppe.
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "chaque argument est une donnée distincte du dessin : une structure n'ajouterait qu'une enveloppe"
+)]
 pub(crate) fn carre(
     ui: &Ui,
     p: &Palette,

@@ -102,35 +102,22 @@ pub mod verification;
 
 // Les bords Windows de la refonte (`src/bords/`) : les blocs y entrent un à un, repris à
 // leurs chemins d'aujourd'hui (le guichet `Poste` : `horloge::Poste`).
-#[cfg(windows)]
-#[allow(unsafe_code)]
-mod bords;
 // Hors de Windows, les bords gardent ce qui vaut partout (le thème suivi, les polices et
 // leurs contrôles, bloc L) ; leurs parties Windows y sont coupées (`src/bords/mod.rs`).
-#[cfg(not(windows))]
-#[allow(unsafe_code)]
+#[allow(
+    unsafe_code,
+    reason = "les bords sont le seul endroit qui appelle Windows, chaque appel commenté"
+)]
 mod bords;
 #[cfg(windows)]
-// Façade à l'ancien chemin : son `unsafe` est passé dans les bords, l'autorisation reste
-// tant que la façade n'est pas relue (une suite possible de la refonte).
-#[allow(unsafe_code)]
 pub mod echelle;
 #[cfg(windows)]
-// Façade à l'ancien chemin : son `unsafe` est passé dans les bords, l'autorisation reste
-// tant que la façade n'est pas relue (une suite possible de la refonte).
-#[allow(unsafe_code)]
 pub mod horloge;
 #[cfg(windows)]
-// Façade à l'ancien chemin : son `unsafe` est passé dans les bords, l'autorisation reste
-// tant que la façade n'est pas relue (une suite possible de la refonte).
-#[allow(unsafe_code)]
 pub mod systeme;
 #[cfg(windows)]
 pub mod volet;
 #[cfg(windows)]
-// Façade à l'ancien chemin : son `unsafe` est passé dans les bords, l'autorisation reste
-// tant que la façade n'est pas relue (une suite possible de la refonte).
-#[allow(unsafe_code)]
 pub mod zone;
 
 pub use ic_coeur::contrat::{Instantane, Page, Valeur};

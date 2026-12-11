@@ -142,7 +142,7 @@ mod essais {
     #[test]
     fn le_dossier_est_celui_de_windows() {
         let Some(d) = dossier() else {
-            eprintln!("ni WINDIR ni SystemRoot : essai sauté.");
+            // Ni WINDIR ni SystemRoot : pas de Windows ici, rien à vérifier.
             return;
         };
         assert_eq!(d.file_name().and_then(|n| n.to_str()), Some("Fonts"));
@@ -169,7 +169,7 @@ mod essais {
     #[test]
     fn chaque_famille_a_ses_polices() {
         let Ok(d) = polices() else {
-            eprintln!("polices de Windows absentes : essai sauté.");
+            // Pas de polices de Windows ici : rien à vérifier.
             return;
         };
         for (f, noms) in &d.families {

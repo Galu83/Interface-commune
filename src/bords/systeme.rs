@@ -46,5 +46,6 @@ pub(crate) mod ressources;
 #[cfg(windows)]
 pub(crate) mod reveil;
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
+#[cfg(windows)]
 mod essais;

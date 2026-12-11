@@ -130,7 +130,10 @@ fn demander_l_ouverture(fenetre: HWND) -> Result<(), ErreurUnique> {
     // SAFETY: fenêtre trouvée juste avant ; PostMessageW n'attend rien et échoue sans dommage
     // si elle a disparu entre-temps.
     let poste = unsafe { PostMessageW(Some(fenetre), WM_OUVRIR_PARAMETRES, WPARAM(0), LPARAM(0)) };
-    poste.map_err(|_| ErreurUnique::MessageNonParti)
+    if poste.is_err() {
+        return Err(ErreurUnique::MessageNonParti);
+    }
+    Ok(())
 }
 
 /// Envoie les arguments codés à la fenêtre cachée de la copie en cours (`WM_COPYDATA`, qui
