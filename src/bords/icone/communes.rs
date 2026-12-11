@@ -235,3 +235,6 @@ impl Drop for FenetresCommunes {
         }
     }
 }
+
+#[cfg(test)]
+mod essais;

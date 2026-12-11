@@ -1,7 +1,7 @@
 //! Le décodage pur de l'icône (bloc M) : ce que Windows dit d'une icône ([`Message`],
 //! [`FinDeSession`], [`Alimentation`]), à qui va un message de la fenêtre cachée
 //! ([`destinataire`]), le GUID stable des icônes, les lignes du menu gris. Aucun appel à Windows
-//! ici : tout est testé sans fenêtre (`essais_zone.rs`, `essais_horloge.rs`).
+//! ici : tout est testé sans fenêtre (`decodage/essais.rs`, `essais_horloge.rs`).
 
 use windows::Win32::UI::WindowsAndMessaging::{
     PBT_APMRESUMEAUTOMATIC, PBT_APMRESUMESUSPEND, PBT_APMSUSPEND, PBT_POWERSETTINGCHANGE, WM_APP, WM_CLOSE,
@@ -342,3 +342,6 @@ pub(crate) fn cles(lignes: &[LigneMenu], dest: &mut Vec<String>) {
         }
     }
 }
+
+#[cfg(test)]
+mod essais;
