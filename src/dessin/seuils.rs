@@ -140,19 +140,19 @@ pub fn barre_seuils(
 
     // Les poignées, de la dernière à la première : celle de gauche reste prise si deux se
     // touchent (la seconde se dégage en la poussant à droite).
-    for i in (0..seuils.len()).rev() {
-        let centre = pos2(g.x_de(seuils[i]), g.barre.center().y);
+    for (i, [gauche, droite]) in zones.array_windows().enumerate().rev() {
+        let centre = pos2(g.x_de(seuil(seuils, i)), g.barre.center().y);
         let cliquable = Rect::from_center_size(centre, vec2(ZONE_POIGNEE, BARRE + 2.0 * DEPASSE + 4.0));
         let r = ui
             .interact(cliquable, ui.make_persistent_id((id, i)), Sense::click_and_drag())
             .on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
-        let nom = format!("{} / {}", zones[i].nom, zones[i + 1].nom);
+        let nom = format!("{} / {}", gauche.nom, droite.nom);
         if suivre_poignee(ui, &g, &r, i, seuils, options) {
             reponse.change = true;
         }
         reponse.glisse |= r.dragged();
         reponse.termine |= r.drag_stopped();
-        let valeur = seuils[i];
+        let valeur = seuil(seuils, i);
         r.widget_info(|| egui::WidgetInfo::slider(true, f64::from(valeur), &nom));
         if r.clicked() || r.drag_started() {
             r.request_focus();
@@ -162,6 +162,11 @@ pub fn barre_seuils(
         }
     }
     reponse
+}
+
+/// La limite `i`, entre deux zones : toujours là ([`barre_seuils`] le vérifie en entrant).
+fn seuil(seuils: &[u8], i: usize) -> u8 {
+    seuils.get(i).copied().unwrap_or_default()
 }
 
 /// Où se trouve la barre dans sa zone, et comment passer d'une valeur à sa place.
@@ -206,8 +211,7 @@ fn dessiner_zones(ui: &Ui, p: &Palette, g: &Gabarit, zones: &[Zone<'_>], seuils:
         .chain(seuils.iter().map(|&s| g.x_de(s)))
         .chain(std::iter::once(g.x1))
         .collect();
-    for (n, z) in zones.iter().enumerate() {
-        let (a, b) = (limites[n], limites[n + 1]);
+    for ((n, z), &[a, b]) in zones.iter().enumerate().zip(limites.array_windows()) {
         if b - a < 0.5 {
             continue;
         }
@@ -247,7 +251,7 @@ fn suivre_poignee(
     seuils: &mut [u8],
     options: &Options<'_>,
 ) -> bool {
-    let mut voulu = i32::from(seuils[i]);
+    let mut voulu = i32::from(seuil(seuils, i));
     if r.dragged()
         && let Some(pos) = r.interact_pointer_pos()
     {
@@ -269,7 +273,7 @@ fn suivre_poignee(
     }
     // Rien n'est demandé : une valeur écrite à la main (deux limites au même endroit, une limite au
     // bout) reste telle quelle, elle n'est jamais bornée du seul fait d'être montrée.
-    voulu != i32::from(seuils[i]) && deplacer(seuils, i, voulu, options.ecart_min, g.max)
+    voulu != i32::from(seuil(seuils, i)) && deplacer(seuils, i, voulu, options.ecart_min, g.max)
 }
 
 /// Le dessin d'une poignée : un nombre dans une bulle, puis la poignée en travers de la barre.

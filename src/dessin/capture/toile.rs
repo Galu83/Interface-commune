@@ -42,8 +42,10 @@ pub(super) fn poser(
                     if tx < t.largeur
                         && ty < t.hauteur
                         && let Some(p) = image.pixels.get(y * l + x)
+                        // Toujours là : (tx, ty) est dans la texture.
+                        && let Some(q) = t.pixels.get_mut(ty * t.largeur + tx)
                     {
-                        t.pixels[ty * t.largeur + tx] = *p;
+                        *q = *p;
                     }
                 }
             }
@@ -138,11 +140,11 @@ impl Toile {
                     continue;
                 };
                 let mut src = [0.0f32; 4];
-                let (ca, cb, cc) = (a.color.to_array(), b.color.to_array(), c.color.to_array());
-                let tex = texel.to_array();
-                for i in 0..4 {
-                    let sommet = ka * f32::from(ca[i]) + kb * f32::from(cb[i]) + kc * f32::from(cc[i]);
-                    src[i] = sommet * f32::from(tex[i]) / 255.0;
+                let [ca, cb, cc, tex] =
+                    [a.color, b.color, c.color, *texel].map(|c| c.to_array().map(f32::from));
+                for ((((s, ca), cb), cc), tex) in src.iter_mut().zip(ca).zip(cb).zip(cc).zip(tex) {
+                    let sommet = ka * ca + kb * cb + kc * cc;
+                    *s = sommet * tex / 255.0;
                 }
                 if src[3] <= 0.0 {
                     continue;
@@ -150,8 +152,8 @@ impl Toile {
                 let i = (y as u32 * self.largeur + x as u32) as usize;
                 let Some(dst) = self.px.get_mut(i) else { continue };
                 let reste = 1.0 - src[3] / 255.0;
-                for k in 0..4 {
-                    dst[k] = src[k] + dst[k] * reste;
+                for (d, s) in dst.iter_mut().zip(src) {
+                    *d = s + *d * reste;
                 }
             }
         }

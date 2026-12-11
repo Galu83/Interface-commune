@@ -132,7 +132,10 @@ fn sans_redirection(d: &Path) -> bool {
 
 /// `C:\` pour `C:\…` ou `C:/…` ; `None` pour tout autre chemin (réseau, relatif…).
 pub(super) fn racine_de_lecteur(d: &Path) -> Option<String> {
-    let b = d.to_str()?.as_bytes();
-    (b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/'))
-        .then(|| format!("{}:\\", char::from(b[0])))
+    match d.to_str()?.as_bytes() {
+        [lettre, b':', b'\\' | b'/', ..] if lettre.is_ascii_alphabetic() => {
+            Some(format!("{}:\\", char::from(*lettre)))
+        }
+        _ => None,
+    }
 }

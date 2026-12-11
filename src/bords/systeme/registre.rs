@@ -43,7 +43,7 @@ fn lire_octets(cle: PCWSTR, valeur: PCWSTR) -> Option<Vec<u8>> {
         )
     };
     r.is_ok()
-        .then(|| tampon[..(taille as usize).min(tampon.len())].to_vec())
+        .then(|| tampon.into_iter().take(taille as usize).collect())
 }
 
 /// Mode sombre ou clair, barre des tâches, accent : ce que Windows a choisi.

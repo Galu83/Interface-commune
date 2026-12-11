@@ -8,8 +8,7 @@ use eframe::egui::{self, ViewportCommand};
 use super::fenetre::Volet;
 use super::memoire::{mesure_due, mesurer_egui};
 use super::{
-    Etape, IMAGES_DESSINEES, ImageVue, OBSERVATEUR, REVEILS_DE_LA_LOGIQUE, discret, fleches_en_tab, rang,
-    voilee,
+    Etape, IMAGES_DESSINEES, ImageVue, OBSERVATEUR, REVEILS_DE_LA_LOGIQUE, discret, fleches_en_tab, voilee,
 };
 use crate::apparence::couleur;
 use crate::bords::fenetres::surveillance::FIL_DES_FENETRES;
@@ -126,7 +125,7 @@ impl eframe::App for Volet<'_> {
         self.montrer_l_alerte_voulue(&ctx);
         self.borner(&ctx);
         let (action, taille) = surface::dessiner_borne(ui, &p, surface, &*logiciel, self.borne);
-        self.tailles[rang(surface)] = taille;
+        *self.tailles.de_mut(surface) = taille;
         match self.etape.clone() {
             Etape::Preparation(n) => self.preparer(&ctx, n),
             Etape::Cachee => {

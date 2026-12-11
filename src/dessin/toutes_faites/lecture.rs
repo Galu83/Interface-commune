@@ -201,16 +201,17 @@ pub fn dessiner_lecture(ui: &mut Ui, p: &Palette, l: &Lecture, e: &mut EtatLectu
     let change = e.mot_dessine != l.mot;
     let contient =
         |par: &Paragraphe| mot.is_some_and(|[a, b]| a as usize >= par.debut && b as usize <= par.fin);
-    for i in 0..e.paragraphes.len() {
-        let veut = contient(&e.paragraphes[i]);
-        let par = &e.paragraphes[i];
+    // Sortis le temps de les mettre à jour : la mise en page lit le reste de `e`.
+    let mut paragraphes = std::mem::take(&mut e.paragraphes);
+    for par in &mut paragraphes {
+        let veut = contient(par);
         if par.galley.is_none() || (change && (veut || par.surligne)) {
             let g = e.mise_en_page(ui, p, l, par, largeur, if veut { mot } else { None });
-            let par = &mut e.paragraphes[i];
             par.galley = Some(g);
             par.surligne = veut;
         }
     }
+    e.paragraphes = paragraphes;
     e.mot_dessine = l.mot;
     let suivre = e.mot_suivi != l.mot;
     e.mot_suivi = l.mot;
@@ -293,7 +294,10 @@ mod tests {
                     .sections
                     .iter()
                     .filter(|s| s.format.background != Color32::TRANSPARENT)
-                    .map(|s| g.job.text[s.byte_range.start.0..s.byte_range.end.0].to_string())
+                    .map(|s| {
+                        let mot = g.job.text.get(s.byte_range.start.0..s.byte_range.end.0);
+                        mot.expect("un mot entier").to_string()
+                    })
                     .collect::<Vec<_>>()
             })
             .collect()

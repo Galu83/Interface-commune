@@ -266,8 +266,8 @@ fn case(ui: &Ui, p: &Palette, rect: Rect, c: &Case, genre: Genre) {
 /// L'illustration, à gauche, de largeur fixe : de 1 à 4 cases, au vrai plan des écrans s'il
 /// est donné, sinon en rangée.
 pub(super) fn illustration(ui: &Ui, p: &Palette, rect: Rect, illustration: &[Case]) {
-    let n = illustration.len().min(ILLUSTRE_CASES_MAX);
-    let cases = &illustration[..n];
+    // Au plus ce nombre ; s'il y en a moins, toutes.
+    let cases = illustration.get(..ILLUSTRE_CASES_MAX).unwrap_or(illustration);
     if let Some(places) = places_valides(cases) {
         // Le vrai plan des écrans : la largeur d'aujourd'hui, toute la hauteur utile.
         let zone = Rect::from_min_max(

@@ -93,14 +93,14 @@ pub fn choisir_couleur(
             )
         });
         let voisine = if gauche && i > 0 {
-            Some(i - 1)
-        } else if droite && i + 1 < ids.len() {
-            Some(i + 1)
+            ids.get(i - 1)
+        } else if droite {
+            ids.get(i + 1)
         } else {
             None
         };
-        if let Some(v) = voisine {
-            ui.memory_mut(|m| m.request_focus(ids[v]));
+        if let Some(&v) = voisine {
+            ui.memory_mut(|m| m.request_focus(v));
         }
     }
     // Posées une à une à la main : la rangée se lit de gauche à droite même dans une carte,
@@ -111,14 +111,14 @@ pub fn choisir_couleur(
         vec2(ZONE * par_ligne as f32, ZONE * lignes as f32),
         Sense::hover(),
     );
-    for (i, &c) in couleurs.iter().enumerate() {
+    for (i, (&c, &id)) in couleurs.iter().zip(&ids).enumerate() {
         let coin = pos2(
             zone.left() + ZONE * (i % par_ligne) as f32,
             zone.top() + ZONE * (i / par_ligne) as f32,
         );
         let rect = Rect::from_min_size(coin, vec2(ZONE, ZONE));
-        let r = ui.interact(rect, ids[i], Sense::click());
-        ui.memory_mut(|m| m.set_focus_lock_filter(ids[i], filtre));
+        let r = ui.interact(rect, id, Sense::click());
+        ui.memory_mut(|m| m.set_focus_lock_filter(id, filtre));
         let libelle = format!("{nom} {}/{}", i + 1, couleurs.len());
         dessiner_pastille(ui, p, &r, c, &libelle, choisie == Some(i));
         if r.clicked() {

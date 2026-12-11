@@ -13,8 +13,8 @@ use ic_coeur::placement;
 use ic_coeur::theme::avancer;
 
 use super::{
-    DEJA_OUVERTE, DEJA_PREPAREE, Etape, IMAGE_DE_FONDU, Montrer, Sortie, Veilleur, centre, discret, faire,
-    noter, ouvrir_parametres, rang,
+    DEJA_OUVERTE, DEJA_PREPAREE, Etape, IMAGE_DE_FONDU, Montrer, ParSurface, Sortie, Veilleur, centre,
+    discret, faire, noter, ouvrir_parametres,
 };
 use crate::Logiciel;
 use crate::apparence::Apparence;
@@ -39,7 +39,7 @@ pub(super) struct Volet<'a> {
     pub(super) voilee: Option<bool>,
     pub(super) etape: Etape,
     /// La taille du contenu de chaque surface (points), mesurée à chaque image.
-    pub(super) tailles: [egui::Vec2; 2],
+    pub(super) tailles: ParSurface<egui::Vec2>,
     /// La hauteur que le volet ne dépasse pas (points), d'après `Logiciel::placement_volet`
     /// et la zone de travail de son écran ; `None` : aussi haut que son contenu.
     pub(super) borne: Option<f32>,
@@ -242,7 +242,7 @@ impl Volet<'_> {
     /// La taille voulue (pixels) ; `None` si la fenêtre l'a déjà (à un pixel près).
     fn taille_a_changer(&self, ctx: &egui::Context, h: isize, surface: Surface) -> Option<egui::Vec2> {
         let ppp = ctx.pixels_per_point();
-        let voulue = self.tailles[rang(surface)];
+        let voulue = *self.tailles.de(surface);
         let px = [(voulue.x * ppp).round() as i32, (voulue.y * ppp).round() as i32];
         match systeme::taille_fenetre(h) {
             Some(t) if (t[0] - px[0]).abs() <= 1 && (t[1] - px[1]).abs() <= 1 => None,
@@ -337,7 +337,7 @@ impl Volet<'_> {
             images,
         };
         self.liens.poser_en_cours(None);
-        let premiere = !DEJA_OUVERTE[rang(m.surface)].swap(true, Ordering::AcqRel);
+        let premiere = !DEJA_OUVERTE.de(m.surface).swap(true, Ordering::AcqRel);
         if mesure.a_noter(premiere) {
             noter(&self.logiciel, mesure.phrase(m.surface, premiere));
         }

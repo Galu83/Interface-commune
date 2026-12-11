@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use eframe::egui;
 
-use super::super::{Etape, Montrer, Sortie, Veilleur};
+use super::super::{Etape, Montrer, ParSurface, Sortie, Veilleur};
 use super::Volet;
 use crate::alerte;
 use crate::apparence::Apparence;
@@ -76,7 +76,10 @@ fn volet(reception: &Reception, etape: Etape) -> (Volet<'_>, Arc<Mutex<Vec<Strin
         transparente: false,
         voilee: None,
         etape,
-        tailles: [egui::vec2(100.0, 100.0); 2],
+        tailles: ParSurface {
+            volet: egui::vec2(100.0, 100.0),
+            menu: egui::vec2(100.0, 100.0),
+        },
         borne: None,
         effets: false,
         a_eu_le_focus: false,

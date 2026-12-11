@@ -19,10 +19,25 @@ use crate::place::Rect;
 use crate::surface::{Choisi, LARGEUR, LARGEUR_MENU};
 use crate::theme::Surface;
 
-fn rang(s: Surface) -> usize {
-    match s {
-        Surface::Volet => 0,
-        Surface::Menu => 1,
+/// Une valeur pour le volet et une pour le petit menu.
+struct ParSurface<T> {
+    volet: T,
+    menu: T,
+}
+
+impl<T> ParSurface<T> {
+    fn de(&self, s: Surface) -> &T {
+        match s {
+            Surface::Volet => &self.volet,
+            Surface::Menu => &self.menu,
+        }
+    }
+
+    fn de_mut(&mut self, s: Surface) -> &mut T {
+        match s {
+            Surface::Volet => &mut self.volet,
+            Surface::Menu => &mut self.menu,
+        }
     }
 }
 
@@ -141,7 +156,10 @@ fn discret() -> bool {
 /// La première ouverture de chaque surface, et la première préparation, depuis le lancement.
 // ÉTAT GLOBAL : « depuis le lancement » ; doit survivre à la recréation de la boucle après une
 // panique (un objet de la boucle serait remis à zéro avec elle).
-static DEJA_OUVERTE: [AtomicBool; 2] = [AtomicBool::new(false), AtomicBool::new(false)];
+static DEJA_OUVERTE: ParSurface<AtomicBool> = ParSurface {
+    volet: AtomicBool::new(false),
+    menu: AtomicBool::new(false),
+};
 // ÉTAT GLOBAL : même raison que `DEJA_OUVERTE`.
 static DEJA_PREPAREE: AtomicBool = AtomicBool::new(false);
 
@@ -378,7 +396,10 @@ pub fn veiller(
                 transparente: false,
                 voilee: None,
                 etape: Etape::Preparation(0),
-                tailles: [egui::vec2(LARGEUR, 300.0), egui::vec2(LARGEUR_MENU, 200.0)],
+                tailles: ParSurface {
+                    volet: egui::vec2(LARGEUR, 300.0),
+                    menu: egui::vec2(LARGEUR_MENU, 200.0),
+                },
                 borne: None,
                 effets: true,
                 a_eu_le_focus: false,

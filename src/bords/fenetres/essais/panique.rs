@@ -130,6 +130,7 @@ fn les_fenetres_supervisees() {
 
 /// Rust cite lui-même le texte qu'une tranche coupe mal.
 #[test]
+#[expect(clippy::string_slice, reason = "la coupe ratée est l'objet de l'essai")]
 fn une_tranche_mal_coupee() {
     retenir_les_paniques();
     let p = catch_unwind(AssertUnwindSafe(|| DICTE[..1].len())).expect_err("une lettre coupée");

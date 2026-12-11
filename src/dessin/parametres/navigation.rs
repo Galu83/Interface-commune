@@ -130,7 +130,9 @@ impl Parametres {
     /// La ligne de la page `i` : fond au survol ou si choisie, barre d'accent, icône, nom,
     /// point d'alerte ; un clic y va.
     fn ligne_navigation(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages, i: usize) {
-        let (g, nom) = (self.pages[i].icone, self.pages[i].titre.clone());
+        // Toujours là : `i` vient des lignes faites avec ces mêmes pages, à cette image.
+        let Some(page) = self.pages.get(i) else { return };
+        let (g, nom) = (page.icone, page.titre.clone());
         let choisie = self.page == i;
         let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), LIGNE_NAVIGATION), Sense::click());
         if choisie || r.hovered() || r.has_focus() {
@@ -157,7 +159,7 @@ impl Parametres {
             FontId::proportional(14.0),
             couleur(p.texte),
         );
-        if l.alerte(&self.pages[i].cle) {
+        if l.alerte(&page.cle) {
             // Le point d'alerte de PowerPeek : à droite de la ligne, couleur d'accent.
             ui.painter().circle_filled(
                 pos2(rect.right() - 16.0, rect.center().y),
