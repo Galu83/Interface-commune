@@ -123,6 +123,7 @@ impl eframe::App for Volet<'_> {
         };
         let p = self.apparence.palette.clone();
         let logiciel = self.logiciel.clone();
+        self.montrer_l_alerte_voulue(&ctx);
         self.borner(&ctx);
         let (action, taille) = surface::dessiner_borne(ui, &p, surface, &*logiciel, self.borne);
         self.tailles[rang(surface)] = taille;

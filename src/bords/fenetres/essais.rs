@@ -7,6 +7,7 @@
 
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 use ic_coeur::gestes::ouverture::{Clic, Ouvert, decider_le_clic};
 use ic_coeur::gestes::secours::{Fin, Perte, RECREATIONS_EN_RAFALE, Reprise};
@@ -14,7 +15,7 @@ use ic_coeur::gestes::secours::{Fin, Perte, RECREATIONS_EN_RAFALE, Reprise};
 use super::boucle::{GardeDuFil, Suite, boucle_des_fenetres, suite};
 use super::canal::canal;
 use super::faux_moteur::{Faux, Supervisee, Tour, menu, volet};
-use super::liens::{Demande, Liens};
+use super::liens::{Aiguillage, Demande, Liens, envoyer_le_clic, ouvrir_le_volet};
 use crate::theme::Surface;
 
 /// Règle : la première ouverture aussi rapide que les suivantes. La surface (volet et
@@ -343,6 +344,46 @@ fn parametres_ouverts_dans_la_boucle() {
     assert_eq!(liens.ouvert(), Ouvert::Parametres);
     liens.mettre(Ouvert::Surface(Surface::Volet));
     assert_eq!(liens.ouvert(), Ouvert::Surface(Surface::Volet));
+}
+
+/// Le logiciel ouvre le volet (`Poste::ouvrir_volet`) : la demande part, avec l'alerte à
+/// montrer ; le volet déjà montré reste ouvert et la reçoit ; un clic sur l'icône la retire ;
+/// sans fenêtres modernes, le secours.
+#[test]
+fn ouvrir_le_volet_par_le_logiciel() {
+    let liens = Liens::default();
+    let (demandes, reception) = canal();
+    let icone = [10, 10, 42, 42];
+    let a = ouvrir_le_volet(&liens, &demandes, icone, Some("bureau".into()), Instant::now());
+    assert_eq!(a, Aiguillage::Envoye);
+    assert!(matches!(reception.prendre(), Ok(Some(Demande::Volet { .. }))));
+    assert_eq!(liens.prendre_alerte().as_deref(), Some("bureau"));
+    assert_eq!(liens.prendre_alerte(), None, "prise une seule fois");
+    // Déjà montré : rien n'est demandé (il ne se ferme pas), l'alerte attend le volet.
+    liens.mettre(Ouvert::Surface(Surface::Volet));
+    let a = ouvrir_le_volet(&liens, &demandes, icone, Some("bureau".into()), Instant::now());
+    assert_eq!(a, Aiguillage::Rien);
+    assert!(matches!(reception.prendre(), Ok(None)));
+    assert_eq!(liens.prendre_alerte().as_deref(), Some("bureau"));
+    // Le volet seul : aucune alerte en attente.
+    liens.mettre(Ouvert::Rien);
+    liens.poser_alerte(Some("salon".into()));
+    ouvrir_le_volet(&liens, &demandes, icone, None, Instant::now());
+    assert_eq!(liens.prendre_alerte(), None);
+    // Un clic sur l'icône montre le volet tel quel.
+    liens.poser_alerte(Some("salon".into()));
+    let a = envoyer_le_clic(&liens, &demandes, Surface::Volet, icone, None, Instant::now());
+    assert_eq!(a, Aiguillage::Envoye);
+    assert_eq!(liens.prendre_alerte(), None);
+    // Sans fenêtres modernes, ou le fil des fenêtres parti : le secours, pour de bon.
+    liens.egui_impossible.store(true, Ordering::Release);
+    let a = ouvrir_le_volet(&liens, &demandes, icone, Some("bureau".into()), Instant::now());
+    assert_eq!(a, Aiguillage::Secours);
+    liens.egui_impossible.store(false, Ordering::Release);
+    drop(reception);
+    let a = ouvrir_le_volet(&liens, &demandes, icone, Some("bureau".into()), Instant::now());
+    assert_eq!(a, Aiguillage::Secours);
+    assert!(liens.egui_impossible.load(Ordering::Acquire));
 }
 
 /// Clic gauche : le volet ; clic droit : le petit menu ; une autre fenêtre : on rend la

@@ -33,9 +33,9 @@ use crate::bords::poste::{AuClic, Commande, Poste, ReveilParMessage};
 use crate::bords::systeme::cachee::ClasseDejaLa;
 use crate::bords::systeme::echelle::reglage_dpi;
 use crate::bords::unique::{WM_OUVRIR_PARAMETRES, classe, lire_arguments};
-use crate::fenetres::{self, Demande, Liens, Reception};
+use crate::fenetres::{self, Aiguillage, Demande, Liens, Reception};
 use crate::menu::{self, Choix};
-use crate::systeme::{choix_windows, hwnd, temps_double_clic};
+use crate::systeme::{choix_windows, hwnd, position_souris, reveiller, temps_double_clic};
 use ic_coeur::gestes::aiguilleur::fermer_avant_la_fenetre_principale;
 
 /// L'identifiant de l'icône seule dans sa zone.
@@ -368,6 +368,7 @@ impl Principal {
                     let _ = self.zone.modifier(ICONE, None, Some(&t));
                 }
                 Commande::Icone => self.icone_demandee(),
+                Commande::OuvrirVolet(cle) => self.ouvrir_volet(cle),
                 Commande::Executer(f) => f(self.zone.fenetre()),
                 Commande::Quitter => {
                     self.fermer();
@@ -397,6 +398,25 @@ impl Principal {
 
     fn ouvrir_parametres(&self, page: Option<String>) {
         self.liens().montrer_page(self.poste.demandes(), page);
+    }
+
+    /// Le volet ouvert par le logiciel ([`Poste::ouvrir_volet`]), sur l'alerte de `cle`, contre
+    /// l'icône (ou la souris, si Windows ne dit pas où est l'icône).
+    fn ouvrir_volet(&self, cle: Option<String>) {
+        let icone = self.zone.rect(ICONE).unwrap_or_else(|| {
+            let [x, y] = position_souris().unwrap_or_default();
+            [x - 8, y - 8, x + 8, y + 8]
+        });
+        let liens = self.liens();
+        match fenetres::ouvrir_le_volet(liens, self.poste.demandes(), icone, cle, Instant::now()) {
+            Aiguillage::Rien => {}
+            Aiguillage::Envoye => reveiller(liens.surface_prete.load(Ordering::Acquire)),
+            // Pas de menu de secours pour une demande du logiciel : le journal le dit.
+            Aiguillage::Secours => self.logiciel.noter(
+                "Volet demandé par le logiciel : les fenêtres modernes sont impossibles ; rien n'est ouvert."
+                    .into(),
+            ),
+        }
     }
 
     /// L'icône doit changer : tout de suite, ou à la fin du délai contre le clignotement.

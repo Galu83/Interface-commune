@@ -9,8 +9,20 @@ use super::fenetre::Volet;
 use super::{Etape, Montrer, discret, ouvrir_parametres};
 use crate::fenetres::{Demande, Ouvert, Suite, suite};
 use crate::systeme;
+use crate::theme::Surface;
 
 impl Volet<'_> {
+    /// Le logiciel a ouvert le volet sur l'alerte d'un choix (`Poste::ouvrir_volet`) : elle est
+    /// montrée dès que le volet l'est (encore en mise en place compris), jamais dans le petit
+    /// menu.
+    pub(super) fn montrer_l_alerte_voulue(&self, ctx: &egui::Context) {
+        if self.montree() == Some(Surface::Volet)
+            && let Some(cle) = self.liens.prendre_alerte()
+        {
+            crate::alerte::montrer(ctx, &cle);
+        }
+    }
+
     /// Lit les demandes arrivées, sans attendre.
     pub(super) fn lire(&mut self, ctx: &egui::Context) {
         while self.sortie_voulue.is_none() {
@@ -89,3 +101,6 @@ impl Volet<'_> {
         }
     }
 }
+
+#[cfg(test)]
+mod essais;

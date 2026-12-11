@@ -271,6 +271,24 @@ fn code_pour_le_fil_principal() {
     assert!(matches!(p.commandes().first(), Some(Commande::Executer(_))));
 }
 
+/// Le logiciel ouvre le volet, sur une alerte ou seul : la demande attend son tour sur le
+/// fil de la fenêtre cachée, avec la clé du choix.
+#[test]
+fn volet_ouvert_par_le_logiciel() {
+    let p = Horloge::new("essai-volet").poste();
+    p.ouvrir_volet(Some("bureau"));
+    p.ouvrir_volet(None);
+    let cles: Vec<Option<String>> = p
+        .commandes()
+        .iter()
+        .filter_map(|c| match c {
+            Commande::OuvrirVolet(cle) => Some(cle.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(cles, vec![Some("bureau".into()), None]);
+}
+
 /// Une notification ouvre les Paramètres à sa page, ou rend une action au logiciel.
 #[test]
 fn clic_sur_une_notification() {

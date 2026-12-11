@@ -4,7 +4,7 @@
 //!
 //! Deux destinataires :
 //! - **le fil de l'icône** (la fenêtre cachée, bloc M) : notifier, changer l'infobulle ou
-//!   l'icône, faire du code sur son fil, quitter. Les messages attendent dans une boîte bornée
+//!   l'icône, ouvrir le volet, faire du code sur son fil, quitter. Les messages attendent dans une boîte bornée
 //!   ([`CAPACITE`]) ; le réveil est un message Windows posté à la fenêtre cachée
 //!   ([`ReveilParMessage`]), qui vide alors la boîte ;
 //! - **la boucle des fenêtres de la bibliothèque** (bloc J) : redessiner, ouvrir les
@@ -55,6 +55,8 @@ pub(crate) enum Commande {
     },
     Infobulle(String),
     Icone,
+    /// Ouvrir le volet, et y montrer l'alerte de ce choix.
+    OuvrirVolet(Option<String>),
     Quitter,
     /// Du code du logiciel, à faire sur le fil de la fenêtre cachée (son adresse en
     /// paramètre) : `RegisterHotKey`…
@@ -206,6 +208,13 @@ impl Poste {
     /// L'état a changé : le volet ou les Paramètres ouverts se redessinent.
     pub fn redessiner(&self) {
         self.liens.redessiner();
+    }
+
+    /// Ouvre le volet près de l'horloge sans clic sur l'icône (un raccourci clavier), et y
+    /// montre tout de suite l'alerte du choix illustré `cle` (sa `Confirmation`) ; `None` : le
+    /// volet seul. Déjà ouvert, il reste ouvert (jamais refermé ainsi).
+    pub fn ouvrir_volet(&self, cle: Option<&str>) {
+        self.envoyer(Commande::OuvrirVolet(cle.map(str::to_string)));
     }
 
     /// Ouvre les Paramètres à cette page (une notification, une demande du logiciel).

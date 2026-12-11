@@ -80,7 +80,11 @@ pub fn envoyer_le_clic(
                     ancre: crate::place::centre_de(icone),
                     clic,
                 },
-                (Surface::Volet, _) => Demande::Volet { icone, clic },
+                (Surface::Volet, _) => {
+                    // Un clic sur l'icône montre le volet tel quel, sans alerte en attente.
+                    liens.poser_alerte(None);
+                    Demande::Volet { icone, clic }
+                }
             };
             if demandes.send(d).is_err() {
                 liens.egui_impossible.store(true, Ordering::Release);
@@ -89,6 +93,32 @@ pub fn envoyer_le_clic(
             Aiguillage::Envoye
         }
     }
+}
+
+/// Ouvre le volet **par le logiciel** (un raccourci clavier, sans clic sur l'icône) contre
+/// l'icône `icone`, et y montre tout de suite l'alerte du choix `alerte` (`crate::alerte`) ;
+/// `None` : le volet seul. Il ne se ferme jamais ainsi : déjà montré, il reste, et montre
+/// l'alerte. Le petit menu montré laisse la place au volet.
+pub fn ouvrir_le_volet(
+    liens: &Liens,
+    demandes: &Demandes,
+    icone: Rect,
+    alerte: Option<String>,
+    clic: Instant,
+) -> Aiguillage {
+    if liens.egui_impossible.load(Ordering::Acquire) {
+        return Aiguillage::Secours;
+    }
+    liens.poser_alerte(alerte);
+    if liens.ouvert() == Ouvert::Surface(Surface::Volet) {
+        liens.redessiner();
+        return Aiguillage::Rien;
+    }
+    if demandes.send(Demande::Volet { icone, clic }).is_err() {
+        liens.egui_impossible.store(true, Ordering::Release);
+        return Aiguillage::Secours;
+    }
+    Aiguillage::Envoye
 }
 
 /// Ce que partagent le fil principal (l'icône), le fil des fenêtres et le logiciel.
@@ -122,6 +152,9 @@ pub struct Liens {
     pub page_voulue: Arc<Mutex<Option<String>>>,
     /// Les Paramètres et les autres fenêtres du logiciel, dans la boucle des fenêtres.
     pub autres: AutresFenetres,
+    /// Le choix dont le volet doit montrer l'alerte dès qu'il est montré
+    /// ([`ouvrir_le_volet`], `crate::alerte`) ; pris par le volet.
+    pub alerte_voulue: Mutex<Option<String>>,
 }
 
 impl Liens {
@@ -138,6 +171,16 @@ impl Liens {
 
     pub fn mettre(&self, o: Ouvert) {
         *verrou(&self.ouvert) = o;
+    }
+
+    /// L'alerte que le volet montrera (`None` : aucune).
+    pub fn poser_alerte(&self, cle: Option<String>) {
+        *verrou(&self.alerte_voulue) = cle;
+    }
+
+    /// L'alerte que le volet doit montrer (retirée).
+    pub fn prendre_alerte(&self) -> Option<String> {
+        verrou(&self.alerte_voulue).take()
     }
 
     /// Le clic en train d'être ouvert (`None` : montré, ou abandonné).

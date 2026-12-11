@@ -98,6 +98,8 @@ impl Volet<'_> {
     /// Cache la fenêtre (invisible pour la prochaine fois) ; plus rien n'est montré.
     fn cacher(&mut self, ctx: &egui::Context, surface: Surface) {
         self.veilleur.desactiver();
+        // L'alerte d'un choix à confirmer ne survit pas au volet : rien n'a été confirmé.
+        crate::alerte::retirer(ctx);
         if let Some(h) = self.hwnd {
             if self.transparente {
                 systeme::transparente(h, 0);

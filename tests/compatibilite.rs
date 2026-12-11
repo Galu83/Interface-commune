@@ -743,3 +743,26 @@ mod report_lot_2 {
         let _palette = ic::apparence::Apparence::de(Default::default(), Some(true)).palette;
     }
 }
+
+// Le report de `main`, lot 3 (docs/REPORT.md) : le volet, ses demandes et son ouverture.
+mod report_lot_3 {
+    use interface_commune as ic;
+
+    /// Ce que `main` a ajouté pour ouvrir le volet par le logiciel (C-123).
+    #[test]
+    fn ouvrir_le_volet() {
+        let _: fn(&ic::horloge::Poste, Option<&str>) = ic::horloge::Poste::ouvrir_volet;
+        let _: fn(
+            &ic::fenetres::Liens,
+            &ic::fenetres::Demandes,
+            ic::place::Rect,
+            Option<String>,
+            std::time::Instant,
+        ) -> ic::fenetres::Aiguillage = ic::fenetres::ouvrir_le_volet;
+        let liens = ic::fenetres::Liens::default();
+        liens.poser_alerte(Some("cle".into()));
+        let pris: Option<String> = liens.prendre_alerte();
+        assert_eq!(pris.as_deref(), Some("cle"));
+        let _: &std::sync::Mutex<Option<String>> = &liens.alerte_voulue;
+    }
+}

@@ -10,7 +10,8 @@
 //! droite (Ctrl+virgule) et un interrupteur avec « Activé » ou « Désactivé » écrit à gauche.
 //!
 //! Le PC inventé ne voit pas ses écrans : le volet a un bandeau, et le choix « Bureau »
-//! demande une confirmation (l'alerte du volet).
+//! demande une confirmation (l'alerte du volet) ; « Revoir l'alerte » dans le petit menu
+//! rouvre le volet sur elle (`Poste::ouvrir_volet`).
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -175,6 +176,7 @@ mod demo {
                 menu::Action::new("fenetre", '\u{E737}', "Ouvrir une fenêtre"),
                 menu::Action::new("simple", '\u{E8A5}', "Fenêtre simple"),
                 menu::Action::new("lecture", '\u{E8D6}', "Fenêtre de lecture"),
+                menu::Action::new("alerte", '\u{E7BA}', "Revoir l'alerte"),
             ]
         }
 
@@ -228,6 +230,7 @@ mod demo {
             match cle {
                 "bonjour" => p.notifier("Bonjour !", false, None),
                 "bureau" => p.notifier("Bureau affiché quand même.", false, None),
+                "alerte" => p.ouvrir_volet(Some("bureau")),
                 // Une autre fenêtre, dans la boucle de la bibliothèque.
                 "fenetre" => {
                     p.fenetres()
