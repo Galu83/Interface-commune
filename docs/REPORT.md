@@ -29,7 +29,7 @@ Les règles du report :
 
 Sur les 54 à reporter, 24 sont ceux du journal commun, repris d'un coup (lot 0).
 
-**Où on en est** (compte du relevé, ci-dessus, mis à part) : lots 0 (26 commits), 1, 2, 3, 6 et 7 reportés le 11 déc.
+**Où on en est** (compte du relevé, ci-dessus, mis à part) : lots 0 (26 commits), 1, 2, 3, 6, 7 et 4 reportés le 11 déc.
 
 ## 2. Chaque commit de `main`
 
@@ -39,7 +39,7 @@ de `refonte`, pas seulement dans son historique.
 | N° | Commit | Ce qu'il fait | Comportements | État dans `refonte` |
 |---|---|---|---|---|
 | 1 | 6a05672 | `Cargo.lock` : pin-project-lite 0.2.19, versions retirées remplacées | — | reporté par e78c036 |
-| 2 | 169bb31 | Volet d'un PC qui ne voit pas ses écrans | C-118 à C-124 | reporté (lots 1 et 3) ; la fin de C-124 : à reporter (lot 4) |
+| 2 | 169bb31 | Volet d'un PC qui ne voit pas ses écrans | C-118 à C-124 | reporté (lots 1 et 3) ; la fin de C-124 : reporté (lot 4) |
 | 3 | 4c654e7 | `.gitignore` : le dossier `.local/` n'est jamais suivi | — | reporté (lot 0) |
 | 4 | 040f4e8 | Au repos, la fenêtre cachée ne dessine plus | C-125 | reporté par d6e7385 (son essai : 8b8b61a) |
 | 5 | 4ff5e52 | Documents de C-125 : migration et état | C-125 | reporté par 703ee2b |
@@ -55,14 +55,14 @@ de `refonte`, pas seulement dans son historique.
 | 15 | ceda741 | État de `main` : fenêtre vue par PowerPeek, piste abandonnée | — | sans objet, parce qu'aucun code n'en est sorti |
 | 16 | 8ceed3b | Une demande d'ouverture perdue laisse une trace | C-130 | reporté (lot 3) ; la part de la sonde : reportée (lot 2) |
 | 17 | 8f529c3 | État de `main` : C-130 et la remarque du Master | C-130 | sans objet, parce que la remarque est au § 4 |
-| 18 | 3d61373 | La fenêtre fermée est gardée cachée, puis reprise | C-131 | à reporter (lot 4) |
-| 19 | e157648 | Documents de C-131 : comportements, migration | C-131 | à reporter (lot 4) |
+| 18 | 3d61373 | La fenêtre fermée est gardée cachée, puis reprise | C-131 | reporté (lot 4) |
+| 19 | e157648 | Documents de C-131 : comportements, migration | C-131 | reporté (lot 4) |
 | 20 | 3528e59 | État de `main` : C-131 intégré | — | sans objet, parce que `refonte` tient son propre état |
 | 21 | 21e42b2 | Point ouvert : lecteur d'écran, après la bascule | — | à reporter (lot 8 : le point ouvert, dans `ETAT.md`) |
 | 22 | 9b13dd4 | Une fenêtre ouverte n'est plus redessinée par la sonde | C-132 | reporté (lot 2) |
 | 23 | 46ed806 | État de `main` : C-132 intégré | — | sans objet, parce que `refonte` tient son propre état |
-| 24 | df96578 | Autres fenêtres : plus d'interblocage pendant un dessin | C-133 | à reporter (lot 4) |
-| 25 | b7a1473 | Points de la relecture de C-133, sonde comprise | C-133 | à reporter (lot 4) ; la part de la sonde : reportée (lot 2) |
+| 24 | df96578 | Autres fenêtres : plus d'interblocage pendant un dessin | C-133 | reporté (lot 4) |
+| 25 | b7a1473 | Points de la relecture de C-133, sonde comprise | C-133 | reporté (lot 4) ; la part de la sonde : reportée (lot 2) |
 | 26 | 1c1dee2 | État de `main` : C-133 intégré | — | sans objet, parce que `refonte` tient son propre état |
 | 27 | 0e23ac2 | Une fenêtre rouverte pendant sa fermeture n'est plus perdue | C-134 | à reporter (lot 5) |
 | 28 | fd82a84 | Boucle relancée : les fenêtres ouvertes sont remontrées | C-135 | à reporter (lot 5) |
