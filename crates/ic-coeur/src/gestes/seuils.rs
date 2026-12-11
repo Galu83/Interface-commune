@@ -4,25 +4,25 @@
 /// Les bornes entre lesquelles la limite `i` peut aller, ses voisines étant à leur place et
 /// `ecart` le vide minimal entre deux limites ; la barre va de 0 à `max`.
 pub(crate) fn bornes(seuils: &[u8], i: usize, ecart: u8, max: u8) -> (u8, u8) {
-    let bas = if i == 0 {
-        0
-    } else {
-        seuils[i - 1].saturating_add(ecart).min(max)
-    };
-    let haut = if i + 1 == seuils.len() {
-        max
-    } else {
-        seuils[i + 1].saturating_sub(ecart)
-    };
+    let bas = i
+        .checked_sub(1)
+        .and_then(|avant| seuils.get(avant))
+        .map_or(0, |s| s.saturating_add(ecart).min(max));
+    let haut = seuils.get(i + 1).map_or(max, |s| s.saturating_sub(ecart));
     (bas, haut.max(bas))
 }
 
-/// Met la limite `i` à `voulu`, ramené entre ses voisines. Rend vrai si elle a bougé.
+/// Met la limite `i` à `voulu`, ramené entre ses voisines. Rend vrai si elle a bougé (jamais si
+/// elle n'existe pas).
 pub fn deplacer(seuils: &mut [u8], i: usize, voulu: i32, ecart: u8, max: u8) -> bool {
     let (bas, haut) = bornes(seuils, i, ecart, max);
     let v = voulu.clamp(i32::from(bas), i32::from(haut)) as u8;
-    let change = seuils[i] != v;
-    seuils[i] = v;
+    let Some(seuil) = seuils.get_mut(i) else {
+        // Pas de limite `i` : rien ne bouge, au lieu d'un plantage.
+        return false;
+    };
+    let change = *seuil != v;
+    *seuil = v;
     change
 }
 
@@ -72,6 +72,16 @@ mod essais {
         assert!(deplacer(&mut s, 1, 400, 1, 100));
         assert_eq!(s, [0, 100]);
         assert!(!deplacer(&mut s, 1, 100, 1, 100), "rien n'a bougé");
+    }
+
+    /// Une limite qui n'existe pas : rien ne bouge, et rien ne plante.
+    #[test]
+    fn une_limite_absente_ne_bouge_rien() {
+        let mut s = [20u8, 50];
+        assert!(!deplacer(&mut s, 2, 70, 1, 100));
+        assert_eq!(s, [20, 50]);
+        assert!(!deplacer(&mut [], 0, 70, 1, 100));
+        assert_eq!(voulu_au_clavier(&[], 0, 20, 1, None, 1, 100), 21);
     }
 
     #[test]

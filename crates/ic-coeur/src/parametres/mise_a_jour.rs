@@ -86,8 +86,14 @@ pub enum BoutonMiseAJour {
 pub fn bouton_mise_a_jour(c: &Communs) -> Option<BoutonMiseAJour> {
     match c.mise_a_jour {
         EtatMiseAJour::Prete(_) => Some(BoutonMiseAJour::Installer),
-        _ if c.recherches != Some(false) => Some(BoutonMiseAJour::Rechercher),
-        _ => None,
+        EtatMiseAJour::Inconnu
+        | EtatMiseAJour::AJour
+        | EtatMiseAJour::Recherche
+        | EtatMiseAJour::Erreur(_)
+        | EtatMiseAJour::Coupee
+        | EtatMiseAJour::Information(_) => {
+            (c.recherches != Some(false)).then_some(BoutonMiseAJour::Rechercher)
+        }
     }
 }
 

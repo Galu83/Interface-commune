@@ -195,12 +195,12 @@ pub fn remplir(modele: &str, valeurs: &[&str]) -> String {
     let mut sortie = String::with_capacity(modele.len() + 16);
     let mut v = valeurs.iter();
     let mut reste = modele;
-    while let Some(i) = reste.find("{}") {
-        sortie.push_str(&reste[..i]);
+    while let Some((avant, apres)) = reste.split_once("{}") {
+        sortie.push_str(avant);
         if let Some(x) = v.next() {
             sortie.push_str(x);
         }
-        reste = &reste[i + 2..];
+        reste = apres;
     }
     sortie.push_str(reste);
     sortie

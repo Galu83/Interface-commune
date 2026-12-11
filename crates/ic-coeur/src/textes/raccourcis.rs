@@ -92,6 +92,14 @@ fn touche_nommee(bas: &str) -> Option<&'static str> {
     })
 }
 
+/// Une touche de fonction, de « f1 » à « f35 » (`bas` : en minuscules) ?
+fn touche_de_fonction(bas: &str) -> bool {
+    // Des chiffres seuls : sans ce contrôle, « f+5 » passerait, `parse` acceptant un « + ».
+    bas.strip_prefix('f').is_some_and(|n| {
+        n.chars().all(|d| d.is_ascii_digit()) && n.parse::<u8>().is_ok_and(|n| (1..=35).contains(&n))
+    })
+}
+
 /// Une touche (ni modificateur ni nom connu) : une lettre en majuscule, F1…F35 tel quel, le
 /// reste (chiffre, ponctuation) tel qu'écrit, un mot inconnu avec sa première lettre en
 /// majuscule.
@@ -103,16 +111,17 @@ fn touche(t: &str) -> String {
     let mut c = t.chars();
     match (c.next(), c.next()) {
         (Some(un), None) => un.to_uppercase().collect(),
-        _ if bas.len() > 1
-            && bas.starts_with('f')
-            && bas[1..].chars().all(|d| d.is_ascii_digit())
-            && bas[1..].parse::<u8>().is_ok_and(|n| (1..=35).contains(&n)) =>
-        {
-            bas.to_uppercase()
-        }
+        _ if touche_de_fonction(&bas) => bas.to_uppercase(),
         (Some(un), _) => un.to_uppercase().chain(t.chars().skip(1)).collect(),
         (None, _) => String::new(),
     }
+}
+
+/// Le modificateur du symbole qui commence ce texte, et ce qui le suit.
+fn symbole_en_tete(texte: &str) -> Option<(Modificateur, &str)> {
+    let mut lettres = texte.chars();
+    let m = Modificateur::de_symbole(lettres.next()?)?;
+    Some((m, lettres.as_str()))
 }
 
 /// Un raccourci en toutes lettres, comme Windows en français : « Ctrl+Maj+K », « Alt+Flèche
@@ -140,9 +149,9 @@ pub fn lisible(raccourci: &str) -> String {
         // Des symboles collés (« ⌃⇧K ») ou séparés d'une espace (« ⌃ ⇧ K ») : on les détache
         // un à un. Sans sauter l'espace, « ⌃ ⌃ » donnait « Ctrl+⌃ », relu en « Ctrl ».
         let mut reste = morceau;
-        while let Some(m) = reste.chars().next().and_then(Modificateur::de_symbole) {
+        while let Some((m, suite)) = symbole_en_tete(reste) {
             modificateurs.push(m);
-            reste = reste[reste.chars().next().map_or(0, char::len_utf8)..].trim_start();
+            reste = suite.trim_start();
         }
         let reste = reste.trim();
         if reste.is_empty() {

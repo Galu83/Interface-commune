@@ -69,8 +69,10 @@ pub fn suivre(grisees: &[bool], active: Option<usize>, touche: Touche) -> Effet 
 /// libre, sinon aucune. `cochees[i]` et `grisees[i]` disent l'état de la ligne `i`.
 pub fn initiale(cochees: &[bool], grisees: &[bool]) -> Option<usize> {
     let libre = |i: usize| grisees.get(i) != Some(&true);
-    (0..cochees.len())
-        .find(|&i| cochees[i] && libre(i))
+    cochees
+        .iter()
+        .enumerate()
+        .position(|(i, &cochee)| cochee && libre(i))
         .or_else(|| (0..cochees.len()).find(|&i| libre(i)))
 }
 

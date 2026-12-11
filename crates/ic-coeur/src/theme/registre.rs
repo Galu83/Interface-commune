@@ -14,8 +14,12 @@
 
 use super::couleurs::{ChoixWindows, Rgb};
 
-/// Les octets de `AccentPalette` qui servent : 7 couleurs de 4 octets.
-const OCTETS_DES_NUANCES: usize = 7 * 4;
+/// Les 7 nuances de `AccentPalette` ; `None` si elle est trop courte. L'alpha ne sert pas.
+fn nuances(palette: &[u8]) -> Option<[Rgb; 7]> {
+    let (couleurs, _) = palette.as_chunks::<4>();
+    let sept = couleurs.first_chunk::<7>()?;
+    Some(sept.map(|[r, v, b, _]| Rgb(r, v, b)))
+}
 
 /// Le choix de Windows, d'après les valeurs lues (`None` : valeur absente ou illisible).
 pub fn choix_du_registre(
@@ -24,15 +28,12 @@ pub fn choix_du_registre(
     palette_d_accent: Option<&[u8]>,
     couleur_d_accent: Option<u32>,
 ) -> ChoixWindows {
-    let nuances = palette_d_accent
-        .and_then(|o| o.get(..OCTETS_DES_NUANCES))
-        .map(|o| std::array::from_fn(|i| Rgb(o[i * 4], o[i * 4 + 1], o[i * 4 + 2])));
     let accent = couleur_d_accent.map(|v| Rgb(v as u8, (v >> 8) as u8, (v >> 16) as u8));
     ChoixWindows {
         sombre: applications_claires == Some(0),
         barre_sombre: barre_claire != Some(1),
         accent,
-        nuances,
+        nuances: palette_d_accent.and_then(nuances),
     }
 }
 

@@ -200,11 +200,10 @@ impl<K: Copy + Eq, T: Horodatage> Surveillance<K, T> {
             depuis: maintenant,
             signale: false,
         };
-        let Some(i) = self.suivis.iter().position(|(k, _)| *k == f.cle) else {
+        let Some((_, s)) = self.suivis.iter_mut().find(|(k, _)| *k == f.cle) else {
             self.suivis.push((f.cle, neuf));
             return None;
         };
-        let s = &mut self.suivis[i].1;
         if f.battements != s.dernier || f.au_repos {
             // Il a battu, ou il attend son prochain message : la mesure repart d'ici.
             let repart = s.signale.then(|| Constat::Repart {
