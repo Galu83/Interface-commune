@@ -21,12 +21,6 @@ name = "ic_coeur"
 # ne change pas (bloc B), sur des raccourcis tirés au hasard.
 proptest = { version = "1", default-features = false, features = ["std"] }
 
-[lints.rust]
-# Aucun `unsafe` dans le cœur (aussi écrit `#![forbid(unsafe_code)]` dans `src/lib.rs`).
-unsafe_code = "forbid"
-
-[lints.clippy]
-# Rien de ce que le logiciel passe à la bibliothèque ne doit pouvoir la faire planter.
-unwrap_used = "deny"
-expect_used = "deny"
-panic = "deny"
+# Ceux de l'espace de travail ; l'`unsafe` reste interdit par `src/lib.rs`.
+[lints]
+workspace = true
