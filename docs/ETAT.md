@@ -10,7 +10,7 @@
 
 ## Points ouverts
 
-- **Le report de `main` dans la refonte : complet** (lots 0 à 8, 11 déc.) jusqu'à 7a1c773. Ce que
+- **Le report de `main` dans la refonte : complet** (lots 0 à 8, 11 déc.) jusqu'à d59c147. Ce que
   `main` reçoit ensuite se reporte aussitôt (`docs/REPORT.md` §2). L'API de `main` est gardée nom
   par nom (`tests/compatibilite/api/`), aux deux méthodes retirées exprès près
   (`PLAN-REFONTE.md` §4, ligne 2).

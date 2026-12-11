@@ -30,7 +30,7 @@ Les règles du report :
 Sur les 54 à reporter, 24 sont ceux du journal commun, repris d'un coup (lot 0).
 
 **Où on en est** (compte du relevé, ci-dessus, mis à part) : **complet**. Les lots 0 à 8 sont
-reportés (11 déc.), jusqu'à 7a1c773 (72 commits) ; ce que `main` reçoit ensuite s'ajoute à la fin
+reportés (11 déc.), jusqu'à d59c147 (74 commits) ; ce que `main` reçoit ensuite s'ajoute à la fin
 du § 2.
 
 ## 2. Chaque commit de `main`
@@ -119,6 +119,8 @@ ba8187d..main`.
 |---|---|---|---|---|
 | 71 | 9c8a656 | Les 106 refus : raisons, `SAFETY`, états globaux, plafonds | — | sans objet, parce que `refonte` n'en a aucun ; un plafond de `main` n'y passe pas |
 | 72 | 7a1c773 | État de `main` : les 106 refus réglés | — | sans objet, parce que `refonte` tient son propre état |
+| 73 | 0271f2f | Journal commun : une attente ne s'arrête plus trop tôt après un plantage | — | reporté (lot 8) |
+| 74 | d59c147 | État de `main` : cette attente | — | sans objet, parce que `refonte` tient son propre état |
 
 ## 3. Les lots, dans l'ordre
 
