@@ -26,19 +26,9 @@
      (`accesskit_winit`, `accesskit_windows`), taille de l'exe mesurée avant et après ;
   3. une relecture de sécurité, puis l'accord de l'Atelier Master.
   **D'ici là, aucun projet n'active `accesskit`** : Cargo l'allumerait pour tout l'espace.
-- **Seuils dépassés, à régler à l'étape suivante** (recomptés le 11 déc. sur le code du report ;
-  800 lignes au plus par fichier, 600 visées ; 80 par fonction) :
-  - un fichier au-dessus de 800 : `tests/sans_fenetre_parametres.rs`, **820** ;
-  - au-dessus de 600 : `src/dessin/menu_choix.rs` 764, `src/bords/icone/zone.rs` 724,
-    `tests/sans_fenetre.rs` 705, `src/dessin/briques.rs` 659, `tests/compatibilite.rs` 647,
-    `src/bords/icone/horloge.rs` 623, `src/bords/icone/zone/essais.rs` 620 ;
-  - fonctions au-dessus de 80, toutes d'essais ou d'exemples : `briques` de
-    `examples/volet_pastilles.rs` 126, `deux_langues_completes` de
-    `crates/ic-coeur/src/textes/essais.rs` 106, les deux `les_noms_et_les_signatures_restent` de
-    `tests/compatibilite.rs` 94 et 91, `lancer` de `examples/mesure_ouverture.rs` 93 ;
-  - **réglés par le report** : l'essai de `tests/repos_sans_dessin.rs` (150 lignes, plus aucune
-    fonction au-dessus de 80) et `src/bords/fenetres/volet/fenetre.rs` (685, aujourd'hui 559) ;
-    `ui` de `volet/app.rs` en a 76.
+- **Seuils dépassés** (recomptés le 11 déc., après les découpes du socle ; 800 lignes au plus par
+  fichier, 600 visées ; 80 par fonction) : il ne reste que `tests/compatibilite.rs`, 647 lignes,
+  et ses deux `les_noms_et_les_signatures_restent`, 94 et 91.
 - **Les contrôles de `main` pas encore dans `refonte`** : depuis 9c8a656, `main` refuse aussi
   pour `interface-commune` un `#[allow]` sans raison et un `unsafe` sans commentaire
   (`allow_attributes_without_reason`, `undocumented_unsafe_blocks`). Ici, seuls les paquets du
@@ -49,8 +39,6 @@
   du cœur, visibles à travers les façades. Sans danger ; à rendre internes avec les 213 de
   `PLAN-REFONTE.md` §4, ligne 1, pas encore faits (ni le retrait de `theme::HAUTEUR_LIGNE`,
   ligne 3).
-- **C-124, un branchement sans essai à lui** (comme dans `main`) : le calcul de la place loin de
-  l'icône est essayé, son appel à la création de la fenêtre (`autres/fenetre.rs`) ne l'est pas.
 - **Huit vérifications à la main jamais faites** (C-123, C-126, C-127, C-130, C-131, C-132, C-137,
   C-138) : un essai automatique garde chacune de ces lignes ; l'audit de la bascule doit le
   savoir.
