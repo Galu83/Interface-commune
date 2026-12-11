@@ -80,6 +80,10 @@ journal-commun = { git = "…", rev = "…" }
 - Une ancienne version du logiciel, relancée après l'adoption, écrit ses lignes à elle, **pas
   nettoyées**, dans un fichier encore déclaré. Le prochain lancement principal les voit et met le
   fichier de côté ; jusque-là, KVMSoft peut les lire.
+- Le message d'un plantage n'est noté que s'il est écrit d'avance dans le code
+  (`panic!("la file est pleine")`). Composé pendant la marche (`panic!("refusé : {texte}")`,
+  `unwrap` d'une erreur, indice hors d'un tableau), il peut contenir un texte de l'utilisateur :
+  seul le lieu est noté (« plantage, fichier:ligne, message non noté »). Rien à régler.
 - Dix plantages par minute sont notés ; les suivants sont comptés.
 - Un dossier de données qui est lui-même un lien ou un point de jonction est refusé : rien n'est
   écrit. Ses dossiers parents ne sont pas contrôlés.

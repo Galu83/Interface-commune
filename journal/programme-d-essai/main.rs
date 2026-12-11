@@ -123,6 +123,7 @@ fn main() {
             assert!(fil.join().is_err());
             journal.info("essai", "la suite");
         }
+        "compose" => compose(&journal),
         "rattrape" => rattrape(&journal),
         "deux-fils" => deux_fils(),
         "rafale" => {
@@ -200,6 +201,18 @@ fn a_la_demande(journal: &Journal) {
         println!("fait");
         std::io::stdout().flush().unwrap();
     }
+}
+
+/// Des plantages dont le message contient un texte de l'utilisateur, sans guillemets.
+fn compose(journal: &Journal) {
+    // Les noms à cacher sont connus : chaque plantage dit tout ce qu'il peut dire.
+    journal.info("essai", "prêt");
+    assert!(journal.vider(LONGTEMPS));
+    let texte = String::from("tournesol dicté");
+    let refus: Result<(), String> = std::hint::black_box(Err(texte.clone()));
+    assert!(spawn(move || panic!("phrase refusée : {texte}")).join().is_err());
+    assert!(spawn(move || refus.unwrap()).join().is_err());
+    assert!(spawn(|| panic!("un message fixe")).join().is_err());
 }
 
 /// Un plantage rattrapé pendant que le journal s'ouvre : les noms à cacher n'arrivent qu'après.

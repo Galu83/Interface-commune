@@ -812,14 +812,10 @@ pub fn superviser_les_fenetres(s: &mut impl Supervise, horloge: impl Fn() -> Ins
     }
 }
 
-/// Le texte d'une panique attrapée : son message, son lieu et la dernière étape du fil
-/// (de quoi trouver la cause dans le journal).
+/// Le texte d'une panique attrapée, pour le journal : son message s'il est fixe (composé pendant la
+/// marche, il peut contenir un texte de l'utilisateur), son lieu et la dernière étape du fil.
 pub fn cause_de_panique(p: &(dyn std::any::Any + Send)) -> String {
-    let message = p
-        .downcast_ref::<&str>()
-        .map(|s| (*s).to_string())
-        .or_else(|| p.downcast_ref::<String>().cloned())
-        .unwrap_or_else(|| "sans message".into());
+    let message = p.downcast_ref::<&'static str>().unwrap_or(&"message non noté");
     let mut message: String = message.chars().take(300).collect();
     message = message.replace(['\r', '\n'], " ");
     let mut t = format!("panique : {message}");

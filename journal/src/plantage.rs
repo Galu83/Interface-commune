@@ -1,10 +1,12 @@
 //! Le crochet de plantage : le geste que Rust appelle quand un fil plante. Il écrit les messages
-//! en attente, puis « plantage, fichier:ligne, message ».
+//! en attente, puis « plantage, fichier:ligne, message ». Le message n'est écrit que si le code le
+//! contient tout entier : composé pendant la marche, il peut citer un texte de l'utilisateur.
 //!
 //! Le travail se fait sur un fil à part, que celui qui plante attend un instant : un disque qui ne
 //! répond plus ne le retient pas, et un défaut du journal lui-même ne replante pas pendant le
 //! plantage (Rust arrêterait tout net).
 
+use std::any::Any;
 use std::cell::Cell;
 use std::panic::{PanicHookInfo, set_hook, take_hook};
 use std::sync::mpsc::sync_channel;
@@ -23,6 +25,9 @@ use crate::plume::{Cahier, Note};
 pub(crate) const PATIENCE: Duration = Duration::from_millis(200);
 /// Ce que le fil qui plante attend, en tout, au plus ; un ordre aussi.
 pub(crate) const ATTENTE: Duration = Duration::from_secs(1);
+
+/// Ce qui remplace un message composé pendant la marche.
+const COMPOSE: &str = "message non noté";
 
 /// Ce que fait un fil, pour le crochet.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -75,6 +80,15 @@ pub(crate) fn poser(partage: &Arc<Partage>) {
     }));
 }
 
+/// Ce qu'on peut écrire d'un message de plantage : lui-même s'il est fixe, écrit d'avance dans le
+/// code (Rust le donne alors en `&'static str`). Composé pendant la marche (une `String`), il peut
+/// contenir un texte de l'utilisateur, qu'aucun nettoyage ne reconnaît : il n'est pas écrit.
+fn message(charge: &(dyn Any + Send)) -> &str {
+    charge
+        .downcast_ref::<&'static str>()
+        .map_or(COMPOSE, |m| borner(m))
+}
+
 /// Fait écrire ce plantage, et l'attend un instant ; s'il y en a trop, il est seulement compté.
 fn noter(partage: &Arc<Partage>, info: &PanicHookInfo<'_>, le_sien: bool) {
     if !partage.admettre_un_plantage(PATIENCE) {
@@ -84,7 +98,7 @@ fn noter(partage: &Arc<Partage>, info: &PanicHookInfo<'_>, le_sien: bool) {
     let accident = Accident {
         fichier: lieu.map_or("", |l| l.file()).to_string(),
         ligne: lieu.map_or(0, |l| l.line()),
-        message: borner(info.payload_as_str().unwrap_or("?")).to_string(),
+        message: message(info.payload()).to_string(),
         le_sien,
     };
     // Rien n'y passe : il se ferme quand le fil a fini, ou planté.

@@ -138,6 +138,10 @@
 - **Journal commun, une attente écourtée, corrigée** (11 déc., trouvé par un essai qui rougissait
   parfois) : après le plantage d'un fil qui tenait la file, vider et arrêter le journal cessaient
   d'attendre trop tôt.
+- **Le message d'un plantage** (C-144, 11 déc., signalé par Vocalis, complété par le Master ; vie
+  privée) : noté seulement s'il est écrit d'avance dans le code ; composé pendant la marche, il
+  pouvait contenir un texte de l'utilisateur. Dans le journal commun et dans les lignes des
+  fenêtres perdues (`cause_de_panique`).
 - **Copier et coller dans nos champs, intégré** (C-142, 10 déc., accordé par le Master) : notre
   propre lecture, sur un fil à part, sans `arboard` ; essayé sur GitHub, avec un vrai
   presse-papiers (station de fenêtres à part) et au clavier dans une vraie fenêtre. Avant sa

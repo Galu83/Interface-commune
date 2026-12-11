@@ -43,7 +43,8 @@ struct Survit {
 impl Contenu for Survit {
     fn dessiner(&mut self, ui: &mut egui::Ui, cadre: &mut Cadre<'_>) {
         if self.paniquer.swap(false, Ordering::AcqRel) {
-            panic!("dessin (essai)");
+            // Un texte affiché, cité par la panique : le journal ne doit pas l'avoir (C-144).
+            panic!("phrase refusée : {}", String::from("tournesol dicté"));
         }
         ui.label("Survit");
         // Voilée à chaque image, avant d'être montrée : la fenêtre que le cadre donne, et celle
@@ -130,6 +131,10 @@ fn la_boucle_relancee_remontre_les_fenetres_ouvertes() {
          gardée {gardee} puis {rouverte} (vit : {rouverte_vit}).",
         apres.hwnd, apres.montree
     );
+    let perdue = journal.iter().find(|l| l.contains("recréée")).cloned();
+    let perdue = perdue.unwrap_or_default();
+    assert!(perdue.contains("panique : message non noté, à "), "{perdue}");
+    assert!(!journal.concat().contains("tournesol"), "{journal:?}");
     assert!(remontree, "la fenêtre ouverte n'est pas remontrée : {journal:?}");
     assert_eq!(vraie, Some(apres.hwnd), "le cadre donne une autre fenêtre");
     assert_eq!(gardees, 0, "une fenêtre morte est encore gardée");
