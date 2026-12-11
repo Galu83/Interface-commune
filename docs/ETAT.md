@@ -140,10 +140,12 @@
   presse-papiers (station de fenêtres à part) et au clavier dans une vraie fenêtre. Avant sa
   livraison, KVMSoft essaie en vrai son propre texte promis (`docs/MIGRATION.md`). À reporter dans
   `refonte`.
-- **Première dette, le socle : lot 1 fait sur `dette/socle`** (11 déc., demandé par le Master) :
-  commentaires, raisons et plafonds (`.seuils-acquis`), sans une ligne de code ; les lots suivants
-  attendent une décision.
-- **À faire après la bascule des outils communs : le lecteur d'écran** (C8, demandé par le Master
+- **`main` ne reçoit plus que des corrections, jusqu'à la bascule de `refonte`** (décision du
+  Master, 11 déc. ; condition 6 de son `PLAN-REFONTE.md`) : chacune est reportée aussitôt dans
+  `refonte` et inscrite à son `docs/REPORT.md` ; une exception passe par le Master. Les 106 refus
+  de seuils sont réglés ici (9c8a656 : raisons, `SAFETY`, plafonds `.seuils-acquis`, aucune ligne
+  de code) ; le reste du socle et les découpes se font dans `refonte`.
+- **À faire après la bascule de `refonte` : le lecteur d'écran** (C8, demandé par le Master
   le 10 déc., venu de KVMSoft ; pas urgent) : activer la fonction `accesskit` d'eframe (le pont
   vers UI Automation), pour que les lecteurs d'écran lisent les fenêtres. Risque : avec UI
   Automation, tout programme de la session peut « invoquer » un bouton sans clic, et nos gardes
