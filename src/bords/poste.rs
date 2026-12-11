@@ -15,6 +15,7 @@
 //! directement, sans le guichet ; la sonde (bloc O) s'appelle de tout fil, sans lui non plus.
 
 use std::collections::VecDeque;
+use std::panic::RefUnwindSafe;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
@@ -96,8 +97,9 @@ impl<T> Boite<T> {
 }
 
 /// Ce que le guichet appelle après chaque dépôt : tirer le fil destinataire de son attente.
-/// Appelé de n'importe quel fil, il ne doit jamais attendre.
-pub(crate) trait Reveiller: Send + Sync {
+/// Appelé de n'importe quel fil, il ne doit jamais attendre. `RefUnwindSafe` : un logiciel peut
+/// se servir de son [`Poste`] sous `catch_unwind`.
+pub(crate) trait Reveiller: Send + Sync + RefUnwindSafe {
     fn reveiller(&self);
 }
 

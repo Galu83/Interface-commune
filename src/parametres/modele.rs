@@ -9,10 +9,25 @@
 //! (`Annulation`, `Confirmation`…) y sont génériques ; ici, ils gardent un `Instant`, comme
 //! avant.
 
+use std::time::Instant;
+
 // Le contrat (bloc A), repris du cœur à ce chemin.
 pub use ic_coeur::contrat::{Instantane, Page, Valeur};
 pub use ic_coeur::parametres::{
-    A_PROPOS, ACCUEIL, AConfirmer, Annulable, Annulation, Changement, Confirmation, DUREE_ANNULER,
-    DUREE_CONSERVER, GENERAL, MISE_A_JOUR, PAGES_POUR_RECHERCHE, Retour, chercher, navigation, page_accueil,
-    page_demandee, pages_communes, rang_de_page, section_trouvee, simplifier,
+    A_PROPOS, ACCUEIL, Changement, DUREE_ANNULER, DUREE_CONSERVER, GENERAL, MISE_A_JOUR,
+    PAGES_POUR_RECHERCHE, Retour, chercher, navigation, page_accueil, page_demandee, pages_communes,
+    rang_de_page, section_trouvee, simplifier,
 };
+
+/// Le changement qu'on peut encore annuler ([`ic_coeur::parametres::Annulable`]).
+pub type Annulable = ic_coeur::parametres::Annulable<Instant>;
+
+/// La bulle « Annuler » ([`ic_coeur::parametres::Annulation`]), comptée en `Instant`.
+pub type Annulation = ic_coeur::parametres::Annulation<Instant>;
+
+/// Le changement à conserver ([`ic_coeur::parametres::AConfirmer`]).
+pub type AConfirmer = ic_coeur::parametres::AConfirmer<Instant>;
+
+/// « Conserver ces modifications ? » ([`ic_coeur::parametres::Confirmation`]), compté en
+/// `Instant`.
+pub type Confirmation = ic_coeur::parametres::Confirmation<Instant>;
