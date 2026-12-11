@@ -12,6 +12,7 @@
 //! - [`icone`] : l'info-bulle et le délai contre le clignotement ;
 //! - [`menu`] : les lignes du petit menu et ses actions (`Action`, venue du contrat) ;
 //! - [`choix`] : le menu de choix au clavier (bloc F) ;
+//! - [`presse_papiers`] : copier, couper et coller dans les champs (C-142) ;
 //! - [`seuils`] : la barre à seuils, ses limites et ses touches (bloc F).
 //! - [`clavier`] : les flèches du volet, qui passent d'une ligne à l'autre comme Tab (bloc G).
 //! - [`signaler`] : la fenêtre « Signaler un problème », ce qui s'y décide et ce qui en sort (C-136
@@ -28,6 +29,7 @@ pub mod demandes;
 pub mod icone;
 pub mod menu;
 pub mod ouverture;
+pub mod presse_papiers;
 pub mod secours;
 pub mod seuils;
 pub mod signaler;

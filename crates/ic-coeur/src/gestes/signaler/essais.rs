@@ -262,6 +262,40 @@ fn une_marque_refusee_et_rien_n_est_copie() {
     assert_eq!(presse.faits, []);
 }
 
+/// La copie ordinaire des champs (C-142) : le texte seul, aucune marque, et le presse-papiers
+/// toujours refermé.
+#[test]
+fn la_copie_ordinaire_n_a_aucune_marque() {
+    let mut presse = FauxPresse::default();
+    assert!(sortie::copier_simplement(&mut presse, "é\nb"));
+    let texte: Vec<u8> = "é\r\nb\0".encode_utf16().flat_map(u16::to_le_bytes).collect();
+    assert_eq!(
+        presse.faits,
+        [
+            Fait::Ouvert,
+            Fait::Vide,
+            Fait::Pose(Format::Texte, texte),
+            Fait::Ferme,
+        ]
+    );
+    // Vider refusé, puis le texte : rien n'est copié, et le presse-papiers est refermé.
+    for rang in 1..=2 {
+        let mut presse = FauxPresse {
+            refuse: Some(rang),
+            ..Default::default()
+        };
+        assert!(!sortie::copier_simplement(&mut presse, "Un texte"), "rang {rang}");
+        assert_eq!(presse.contenu, [], "rang {rang}");
+        assert_eq!(presse.faits.last(), Some(&Fait::Ferme), "rang {rang}");
+    }
+    let mut presse = FauxPresse {
+        refuse: Some(0),
+        ..Default::default()
+    };
+    assert!(!sortie::copier_simplement(&mut presse, "Un texte"));
+    assert_eq!(presse.faits, []);
+}
+
 // ---------------------------------------------------------------------------------------
 // Le fichier
 

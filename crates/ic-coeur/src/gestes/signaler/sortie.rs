@@ -71,6 +71,17 @@ pub trait PressePapiers {
     fn fermer(&mut self);
 }
 
+/// Copie ce texte comme le font tous les logiciels : l'historique de Windows peut le garder. Pour
+/// les champs ordinaires (C-142) ; jamais pour « Signaler un problème », qui passe par [`copier`].
+pub fn copier_simplement(presse: &mut dyn PressePapiers, texte: &str) -> bool {
+    if !presse.ouvrir() {
+        return false;
+    }
+    let copie = presse.vider() && presse.poser(Format::Texte, &octets_du_presse_papiers(texte));
+    presse.fermer();
+    copie
+}
+
 /// Copie ce texte, marqué « ni historique ni en ligne », en un seul passage : les marques d'abord,
 /// le texte en dernier. Une seule marque refusée, et rien n'est copié (`false`) : mieux vaut pas de
 /// copie qu'une copie qui partirait toute seule.
