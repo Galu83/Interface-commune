@@ -8,6 +8,9 @@
 //! l'icône l'ouvre, le petit menu commence par « Ouvrir Exemple » en gras, et relancer
 //! l'exemple déjà ouvert l'ouvre aussi. Elle montre la roue dentée des Paramètres en haut à
 //! droite (Ctrl+virgule) et un interrupteur avec « Activé » ou « Désactivé » écrit à gauche.
+//!
+//! Le PC inventé ne voit pas ses écrans : le volet a un bandeau, et le choix « Bureau »
+//! demande une confirmation (l'alerte du volet).
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -18,7 +21,8 @@ mod demo {
 
     use interface_commune::apparence::couleur;
     use interface_commune::autres_fenetres::{Cadre, Contenu, Ouverture};
-    use interface_commune::briques::Brique;
+    use interface_commune::bandeau::Bandeau;
+    use interface_commune::briques::{Brique, Case, Confirmation, EtatCase};
     use interface_commune::horloge::{Horloge, Poste, Reveil, instance_unique_avec};
     use interface_commune::parametres::Contexte;
     use interface_commune::textes;
@@ -130,7 +134,39 @@ mod demo {
                     coche: false,
                     raccourci: Some("Ctrl+Alt+B".into()),
                 },
+                Brique::ChoixIllustre {
+                    cle: "bureau".into(),
+                    texte: "Bureau".into(),
+                    sous_ligne: Some("Écran 2 : pas vu par le Portable".into()),
+                    illustration: vec![
+                        Case::default(),
+                        Case {
+                            etat: EtatCase::PasVue,
+                            ..Default::default()
+                        },
+                    ],
+                    raccourci: None,
+                    actif: false,
+                    etiquette_active: None,
+                    ton_sous_ligne: Some(Ton::Attention),
+                    confirmer: Some(Confirmation {
+                        titre: "Écran 2 restera noir".into(),
+                        phrase:
+                            "Le Portable ne le voit pas. Vérifie qu'il est bien branché à lui, puis réessaie."
+                                .into(),
+                        confirmer: "Afficher quand même".into(),
+                        annuler: "Annuler".into(),
+                    }),
+                },
             ]
+        }
+
+        fn bandeau(&self) -> Option<Bandeau> {
+            Some(Bandeau {
+                ton: Ton::Attention,
+                titre: "Le Portable ne voit pas Écran 2".into(),
+                phrase: "Vérifie qu'il est bien branché au Portable.".into(),
+            })
         }
 
         fn actions_menu(&self) -> Vec<menu::Action> {
@@ -191,6 +227,7 @@ mod demo {
             let Some(p) = p.as_ref() else { return };
             match cle {
                 "bonjour" => p.notifier("Bonjour !", false, None),
+                "bureau" => p.notifier("Bureau affiché quand même.", false, None),
                 // Une autre fenêtre, dans la boucle de la bibliothèque.
                 "fenetre" => {
                     p.fenetres()
