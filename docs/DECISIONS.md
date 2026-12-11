@@ -40,3 +40,24 @@ par `verifier-branche`.
    passent de 487 à 485 : les filets de `tests/compatibilite/api/` qui ne retenaient que des noms
    devenus internes (constantes, types, variantes) sont retirés, vides ; aucun essai de
    comportement ne part.
+
+## Le socle
+
+8. **Les contrôles de l'espace de travail pour `interface-commune`** (11 déc.) : la racine prend
+   `[workspace.lints]` comme le journal. L'interdiction d'`unsafe`, qu'elle était seule à écrire
+   dans son `Cargo.toml`, y monte et vaut pour tous les paquets. Ni état global, ni `// VERROU`.
+   - Partis : les `#[allow]` d'`unwrap` et d'`expect` dans les essais de `src` (`clippy.toml` les
+     permet déjà) et `unsafe_code` sur les façades `echelle`, `horloge`, `systeme` et `zone`, où il
+     n'y a plus d'`unsafe`.
+   - Dans `src`, une dérogation neuve : `string_slice` sur un essai de
+     `bords/fenetres/essais/panique.rs`, dont une coupe ratée est le sujet.
+   - Dans les exemples, `print_stdout` et `print_stderr`, fichier par fichier : les huit qui
+     écrivent ce qu'ils ont fait.
+   - Dans `tests/`, les mêmes, là où un essai dit qu'il est sauté ou ce qu'il mesure :
+     `print_stderr` dans `boucle_relancee`, `comportements`, `entrees_fabriquees`,
+     `fenetres_en_rafale`, `fuite/mod`, `polices`, `polices_windows10` et `references` ;
+     `print_stdout` dans `fenetre_ouverte_sans_image`, `presse_papiers_station`,
+     `repos_sans_dessin`, `repos_sans_reveil` et `volet_cache_au_repos`.
+   - Dans `tests/`, `let_underscore_must_use` : `compatibilite` (des types vérifiés, rien n'est
+     lancé) ; `entrees_fabriquees` et `presse_papiers_station`, que seul GitHub lance (un appel de
+     Windows raté se voit à ce qui est vérifié ensuite) ; `zone_affichage` (`TranslateMessage`).

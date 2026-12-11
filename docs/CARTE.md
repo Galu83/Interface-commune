@@ -30,6 +30,7 @@ que les logiciels n'aient rien à changer.
 |---|---|
 | `mod.rs` | la liste des bords |
 | `verrou.rs` | le seul mécanisme de verrou de la bibliothèque (ORGANIGRAMME §6) : `verrou`, `lecture`, `ecriture`, `sans_poison` ; un verrou empoisonné par un fil qui a paniqué est repris tel quel, jamais par `unwrap`. Les boucles des fenêtres, le guichet, la sonde, les polices et la reprise passent tous par lui |
+| `ignorer.rs` | `ignorer` : le résultat d'un appel volontairement lâché, avec sa raison |
 | `reprise.rs` | le dessin des fenêtres attend la fin d'un réveil de Windows (veille, écran éteint, 2 s après la reprise) ; lu avant toute image OpenGL |
 | `signe.rs` | le signe de vie du fil des fenêtres (C-132) : un message vide posté à sa fenêtre, sans image |
 | `presse_papiers.rs`, `presse_papiers/` | le copier-coller des champs (C-142) : le greffon d'egui et le fil à part ; essais (`presse_papiers/essais.rs`) avec un faux presse-papiers |

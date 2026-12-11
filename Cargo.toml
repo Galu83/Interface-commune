@@ -26,10 +26,11 @@ default-members = [".", "crates/ic-coeur", "journal", "journal/coeur"]
 exclude = [".claude", ".local"]
 resolver = "3"
 
-# Les contrôles des paquets du journal (`lints.workspace = true`). L'interface commune et le cœur
-# gardent les leurs jusqu'à l'étape du socle (docs/REPORT.md).
+# Les contrôles de tout l'espace de travail : un paquet les prend par `[lints] workspace = true`.
 [workspace.lints.rust]
 missing_docs = "deny"
+# Un `unsafe` n'a sa place que dans les bords, où l'autorisation est écrite et justifiée.
+unsafe_code = "deny"
 
 [workspace.lints.clippy]
 unwrap_used = "deny"
@@ -103,12 +104,5 @@ windows = { version = "0.62", features = ["Win32_System_StationsAndDesktops"] }
 name = "presse_papiers_station"
 harness = false
 
-[lints.rust]
-# Pas d'`unsafe` hors des trois modules qui appellent Windows (`systeme`, `horloge`, `zone`).
-unsafe_code = "deny"
-
-[lints.clippy]
-# Rien de ce que le logiciel passe à la bibliothèque ne doit pouvoir la faire planter.
-unwrap_used = "deny"
-expect_used = "deny"
-panic = "deny"
+[lints]
+workspace = true
