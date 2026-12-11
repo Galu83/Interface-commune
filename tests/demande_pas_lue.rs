@@ -8,10 +8,14 @@
 //! - la sonde le surveille de nouveau dès qu'une demande lui est envoyée, et le dit bloqué
 //!   avec sa dernière étape (avant : aucune ligne, jamais) ;
 //! - le clic suivant, plus de [`DEMANDE_OUBLIEE`] après, note la demande pas lue, une fois.
+//!
+//! Puis C-133 : une fenêtre à ouvrir, fermer ou redessiner est aussi du travail qui attend le fil.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use interface_commune::fenetres::{DEMANDE_OUBLIEE, canal};
+use interface_commune::fenetres::{DEMANDE_OUBLIEE, Liens, canal};
 use interface_commune::sonde;
 
 mod faux_fil;
@@ -21,7 +25,11 @@ use faux_fil::{ETAPE, FauxFil, volet};
 #[test]
 fn une_demande_pas_lue_est_notee() {
     let (demandes, reception) = canal();
-    let fil = FauxFil::lancer();
+    let reveils = Arc::new(AtomicU32::new(0));
+    let r = reveils.clone();
+    let fil = FauxFil::lancer(move || {
+        r.fetch_add(1, Ordering::AcqRel);
+    });
 
     // Au repos, rien n'est dit, même longtemps.
     std::thread::sleep(Duration::from_millis(1_000));
@@ -57,4 +65,30 @@ fn une_demande_pas_lue_est_notee() {
         "{pas_lues:?}"
     );
     assert!(reception.attente().is_some_and(|a| a >= DEMANDE_OUBLIEE));
+
+    la_sonde_refait_le_reveil_des_autres_fenetres(&fil, &reveils);
+}
+
+/// C-133 : une fenêtre à ouvrir, fermer ou redessiner est aussi du travail : la sonde réveille
+/// le fil jusqu'à ce qu'il s'y mette (avant : jamais, au repos).
+fn la_sonde_refait_le_reveil_des_autres_fenetres(fil: &FauxFil, reveils: &AtomicU32) {
+    // Il fait un tour de sa boucle et retourne au repos : plus rien ne le réveille (le temps
+    // qu'un réveil déjà parti arrive).
+    fil.tour();
+    std::thread::sleep(Duration::from_millis(300));
+    let avant = reveils.load(Ordering::Acquire);
+    std::thread::sleep(Duration::from_millis(500));
+    assert_eq!(reveils.load(Ordering::Acquire), avant, "réveillé au repos");
+
+    Liens::default().autres.redessiner();
+    assert_eq!(sonde::fil_au_repos("fenêtres"), Some(false));
+    let debut = Instant::now();
+    while reveils.load(Ordering::Acquire) < avant + 2 {
+        assert!(
+            debut.elapsed() < Duration::from_secs(5),
+            "la sonde ne réveille pas le fil qu'un travail attend"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    fil.tour();
 }

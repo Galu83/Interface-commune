@@ -792,8 +792,9 @@ mod report_lot_3 {
     }
 }
 
-// Le report de `main`, un fichier par lot : 6 (« Signaler un problème »), 7 (le presse-papiers).
-#[path = "compatibilite/presse_papiers.rs"]
-mod presse_papiers;
-#[path = "compatibilite/signaler.rs"]
-mod signaler_un_probleme;
+// Le report de `main`, un fichier par lot : 4 (autres fenêtres), 6 (« Signaler »), 7 (presse-papiers).
+mod compatibilite {
+    mod autres_fenetres;
+    mod presse_papiers;
+    mod signaler;
+}

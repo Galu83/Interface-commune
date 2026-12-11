@@ -1,0 +1,177 @@
+//! C-131 : une autre fenêtre ouverte puis fermée sans cesse (une fenêtre vide, puis les
+//! Paramètres) ne crée plus une fenêtre de Windows à chaque fois : la fenêtre fermée est gardée
+//! cachée et reprise.
+//!
+//! Le défaut (vu dans un logiciel, 100 à 150 ouvertures de chaque sorte) : environ 85 Ko de mémoire
+//! privée perdus à chaque ouverture-fermeture, jamais rendus. Mesuré ici avant la correction,
+//! sur 150 ouvertures : +187 Ko par ouverture sans fin pour la fenêtre vide (150 fenêtres de
+//! Windows créées), +185 Ko sur 100 ouvertures des Paramètres ; hors des tas de Windows et de Rust (le
+//! tas de Rust ne bouge pas, les objets USER et GDI non plus) : c'est le pilote OpenGL qui garde
+//! de la mémoire à chaque fenêtre d'eframe créée puis détruite.
+//!
+//! La mesure gardée ici est la plus directe et la plus stable : **une seule fenêtre de Windows**
+//! pour 50 ouvertures de la fenêtre vide après 10 de mise en route, et une seule pour 20
+//! ouvertures des Paramètres (avant : une nouvelle à chaque ouverture) ; d'une autre forme, une
+//! fenêtre neuve, l'ancienne détruite ; jamais plus de `GARAGE_MAX` fenêtres gardées. La mémoire
+//! privée est écrite pour information (`--nocapture`) : elle monte encore pendant une mise en
+//! route du pilote (quelques dizaines d'ouvertures), puis reste plate. La pente après cette mise
+//! en route, sous 20 Ko par ouverture, est vérifiée par l'essai long
+//! `tests/fuite_autres_fenetres_endurance.rs`.
+//!
+//! Puis la fenêtre rouverte par le logiciel pendant qu'elle se ferme (C-133).
+//!
+//! Un seul essai dans ce fichier : winit n'accepte qu'une boucle de fenêtres par programme.
+
+#![cfg(windows)]
+
+mod fuite;
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
+
+use fuite::{Boucle, ouverture_vide};
+use interface_commune::autres_fenetres::{AutresFenetres, Cadre, Contenu, GARAGE_MAX, Ouverture};
+use interface_commune::systeme;
+
+/// C-133 : un contenu qui rouvre sa propre clé pendant qu'on le ferme (avant que sa fenêtre de
+/// Windows soit gardée), puis la fenêtre rouverte : ses images et sa fenêtre de Windows.
+struct Rouvre {
+    autres: AutresFenetres,
+    suite: Option<Ouverture>,
+    vu: Vu,
+}
+
+/// Ce que l'essai voit de la fenêtre rouverte.
+#[derive(Clone, Default)]
+struct Vu {
+    images: Arc<AtomicU32>,
+    hwnd: Arc<AtomicIsize>,
+    rouverte: Arc<AtomicBool>,
+}
+
+impl Vu {
+    /// Attend que la fenêtre en cours soit dessinée ; rend sa fenêtre de Windows.
+    fn dessinee(&self, boucle: &Boucle) -> isize {
+        boucle.attendre("« rouvre » dessinée", || {
+            self.images.load(Ordering::Acquire) >= 4
+        });
+        self.hwnd.load(Ordering::Acquire)
+    }
+}
+
+impl Contenu for Rouvre {
+    fn dessiner(&mut self, _: &mut egui::Ui, cadre: &mut Cadre<'_>) {
+        if let Some(h) = cadre.hwnd {
+            self.vu.hwnd.store(h, Ordering::Release);
+            self.vu.images.fetch_add(1, Ordering::AcqRel);
+        }
+    }
+
+    fn peut_fermer(&mut self, _: bool) -> bool {
+        if let Some(o) = self.suite.take() {
+            self.vu.images.store(0, Ordering::Release);
+            self.vu.hwnd.store(0, Ordering::Release);
+            self.vu.rouverte.store(true, Ordering::Release);
+            let contenu = Rouvre {
+                autres: self.autres.clone(),
+                suite: None,
+                vu: self.vu.clone(),
+            };
+            self.autres.ouvrir("rouvre", o, contenu);
+        }
+        true
+    }
+}
+
+/// Rouvre la fenêtre pendant qu'on la ferme, avec `suite` ; rend les deux fenêtres de Windows.
+fn rouvrir_pendant_la_fermeture(boucle: &Boucle, suite: Ouverture) -> (isize, isize) {
+    let vu = Vu::default();
+    let contenu = Rouvre {
+        autres: boucle.autres().clone(),
+        suite: Some(suite),
+        vu: vu.clone(),
+    };
+    boucle.autres().ouvrir("rouvre", ouverture_vide(), contenu);
+    let avant = vu.dessinee(boucle);
+    boucle.autres().fermer("rouvre");
+    boucle.attendre("la fermeture demandée au contenu", || {
+        vu.rouverte.load(Ordering::Acquire)
+    });
+    let apres = vu.dessinee(boucle);
+    boucle.fermer("rouvre");
+    (avant, apres)
+}
+
+#[test]
+fn une_fenetre_rouverte_reprend_sa_fenetre_de_windows() {
+    let boucle = Boucle::lancer();
+    let detruite = |quoi: &str, h: isize| boucle.attendre(quoi, || !systeme::fenetre_existe(h));
+
+    // 1. La fenêtre vide, ouverte et fermée sans cesse : une seule fenêtre de Windows.
+    let vide = boucle.serie_vide(10, 50);
+    vide.ecrire("fenêtre vide", 50);
+    let gardees = boucle.autres().gardees();
+
+    // 2. Les Paramètres, par le même chemin : une seule aussi.
+    let parametres = boucle.serie_parametres(0, 20);
+    parametres.ecrire("Paramètres", 20);
+
+    // 3. D'une autre forme (cette fois sans `sans_focus` ; jamais montrée, elle ne prend rien),
+    //    la fenêtre gardée de la même clé n'est pas reprise : elle est détruite, et une neuve la
+    //    remplace.
+    let ancienne = vide.fenetres.first().copied().unwrap_or_default();
+    let neuve = boucle.ouvrir_vide(
+        "vide",
+        Ouverture::new("Fenêtre vide", [320.0, 160.0]).hors_barre_des_taches(),
+    );
+    detruite("la fenêtre gardée d'une autre forme détruite", ancienne);
+    boucle.fermer("vide");
+
+    // 4. Jamais plus de `GARAGE_MAX` fenêtres gardées : la plus ancienne est détruite.
+    let mut premieres = Vec::new();
+    for i in 0..=GARAGE_MAX {
+        let cle = format!("autre-{i}");
+        premieres.push(boucle.ouvrir_vide(&cle, ouverture_vide()));
+        boucle.fermer(&cle);
+    }
+    let au_plus = boucle.autres().gardees();
+    detruite("la plus ancienne fenêtre gardée détruite", premieres[0]);
+    let la_derniere_reste = premieres.last().is_some_and(|h| systeme::fenetre_existe(*h));
+
+    // 5. Rouverte pendant qu'elle se ferme (C-133) : de la même forme, elle est reprise ; d'une
+    //    autre, une neuve la remplace.
+    let (a1, a2) = rouvrir_pendant_la_fermeture(&boucle, ouverture_vide());
+    let (b1, b2) = rouvrir_pendant_la_fermeture(&boucle, ouverture_vide().fixe());
+    detruite("celle d'avant, d'une autre forme, détruite", b1);
+
+    let journal = boucle.quitter();
+
+    assert_eq!(
+        vide.fenetres.len(),
+        1,
+        "une fenêtre de Windows créée à chaque ouverture : {:?}",
+        vide.fenetres
+    );
+    assert!(gardees >= 1, "la fenêtre fermée n'est pas gardée ({gardees})");
+    assert_eq!(
+        parametres.fenetres.len(),
+        1,
+        "une fenêtre des Paramètres créée à chaque ouverture : {:?}",
+        parametres.fenetres
+    );
+    assert_ne!(neuve, ancienne, "une autre forme a repris la fenêtre gardée");
+    assert_eq!(au_plus, GARAGE_MAX, "fenêtres gardées");
+    assert!(la_derniere_reste, "la dernière fenêtre fermée n'est pas gardée");
+    assert!(
+        a1 != 0 && a1 == a2,
+        "rouverte pendant sa fermeture : {a1} puis {a2}"
+    );
+    assert!(
+        b1 != 0 && b2 != 0 && b1 != b2,
+        "rouverte d'une autre forme : {b1} puis {b2}"
+    );
+    assert!(
+        journal.iter().all(|l| !l.contains("pas pu la créer")),
+        "{journal:?}"
+    );
+}

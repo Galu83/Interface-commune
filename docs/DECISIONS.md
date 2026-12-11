@@ -27,3 +27,9 @@ par `verifier-branche`.
      les permet ; `unsafe_code`, parce que la station et son presse-papiers passent par Windows ;
    - un état global, `ATTENTE` (`presse_papiers_station/fournisseur.rs`) : ce que la procédure d'une
      fenêtre attend avant de répondre, et Windows l'appelle sans rien lui passer qui soit à nous.
+4. **Lot 4, les autres fenêtres, I** (11 déc.) : deux `#[allow]`, dans `tests/fuite/mod.rs`, aucun
+   état global ni `// VERROU` :
+   - `unsafe_code` : `FindWindowW`, la seule façon de retrouver la fenêtre des Paramètres depuis
+     le fil de l'essai ;
+   - `dead_code` : le montage `tests/fenetre_voilee` sert aussi à d'autres essais ; ceux-ci n'en
+     prennent qu'une partie.

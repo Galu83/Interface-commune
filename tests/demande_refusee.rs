@@ -17,7 +17,7 @@ use faux_fil::{FauxFil, volet};
 #[test]
 fn une_demande_refusee_ne_fait_attendre_personne() {
     let (demandes, reception) = canal();
-    let fil = FauxFil::lancer();
+    let fil = FauxFil::lancer(|| {});
 
     // Le récepteur lâché : l'envoi rend une erreur, et le fil reste au repos.
     drop(reception);

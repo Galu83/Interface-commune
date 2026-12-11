@@ -14,12 +14,15 @@ pub const ETAPE: &str = "volet : début de l'image";
 /// Le faux fil des fenêtres ; il finit quand cette valeur est lâchée.
 pub struct FauxFil {
     journal: Arc<Mutex<Vec<String>>>,
-    _fin: mpsc::Sender<()>,
+    /// Un tour de sa boucle demandé, puis fait ([`FauxFil::tour`]).
+    tours: mpsc::Sender<()>,
+    au_repos: mpsc::Receiver<()>,
 }
 
 impl FauxFil {
-    /// Lance le faux fil, et attend qu'il soit inscrit et au repos.
-    pub fn lancer() -> FauxFil {
+    /// Lance le faux fil, et attend qu'il soit inscrit et au repos. `reveil` : ce que la sonde
+    /// appelle pour le réveiller.
+    pub fn lancer(reveil: impl Fn() + Send + Sync + 'static) -> FauxFil {
         sonde::regler(sonde::Delais {
             pas: Duration::from_millis(100),
             blocage: Duration::from_millis(500),
@@ -31,18 +34,32 @@ impl FauxFil {
                 j.push(l);
             }
         });
-        let (pret, est_pret) = mpsc::channel();
-        let (fin, finir) = mpsc::channel::<()>();
+        let (pret, au_repos) = mpsc::channel();
+        let (tours, demandes) = mpsc::channel::<()>();
         std::thread::spawn(move || {
-            let _surveille = sonde::inscrire("fenêtres", None);
+            let _surveille = sonde::inscrire("fenêtres", Some(Box::new(reveil)));
             sonde::etape(ETAPE);
-            sonde::au_repos();
-            let _ = pret.send(());
-            let _ = finir.recv();
+            while demandes.recv().is_ok() {
+                sonde::battement();
+                sonde::au_repos();
+                let _ = pret.send(());
+            }
         });
-        assert!(est_pret.recv().is_ok(), "le faux fil n'a pas démarré");
+        let fil = FauxFil {
+            journal,
+            tours,
+            au_repos,
+        };
+        fil.tour();
+        fil
+    }
+
+    /// Le faux fil fait un tour de sa boucle, et retourne au repos.
+    pub fn tour(&self) {
+        assert!(self.tours.send(()).is_ok(), "le faux fil est fini");
+        let fait = self.au_repos.recv_timeout(Duration::from_secs(10));
+        assert!(fait.is_ok(), "le faux fil n'a pas fait son tour");
         assert_eq!(sonde::fil_au_repos("fenêtres"), Some(true));
-        FauxFil { journal, _fin: fin }
     }
 
     /// Les lignes du journal qui contiennent `texte`.
