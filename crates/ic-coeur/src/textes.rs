@@ -142,6 +142,34 @@ pub struct Textes {
     pub prete_titre: &'static str,
     pub prete_explication: &'static str,
     pub plus_tard: &'static str,
+
+    // Fenêtre « Signaler un problème »
+    /// Sa barre de titre.
+    pub signaler_titre: &'static str,
+    /// Premier écran : la question, la phrase, l'aide écrite dans le champ vide, la ligne qui dit
+    /// que le champ est plein, et les deux boutons.
+    pub signaler_question: &'static str,
+    pub signaler_rien_envoye: &'static str,
+    pub signaler_indice: &'static str,
+    pub signaler_limite: &'static str,
+    pub signaler_continuer: &'static str,
+    pub signaler_annuler: &'static str,
+    /// Pendant que le logiciel prépare le rapport, et quand il n'y arrive pas.
+    pub signaler_preparation: &'static str,
+    pub signaler_echec: &'static str,
+    /// Second écran : le titre, la phrase, les boutons et ce qu'ils répondent.
+    pub signaler_rapport: &'static str,
+    pub signaler_relire: &'static str,
+    pub signaler_copier: &'static str,
+    pub signaler_copie: &'static str,
+    pub signaler_copie_refusee: &'static str,
+    pub signaler_enregistrer: &'static str,
+    pub signaler_enregistre: &'static str,
+    pub signaler_enregistrement_refuse: &'static str,
+    /// Le nom proposé pour le fichier, sans « .txt » : « Signalement {} » (le nom du logiciel), et
+    /// ce que la boîte « Enregistrer sous » appelle un fichier texte.
+    pub signaler_fichier: &'static str,
+    pub signaler_genre_fichier: &'static str,
 }
 
 impl Textes {

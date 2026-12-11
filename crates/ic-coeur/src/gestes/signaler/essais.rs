@@ -1,0 +1,294 @@
+//! Les essais de « Signaler un problème » dans le cœur : ce que la fenêtre dit et permet, la copie
+//! qui gagne, et ce qui en sort (presse-papiers imité).
+
+use super::sortie::{self, Format, MARQUES, PressePapiers};
+use super::*;
+use crate::textes::{ANGLAIS, FRANCAIS};
+
+// ---------------------------------------------------------------------------------------
+// Où en est la fenêtre
+
+/// Un travail à la fois ; sa fin, quelle qu'elle soit, rend la main.
+#[test]
+fn un_travail_a_la_fois() {
+    let mut s = Suivi::default();
+    assert!(s.commencer(Attente::Preparation));
+    assert_eq!(s.avis, Some(Avis::Preparation));
+    assert!(!s.champ_modifiable());
+    assert!(!s.commencer(Attente::Preparation));
+    assert!(!s.bouton_actif(BoutonSignaler::Continuer));
+    assert!(s.bouton_actif(BoutonSignaler::Annuler), "annuler répond toujours");
+    s.preparation_ratee("Une raison inventée.");
+    assert!(s.champ_modifiable() && s.bouton_actif(BoutonSignaler::Continuer));
+    assert_eq!(s.ecran(), Ecran::Description);
+
+    assert!(s.commencer(Attente::Preparation));
+    s.rapport_pret();
+    assert_eq!((s.ecran(), &s.avis), (Ecran::Rapport, &None));
+    assert!(s.commencer(Attente::Enregistrement));
+    assert!(
+        s.champ_modifiable(),
+        "le rapport se retouche pendant que la boîte est ouverte"
+    );
+    assert!(!s.bouton_actif(BoutonSignaler::Enregistrer));
+    assert!(s.bouton_actif(BoutonSignaler::Copier));
+    s.enregistrement_fini(None);
+    assert_eq!((s.attente(), &s.avis), (None, &None), "annuler ne dit rien");
+    for (fait, avis) in [(true, Avis::Enregistre), (false, Avis::EnregistrementRefuse)] {
+        assert!(s.commencer(Attente::Enregistrement));
+        s.enregistrement_fini(Some(fait));
+        assert_eq!(s.avis, Some(avis));
+    }
+}
+
+/// Sous les boutons : l'avis, sinon le champ plein, sinon rien.
+#[test]
+fn ce_que_dit_la_fenetre() {
+    let mut s = Suivi::default();
+    let plein = "é".repeat(DESCRIPTION_MAX);
+    assert_eq!(s.ligne_d_avis(&FRANCAIS, "é"), None);
+    assert_eq!(
+        s.ligne_d_avis(&FRANCAIS, &plein),
+        Some((Ton::Normal, FRANCAIS.signaler_limite.into()))
+    );
+    s.preparation_ratee("  Le journal est illisible. ");
+    assert_eq!(
+        s.ligne_d_avis(&FRANCAIS, &plein),
+        Some((
+            Ton::Probleme,
+            "Le rapport n'a pas pu être préparé. Le journal est illisible.".into()
+        ))
+    );
+    s.preparation_ratee("");
+    assert_eq!(
+        s.ligne_d_avis(&ANGLAIS, ""),
+        Some((Ton::Probleme, "The report could not be prepared.".into()))
+    );
+    s.rapport_pret();
+    assert_eq!(
+        s.ligne_d_avis(&FRANCAIS, &plein),
+        None,
+        "le rapport n'a pas de limite"
+    );
+    s.copie_finie(true, &mut String::new());
+    assert_eq!(
+        s.ligne_d_avis(&FRANCAIS, ""),
+        Some((Ton::Bon, FRANCAIS.signaler_copie.into()))
+    );
+    s.texte_change();
+    assert_eq!(s.ligne_d_avis(&FRANCAIS, ""), None);
+}
+
+/// Ctrl+X refusé par Windows : le morceau coupé revient, sauf si le texte a changé depuis.
+#[test]
+fn un_morceau_coupe_revient_s_il_n_est_pas_copie() {
+    let coupe = || {
+        let mut s = Suivi::default();
+        s.copie_du_champ(Some("un morceau".into()), "un");
+        s
+    };
+    let mut champ = String::from("un");
+    coupe().copie_finie(false, &mut champ);
+    assert_eq!(champ, "un morceau");
+    let mut champ = String::from("un");
+    coupe().copie_finie(true, &mut champ);
+    assert_eq!(champ, "un");
+    let mut champ = String::from("la suite");
+    coupe().copie_finie(false, &mut champ);
+    assert_eq!(champ, "la suite");
+    // Une simple copie (rien de retiré) ne retient rien, et oublie le morceau d'avant.
+    let mut s = coupe();
+    s.copie_du_champ(Some("un".into()), "un");
+    let mut champ = String::from("un");
+    s.copie_finie(false, &mut champ);
+    assert_eq!(champ, "un");
+}
+
+/// Dans le rapport, Échap quitte d'abord le texte ; ailleurs, il ne sert pas ici.
+#[test]
+fn echap_quitte_d_abord_le_texte() {
+    let mut s = Suivi::default();
+    s.champ_actif(true);
+    assert!(!s.echap(), "le premier écran se ferme");
+    s.rapport_pret();
+    assert!(!s.echap(), "rien n'a encore le clavier");
+    s.champ_actif(true);
+    assert!(s.echap());
+    assert!(!s.echap(), "la deuxième fois, la fenêtre se ferme");
+}
+
+/// Les boutons de chaque écran, dans leur ordre, et ce que chacun demande.
+#[test]
+fn chaque_bouton_a_son_geste() {
+    use BoutonSignaler as B;
+    let mut s = Suivi::default();
+    assert_eq!(s.boutons(), [B::Continuer, B::Annuler]);
+    s.rapport_pret();
+    assert_eq!(s.boutons(), [B::Copier, B::Enregistrer, B::Fermer]);
+    let gestes = [B::Continuer, B::Annuler, B::Copier, B::Enregistrer, B::Fermer].map(|b| geste(b, "r"));
+    let attendus = [
+        Geste::Continuer,
+        Geste::Fermer,
+        Geste::Copier("r".into()),
+        Geste::Enregistrer,
+        Geste::Fermer,
+    ];
+    assert_eq!(gestes, attendus);
+}
+
+/// Des copies coup sur coup : une à la fois, et la dernière gagne toujours.
+#[test]
+fn la_derniere_copie_gagne() {
+    let mut c = Copies::default();
+    assert_eq!(c.demander("premier".into()).as_deref(), Some("premier"));
+    assert_eq!(c.demander("deuxième".into()), None);
+    assert_eq!(c.demander("troisième".into()), None);
+    assert_eq!(c.finie().as_deref(), Some("troisième"));
+    assert_eq!(c.demander("quatrième".into()), None, "la troisième est en cours");
+    assert_eq!(c.finie().as_deref(), Some("quatrième"));
+    assert_eq!(c.finie(), None);
+    assert_eq!(c.demander("cinquième".into()).as_deref(), Some("cinquième"));
+}
+
+// ---------------------------------------------------------------------------------------
+// Les marques du presse-papiers
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Fait {
+    Ouvert,
+    Vide,
+    Pose(Format, Vec<u8>),
+    Ferme,
+}
+
+/// Un presse-papiers imité, qui refuse le geste de ce rang (0 : ouvrir, 1 : vider, puis chaque
+/// pose), et qui tient son contenu comme Windows.
+#[derive(Default)]
+struct FauxPresse {
+    refuse: Option<usize>,
+    rang: usize,
+    faits: Vec<Fait>,
+    contenu: Vec<Format>,
+}
+
+impl FauxPresse {
+    fn accepte(&mut self) -> bool {
+        let accepte = self.refuse != Some(self.rang);
+        self.rang += 1;
+        accepte
+    }
+}
+
+impl PressePapiers for FauxPresse {
+    fn ouvrir(&mut self) -> bool {
+        let accepte = self.accepte();
+        if accepte {
+            self.faits.push(Fait::Ouvert);
+        }
+        accepte
+    }
+
+    fn vider(&mut self) -> bool {
+        let accepte = self.accepte();
+        if accepte {
+            self.faits.push(Fait::Vide);
+            self.contenu.clear();
+        }
+        accepte
+    }
+
+    fn poser(&mut self, format: Format, octets: &[u8]) -> bool {
+        let accepte = self.accepte();
+        if accepte {
+            self.faits.push(Fait::Pose(format, octets.into()));
+            self.contenu.push(format);
+        }
+        accepte
+    }
+
+    fn fermer(&mut self) {
+        self.faits.push(Fait::Ferme);
+    }
+}
+
+#[test]
+fn la_copie_porte_ses_trois_marques() {
+    let mut presse = FauxPresse::default();
+    assert!(sortie::copier(&mut presse, "é\nb"));
+    let zero = vec![0, 0, 0, 0];
+    let texte: Vec<u8> = "é\r\nb\0".encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let pose = |nom| Fait::Pose(Format::Nomme(nom), zero.clone());
+    assert_eq!(
+        presse.faits,
+        [
+            Fait::Ouvert,
+            Fait::Vide,
+            pose("ExcludeClipboardContentFromMonitorProcessing"),
+            pose("CanIncludeInClipboardHistory"),
+            pose("CanUploadToCloudClipboard"),
+            Fait::Pose(Format::Texte, texte),
+            Fait::Ferme,
+        ]
+    );
+}
+
+#[test]
+fn une_marque_refusee_et_rien_n_est_copie() {
+    // Vider, chacune des marques, puis le texte.
+    for rang in 1..=MARQUES.len() + 2 {
+        let mut presse = FauxPresse {
+            refuse: Some(rang),
+            ..Default::default()
+        };
+        assert!(!sortie::copier(&mut presse, "Un rapport"), "rang {rang}");
+        assert_eq!(presse.contenu, [], "rang {rang}");
+        assert_eq!(presse.faits.last(), Some(&Fait::Ferme), "rang {rang}");
+        let fermetures = presse.faits.iter().filter(|f| **f == Fait::Ferme).count();
+        assert_eq!(fermetures, 1, "rang {rang}");
+        assert!(
+            !presse
+                .faits
+                .iter()
+                .any(|f| matches!(f, Fait::Pose(Format::Texte, _))),
+            "le texte n'est jamais posé, rang {rang}"
+        );
+    }
+    // Pas pu l'ouvrir : on n'y touche pas.
+    let mut presse = FauxPresse {
+        refuse: Some(0),
+        ..Default::default()
+    };
+    assert!(!sortie::copier(&mut presse, "Un rapport"));
+    assert_eq!(presse.faits, []);
+}
+
+// ---------------------------------------------------------------------------------------
+// Le fichier
+
+/// UTF-8 avec BOM, lignes de Windows, sans zéro ; relu, c'est le texte de l'écran.
+#[test]
+fn le_fichier_octet_par_octet() {
+    assert_eq!(sortie::normaliser("a\r\nb\rc\0d\n"), "a\nb\ncd\n");
+    assert_eq!(
+        sortie::octets_du_fichier("Été\r\nfin\0\n"),
+        b"\xEF\xBB\xBF\xC3\x89t\xC3\xA9\r\nfin\r\n"
+    );
+    assert_eq!(sortie::octets_du_fichier(""), [0xEF, 0xBB, 0xBF]);
+}
+
+#[test]
+fn le_nom_propose_est_un_nom_de_fichier() {
+    assert_eq!(
+        sortie::nom_propose(&FRANCAIS, "Exemple"),
+        "Signalement Exemple.txt"
+    );
+    assert_eq!(
+        sortie::nom_propose(&ANGLAIS, "Exemple"),
+        "Problem report Exemple.txt"
+    );
+    assert_eq!(
+        sortie::nom_propose(&FRANCAIS, " A/B:\u{7}? "),
+        "Signalement A-B---.txt"
+    );
+    assert_eq!(sortie::nom_propose(&FRANCAIS, ""), "Signalement.txt");
+}

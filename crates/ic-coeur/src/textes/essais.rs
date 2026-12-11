@@ -95,6 +95,25 @@ fn deux_langues_completes() {
             t.prete_titre,
             t.prete_explication,
             t.plus_tard,
+            t.signaler_titre,
+            t.signaler_question,
+            t.signaler_rien_envoye,
+            t.signaler_indice,
+            t.signaler_limite,
+            t.signaler_continuer,
+            t.signaler_annuler,
+            t.signaler_preparation,
+            t.signaler_echec,
+            t.signaler_rapport,
+            t.signaler_relire,
+            t.signaler_copier,
+            t.signaler_copie,
+            t.signaler_copie_refusee,
+            t.signaler_enregistrer,
+            t.signaler_enregistre,
+            t.signaler_enregistrement_refuse,
+            t.signaler_fichier,
+            t.signaler_genre_fichier,
         ]
     };
     let (fr, en) = (champs(&FRANCAIS), champs(&ANGLAIS));
@@ -233,7 +252,7 @@ fn les_deux_catalogues_ont_les_memes_champs_et_aucun_vide() {
     let (fr, en) = (champs(&FRANCAIS), champs(&ANGLAIS));
     assert_eq!(
         fr.len(),
-        74,
+        93,
         "un champ ajouté ou retiré : mettre à jour cet essai"
     );
     let noms = |c: &[(String, String)]| c.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>();
