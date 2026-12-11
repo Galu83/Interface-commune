@@ -10,7 +10,7 @@
 //! - la **logique**, des fonctions pures testées sans fenêtre : [`suivre`] (ligne active,
 //!   flèches, Début, Fin, Entrée, Échap, lignes grisées sautées), [`ligne_initiale`],
 //!   [`placer`] (sous la case ou au-dessus), [`nom_accessible`] ;
-//! - le **dessin** : [`afficher`], qui appelle ces fonctions.
+//! - le **dessin** : [`afficher`], qui appelle ces fonctions (une ligne : `menu_choix/ligne.rs`).
 //!
 //! ```ignore
 //! // Dans l'état du logiciel : `menu: MenuChoix`. Dans la page :
@@ -27,22 +27,19 @@
 //! dessinée pour la ligne choisie. Chaque ligne a un nom pour le lecteur d'écran
 //! ([`nom_accessible`] : texte, sous-texte, « coché »).
 
-use egui::{
-    Align2, CornerRadius, Event, Id, Key, Modifiers, Order, Rect, Role, Sense, Stroke, StrokeKind, Ui, Vec2,
-    pos2, vec2,
-};
+mod ligne;
+
+use egui::{CornerRadius, Event, Id, Key, Modifiers, Order, Rect, Stroke, Ui, Vec2, vec2};
 
 use crate::dessin::couleur::couleur;
-use crate::dessin::icone;
-use crate::icones;
 use crate::mesures::{
-    LARGEUR_MAX, LIGNE_ARRONDI, LIGNE_ECART, LIGNE_ICONE, LIGNE_MARGE_DROITE, MENU_ECART, MENU_LARGEUR,
-    MENU_LIGNE, MENU_MARGE, PASTILLE_HAUTEUR, PASTILLE_LARGEUR,
+    LARGEUR_MAX, LIGNE_ECART, LIGNE_ICONE, LIGNE_MARGE_DROITE, MENU_ECART, MENU_LARGEUR, MENU_LIGNE,
+    MENU_MARGE, PASTILLE_LARGEUR,
 };
-use crate::pastilles::{Marque, couleur_lettre, marque};
 use crate::place::{vers_egui, vers_le_coeur};
-use crate::polices::{icone_disponible, semibold};
+use crate::polices::semibold;
 use crate::theme::{Palette, Rgb, TAILLE_PETIT, TAILLE_TEXTE};
+use ligne::une_ligne;
 
 /// Hauteur d'une ligne qui a un sous-texte.
 pub const LIGNE_DOUBLE: f32 = 48.0;
@@ -278,42 +275,6 @@ fn touches_de_l_image(ui: &Ui) -> Vec<Touche> {
     vues.into_iter().map(|(_, t)| t).collect()
 }
 
-/// Le carré coloré d'une ligne (même dessin que la pastille d'un appareil).
-fn dessiner_carre(ui: &Ui, p: &Palette, rect: Rect, l: &Ligne, grise: bool) {
-    let arrondi = CornerRadius::same(4);
-    if let Some(fond) = l.couleur.filter(|_| !grise) {
-        ui.painter().rect_filled(rect, arrondi, couleur(fond));
-    } else {
-        ui.painter().rect_filled(rect, arrondi, couleur(p.controle));
-        ui.painter().rect_stroke(
-            rect,
-            arrondi,
-            Stroke::new(1.0, couleur(p.bord_controle)),
-            StrokeKind::Inside,
-        );
-    }
-    // Blanc ou noir selon la couleur, comme la lettre d'une pastille (contraste ≥ 3:1) ;
-    // sur un carré neutre, le texte secondaire de la palette.
-    let c = match (l.couleur, grise) {
-        (Some(f), false) => couleur_lettre(f),
-        (_, true) => p.texte_desactive,
-        (None, false) => p.texte_secondaire,
-    };
-    match marque(l.logo, l.lettre, icone_disponible) {
-        Some(Marque::Logo(g)) => icone(ui, rect.center(), g, TAILLE_PETIT + 4.0, c),
-        Some(Marque::Lettre(t)) => {
-            ui.painter().text(
-                rect.center(),
-                Align2::CENTER_CENTER,
-                t,
-                semibold(TAILLE_PETIT),
-                couleur(c),
-            );
-        }
-        None => {}
-    }
-}
-
 /// Dessine le menu s'il est ouvert, et le conduit (souris et clavier). `ancre` : la case qui
 /// l'ouvre (le menu se place par rapport à elle) ; `id` : une clé propre à ce menu ;
 /// `mot_coche` : « coché », pour le lecteur d'écran.
@@ -470,295 +431,5 @@ fn lignes_du_menu(
     clic
 }
 
-/// La ligne `i` : son fond actif, son carré, ses textes, sa coche, son contour de focus ;
-/// rend vrai si on vient de la cliquer.
-fn une_ligne(ui: &mut Ui, p: &Palette, menu: &mut MenuChoix, i: usize, l: &Ligne, forme: &Forme<'_>) -> bool {
-    let (rect, r) = ui.allocate_exact_size(
-        vec2(ui.available_width(), l.hauteur()),
-        if l.grise { Sense::hover() } else { Sense::click() },
-    );
-    // La souris qui bouge sur une ligne libre la rend active (comme Windows).
-    if !l.grise && r.hovered() && ui.input(|e| e.pointer.delta() != Vec2::ZERO) {
-        menu.active = Some(i);
-        menu.clavier = false;
-    }
-    let active = menu.active == Some(i) && !l.grise;
-    if active {
-        let f = if r.is_pointer_button_down_on() {
-            p.appui
-        } else {
-            p.survol
-        };
-        ui.painter()
-            .rect_filled(rect, CornerRadius::same(LIGNE_ARRONDI), couleur(f));
-    }
-    let cy = rect.center().y;
-    let mut x = rect.left() + MARGE_GAUCHE;
-    if forme.carre {
-        let c = Rect::from_center_size(
-            pos2(x + PASTILLE_LARGEUR / 2.0, cy),
-            vec2(PASTILLE_LARGEUR, PASTILLE_HAUTEUR),
-        );
-        dessiner_carre(ui, p, c, l, l.grise);
-        x += PASTILLE_LARGEUR + ESPACE_CARRE;
-    }
-    let droite = rect.right()
-        - if forme.choix_unique {
-            LIGNE_ECART + LIGNE_ICONE + LIGNE_MARGE_DROITE - LIGNE_ECART
-        } else {
-            LIGNE_MARGE_DROITE
-        };
-    dessiner_textes(ui, p, l, pos2(x, cy), droite);
-    if l.coche {
-        icone(
-            ui,
-            pos2(rect.right() - LIGNE_MARGE_DROITE - LIGNE_ICONE / 2.0, cy),
-            icones::COCHE,
-            LIGNE_ICONE,
-            if l.grise { p.texte_desactive } else { p.accent },
-        );
-    }
-    // Le contour de focus : seulement au clavier.
-    if active && menu.clavier {
-        ui.painter().rect_stroke(
-            rect.expand(1.0),
-            CornerRadius::same(LIGNE_ARRONDI + 1),
-            Stroke::new(2.0, couleur(p.texte)),
-            StrokeKind::Outside,
-        );
-        ui.scroll_to_rect(rect, None);
-    }
-    let role = if forme.choix_unique {
-        Role::MenuItemRadio
-    } else {
-        Role::MenuItem
-    };
-    let nom = nom_accessible(l, forme.mot_coche);
-    r.widget_info(|| egui::WidgetInfo::selected(role, !l.grise, l.coche, &nom));
-    !l.grise && r.clicked()
-}
-
-/// Le texte de la ligne (et son sous-texte dessous), à partir de `debut` (gauche, milieu de la
-/// ligne), coupés (« … ») avant `droite`.
-fn dessiner_textes(ui: &Ui, p: &Palette, l: &Ligne, debut: egui::Pos2, droite: f32) {
-    let (texte, second) = if l.grise {
-        (p.texte_desactive, p.texte_desactive)
-    } else {
-        (p.texte, p.texte_secondaire)
-    };
-    let (x, cy) = (debut.x, debut.y);
-    let place = (droite - x).max(1.0);
-    let coupe = |t: &str, taille: f32, c: Rgb| {
-        let mut job = egui::text::LayoutJob::simple_singleline(
-            t.to_string(),
-            egui::FontId::proportional(taille),
-            couleur(c),
-        );
-        job.wrap = egui::text::TextWrapping::truncate_at_width(place);
-        ui.painter().layout_job(job)
-    };
-    if let Some(s) = l.sous_texte.as_deref() {
-        let g = coupe(&l.texte, TAILLE_TEXTE, texte);
-        ui.painter()
-            .galley(pos2(x, cy - 9.0 - g.size().y / 2.0), g, couleur(texte));
-        let g = coupe(s, TAILLE_PETIT, second);
-        ui.painter()
-            .galley(pos2(x, cy + 9.0 - g.size().y / 2.0), g, couleur(second));
-    } else {
-        let g = coupe(&l.texte, TAILLE_TEXTE, texte);
-        ui.painter()
-            .galley(pos2(x, cy - g.size().y / 2.0), g, couleur(texte));
-    }
-}
-
 #[cfg(test)]
-mod essais {
-    use super::*;
-    use crate::theme::{ChoixWindows, contraste};
-
-    // Les touches (`suivre`) et la ligne initiale sont essayées dans le cœur
-    // (`ic_coeur::gestes::choix`) ; ici, la reprise sur des lignes.
-    #[test]
-    fn ligne_initiale_est_la_cochee_sinon_la_premiere_libre() {
-        let mut l = vec![Ligne::new("a", "A"), Ligne::new("b", "B"), Ligne::new("c", "C")];
-        assert_eq!(ligne_initiale(&l), Some(0));
-        l[1].coche = true;
-        assert_eq!(ligne_initiale(&l), Some(1));
-        l[1].grise = true;
-        assert_eq!(ligne_initiale(&l), Some(0), "la cochée est grisée");
-        l[0].grise = true;
-        assert_eq!(ligne_initiale(&l), Some(2));
-        l[2].grise = true;
-        assert_eq!(ligne_initiale(&l), None);
-        assert_eq!(ligne_initiale(&[]), None);
-    }
-
-    #[test]
-    fn nom_pour_le_lecteur_d_ecran() {
-        let mut l = Ligne::new("fixe", "Fixe");
-        assert_eq!(nom_accessible(&l, "coché"), "Fixe");
-        l.sous_texte = Some("Ce PC".into());
-        assert_eq!(nom_accessible(&l, "coché"), "Fixe, Ce PC");
-        l.coche = true;
-        assert_eq!(nom_accessible(&l, "coché"), "Fixe, Ce PC, coché");
-        // La couleur n'entre pas dans le nom.
-        l.couleur = Some(Rgb(1, 2, 3));
-        assert_eq!(nom_accessible(&l, "coché"), "Fixe, Ce PC, coché");
-    }
-
-    fn lignes() -> Vec<Ligne> {
-        let mut a = Ligne::new("fixe", "Fixe");
-        a.lettre = Some('F');
-        a.couleur = Some(crate::pastilles::couleurs_pastilles()[0]);
-        a.coche = true;
-        let mut b = Ligne::new("portable", "Portable");
-        b.sous_texte = Some("Hors ligne".into());
-        b.grise = true;
-        let mut c = Ligne::new("tour", "Tour");
-        c.lettre = Some('T');
-        vec![a, b, c]
-    }
-
-    /// Une image du menu avec ces événements ; rend ce qu'il a rendu.
-    fn image(ctx: &egui::Context, menu: &mut MenuChoix, evts: Vec<egui::Event>) -> Option<Resultat> {
-        let p = Palette::de(&ChoixWindows::default());
-        let entree = egui::RawInput {
-            screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(400.0, 300.0))),
-            events: evts,
-            time: Some(ctx.input(|i| i.time) + 0.1),
-            ..Default::default()
-        };
-        let l = lignes();
-        let mut rendu = None;
-        let mut sortie = ctx.run_ui(entree, |ui| {
-            let ancre = Rect::from_min_size(pos2(20.0, 20.0), vec2(120.0, 30.0));
-            rendu = afficher(ui, &p, menu, Id::NULL.with("essai"), ancre, &l, "coché");
-        });
-        sortie.textures_delta.clear();
-        rendu
-    }
-
-    fn touche(k: Key) -> Vec<egui::Event> {
-        vec![egui::Event::Key {
-            key: k,
-            physical_key: Some(k),
-            pressed: true,
-            repeat: false,
-            modifiers: Modifiers::NONE,
-        }]
-    }
-
-    #[test]
-    fn au_clavier_les_fleches_sautent_la_ligne_grisee_et_entree_choisit() {
-        let ctx = egui::Context::default();
-        let mut m = MenuChoix::default();
-        m.ouvrir(&lignes());
-        assert_eq!(m.active(), Some(0), "la cochée");
-        assert_eq!(image(&ctx, &mut m, vec![]), None);
-        // La touche d'ouverture ne choisit pas : la première image ne lit pas le clavier.
-        assert_eq!(image(&ctx, &mut m, touche(Key::ArrowDown)), None);
-        assert_eq!(m.active(), Some(2), "la ligne 1 est grisée");
-        assert_eq!(image(&ctx, &mut m, touche(Key::ArrowDown)), None);
-        assert_eq!(m.active(), Some(0), "fait le tour");
-        assert_eq!(image(&ctx, &mut m, touche(Key::End)), None);
-        assert_eq!(image(&ctx, &mut m, touche(Key::Enter)), Some(Resultat::Choisi(2)));
-        assert!(!m.est_ouvert());
-    }
-
-    #[test]
-    fn echap_ferme_le_menu() {
-        let ctx = egui::Context::default();
-        let mut m = MenuChoix::default();
-        m.ouvrir(&lignes());
-        image(&ctx, &mut m, vec![]);
-        assert_eq!(image(&ctx, &mut m, touche(Key::Escape)), Some(Resultat::Ferme));
-        assert!(!m.est_ouvert());
-        // Fermé : il ne rend plus rien.
-        assert_eq!(image(&ctx, &mut m, touche(Key::Enter)), None);
-    }
-
-    fn bouton(pos: egui::Pos2, pressed: bool) -> egui::Event {
-        egui::Event::PointerButton {
-            pos,
-            button: egui::PointerButton::Primary,
-            pressed,
-            modifiers: Modifiers::NONE,
-        }
-    }
-
-    #[test]
-    fn un_clic_a_cote_ferme_et_un_clic_sur_la_case_ne_ferme_pas() {
-        let ctx = egui::Context::default();
-        let mut m = MenuChoix::default();
-        m.ouvrir(&lignes());
-        image(&ctx, &mut m, vec![]);
-        // Sur la case qui l'ouvre : le menu reste (c'est à la case de le basculer).
-        assert_eq!(image(&ctx, &mut m, vec![bouton(pos2(40.0, 30.0), true)]), None);
-        assert!(m.est_ouvert());
-        // À côté, loin de tout.
-        assert_eq!(
-            image(&ctx, &mut m, vec![bouton(pos2(380.0, 290.0), true)]),
-            Some(Resultat::Ferme)
-        );
-        assert!(!m.est_ouvert());
-    }
-
-    #[test]
-    fn un_clic_sur_une_ligne_la_choisit_et_la_grisee_ne_se_choisit_pas() {
-        let ctx = egui::Context::default();
-        let mut m = MenuChoix::default();
-        m.ouvrir(&lignes());
-        image(&ctx, &mut m, vec![]);
-        // Le menu est sous la case : x = 20, y = 50 + 4, marge 4, puis les lignes de 32.
-        let haut = 20.0 + 30.0 + ECART_ANCRE + MENU_MARGE + 1.0;
-        let sur = |rang_y: f32| pos2(80.0, haut + rang_y);
-        // La ligne 1 (grisée, double : 48) : un clic ne la choisit pas.
-        let y1 = MENU_LIGNE + MENU_ECART + 10.0;
-        image(&ctx, &mut m, vec![egui::Event::PointerMoved(sur(y1))]);
-        image(&ctx, &mut m, vec![bouton(sur(y1), true)]);
-        assert_eq!(image(&ctx, &mut m, vec![bouton(sur(y1), false)]), None);
-        assert!(m.est_ouvert());
-        // La ligne 2 (« Tour ») : après la ligne 0 (32) et la ligne 1 (48).
-        let y2 = MENU_LIGNE + MENU_ECART + LIGNE_DOUBLE + MENU_ECART + 10.0;
-        image(&ctx, &mut m, vec![egui::Event::PointerMoved(sur(y2))]);
-        image(&ctx, &mut m, vec![bouton(sur(y2), true)]);
-        assert_eq!(
-            image(&ctx, &mut m, vec![bouton(sur(y2), false)]),
-            Some(Resultat::Choisi(2))
-        );
-    }
-
-    #[test]
-    fn la_largeur_reste_entre_les_bornes() {
-        let ctx = egui::Context::default();
-        let mut sortie = ctx.run_ui(Default::default(), |ui| {
-            let l = lignes();
-            let w = largeur_menu(ui, &l);
-            assert!((MENU_LARGEUR..=LARGEUR_MAX).contains(&w), "{w}");
-            let mut long = Ligne::new("x", "x".repeat(400));
-            long.coche = true;
-            assert_eq!(largeur_menu(ui, &[long]), LARGEUR_MAX);
-        });
-        sortie.textures_delta.clear();
-    }
-
-    /// Le glyphe a la couleur de la lettre : contraste d'au moins 3:1 avec le carré, pour
-    /// chacune des couleurs des pastilles, en clair comme en sombre (la lettre est même à 4,5:1).
-    #[test]
-    fn le_glyphe_est_lisible_sur_chaque_couleur() {
-        for f in crate::pastilles::couleurs_pastilles() {
-            assert!(contraste(f, couleur_lettre(f)) >= 3.0, "{f:?}");
-        }
-        for sombre in [false, true] {
-            let p = Palette::de(&ChoixWindows {
-                sombre,
-                ..Default::default()
-            });
-            // Un carré neutre : le glyphe est le texte secondaire sur le fond des contrôles.
-            assert!(
-                contraste(p.texte_secondaire, p.controle) >= 3.0,
-                "sombre : {sombre}"
-            );
-        }
-    }
-}
+mod essais;
