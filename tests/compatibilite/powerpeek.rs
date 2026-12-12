@@ -256,36 +256,44 @@ impl ic::fenetres::Supervise for FaussesFenetres {
 /// C-50 et C-52 vus du dehors : jusqu'à `RECREATIONS_EN_RAFALE` pertes dans `RAFALE`
 /// (`ic_coeur::gestes::secours`), les fenêtres sont
 /// recréées tout de suite ; la suivante attend le clic suivant ; pas de clic, le logiciel se
-/// ferme. Une boucle jamais créée arrête tout ; un échec passager ne compte pas.
+/// ferme. Une boucle jamais créée arrête tout ; un échec passager ne compte pas. Les attentes
+/// dérivent de ces deux constantes : changer la règle du cœur ne touche pas cet essai.
 #[test]
 fn la_supervision_vue_du_dehors() {
     use ic::fenetres::{Fin, Perte, Reprise::*, superviser_les_fenetres};
+    use ic_coeur::gestes::secours::{RAFALE, RECREATIONS_EN_RAFALE};
     let t0 = std::time::Instant::now();
+    // Le nombre de pertes, dans une même rafale, qui fait une rafale.
+    let en_rafale = RECREATIONS_EN_RAFALE + 1;
 
     // Une rafale : l'horloge ne bouge pas.
-    let mut f = FaussesFenetres::new(vec![Ok(()); 4], vec![]);
+    let mut f = FaussesFenetres::new(vec![Ok(()); en_rafale], vec![]);
     assert_eq!(superviser_les_fenetres(&mut f, || t0), Fin::Quitter);
-    assert_eq!(
-        f.reprises(),
-        [
-            (1, Maintenant),
-            (2, Maintenant),
-            (3, Maintenant),
-            (4, AuClicSuivant)
-        ]
-    );
+    let attendues: Vec<_> = (1..=en_rafale)
+        .map(|i| {
+            (
+                i,
+                if i <= RECREATIONS_EN_RAFALE {
+                    Maintenant
+                } else {
+                    AuClicSuivant
+                },
+            )
+        })
+        .collect();
+    assert_eq!(f.reprises(), attendues);
     assert!(f.recues.iter().all(|e| e.perte == Perte::Fermee));
 
-    // Les mêmes pertes, une par minute et une seconde : jamais de rafale.
+    // Les mêmes pertes, une par rafale et une seconde : jamais de rafale.
     let heure = std::cell::Cell::new(t0);
     let horloge = || {
         let t = heure.get();
-        heure.set(t + std::time::Duration::from_secs(61));
+        heure.set(t + RAFALE + std::time::Duration::from_secs(1));
         t
     };
-    let mut f = FaussesFenetres::new(vec![Ok(()); 5], vec![]);
+    let mut f = FaussesFenetres::new(vec![Ok(()); en_rafale + 1], vec![]);
     assert_eq!(superviser_les_fenetres(&mut f, horloge), Fin::Quitter);
-    assert_eq!(f.reprises(), [(1, Maintenant); 5]);
+    assert_eq!(f.reprises(), vec![(1, Maintenant); en_rafale + 1]);
 
     // Rien n'a jamais marché : le menu de Windows pour de bon, sans perte annoncée.
     let mut f = FaussesFenetres::new(vec![Err("pas d'OpenGL".into())], vec![]);
