@@ -64,3 +64,30 @@ de la place centrée) : l'essai `loin_de_juste_a_cote_du_centre` les voit.
 - `textes/raccourcis.rs` : `touche_de_fonction` et sa garde, et la branche `(Some(un), None)` de
   `touche`, sont retirées : la première lettre en majuscule, la suite telle qu'écrite, donne le
   même résultat (« f5 » : « F5 »).
+
+## Les règles venues des bords et du dessin (A12-8, A12-20 ; 12 déc. 2026)
+
+Passage sur `audit/a12-regles` (cb39689), après le déplacement dans le cœur des règles qui
+vivaient dans les bords et le dessin (A12-8). Les cinq fichiers qui les ont reçues, en deux
+tranches : `cargo mutants -p ic-coeur -f crates/ic-coeur/src/gestes/attentes.rs
+-f crates/ic-coeur/src/gestes/lancement.rs -f crates/ic-coeur/src/gestes/simple.rs
+-f crates/ic-coeur/src/gestes/secours.rs -f crates/ic-coeur/src/theme/marque.rs --shard k/2
+--jobs 2 --timeout 60 --no-shuffle`, par `chacun-son-tour --fond`, `TMP` hors du dépôt (environ
+2 minutes par tranche).
+
+| Fichier | Ce qu'il a reçu | Essayées | Vues |
+|---|---|---|---|
+| `gestes/attentes.rs` | `bords/fenetres/autres/delais.rs`, `bords/reprise.rs` | 28 | 28 (100 %) |
+| `gestes/lancement.rs` | `bords/unique/codage.rs` | 35 | 35 (100 %) |
+| `gestes/simple.rs` | `dessin/toutes_faites/simple.rs` | 15 | 15 (100 %) |
+| `gestes/secours.rs` | `ATTENTE_FERMETURE` (`bords/icone/fil.rs`) | 24 | 24 (100 %) |
+| `theme/marque.rs` | `dessin/pastilles/cases.rs` | 22 | 22 (100 %) |
+| **Total** | | **124** | **124 (100 %)** |
+
+Onze mutations ne compilent pas (un `Default::default()` sur un type qui n'en a pas : `Marque`,
+`VueCase`, `GenreCase`, `Rgb`, `Duration` dans un `const fn`, `CauseDAttente`, `Decision`,
+`Reprise`, `Relance`) : non comptées. Aucune mutation non vue, aucune trop lente : rien à
+classer comme équivalent, aucun code redondant trouvé. Les essais écrits pour ce passage
+sont ceux qui partent avec les règles (bornes exactes, destruction constatée à la limite, la
+dernière destruction qui l'emporte, la cause de la première attente, Entrée sur un bouton à
+confirmer, les erreurs du second lancement qui se disent chacune autrement).

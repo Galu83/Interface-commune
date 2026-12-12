@@ -11,6 +11,7 @@
 
 ## Points ouverts
 
+- **Les règles du produit dans le cœur** (A12-8, A12-20, 12 déc., sous-agent, branche `audit/a12-regles`) : les attentes des fenêtres et du réveil de Windows, le second lancement, la fermeture bornée à 5 s, la fenêtre simple et le plan des cases d'écran passent des bords et du dessin à `ic_coeur` (`gestes::{attentes, lancement, simple, secours}`, `theme`) ; mutation : 124 sur 124 vues (`docs/MUTATIONS.md`).
 - **Sobriété** (A12-3, 12 déc.) : méthode, budgets et chiffres côte à côte avec l'ancienne version
   dans `docs/SOBRIETE.md` ; mesurée sur GitHub seulement (workflow `sobriete.yml`) : **tous les
   budgets tenus** (mémoire au repos 64,4 Mo contre 64,3 ; zéro image au repos ; volet à froid
