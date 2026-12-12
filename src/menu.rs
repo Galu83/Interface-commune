@@ -5,6 +5,3 @@
 //! le reprend à ses chemins.
 
 pub use ic_coeur::gestes::menu::{Action, Choix, LignePetitMenu, lignes, lignes_avec};
-
-// L'ancien nom, gardé pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
-pub use ic_coeur::gestes::menu::LignePetitMenu as Ligne;

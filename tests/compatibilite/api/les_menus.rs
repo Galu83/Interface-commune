@@ -8,20 +8,23 @@ mod menu {
     fn les_fonctions_restent() {
         let _: fn(&str, char, &str) -> ic::menu::Action = ic::menu::Action::new;
         let _: fn(&ic::Textes) -> ic::menu::Action = ic::menu::Action::ouvrir_le_journal;
-        let _: fn(&ic::Textes, &[ic::menu::Action], &[ic::menu::Action]) -> Vec<Option<ic::menu::Ligne>> =
-            ic::menu::lignes;
+        let _: fn(
+            &ic::Textes,
+            &[ic::menu::Action],
+            &[ic::menu::Action],
+        ) -> Vec<Option<ic::menu::LignePetitMenu>> = ic::menu::lignes;
         let _: fn(
             &ic::Textes,
             Option<&str>,
             &[ic::menu::Action],
             &[ic::menu::Action],
-        ) -> Vec<Option<ic::menu::Ligne>> = ic::menu::lignes_avec;
+        ) -> Vec<Option<ic::menu::LignePetitMenu>> = ic::menu::lignes_avec;
     }
 
     #[test]
     fn les_champs_restent() {
-        let _ = |v: &ic::menu::Ligne| {
-            let ic::menu::Ligne { icone, texte, quoi } = v;
+        let _ = |v: &ic::menu::LignePetitMenu| {
+            let ic::menu::LignePetitMenu { icone, texte, quoi } = v;
             let _: (&char, &String, &ic::menu::Choix) = (icone, texte, quoi);
         };
         let _ = |v: &ic::menu::Action| {

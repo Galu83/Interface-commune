@@ -83,8 +83,11 @@ fn le_dessin_et_le_volet_restent() {
         Option<[i32; 2]>,
         std::time::Instant,
     ) -> ic::fenetres::Aiguillage = ic::fenetres::envoyer_le_clic;
-    let _: fn(&ic::Textes, &[ic::menu::Action], &[ic::menu::Action]) -> Vec<Option<ic::menu::Ligne>> =
-        ic::menu::lignes;
+    let _: fn(
+        &ic::Textes,
+        &[ic::menu::Action],
+        &[ic::menu::Action],
+    ) -> Vec<Option<ic::menu::LignePetitMenu>> = ic::menu::lignes;
     let _: fn(&mut egui::Ui, &ic::Palette, ic::Rgb, &str, &[Vec<ic::Rgb>]) -> Option<ic::Rgb> =
         ic::nuancier::bouton_nuancier;
     let _: fn() -> Result<egui::FontDefinitions, String> = ic::polices::polices;

@@ -136,14 +136,25 @@ préférer dans le code neuf.
 | `alerte::Confirmation`, `briques::Confirmation` | `Alerte` |
 | `capture::Options`, `capture::Image` | `OptionsCapture`, `ImageCapture` |
 | `seuils::Options`, `seuils::Zone` | `OptionsSeuils`, `ZoneSeuils` |
-| `toutes_faites::Bouton`, `Choix`, `Clic` | `BoutonSimple`, `ChoixSimple`, `ClicSimple` |
-| `menu::Ligne` | `LignePetitMenu` |
+| `toutes_faites::Bouton`, `Clic` | `BoutonSimple`, `ClicSimple` |
 | `menu_choix::Ligne` | `LigneMenuChoix` |
 | `autres_fenetres::REPRISE` | `APRES_CHANGEMENT_D_AFFICHAGE` (« reprise » désignait aussi `fenetres::Reprise`) |
 
 Gardent leur nom : `zone::Zone`, `fenetres::Reprise`, `menu::Choix`, `menu_choix::Touche`,
 `toutes_faites::Reponse`, `horloge::Reveil`, `clics::Suite`. `parametres::modele::Confirmation`,
 que nul logiciel ne prend, devient `parametres::modele::Conservation`, sans ancien nom (plus bas).
+
+Deux anciens noms de la racine disparaissent **sans ancien nom gardé** : chacun portait le nom
+d'un autre type public d'un autre paquet, et aucun logiciel ne les emploie (KVMSoft, Vocalis et
+PowerPeek relus) :
+
+| Ancien chemin | Seul nom qui reste (même chemin) | Homonyme qu'il cachait |
+|---|---|---|
+| `toutes_faites::Choix` | `toutes_faites::ChoixSimple` | `menu::Choix` (le choix du petit menu) |
+| `menu::Ligne` | `menu::LignePetitMenu` | `journal_commun::Ligne` (une ligne du journal) |
+
+`menu_choix::Ligne` reste : KVMSoft l'emploie.
+
 `fenetres::Reveil` n'existait que hors de Windows, où la bibliothèque ne compile plus
 (`docs/DECISIONS.md`, n° 14) : il disparaît, sans rien changer sous Windows.
 Le cœur suit : `ic_coeur::parametres::Confirmation` devient `ic_coeur::parametres::Conservation`,

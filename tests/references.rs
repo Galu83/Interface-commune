@@ -41,7 +41,7 @@ use interface_commune::capture::{self, Image, Options};
 use interface_commune::dessin::{self, Genre};
 use interface_commune::parametres::Parametres;
 use interface_commune::toutes_faites::{
-    self, Bouton, Champ, Choix, EtatLecture, EtatSimple, Lecture, Simple, Ton,
+    self, Bouton, Champ, ChoixSimple, EtatLecture, EtatSimple, Lecture, Simple, Ton,
 };
 use interface_commune::{
     EtatMiseAJour, Logiciel, Reglages, Rgb, Valeur, couleurs, nuancier, polices, seuils, textes,
@@ -346,7 +346,7 @@ fn simple_complete() -> Simple {
             libelle: "Nom de la copie".into(),
             valeur: "Salon".into(),
         }),
-        choix: Some(Choix {
+        choix: Some(ChoixSimple {
             cle: "ou".into(),
             libelle: "Où la ranger".into(),
             valeur: "ici".into(),

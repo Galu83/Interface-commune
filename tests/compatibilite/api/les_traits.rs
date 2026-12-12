@@ -29,7 +29,7 @@ savent!(groupe_1: Clone Debug Default Eq Send Sync UnwindSafe RefUnwindSafe =>
 savent!(groupe_2: Clone Debug Default PartialEq Send Sync UnwindSafe RefUnwindSafe =>
     ic::briques::PlusAppareil,
     ic::toutes_faites::Champ,
-    ic::toutes_faites::Choix,
+    ic::toutes_faites::ChoixSimple,
     ic::toutes_faites::Lecture
 );
 
@@ -74,7 +74,7 @@ savent!(groupe_7: Clone Debug Eq Send Sync UnwindSafe RefUnwindSafe =>
     ic::fenetres::Perte,
     ic::fenetres::Evenement,
     ic::fenetres::Fin,
-    ic::menu::Ligne,
+    ic::menu::LignePetitMenu,
     ic::menu::Choix,
     ic::menu::Action,
     ic::surface::Choisi,

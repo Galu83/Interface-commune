@@ -103,8 +103,8 @@ mod toutes_faites {
 
     #[test]
     fn les_champs_restent_2() {
-        let _ = |v: &ic::toutes_faites::Choix| {
-            let ic::toutes_faites::Choix {
+        let _ = |v: &ic::toutes_faites::ChoixSimple| {
+            let ic::toutes_faites::ChoixSimple {
                 cle,
                 libelle,
                 valeur,
@@ -141,7 +141,7 @@ mod toutes_faites {
                 &Option<f32>,
                 &String,
                 &Option<ic::toutes_faites::Champ>,
-                &Option<ic::toutes_faites::Choix>,
+                &Option<ic::toutes_faites::ChoixSimple>,
                 &Vec<ic::toutes_faites::Bouton>,
                 &f32,
             ) = (

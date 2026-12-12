@@ -26,4 +26,4 @@ pub use crate::dessin::toutes_faites::{
 };
 
 // Les anciens noms, gardés pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
-pub use crate::dessin::toutes_faites::{BoutonSimple as Bouton, ChoixSimple as Choix, ClicSimple as Clic};
+pub use crate::dessin::toutes_faites::{BoutonSimple as Bouton, ClicSimple as Clic};
