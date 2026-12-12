@@ -173,7 +173,7 @@ pub fn phrase_pas_lues_a_la_sortie(attente: Duration) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+mod essais {
     use super::*;
 
     fn ms(n: u64) -> Duration {

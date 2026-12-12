@@ -176,7 +176,7 @@ impl Mesure {
 }
 
 #[cfg(test)]
-mod tests {
+mod essais {
     use super::*;
 
     /// Le filet « clic en dehors » : un appui dedans ne ferme jamais, un appui dehors ferme

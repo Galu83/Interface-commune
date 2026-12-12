@@ -15,7 +15,7 @@ que les logiciels n'aient rien à changer.
 
 | Où | Quoi |
 |---|---|
-| `src/lib.rs` | les six modules du cœur, un par bloc de la refonte (`docs/PLAN-REFONTE.md`) |
+| `src/lib.rs` | les six modules du cœur, pour les cinq blocs de la refonte, A à E (`docs/PLAN-REFONTE.md`) : un par bloc, deux pour le bloc D (`gestes` et `placement`) |
 | `src/contrat.rs`, `contrat/` | le contrat (bloc A) : `Identite`, `Etat`, `Communs`, `Valeur`, `Page`, `Instantane`, `Reveil`, `Niveau`, les clés communes (`cles`) ; essais dans `contrat/essais.rs` |
 | `src/textes.rs`, `textes/` | les mots écrits par la bibliothèque, en français et en anglais (bloc B) : `catalogue.rs`, `raccourcis.rs` (les raccourcis en toutes lettres, `lisible`), les espaces insécables ; essais dans `textes/essais.rs` |
 | `src/theme.rs`, `theme/` | le thème et les mesures (bloc C) : `couleurs`, `tailles`, `formes`, `animation`, `mesures` (volet, menu, Paramètres), `icones` (les icônes communes), `ton.rs` (le ton d'un bandeau ou d'un statut), `marque.rs` (la marque d'une pastille : son logo si la police l'a, sinon sa lettre ; le texte lisible sur une zone colorée, bloc F), `registre.rs` (ce que veulent dire les valeurs du registre de Windows : clair/sombre, accent, `choix_du_registre`), `polices.rs` (quel fichier pour quelle police, ses replis, sa graisse et sa taille optique, `plan`, `FAMILLES`, bloc L), `relecture` ; essais dans `essais.rs` et `essais_pastilles.rs` (couleurs des pastilles : ΔE2000 d'au moins 12, lisibles, rangs gardés) |

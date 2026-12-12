@@ -138,7 +138,7 @@ pub fn lignes_avec(
 }
 
 #[cfg(test)]
-mod tests {
+mod essais {
     use super::*;
 
     fn textes(l: &[Option<Ligne>]) -> Vec<&str> {

@@ -56,7 +56,7 @@ pub fn attente_icone<T: Horodatage>(derniere: Option<T>, maintenant: T) -> Optio
 }
 
 #[cfg(test)]
-mod tests {
+mod essais {
     use super::*;
 
     #[test]

@@ -33,6 +33,10 @@ pub type Rect = [i32; 4];
 /// [`Emplacement`] ([`Emplacement::en_place`]).
 pub type Place = [i32; 4];
 
+/// L'écart le plus grand (pixels) entre une fenêtre posée et la barre, l'icône ou les bords :
+/// une marge plus grande y est ramenée.
+pub(crate) const ECART_MAX: i32 = 48;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Cote {
     Bas,
@@ -83,7 +87,7 @@ pub(crate) fn placer(
     let z = travail.en_rect().map(i64::from);
     let (zg, zh) = (z[0], z[1]);
     let (zd, zb) = (z[2].max(zg + 1), z[3].max(zh + 1));
-    let m = i64::from(marge.clamp(0, 48));
+    let m = i64::from(marge.clamp(0, ECART_MAX));
     let largeur = i64::from(taille[0]).clamp(1, (zd - zg - 2 * m).max(1));
     let hauteur = i64::from(taille[1]).clamp(1, (zb - zh - 2 * m).max(1));
     let i = icone.en_rect().map(i64::from);
@@ -121,7 +125,7 @@ pub fn placer_au_point(
     let z = travail.en_rect().map(i64::from);
     let (zg, zh) = (z[0], z[1]);
     let (zd, zb) = (z[2].max(zg + 1), z[3].max(zh + 1));
-    let m = i64::from(marge.clamp(0, 48));
+    let m = i64::from(marge.clamp(0, ECART_MAX));
     let largeur = i64::from(taille[0]).clamp(1, (zd - zg - 2 * m).max(1));
     let hauteur = i64::from(taille[1]).clamp(1, (zb - zh - 2 * m).max(1));
     // Le point, ramené dans la zone de travail (le clic est sur la barre, hors de la zone).
@@ -165,7 +169,7 @@ pub(crate) fn placer_contre_l_icone(
     let z = travail.en_rect().map(i64::from);
     let (zg, zh) = (z[0], z[1]);
     let (zd, zb) = (z[2].max(zg + 1), z[3].max(zh + 1));
-    let m = i64::from(marge.clamp(0, 48));
+    let m = i64::from(marge.clamp(0, ECART_MAX));
     let largeur = i64::from(taille[0]).clamp(1, (zd - zg - 2 * m).max(1));
     let hauteur = i64::from(taille[1]).clamp(1, (zb - zh - 2 * m).max(1));
     let [ig, ih, id, ib] = icone.en_rect().map(i64::from);
@@ -226,10 +230,12 @@ fn echelle_sure(ppp: f32) -> f32 {
 
 // Des fonctions libres : des méthodes se verraient dans l'API de la bibliothèque, à travers sa
 // façade.
-/// L'écart en pixels réels, à l'échelle `ppp` (pixels par point) de l'écran.
+/// L'écart en pixels réels, à l'échelle `ppp` (pixels par point) de l'écran, au plus
+/// [`ECART_MAX`].
 fn ecart_px(placement: &PlacementVolet, ppp: f32) -> i32 {
     match placement.ecart {
-        Some(e) if e.is_finite() => (e.max(0.0) * echelle_sure(ppp)).round().min(48.0) as i32,
+        // `as` sature : un écart immense donne le plus grand entier, ramené à `ECART_MAX`.
+        Some(e) if e.is_finite() => ((e.max(0.0) * echelle_sure(ppp)).round() as i32).min(ECART_MAX),
         _ => ECART_VOLET,
     }
 }

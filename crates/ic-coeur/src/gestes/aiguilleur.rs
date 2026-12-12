@@ -100,7 +100,7 @@ pub fn point_de_secours(ancre: Option<[i32; 2]>, icone: Rect) -> [i32; 2] {
 }
 
 #[cfg(test)]
-mod tests {
+mod essais {
     use super::*;
 
     fn ms(n: u64) -> Duration {

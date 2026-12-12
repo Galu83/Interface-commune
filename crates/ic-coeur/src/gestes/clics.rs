@@ -154,7 +154,7 @@ pub fn temps_double_clic(windows_ms: u32) -> Duration {
 }
 
 #[cfg(test)]
-mod tests {
+mod essais {
     use super::*;
 
     /// La fausse horloge des essais : le temps depuis une origine inventée.

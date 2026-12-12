@@ -228,7 +228,7 @@ pub enum Fin {
 }
 
 #[cfg(test)]
-mod tests {
+mod essais {
     use super::*;
 
     fn s(n: u64) -> Duration {
