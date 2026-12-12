@@ -238,9 +238,10 @@ fn le_dessin_n_appelle_pas_windows() {
 }
 
 /// Ce que le dessin ne fait pas non plus : lire l'heure, le disque ou l'environnement, lancer un
-/// fil ou un programme, ouvrir le réseau, tenir un état global, passer par les bords ou leurs
-/// façades (les polices : les bords les lisent et les posent dans egui, le dessin les y trouve).
-const PAS_DANS_LE_DESSIN: [&str; 25] = [
+/// fil ou un programme, ouvrir le réseau, tenir un état global, passer par les bords (`bords`,
+/// un mot de chemin : `crate::bords`, `super::super::bords`…) ou leurs façades publiques (les
+/// polices : les bords les lisent et les posent dans egui, le dessin les y trouve).
+const PAS_DANS_LE_DESSIN: [&str; 31] = [
     "Instant::now",
     "SystemTime",
     "fs::",
@@ -255,7 +256,7 @@ const PAS_DANS_LE_DESSIN: [&str; 25] = [
     "Mutex",
     "RwLock",
     "std::sync::atomic",
-    "crate::bords",
+    "bords",
     "crate::apparence",
     "crate::polices",
     "crate::sonde",
@@ -266,6 +267,12 @@ const PAS_DANS_LE_DESSIN: [&str; 25] = [
     "crate::horloge",
     "crate::unique",
     "crate::presse_papiers",
+    "crate::volet",
+    "crate::echelle",
+    "crate::verification",
+    "crate::toutes_faites",
+    "crate::parametres::fenetre",
+    "crate::signaler",
 ];
 
 /// Une exception, qui vaut pour les seules lignes qui la portent : le fichier sous
@@ -278,7 +285,7 @@ struct Exception {
 }
 
 /// Les seules exceptions, chacune pour une ligne précise.
-const EXCEPTIONS_DU_DESSIN: [Exception; 6] = [
+const EXCEPTIONS_DU_DESSIN: [Exception; 7] = [
     Exception {
         fichier: "parametres/gestes.rs",
         ligne: "self.changer_a(l, cle, titre, avant, apres, Instant::now())",
@@ -305,26 +312,82 @@ const EXCEPTIONS_DU_DESSIN: [Exception; 6] = [
     },
     Exception {
         fichier: "capture.rs",
-        ligne: "crate::bords::systeme::polices::polices()?",
-        motif: "crate::bords",
+        ligne: "let polices = crate::bords::systeme::polices::polices()?;",
+        motif: "bords",
         raison: "une capture se fait sans fenêtre : elle lit elle-même les polices (bloc I)",
     },
     Exception {
         fichier: "essais.rs",
-        ligne: "crate::bords::systeme::polices::",
-        motif: "crate::bords",
+        ligne: "ctx.set_fonts(crate::bords::systeme::polices::polices_ou_vides());",
+        motif: "bords",
         raison: "les essais du dessin posent les polices du PC, comme le font les fenêtres",
     },
+    Exception {
+        fichier: "essais.rs",
+        ligne: "crate::bords::systeme::polices::polices().is_ok()",
+        motif: "bords",
+        raison: "les essais du dessin savent si les polices du PC sont là",
+    },
 ];
+
+/// Les noms qu'un fichier importe, avec le chemin qu'ils cachent : `use a::b::c;` lie `c` à
+/// `a::b::c`, `use a::b as d;` lie `d` à `a::b`, `use a::{self}` lie `a` à `a`.
+fn noms_importes(code: &str) -> Vec<(String, String)> {
+    imports(code)
+        .into_iter()
+        .filter_map(|chemin| {
+            let (chemin, nom) = match chemin.split_once(" as ") {
+                Some((c, n)) => (c.trim().to_string(), n.trim().to_string()),
+                None => {
+                    let c = chemin.trim().trim_end_matches("::self").to_string();
+                    let n = c.rsplit("::").next().unwrap_or("").to_string();
+                    (c, n)
+                }
+            };
+            (nom != "*" && nom != "_" && nom.chars().all(est_identifiant) && !nom.is_empty())
+                .then_some((nom, chemin))
+        })
+        .collect()
+}
+
+/// La ligne, chaque nom importé remis à son chemin entier : `I::now()` devient
+/// `std::time::Instant::now()` après `use std::time::Instant as I;`. Seul un nom qui commence
+/// un chemin (`nom::`) est remplacé, jamais la fin d'un autre chemin (`a::nom::`).
+fn chemins_entiers(ligne: &str, noms: &[(String, String)]) -> String {
+    let mut ligne = ligne.to_string();
+    for (nom, chemin) in noms {
+        let motif = format!("{nom}::");
+        let mut sortie = String::new();
+        let mut reste = ligne.as_str();
+        while let Some(i) = reste.find(&motif) {
+            let (avant, apres) = reste.split_at(i);
+            let precedent = avant.chars().last();
+            sortie.push_str(avant);
+            if precedent.is_none_or(|c| !est_identifiant(c) && c != ':') {
+                sortie.push_str(chemin);
+                sortie.push_str("::");
+            } else {
+                sortie.push_str(&motif);
+            }
+            reste = apres.get(motif.len()..).unwrap_or("");
+        }
+        sortie.push_str(reste);
+        ligne = sortie;
+    }
+    ligne
+}
 
 /// Ce que le dessin écrit de défendu dans `code` (le fichier `relatif`, sous `src/dessin/`) :
 /// (le motif, la ligne ou le chemin importé qui le porte), exceptions écartées et notées dans
 /// `vues` (leur rang dans [`EXCEPTIONS_DU_DESSIN`]).
 fn defendus(relatif: &str, code: &str, vues: &mut Vec<usize>) -> Vec<(&'static str, String)> {
+    let noms = noms_importes(code);
     let lignes = code.lines().map(str::trim).map(str::to_string);
     let mut trouves = Vec::new();
     for ligne in lignes.chain(imports(code)) {
-        for motif in PAS_DANS_LE_DESSIN.iter().filter(|m| contient(&ligne, m)) {
+        // Un nom renommé ou importé seul ne cache rien : la ligne se lit avec ses chemins entiers.
+        let entiere = chemins_entiers(&ligne, &noms);
+        for motif in PAS_DANS_LE_DESSIN.iter().filter(|m| contient(&entiere, m)) {
             let permise = EXCEPTIONS_DU_DESSIN
                 .iter()
                 .position(|e| e.fichier == relatif && e.motif == *motif && ligne.contains(e.ligne));
@@ -409,6 +472,114 @@ fn les_imports_se_deplient_et_les_exceptions_valent_pour_une_ligne() {
     assert_eq!(vues, [0], "la ligne permise est vue, et seulement elle");
     let groupe = "use crate::{Textes,\n    polices};";
     assert_eq!(defendus("signaler.rs", groupe, &mut vues).len(), 1);
+}
+
+/// Ce qu'un renommage, un chemin relatif ou une façade cacheraient se voit : l'heure lue sous un
+/// autre nom, les bords par `super::super`, une façade publique des bords, un module importé
+/// seul puis suivi d'un chemin.
+#[test]
+fn les_detours_se_voient() {
+    let motifs = |code: &str| -> Vec<&str> {
+        let mut vues = Vec::new();
+        defendus("a.rs", code, &mut vues)
+            .into_iter()
+            .map(|(m, _)| m)
+            .collect()
+    };
+    assert_eq!(
+        motifs("use std::time::Instant as I;\nlet t = I::now();"),
+        ["Instant::now"]
+    );
+    assert_eq!(
+        motifs("let p = super::super::bords::systeme::polices();"),
+        ["bords"]
+    );
+    assert_eq!(motifs("use crate::volet::ouvrir;"), ["crate::volet"]);
+    assert_eq!(motifs("crate::signaler::ouvrir(&a);"), ["crate::signaler"]);
+    assert_eq!(
+        motifs("use crate::parametres;\nparametres::fenetre::ouvrir_seuls(a);"),
+        ["crate::parametres::fenetre"]
+    );
+    assert_eq!(motifs("use std::fs as f;\nf::write(a, b);"), ["fs::"]);
+    // Ce qui n'est qu'un nom pareil ne compte pas.
+    assert!(motifs("use crate::parametres::modele;\nmodele::Valeur::Booleen(true);").is_empty());
+    assert!(motifs("let t: std::time::Instant = maintenant;").is_empty());
+    assert!(motifs("crate::dessin::signaler::dessiner(ui);").is_empty());
+    // Une exception ne vaut que pour sa ligne : une autre ligne des mêmes polices est vue.
+    let mut vues = Vec::new();
+    let autre = "let d = crate::bords::systeme::polices::dossier();";
+    assert_eq!(defendus("essais.rs", autre, &mut vues).len(), 1);
+    assert!(vues.is_empty());
+}
+
+/// Les procédures `extern "system" fn nom(…) { corps }` du code : leur nom et leur corps (un type
+/// `extern "system" fn(…)` n'en est pas une).
+fn procedures_de_windows(code: &str) -> Vec<(String, String)> {
+    let debut = "extern \"system\" fn ";
+    let mut trouvees = Vec::new();
+    for (i, _) in code.match_indices(debut) {
+        let suite = code.get(i + debut.len()..).unwrap_or("");
+        let nom: String = suite.chars().take_while(|c| est_identifiant(*c)).collect();
+        let Some(ouverte) = suite.find('{').filter(|_| !nom.is_empty()) else {
+            continue;
+        };
+        let mut profondeur = 0_usize;
+        let mut fin = suite.len();
+        for (j, c) in suite.char_indices().skip_while(|(j, _)| *j < ouverte) {
+            match c {
+                '{' => profondeur += 1,
+                '}' => {
+                    profondeur = profondeur.saturating_sub(1);
+                    if profondeur == 0 {
+                        fin = j;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        trouvees.push((nom, suite.get(ouverte..fin).unwrap_or("").to_string()));
+    }
+    trouvees
+}
+
+/// Chaque procédure que Windows appelle (`extern "system" fn`, partout dans `src/`, essais
+/// compris) passe par la garde commune `sans_panique` (`src/bords/garde.rs`) : une panique qui
+/// en sortirait arrêterait tout le processus (`docs/SECURITE.md`).
+#[test]
+fn chaque_procedure_de_windows_passe_par_la_garde() {
+    let exemple = "type P = unsafe extern \"system\" fn(u32) -> u32;\n\
+        extern \"system\" fn gardee(m: u32) -> u32 { sans_panique(\"x\", 0, || { m }) }\n\
+        unsafe extern \"system\" fn nue(m: u32) -> u32 { if m > 0 { 1 } else { 0 } }";
+    let vues = procedures_de_windows(exemple);
+    let noms: Vec<&str> = vues.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(noms, ["gardee", "nue"]);
+    assert!(contient(&vues[0].1, "sans_panique") && !contient(&vues[1].1, "sans_panique"));
+
+    let mut toutes = 0;
+    let mut sans_garde = Vec::new();
+    for chemin in sources(&Path::new(RACINE).join("src")) {
+        let texte = fs::read_to_string(&chemin).unwrap_or_else(|e| panic!("{chemin:?} : {e}"));
+        let relatif = chemin
+            .strip_prefix(RACINE)
+            .unwrap_or(&chemin)
+            .display()
+            .to_string();
+        for (nom, corps) in procedures_de_windows(&sans_commentaires(&texte)) {
+            toutes += 1;
+            if !contient(&corps, "sans_panique") {
+                sans_garde.push(format!("{relatif} : {nom}"));
+            }
+        }
+    }
+    assert!(
+        toutes > 0,
+        "aucune procédure de Windows trouvée : l'essai ne verrait rien"
+    );
+    assert!(
+        sans_garde.is_empty(),
+        "une procédure que Windows appelle passe par `sans_panique` : {sans_garde:?}"
+    );
 }
 
 /// Les modules qui appellent Windows aujourd'hui, hors de `src/bords/`. Chacun sort de cette

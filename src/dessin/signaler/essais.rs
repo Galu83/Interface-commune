@@ -5,9 +5,9 @@
 use egui::{Key, Modifiers, Pos2, RawInput, Vec2};
 
 use super::*;
-use crate::signaler::{TAILLE, TAILLE_MIN};
 use crate::textes::{ANGLAIS, FRANCAIS};
 use ic_coeur::gestes::signaler::Avis;
+use ic_coeur::gestes::signaler::{TAILLE, TAILLE_MIN};
 
 // ---------------------------------------------------------------------------------------
 // Les événements inventés

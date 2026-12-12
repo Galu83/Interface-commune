@@ -16,12 +16,16 @@ use super::cachee::{ClasseDejaLa, fenetre_cachee};
 use super::dossier::{disque_local, dossier_de_depart, racine_de_lecteur};
 use super::echelle::suivre_windows;
 use super::fenetre::{CLASSE_WINIT, fenetre_du_fil, hwnd, rect_fenetre};
+use crate::bords::garde::sans_panique;
 use crate::bords::ignorer::ignorer;
 
+/// La procédure par défaut, sous la garde commune comme toute procédure de `src/`.
 extern "system" fn par_defaut(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-    // SAFETY: les paramètres viennent de Windows et sont rendus tels quels à la procédure par
-    // défaut.
-    unsafe { DefWindowProcW(h, m, w, l) }
+    sans_panique("essai, procédure par défaut", LRESULT(0), || {
+        // SAFETY: les paramètres viennent de Windows et sont rendus tels quels à la procédure
+        // par défaut.
+        unsafe { DefWindowProcW(h, m, w, l) }
+    })
 }
 
 /// Une fenêtre jamais montrée, de cette classe, avec ce titre, sur le fil qui appelle.
@@ -93,16 +97,18 @@ const POSE_PAR_WINIT: [i32; 4] = [900, 700, 400, 250];
 /// Une procédure qui répond à `WM_DPICHANGED` comme winit 0.30 : en posant la fenêtre à un
 /// endroit qu'elle calcule elle-même.
 extern "system" fn comme_winit(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-    if m == WM_DPICHANGED {
-        let [x, y, cx, cy] = POSE_PAR_WINIT;
-        // SAFETY: fenêtre de ce fil, jamais montrée ; rien n'est activé.
-        ignorer(
-            unsafe { SetWindowPos(h, None, x, y, cx, cy, SWP_NOZORDER | SWP_NOACTIVATE) },
-            "l'essai regarde ensuite où elle est",
-        );
-        return LRESULT(0);
-    }
-    par_defaut(h, m, w, l)
+    sans_panique("essai, procédure comme winit", LRESULT(0), || {
+        if m == WM_DPICHANGED {
+            let [x, y, cx, cy] = POSE_PAR_WINIT;
+            // SAFETY: fenêtre de ce fil, jamais montrée ; rien n'est activé.
+            ignorer(
+                unsafe { SetWindowPos(h, None, x, y, cx, cy, SWP_NOZORDER | SWP_NOACTIVATE) },
+                "l'essai regarde ensuite où elle est",
+            );
+            return LRESULT(0);
+        }
+        par_defaut(h, m, w, l)
+    })
 }
 
 /// Le changement d'échelle (C-113) : une fenêtre suivie prend le rectangle que Windows

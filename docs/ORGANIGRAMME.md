@@ -239,8 +239,11 @@ complète, bloc par bloc, est au §13.
   (`dessin::polices`), y compris pour savoir si la police d'icônes a un glyphe : `icone_posee`
   est **la seule réponse** à cette question. `polices::icone_disponible` (bloc L, prise par les
   logiciels hors d'une fenêtre) pose les polices lues dans un contexte d'egui à elle et la lui
-  demande ; le contrôle `verification`, qui lit le fichier octet par octet, ne sert qu'aux
-  essais. `tests/etages.rs` le vérifie, imports groupés compris.
+  demande. Le contrôle `verification` (`contient`, `icones_absentes`, `caracteres_absents`), qui
+  lit le fichier octet par octet, sert aux essais des logiciels et à vérifier cette seule
+  réponse (`la_police_posee_repond_comme_la_police_lue`). `tests/etages.rs` le vérifie, imports
+  groupés, noms renommés (`use … as …`), chemins relatifs (`super::super::bords`) et façades
+  publiques des bords (`crate::volet`, `crate::signaler`…) compris.
 - **Test sans matériel** : mise en page egui sans fenêtre ; images de référence ; navigation au
   clavier simulée (Tab, flèches, Entrée, Échap) ; noms pour le lecteur d'écran.
 
@@ -651,7 +654,9 @@ logiciels n'ont rien à migrer.
   - Rust interdit d'écrire, dans une crate, une méthode ou une conversion entre deux types qui
     viennent d'autres crates. Chaque frontière de crate de plus ajoute des enveloppes ;
   - la séparation dessin / bords est tenue autrement : un **essai** (`tests/etages.rs`) lit les
-    fichiers de `src/dessin/` et échoue s'il y trouve `windows::`, `unsafe` ou `eframe`.
+    fichiers de `src/dessin/` et échoue s'il y trouve `windows::`, `unsafe`, `eframe`, les bords
+    ou leurs façades ; le même fichier exige la garde `sans_panique` dans chaque procédure que
+    Windows appelle (`extern "system" fn`).
 - **Une façade ne sert plus** : la crate publique garde son nom, `interface-commune`, et c'est la
   vraie crate. Elle reprend le cœur par `pub use` aux chemins d'aujourd'hui
   (`interface_commune::place::Place`, `interface_commune::textes::FRANCAIS`…). Un module en partie

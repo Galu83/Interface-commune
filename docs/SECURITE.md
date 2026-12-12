@@ -285,7 +285,9 @@ Projets d'inspiration à surveiller : aucun pour l'instant.
   recherche d'une fenêtre par son titre (`src/bords/systeme/fenetre.rs`, `fenetre_du_fil`). Une
   panique y est notée au journal de la sonde ; Windows reçoit une réponse sûre : 0 (message
   traité) pour les deux sous-classes, « arrêter » pour la recherche (rien trouvé).
-- **Relu** : la procédure de la fenêtre cachée (`src/bords/icone/zone.rs`) garde sa propre
-  garde, plus fine (le code du logiciel reste en place) ; les autres `extern "system"` du code
-  sont dans les essais seulement (`src/bords/systeme/essais.rs`).
-- **Essai** : `une_panique_ne_traverse_pas_la_garde` (`src/bords/garde.rs`).
+- **Relu** : la procédure de la fenêtre cachée (`src/bords/icone/zone.rs`), sa procédure de
+  plus et sa fonction de fin de session passent aussi par `sans_panique` (le code du logiciel
+  reste en place) ; de même les procédures des essais (`src/bords/systeme/essais.rs`).
+- **Essai** : `une_panique_ne_traverse_pas_la_garde` (`src/bords/garde.rs`) ;
+  `chaque_procedure_de_windows_passe_par_la_garde` (`tests/etages.rs`) exige la garde dans
+  chaque `extern "system" fn` de `src/`.
