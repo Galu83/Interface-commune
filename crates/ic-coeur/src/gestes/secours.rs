@@ -43,8 +43,8 @@ impl<T> Pertes<T> {
     }
 
     /// `n` pertes dans la dernière [`RAFALE`] font-elles une rafale (plus de
-    /// [`RECREATIONS_EN_RAFALE`]) ?
-    pub fn en_rafale(n: usize) -> bool {
+    /// [`RECREATIONS_EN_RAFALE`]) ? Privée : la règle ne se lit que par [`decider_la_reprise`].
+    fn en_rafale(n: usize) -> bool {
         n > RECREATIONS_EN_RAFALE
     }
 }
@@ -78,6 +78,12 @@ pub enum Reprise {
 /// passager n'est pas une perte de plus : un nouvel essai au clic suivant, sans lire l'heure.
 /// Sinon la perte est comptée (`maintenant` n'est appelé qu'alors) : au-delà de
 /// [`RECREATIONS_EN_RAFALE`], au clic suivant ; sinon tout de suite.
+///
+/// **La seule copie de la règle de reprise** (A12-4) : la boucle de la bibliothèque
+/// (`boucle_des_fenetres`) et la supervision d'une boucle du logiciel
+/// (`superviser_les_fenetres`) l'appellent toutes deux, et n'en font que ce qu'elle rend.
+/// Changer la règle, c'est changer cette fonction (et, si les mots changent, les phrases
+/// d'[`Evenement`]) ; l'essai `bords::fenetres::essais::reprise` le vérifie pour les deux.
 pub fn decider_la_reprise<T: Horodatage>(
     perte: &Perte,
     pertes: &mut Pertes<T>,
@@ -123,6 +129,37 @@ impl Evenement {
                 "{quoi} : {} fois en {} s ; menu de Windows pour ce clic, recréées au clic suivant.",
                 self.nombre,
                 RAFALE.as_secs()
+            ),
+        }
+    }
+
+    /// La ligne du journal de la boucle de la bibliothèque, qui ne perd que sa fenêtre du
+    /// volet et du petit menu. `refait` : le clic refait par la fenêtre recréée (« le volet »,
+    /// « le petit menu »…), s'il y en a un.
+    pub fn phrase_du_volet(&self, refait: Option<&str>) -> String {
+        const FENETRE: &str = "Fenêtre du volet et du petit menu";
+        let refait = refait
+            .map(|clic| format!(" ; {clic} demandé est rouvert"))
+            .unwrap_or_default();
+        let rafale = format!("{} fois en {} s", self.nombre, RAFALE.as_secs());
+        match (&self.perte, self.reprise) {
+            (Perte::Panique(cause), Reprise::Maintenant) => {
+                format!("{FENETRE} perdue ({cause}) : recréée{refait}.")
+            }
+            (Perte::Panique(cause), Reprise::AuClicSuivant) => format!(
+                "{FENETRE} perdue ({cause}) : {rafale} ; menu de secours pour ce clic, recréée au clic suivant."
+            ),
+            (Perte::Fermee, Reprise::Maintenant) => {
+                format!("{FENETRE} fermée par Windows : recréée{refait}.")
+            }
+            (Perte::Fermee, Reprise::AuClicSuivant) => {
+                format!("{FENETRE} fermée par Windows : {rafale} ; recréée au clic suivant.")
+            }
+            (Perte::Echec(e), Reprise::Maintenant) => {
+                format!("Volet impossible à recréer ({e}) ; nouvel essai tout de suite{refait}.")
+            }
+            (Perte::Echec(e), Reprise::AuClicSuivant) => format!(
+                "Volet impossible à recréer ({e}) ; menu de secours pour ce clic, nouvel essai au clic suivant."
             ),
         }
     }
@@ -270,6 +307,45 @@ mod tests {
         assert_eq!(
             e(Perte::Echec("x".into()), 0, Reprise::AuClicSuivant).phrase(),
             "Fenêtres impossibles à recréer (x) : menu de Windows pour ce clic, nouvel essai au clic suivant."
+        );
+    }
+
+    /// Les lignes du journal de la boucle de la bibliothèque, mot pour mot.
+    #[test]
+    fn phrases_du_volet() {
+        let e = |perte, nombre, reprise| Evenement {
+            perte,
+            nombre,
+            reprise,
+        };
+        let panique = || Perte::Panique("p".into());
+        assert_eq!(
+            e(panique(), 1, Reprise::Maintenant).phrase_du_volet(Some("le petit menu")),
+            "Fenêtre du volet et du petit menu perdue (p) : recréée ; le petit menu demandé est rouvert."
+        );
+        assert_eq!(
+            e(panique(), 1, Reprise::Maintenant).phrase_du_volet(None),
+            "Fenêtre du volet et du petit menu perdue (p) : recréée."
+        );
+        assert_eq!(
+            e(panique(), 4, Reprise::AuClicSuivant).phrase_du_volet(None),
+            "Fenêtre du volet et du petit menu perdue (p) : 4 fois en 60 s ; menu de secours pour ce clic, recréée au clic suivant."
+        );
+        assert_eq!(
+            e(Perte::Fermee, 2, Reprise::Maintenant).phrase_du_volet(None),
+            "Fenêtre du volet et du petit menu fermée par Windows : recréée."
+        );
+        assert_eq!(
+            e(Perte::Fermee, 5, Reprise::AuClicSuivant).phrase_du_volet(None),
+            "Fenêtre du volet et du petit menu fermée par Windows : 5 fois en 60 s ; recréée au clic suivant."
+        );
+        assert_eq!(
+            e(Perte::Echec("x".into()), 0, Reprise::Maintenant).phrase_du_volet(Some("le volet")),
+            "Volet impossible à recréer (x) ; nouvel essai tout de suite ; le volet demandé est rouvert."
+        );
+        assert_eq!(
+            e(Perte::Echec("x".into()), 0, Reprise::AuClicSuivant).phrase_du_volet(None),
+            "Volet impossible à recréer (x) ; menu de secours pour ce clic, nouvel essai au clic suivant."
         );
     }
 

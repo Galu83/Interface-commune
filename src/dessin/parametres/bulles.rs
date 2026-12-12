@@ -1,6 +1,7 @@
 //! Ce qui s'ajoute à la page : le bandeau « Redémarrer maintenant » en haut, la bulle
 //! « Annuler » quelques secondes après un changement, et la carte « Conserver ces
-//! modifications ? », devant tout le reste, avec son compte à rebours.
+//! modifications ? », devant tout le reste, avec son compte à rebours. Chacune lit l'heure une
+//! fois, à son début, et s'en sert jusqu'au bout (A12-16 : le haut de l'image la donnera).
 
 use std::time::Instant;
 
@@ -59,7 +60,7 @@ impl Parametres {
         });
         ui.add_space(8.0);
         if annuler {
-            Self::envoyer(l, envois::annuler(&mut self.annulation, Instant::now()));
+            Self::envoyer(l, envois::annuler(&mut self.annulation, maintenant));
         } else if fermer {
             self.annulation.oublier();
         }
@@ -136,7 +137,7 @@ impl Parametres {
             && !modale.any_popup_open
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
         if garder {
-            self.conserver();
+            self.conserver(maintenant);
         } else if revenir || echap {
             self.revenir(l);
         }

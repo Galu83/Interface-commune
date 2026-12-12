@@ -6,13 +6,14 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Instant;
 
-use ic_coeur::gestes::secours::{Evenement, Fin, Perte, Reprise};
+use ic_coeur::gestes::secours::{Evenement, Fin, Perte, Reprise, decider_la_reprise};
 
 use super::Pertes;
 
 /// Ce que la supervision fait tourner : la boucle des fenêtres du logiciel, et ce qu'il fait
 /// quand elle est perdue. Pour un logiciel qui tient sa propre boucle eframe ; la boucle
-/// toute faite de la bibliothèque (`boucle_des_fenetres`) suit les mêmes règles.
+/// toute faite de la bibliothèque (`boucle_des_fenetres`) suit la même règle, celle du cœur
+/// (`decider_la_reprise`).
 pub trait Supervise {
     /// Un tour de la boucle des fenêtres (par exemple `eframe::run_native` avec
     /// `run_and_return`). `Ok` quand elle s'est fermée, `Err` quand elle n'a pas pu être
@@ -59,8 +60,9 @@ pub fn superviser_les_fenetres(s: &mut impl Supervise, horloge: impl Fn() -> Ins
             Ok(Err(e)) => Perte::Echec(e),
             Err(p) => Perte::Panique(cause_de_panique(&*p)),
         };
-        // Un échec passager n'est pas une perte de plus : un nouvel essai au clic suivant.
-        let (nombre, reprise) = ic_coeur::gestes::secours::decider_la_reprise(&perte, &mut pertes, &horloge);
+        // La règle de reprise, dans le cœur seulement (la boucle de la bibliothèque la suit
+        // aussi) : par exemple, un échec passager n'est pas une perte de plus.
+        let (nombre, reprise) = decider_la_reprise(&perte, &mut pertes, &horloge);
         s.perdues(&Evenement {
             perte,
             nombre,

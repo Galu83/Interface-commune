@@ -213,27 +213,29 @@ impl Parametres {
             animations: self.animations,
         };
         dessin(l, ui, &mut c);
+        // L'heure, lue une fois pour tous les gestes de ce dessin (A12-16).
+        let maintenant = Instant::now();
         for (cle, titre, avant, apres) in c.changements {
-            self.changer(l, &cle, &titre, avant, apres);
+            self.changer_a(l, &cle, &titre, avant, apres, maintenant);
         }
         for (titre, changements) in c.groupes {
-            self.changer_groupe(l, &titre, changements);
+            self.changer_groupe(l, &titre, changements, maintenant);
         }
         if let Some(titre) = c.brouillon
             && let Some(avant) = self.avant_image.clone()
         {
-            self.annulation.changer_brouillon(&titre, avant, Instant::now());
+            self.annulation.changer_brouillon(&titre, avant, maintenant);
         }
         for (cle, titre, avant, apres) in c.a_confirmer {
-            self.changer_a_confirmer(l, &cle, &titre, avant, apres);
+            self.changer_a_confirmer_a(l, &cle, &titre, avant, apres, maintenant);
         }
         for (titre, changements) in c.groupes_a_confirmer {
-            self.changer_groupe_a_confirmer(l, &titre, changements);
+            self.changer_groupe_a_confirmer(l, &titre, changements, maintenant);
         }
         if let Some(titre) = c.brouillon_a_confirmer
             && let Some(avant) = self.avant_image.clone()
         {
-            self.brouillon_a_confirmer(l, &titre, avant);
+            self.brouillon_a_confirmer(l, &titre, avant, maintenant);
         }
         envois::noter_redemarrage(&mut self.redemarrage, c.redemarrage);
         if let Some(s) = c.sous_page_voulue {

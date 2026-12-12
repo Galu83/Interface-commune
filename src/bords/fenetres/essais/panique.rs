@@ -70,7 +70,7 @@ fn notes(d: Demande, impossible: bool) -> Vec<String> {
         assert!(envoi.send(d).is_ok(), "demande perdue");
     }
     let mut faux = Faux::default();
-    boucle_des_fenetres(&liens, &mut faux, &reception);
+    boucle_des_fenetres(&liens, &mut faux, &reception, Instant::now);
     faux.notes
 }
 

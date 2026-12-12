@@ -148,7 +148,7 @@ fn fil_des_fenetres(logiciel: Arc<dyn Logiciel>, liens: Arc<Liens>, reception: R
                 polices,
                 secours,
             };
-            fenetres::boucle_des_fenetres(&liens, &mut f, &reception);
+            fenetres::boucle_des_fenetres(&liens, &mut f, &reception, Instant::now);
         }
         Err(e) => {
             logiciel.noter(format!("Interface : {e} ; menu de secours de Windows."));

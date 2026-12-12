@@ -10,7 +10,7 @@ use std::sync::atomic::Ordering;
 use std::time::Instant;
 
 use ic_coeur::gestes::ouverture::Ouvert;
-use ic_coeur::gestes::secours::RAFALE;
+use ic_coeur::gestes::secours::{Evenement, Perte, Reprise, decider_la_reprise};
 
 use super::Pertes;
 use super::canal::Reception;
@@ -40,6 +40,10 @@ pub(crate) trait Ouvreur {
     fn secours(&mut self, d: &Demande);
     /// Une ligne pour le journal du logiciel.
     fn noter(&mut self, ligne: String);
+    /// La fenêtre du volet est perdue : ce que le cœur a décidé (le même [`Evenement`] que
+    /// reçoit `Supervise::perdues`), après sa ligne au journal (`noter`). Rien par défaut ;
+    /// les essais le gardent pour comparer les deux boucles.
+    fn perdue(&mut self, _e: &Evenement) {}
 }
 
 fn nom_du_clic(d: &Demande) -> &'static str {
@@ -54,9 +58,15 @@ fn nom_du_clic(d: &Demande) -> &'static str {
 /// La boucle du fil des fenêtres : la surface (volet et petit menu) préparée au repos, qui
 /// ouvre aussi les Paramètres et les autres fenêtres, jusqu'à `Demande::Quitter`. Elle est
 /// refaite si elle a été fermée (par Windows) ou perdue (une panique, attrapée ici : voir
-/// [`crate::fenetres`]).
-pub(crate) fn boucle_des_fenetres(liens: &Liens, ouvreur: &mut impl Ouvreur, demandes: &Reception) {
-    let mut etat = Etat::default();
+/// [`crate::fenetres`]). `horloge` : l'heure, lue seulement quand une perte se compte
+/// (`Instant::now` ; une fausse horloge dans les essais), comme pour la supervision.
+pub(crate) fn boucle_des_fenetres(
+    liens: &Liens,
+    ouvreur: &mut impl Ouvreur,
+    demandes: &Reception,
+    horloge: impl Fn() -> Instant,
+) {
+    let mut etat = Etat::new(&horloge);
     loop {
         crate::sonde::battement();
         crate::sonde::etape("boucle des fenêtres");
@@ -76,8 +86,9 @@ pub(crate) fn boucle_des_fenetres(liens: &Liens, ouvreur: &mut impl Ouvreur, dem
 }
 
 /// Ce que la boucle garde d'un tour à l'autre.
-#[derive(Default)]
-struct Etat {
+struct Etat<'h> {
+    /// L'heure, donnée par le bord ([`boucle_des_fenetres`]).
+    horloge: &'h dyn Fn() -> Instant,
     /// Les pertes récentes de la fenêtre du volet.
     pertes: Pertes,
     /// Le clic à refaire après la recréation de la fenêtre perdue.
@@ -99,7 +110,17 @@ enum Pas {
     Arreter,
 }
 
-impl Etat {
+impl<'h> Etat<'h> {
+    fn new(horloge: &'h dyn Fn() -> Instant) -> Self {
+        Etat {
+            horloge,
+            pertes: Pertes::default(),
+            reprise: None,
+            en_pause: false,
+            deja_preparee: false,
+        }
+    }
+
     /// La demande du tour : d'abord ce qui attend déjà (premier lancement : les Paramètres) ;
     /// sinon la surface préparée au repos, qui garde la main jusqu'à une autre demande.
     fn demande(&mut self, liens: &Liens, ouvreur: &mut impl Ouvreur, demandes: &Reception) -> Pas {
@@ -143,7 +164,7 @@ impl Etat {
         liens.mettre(Ouvert::Rien);
         *verrou(&liens.contexte) = None;
         match r {
-            Err(p) => self.perdue(liens, ouvreur, demandes, &cause_de_panique(&*p), en_cours),
+            Err(p) => self.perdue(liens, ouvreur, demandes, cause_de_panique(&*p), en_cours),
             Ok(r) => {
                 self.en_pause = false;
                 self.apres_la_surface(liens, ouvreur, r, premiere_preparation)
@@ -151,41 +172,48 @@ impl Etat {
         }
     }
 
-    /// La surface a paniqué : recréée tout de suite (le clic en cours refait), ou, en rafale,
-    /// le menu de secours pour ce clic et une recréation au clic suivant.
+    /// La surface a paniqué : une perte, si le logiciel ne se ferme pas ([`Etat::reprendre`]).
     fn perdue(
         &mut self,
         liens: &Liens,
         ouvreur: &mut impl Ouvreur,
         demandes: &Reception,
-        cause: &str,
+        cause: String,
         en_cours: Option<Demande>,
     ) -> Pas {
         liens.oublier_la_surface(demandes);
         if liens.quitter.load(Ordering::Acquire) {
             return Pas::Arreter;
         }
-        let n = self.pertes.compter(Instant::now());
-        if !Pertes::en_rafale(n) {
-            let refaire = en_cours
-                .as_ref()
-                .map(|d| format!(" ; {} demandé est rouvert", nom_du_clic(d)))
-                .unwrap_or_default();
-            ouvreur.noter(format!(
-                "Fenêtre du volet et du petit menu perdue ({cause}) : recréée{refaire}."
-            ));
-            self.reprise = en_cours;
-            self.en_pause = false;
-        } else {
-            ouvreur.noter(format!(
-                "Fenêtre du volet et du petit menu perdue ({cause}) : {n} fois en {} s ; menu de secours pour ce clic, recréée au clic suivant.",
-                RAFALE.as_secs()
-            ));
-            if let Some(d) = en_cours {
-                ouvreur.secours(&d);
+        self.reprendre(ouvreur, Perte::Panique(cause), en_cours)
+    }
+
+    /// La fenêtre du volet est perdue : le cœur décide quand la recréer
+    /// ([`decider_la_reprise`], la seule copie de la règle) ; ici, on fait ce qu'il dit. Tout de
+    /// suite : le clic en cours est refait par la fenêtre recréée. Au clic suivant : le menu de
+    /// secours pour le clic en cours, et la fenêtre attend le prochain clic.
+    fn reprendre(&mut self, ouvreur: &mut impl Ouvreur, perte: Perte, en_cours: Option<Demande>) -> Pas {
+        let (nombre, reprise) = decider_la_reprise(&perte, &mut self.pertes, self.horloge);
+        let e = Evenement {
+            perte,
+            nombre,
+            reprise,
+        };
+        match reprise {
+            Reprise::Maintenant => {
+                ouvreur.noter(e.phrase_du_volet(en_cours.as_ref().map(nom_du_clic)));
+                self.reprise = en_cours;
+                self.en_pause = false;
             }
-            self.en_pause = true;
+            Reprise::AuClicSuivant => {
+                ouvreur.noter(e.phrase_du_volet(None));
+                if let Some(d) = en_cours {
+                    ouvreur.secours(&d);
+                }
+                self.en_pause = true;
+            }
         }
+        ouvreur.perdue(&e);
         Pas::Recommencer
     }
 
@@ -204,17 +232,8 @@ impl Etat {
                 if liens.quitter.load(Ordering::Acquire) {
                     return Pas::Arreter;
                 }
-                let n = self.pertes.compter(Instant::now());
-                self.en_pause = Pertes::en_rafale(n);
-                ouvreur.noter(if self.en_pause {
-                    format!(
-                        "Fenêtre du volet et du petit menu fermée par Windows : {n} fois en {} s ; recréée au clic suivant.",
-                        RAFALE.as_secs()
-                    )
-                } else {
-                    "Fenêtre du volet et du petit menu fermée par Windows : recréée.".into()
-                });
-                Pas::Recommencer
+                // Fermée par Windows : aucun clic à refaire (comme avant A12-4).
+                self.reprendre(ouvreur, Perte::Fermee, None)
             }
             Err((e, en_cours)) if premiere_preparation => {
                 // Jamais préparée (ni OpenGL ni fenêtre possibles) : le menu de secours pour
@@ -228,19 +247,9 @@ impl Etat {
                 }
                 Pas::Recommencer
             }
-            Err((e, en_cours)) => {
-                // Elle a déjà marché : un échec passager (écrans en veille, carte graphique
-                // qui se relance). Le menu de secours pour ce clic, un nouvel essai au clic
-                // suivant.
-                ouvreur.noter(format!(
-                    "Volet impossible à recréer ({e}) ; menu de secours pour ce clic, nouvel essai au clic suivant."
-                ));
-                if let Some(d) = en_cours {
-                    ouvreur.secours(&d);
-                }
-                self.en_pause = true;
-                Pas::Recommencer
-            }
+            // Elle a déjà marché : un échec passager (écrans en veille, carte graphique qui se
+            // relance).
+            Err((e, en_cours)) => self.reprendre(ouvreur, Perte::Echec(e), en_cours),
         }
     }
 }

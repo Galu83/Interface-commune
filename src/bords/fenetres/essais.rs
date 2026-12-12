@@ -16,6 +16,7 @@ use super::liens::{Aiguillage, Demande, Liens, envoyer_le_clic, ouvrir_le_volet}
 use crate::theme::Surface;
 
 mod panique;
+mod reprise;
 
 /// Règle : la première ouverture aussi rapide que les suivantes. La surface (volet et
 /// petit menu) est préparée une fois au repos ; deux ouvertures (et plus) ne la
@@ -39,7 +40,7 @@ fn deux_ouvertures_ne_reconstruisent_pas_le_volet() {
         envoi.send(d).expect("demande");
     }
     let mut faux = Faux::default();
-    boucle_des_fenetres(&liens, &mut faux, &reception);
+    boucle_des_fenetres(&liens, &mut faux, &reception, Instant::now);
     assert_eq!(faux.preparations, 1, "{:?}", faux.ouvertures);
     assert_eq!(
         faux.ouvertures,
@@ -71,7 +72,7 @@ fn fenetre_perdue_recreee_et_le_clic_ouvre_quand_meme() {
         pertes_au_menu: 1,
         ..Faux::default()
     };
-    boucle_des_fenetres(&liens, &mut faux, &reception);
+    boucle_des_fenetres(&liens, &mut faux, &reception, Instant::now);
     assert_eq!(faux.preparations, 2, "recréée une fois");
     assert_eq!(
         faux.ouvertures,
@@ -107,7 +108,7 @@ fn pertes_en_rafale_menu_de_secours_puis_recreee_au_clic_suivant() {
         pertes_au_menu: usize::MAX,
         ..Faux::default()
     };
-    boucle_des_fenetres(&liens, &mut faux, &reception);
+    boucle_des_fenetres(&liens, &mut faux, &reception, Instant::now);
     // Le menu : perdu, puis refait trois fois (trois recréations), puis le secours.
     assert_eq!(faux.secours, 1);
     assert_eq!(faux.notes.len(), RECREATIONS_EN_RAFALE + 1, "{:?}", faux.notes);
@@ -280,7 +281,7 @@ fn rien_n_est_prepare_apres_quitter() {
     liens.tout_fermer();
     let (_envoi, reception) = canal();
     let mut faux = Faux::default();
-    boucle_des_fenetres(&liens, &mut faux, &reception);
+    boucle_des_fenetres(&liens, &mut faux, &reception, Instant::now);
     assert_eq!(faux.preparations, 0);
 }
 
@@ -294,7 +295,7 @@ fn sans_opengl_le_menu_de_secours() {
         envoi.send(d).expect("demande");
     }
     let mut faux = Faux::default();
-    boucle_des_fenetres(&liens, &mut faux, &reception);
+    boucle_des_fenetres(&liens, &mut faux, &reception, Instant::now);
     assert_eq!(faux.preparations, 0);
     assert_eq!(faux.secours, 2);
     assert_eq!(faux.parametres, vec![None]);
