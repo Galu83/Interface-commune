@@ -10,6 +10,7 @@
 )]
 
 mod a_plusieurs;
+mod compiles;
 mod imports;
 mod plantages;
 

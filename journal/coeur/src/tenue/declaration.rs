@@ -1,11 +1,15 @@
 //! La déclaration : le petit fichier qui dit où est le journal (contrat `JOURNAUX_PARTAGES` de
-//! KVMSoft, version 1 : `{"version":1,"journal":"<chemin complet>"}`). Ici, ce qu'elle contient
-//! et quand elle a le droit d'exister ; le fichier est écrit par le bord.
+//! KVMSoft, dans sa version [`VERSION`] : `{"version":…,"journal":"<chemin complet>"}`). Ici, ce
+//! qu'elle contient et quand elle a le droit d'exister ; le fichier est écrit par le bord.
 
 use crate::texte::separe;
 
 /// La taille la plus grande d'une déclaration, en octets.
 pub const DECLARATION_MAX: usize = 4096;
+
+/// Le dossier des déclarations (contrat `JOURNAUX_PARTAGES`), sous le dossier local du profil : la
+/// seule écriture de son nom.
+pub const DOSSIER: &str = "JournauxPartages";
 
 /// La version du contrat que suit la déclaration écrite ici.
 pub const VERSION: u32 = 1;

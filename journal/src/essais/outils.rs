@@ -15,7 +15,8 @@ use journal_commun_coeur::tenue::{Raccord, reprendre};
 use crate::bord::{Bord, Compte};
 use crate::disque::{Disque, Lu, Ouvert};
 use crate::journal::Journal;
-use crate::partage::verrou;
+use crate::partage::{File, attendre as attendre_au_plus, verrou};
+use crate::plantage::{Fil, ce_fil};
 use crate::plume::LignePrete;
 use crate::reglages::Reglages;
 use crate::relecture;
@@ -71,9 +72,16 @@ impl Porte {
 pub struct Pc {
     secondes: AtomicU64,
     /// Le temps écoulé passe vraiment : une attente bornée finit d'elle-même. L'essai l'avance en
-    /// plus, d'un coup, de ce qu'il veut (`avance`).
+    /// plus, d'un coup, de ce qu'il veut (`avance`, en millisecondes) ; ou bien il l'arrête
+    /// (`arrete`), et seul l'essai le fait avancer : une attente bornée ne finit alors qu'à son
+    /// signal, jamais selon la vitesse du PC.
     depart: Instant,
     avance: AtomicU64,
+    arrete: AtomicBool,
+    /// Combien de fois le temps écoulé a été lu : qui le lit est en train d'attendre ou de
+    /// compter, et l'essai peut l'attendre.
+    lectures: Mutex<u64>,
+    lu: Condvar,
     /// Devant l'heure : un essai y arrête qui la demande.
     pub heure: Porte,
     /// Devant les noms à cacher, qui peuvent se faire attendre.
@@ -85,13 +93,17 @@ pub struct Pc {
     pub noms_plantent: AtomicBool,
     /// Windows ne tire pas de hasard.
     pub sans_hasard: AtomicBool,
+    /// Ce que le fil « journal » a dit de lui-même au crochet de plantage, vu à sa première
+    /// demande de l'heure en secondes.
+    pub fil_journal: Mutex<Option<Fil>>,
 }
 
 #[derive(Clone)]
 pub struct BordImpose(pub Arc<Pc>);
 
-/// L'heure d'allumage du mode détaillé dans ces essais.
-pub const ALLUME: u64 = 1_000_000;
+/// L'heure d'allumage du mode détaillé dans ces essais, et celle où démarre le PC imité (assez
+/// loin de 1970 pour qu'un fichier y date de plusieurs mois).
+pub const ALLUME: u64 = 1_000_000_000;
 
 /// L'heure locale du PC imité.
 pub fn heure_du_pc() -> Heure {
@@ -104,18 +116,49 @@ impl BordImpose {
             secondes: AtomicU64::new(ALLUME),
             depart: Instant::now(),
             avance: AtomicU64::new(0),
+            arrete: AtomicBool::new(false),
+            lectures: Mutex::new(0),
+            lu: Condvar::new(),
             heure: Porte::ouverte(),
             noms: Porte::ouverte(),
             lents: Porte::ouverte(),
             compte: Mutex::new(Compte::Utilisateur),
             noms_plantent: AtomicBool::new(false),
             sans_hasard: AtomicBool::new(false),
+            fil_journal: Mutex::new(None),
         }))
     }
 
     pub fn avancer(&self, minutes: u64) {
-        self.0.secondes.fetch_add(minutes * 60, Ordering::SeqCst);
-        self.0.avance.fetch_add(minutes * 60, Ordering::SeqCst);
+        self.avancer_de(Duration::from_secs(minutes * 60));
+    }
+
+    /// Avance le temps de ce qu'on veut ; l'heure, des secondes entières.
+    pub fn avancer_de(&self, temps: Duration) {
+        self.0.secondes.fetch_add(temps.as_secs(), Ordering::SeqCst);
+        let ms = u64::try_from(temps.as_millis()).unwrap();
+        self.0.avance.fetch_add(ms, Ordering::SeqCst);
+    }
+
+    /// Le temps ne passe plus que quand l'essai l'avance.
+    pub fn arreter_le_temps(&self) {
+        let ecoule = self.ecoule();
+        self.0.arrete.store(true, Ordering::SeqCst);
+        // Il reprend où il en était, sans sauter en arrière.
+        let ms = u64::try_from(ecoule.as_millis()).unwrap();
+        self.0.avance.store(ms, Ordering::SeqCst);
+    }
+
+    /// Combien de fois le temps écoulé a été lu.
+    pub fn lectures(&self) -> u64 {
+        *self.0.lectures.lock().unwrap()
+    }
+
+    /// Attend qu'il ait été lu tant de fois en tout.
+    pub fn attendre_les_lectures(&self, combien: u64) {
+        let n = self.0.lectures.lock().unwrap();
+        let attente = self.0.lu.wait_timeout_while(n, LONGTEMPS, |n| *n < combien);
+        assert!(!attente.unwrap().1.timed_out(), "le temps n'a pas été lu");
     }
 }
 
@@ -125,10 +168,20 @@ impl Bord for BordImpose {
         heure_du_pc()
     }
     fn secondes(&self) -> u64 {
+        if std::thread::current().name() == Some("journal") {
+            self.0.fil_journal.lock().unwrap().get_or_insert(ce_fil());
+        }
         self.0.secondes.load(Ordering::SeqCst)
     }
     fn ecoule(&self) -> Duration {
-        self.0.depart.elapsed() + Duration::from_secs(self.0.avance.load(Ordering::SeqCst))
+        *self.0.lectures.lock().unwrap() += 1;
+        self.0.lu.notify_all();
+        let avance = Duration::from_millis(self.0.avance.load(Ordering::SeqCst));
+        if self.0.arrete.load(Ordering::SeqCst) {
+            avance
+        } else {
+            self.0.depart.elapsed() + avance
+        }
     }
     fn dossiers(&self) -> Vec<(PathBuf, DossierDuProfil)> {
         vec![(PathBuf::from(r"C:\Users\exemple"), DossierDuProfil::Profil)]
@@ -175,7 +228,12 @@ pub enum Action {
 /// Le disque imité.
 pub struct DisqueImite {
     fichiers: Mutex<BTreeMap<String, Contenu>>,
-    ages: Mutex<BTreeMap<String, Duration>>,
+    /// La date de chaque fichier daté (secondes, comme `Bord::secondes`) ; un fichier qui n'en a
+    /// pas vient d'être écrit.
+    dates: Mutex<BTreeMap<String, u64>>,
+    /// Combien de fois il a changé : un essai attend un changement, jamais un délai.
+    changements: Mutex<u64>,
+    change: Condvar,
     refus: Mutex<BTreeSet<Action>>,
     pub sel: Mutex<Option<String>>,
     pub declaration: Mutex<Option<String>>,
@@ -194,7 +252,9 @@ impl DisqueImite {
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
             fichiers: Mutex::default(),
-            ages: Mutex::default(),
+            dates: Mutex::default(),
+            changements: Mutex::default(),
+            change: Condvar::new(),
             refus: Mutex::default(),
             sel: Mutex::default(),
             declaration: Mutex::default(),
@@ -224,12 +284,30 @@ impl DisqueImite {
     pub fn poser(&self, nom: &str, texte: &str) {
         let contenu = Arc::new(Mutex::new(texte.to_string()));
         self.fichiers.lock().unwrap().insert(nom.to_string(), contenu);
+        self.dates.lock().unwrap().remove(nom);
+        self.changer();
     }
 
-    /// Pose un fichier qui date d'il y a ce temps.
-    pub fn poser_vieux(&self, nom: &str, texte: &str, age: Duration) {
+    /// Pose un fichier daté de ce moment (secondes).
+    pub fn poser_date(&self, nom: &str, texte: &str, date: u64) {
         self.poser(nom, texte);
-        self.ages.lock().unwrap().insert(nom.to_string(), age);
+        self.dates.lock().unwrap().insert(nom.to_string(), date);
+    }
+
+    /// Le disque a changé : qui l'attend regarde de nouveau. Jamais un verrou du disque tenu ici.
+    fn changer(&self) {
+        *self.changements.lock().unwrap() += 1;
+        self.change.notify_all();
+    }
+
+    /// Attend, à chaque changement du disque, que ce soit vrai.
+    pub fn attendre(&self, quoi: &str, mut vrai: impl FnMut() -> bool) {
+        let mut n = self.changements.lock().unwrap();
+        while !vrai() {
+            let (suite, attente) = self.change.wait_timeout(n, LONGTEMPS).unwrap();
+            assert!(!attente.timed_out(), "jamais arrivé : {quoi}");
+            n = suite;
+        }
     }
 
     pub fn texte(&self, nom: &str) -> Option<String> {
@@ -291,34 +369,48 @@ impl Disque for Le {
             Raccord::Couper(taille) => texte.truncate(taille as usize),
             Raccord::Finir => texte.push('\n'),
         }
+        drop(texte);
+        self.0.changer();
         Ok(())
     }
 
     fn effacer(&self, nom: &str) -> io::Result<()> {
         self.0.essayer(Action::Effacer)?;
         self.0.fichiers.lock().unwrap().remove(nom);
+        self.0.dates.lock().unwrap().remove(nom);
+        self.0.changer();
         Ok(())
     }
 
+    /// Comme un vrai disque : le fichier renommé garde sa date.
     fn renommer(&self, de: &str, vers: &str) -> io::Result<()> {
         self.0.essayer(Action::Renommer)?;
         let mut fichiers = self.0.fichiers.lock().unwrap();
         if let Some(f) = fichiers.remove(de) {
             fichiers.insert(vers.to_string(), f);
+            let mut dates = self.0.dates.lock().unwrap();
+            match dates.remove(de) {
+                Some(date) => dates.insert(vers.to_string(), date),
+                None => dates.remove(vers),
+            };
         }
+        drop(fichiers);
+        self.0.changer();
         Ok(())
     }
 
-    fn dater(&self, nom: &str, _secondes: u64) -> io::Result<()> {
-        let mut ages = self.0.ages.lock().unwrap();
-        ages.insert(nom.to_string(), Duration::ZERO);
+    fn dater(&self, nom: &str, secondes: u64) -> io::Result<()> {
+        self.0.dates.lock().unwrap().insert(nom.to_string(), secondes);
         Ok(())
     }
 
-    fn depuis(&self, nom: &str, _maintenant: u64) -> Option<Duration> {
+    /// Comme un vrai disque : une date à venir compte pour maintenant.
+    fn depuis(&self, nom: &str, maintenant: u64) -> Option<Duration> {
         self.0.texte(nom)?;
-        let ages = self.0.ages.lock().unwrap();
-        Some(ages.get(nom).copied().unwrap_or_default())
+        let date = self.0.dates.lock().unwrap().get(nom).copied();
+        Some(Duration::from_secs(
+            date.map_or(0, |d| maintenant.saturating_sub(d)),
+        ))
     }
 
     fn lire_sel(&self) -> Lu {
@@ -332,6 +424,7 @@ impl Disque for Le {
     fn garder_sel(&self, texte: &str) -> io::Result<()> {
         self.0.essayer(Action::Sel)?;
         *self.0.sel.lock().unwrap() = Some(texte.to_string());
+        self.0.changer();
         Ok(())
     }
 
@@ -352,12 +445,14 @@ impl Disque for Le {
     fn poser_declaration(&self, texte: &str) -> io::Result<()> {
         self.0.essayer(Action::Declarer)?;
         *self.0.declaration.lock().unwrap() = Some(texte.to_string());
+        self.0.changer();
         Ok(())
     }
 
     fn retirer_declaration(&self) -> io::Result<()> {
         self.0.essayer(Action::Declarer)?;
         *self.0.declaration.lock().unwrap() = None;
+        self.0.changer();
         Ok(())
     }
 
@@ -386,6 +481,7 @@ impl Ouvert for OuvertImite {
         self.disque.essayer(Action::Ajouter)?;
         let ligne = std::str::from_utf8(ligne.octets()).unwrap();
         self.contenu.lock().unwrap().push_str(ligne);
+        self.disque.changer();
         Ok(())
     }
 }
@@ -434,6 +530,17 @@ impl Banc {
         j
     }
 
+    /// Pose un fichier qui date d'il y a ce temps, à l'heure du PC imité.
+    pub fn poser_vieux(&self, nom: &str, texte: &str, age: Duration) {
+        let date = self.bord.secondes().saturating_sub(age.as_secs());
+        self.disque.poser_date(nom, texte, date);
+    }
+
+    /// Attend, à chaque changement du disque, que ce soit vrai.
+    pub fn attendre(&self, quoi: &str, vrai: impl Fn(&Self) -> bool) {
+        self.disque.attendre(quoi, || vrai(self));
+    }
+
     pub fn declare(&self) -> Option<String> {
         self.disque.declaration.lock().unwrap().clone()
     }
@@ -457,21 +564,19 @@ pub fn vider(j: &Journal) {
     assert!(j.vider(LONGTEMPS), "le journal ne se vide pas");
 }
 
-/// Attend que ce soit vrai.
-pub fn attendre(quoi: &str, mut vrai: impl FnMut() -> bool) {
-    let depart = Instant::now();
-    while !vrai() {
-        assert!(depart.elapsed() < LONGTEMPS, "jamais arrivé : {quoi}");
-        std::thread::sleep(Duration::from_millis(2));
-    }
-}
-
-/// Attend que la file soit vide.
-pub fn attendre_la_file(j: &Journal) {
-    attendre("la file vidée", || j.partage().vide());
+/// Attend, chaque fois que le journal se calme (plus rien à faire, ou plus personne pour le faire),
+/// que la file soit comme voulu. Mesuré à une vraie montre : `LONGTEMPS`, même si le temps du PC
+/// imité est arrêté.
+pub fn attendre_le_calme(j: &Journal, quoi: &str, vrai: impl Fn(&File) -> bool) {
+    let partage = j.partage();
+    let montre = BordImpose::new();
+    let f = attendre_au_plus(&partage.calme, verrou(&partage.file), LONGTEMPS, &montre, |f| {
+        !vrai(f)
+    });
+    assert!(vrai(&f), "jamais arrivé : {quoi}");
 }
 
 /// Attend que le fil « journal » ait fini.
 pub fn attendre_la_fin(j: &Journal) {
-    attendre("la fin du fil", || verrou(&j.partage().file).finie);
+    attendre_le_calme(j, "la fin du fil", |f| f.finie);
 }

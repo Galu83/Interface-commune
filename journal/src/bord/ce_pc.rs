@@ -6,6 +6,7 @@ use std::time::{Duration, Instant, SystemTime};
 use journal_commun_coeur::forme::Heure;
 use journal_commun_coeur::nettoyage::DossierDuProfil;
 use journal_commun_coeur::rapport::Windows;
+use journal_commun_coeur::tenue::declaration;
 
 use super::{Bord, Compte, appels, avec_ses_domaines, avec_ses_mots};
 
@@ -119,7 +120,7 @@ impl Bord for BordWindows {
     }
 
     fn declarations(&self) -> Option<PathBuf> {
-        Some(appels::dossier(DossierDuProfil::Local)?.join("JournauxPartages"))
+        Some(appels::dossier(DossierDuProfil::Local)?.join(declaration::DOSSIER))
     }
 }
 
@@ -159,9 +160,9 @@ mod essais {
     #[test]
     fn les_noms_sont_ceux_de_ce_pc() {
         let pc = BordWindows::new();
+        // Le temps écoulé avance : lu encore et encore, sans attendre, il finit par changer.
         let avant = pc.ecoule();
-        std::thread::sleep(Duration::from_millis(5));
-        assert!(pc.ecoule() > avant);
+        assert!((0..).map(|_| pc.ecoule()).find(|e| *e != avant) > Some(avant));
         let noms = pc.noms();
         let a = |nom: &str| noms.iter().any(|n| n.eq_ignore_ascii_case(nom));
         let variable = |nom| std::env::var(nom).unwrap_or_default();

@@ -1,7 +1,27 @@
-//! Le sel : gardé d'un lancement à l'autre ; s'il ne peut pas l'être, le journal le dit.
+//! Le sel : son fichier ; gardé d'un lancement à l'autre ; s'il ne peut pas l'être, le journal
+//! le dit. Tous ses essais sont ici.
 
 use super::outils::*;
 use crate::ecrivain::SEL_REFUSE;
+use crate::sel::{ecrire, lire};
+
+#[test]
+fn aller_et_retour_et_refus_d_un_fichier_abime() {
+    let sel = *b"un sel d'essai !";
+    assert_eq!(lire(&ecrire(sel)), Some(sel));
+    assert_eq!(lire(&ecrire([0; 16])), Some([0; 16]));
+    let bon = ecrire(sel);
+    for abime in [
+        String::new(),
+        bon.trim_end().to_string(),
+        bon.replace("sel 1", "sel 2"),
+        bon.replace('\n', "0\n"),
+        bon.replacen(char::is_numeric, "g", 2),
+        format!("sel 1 +{:031x}\n", 7),
+    ] {
+        assert_eq!(lire(&abime), None);
+    }
+}
 
 /// Le sel neuf est gardé, sans rien dire.
 #[test]
@@ -27,4 +47,23 @@ fn un_sel_refuse_se_dit() {
     assert_eq!(lignes[0], format!("[ATTENTION] journal : {SEL_REFUSE}"));
     assert!(lignes[1].starts_with("[INFO] essai : sur <nom#"), "{lignes:?}");
     assert_eq!(lignes.len(), 2, "{lignes:?}");
+}
+
+/// Le sel abîmé est refait ; un bon sel est gardé.
+#[test]
+fn le_sel_abime_est_refait() {
+    for (avant, garde) in [
+        (None, false),
+        (Some("n'importe quoi".to_string()), false),
+        (Some(ecrire([7; 16])), true),
+    ] {
+        let b = Banc::new();
+        *b.disque.sel.lock().unwrap() = avant.clone();
+        let j = b.ouvrir();
+        j.info("essai", "un");
+        vider(&j);
+        let apres = b.disque.sel.lock().unwrap().clone();
+        assert!(lire(apres.as_deref().unwrap()).is_some());
+        assert_eq!(apres == avant, garde);
+    }
 }

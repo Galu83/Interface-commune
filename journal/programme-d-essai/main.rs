@@ -17,12 +17,13 @@
 
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::{Arc, Barrier};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Barrier, Condvar, Mutex};
 use std::thread::spawn;
 use std::time::{Duration, Instant};
 
 use journal_commun::{Bord, Compte, DossierDuProfil, Heure, Journal, Refus, Reglages, Windows};
+use journal_commun_coeur::tenue::declaration;
 
 /// Le temps laissé au disque, quelle que soit la vitesse du PC.
 const LONGTEMPS: Duration = Duration::from_secs(120);
@@ -35,8 +36,8 @@ const PRIVE: &str = r"Exemple sur POSTE-INVENTE, C:\Users\exemple\lettre.txt";
 static SECOURS: AtomicU32 = AtomicU32::new(0);
 
 // ÉTAT GLOBAL : posé par le fil de la scène, attendu par celui qui demande les noms.
-/// Le plantage de la scène « rattrape » est passé.
-static RATTRAPE: AtomicBool = AtomicBool::new(false);
+/// Le plantage de la scène « rattrape » est passé, et le signal qui le dit.
+static RATTRAPE: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
 
 /// Le PC inventé.
 struct Pc {
@@ -70,8 +71,9 @@ impl Bord for Pc {
                 std::thread::park();
             }
         }
-        while self.scene == "rattrape" && !RATTRAPE.load(Ordering::SeqCst) {
-            std::thread::sleep(Duration::from_millis(2));
+        if self.scene == "rattrape" {
+            let passe = RATTRAPE.0.lock().unwrap();
+            drop(RATTRAPE.1.wait_while(passe, |passe| !*passe).unwrap());
         }
         vec!["Exemple".into(), "POSTE-INVENTE".into()]
     }
@@ -92,7 +94,7 @@ impl Bord for Pc {
         None
     }
     fn declarations(&self) -> Option<PathBuf> {
-        Some(self.dossier.join("JournauxPartages"))
+        Some(self.dossier.join(declaration::DOSSIER))
     }
 }
 
@@ -224,7 +226,8 @@ fn rattrape(journal: &Journal) {
     journal.devenir_principal();
     journal.info("essai", PRIVE);
     assert!(std::panic::catch_unwind(|| panic!("plantage rattrapé")).is_err());
-    RATTRAPE.store(true, Ordering::SeqCst);
+    *RATTRAPE.0.lock().unwrap() = true;
+    RATTRAPE.1.notify_all();
     journal.info("essai", "la suite");
 }
 

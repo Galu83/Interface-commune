@@ -6,6 +6,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::process::Stdio;
 
 use journal_commun::relire;
+use journal_commun_coeur::tenue::declaration;
 
 use super::*;
 
@@ -68,7 +69,7 @@ fn l_autre_processus_suit_le_journal_qui_tourne() {
 #[test]
 fn seul_le_principal_declare() {
     let d = Dossier::new("declare");
-    let declaration = d.0.join("JournauxPartages").join("essai.json");
+    let declaration = d.0.join(declaration::DOSSIER).join("essai.json");
     assert!(d.lancer(&["noter", "un", "1"]));
     assert!(!declaration.exists());
     assert!(d.lancer(&["noter", "un", "1", "principal"]));

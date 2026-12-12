@@ -79,7 +79,7 @@ pub(crate) struct File {
     /// Les plantages de la dernière minute.
     plantages: Rafale,
     /// Où on en est des noms à cacher.
-    savoir: Savoir,
+    pub(crate) savoir: Savoir,
 }
 
 /// Ce qu'on sait des noms à cacher sur ce PC.
@@ -117,7 +117,7 @@ pub(crate) struct Partage {
     /// Il y a à faire.
     a_faire: Condvar,
     /// Il n'y a plus rien à faire, ou plus personne pour le faire.
-    calme: Condvar,
+    pub(crate) calme: Condvar,
 }
 
 impl Partage {

@@ -5,6 +5,7 @@ use std::sync::atomic::Ordering;
 use std::thread::spawn;
 
 use super::outils::*;
+use crate::partage::Savoir;
 use crate::plantage::{Accident, secourir};
 use crate::{Compte, Heure, Journal, Niveau, Refus};
 
@@ -64,7 +65,8 @@ fn rien_de_prive_par_aucun_chemin() {
         tout_noter(&j);
         let (partage, accident) = (Arc::clone(j.partage()), plantage());
         let secours = spawn(move || secourir(&partage, &accident));
-        attendre_la_file(&j);
+        // Le secours a repris la file, et l'écrit : il arrive à la porte, après le fil.
+        b.disque.porte.attendre_les(2);
         b.disque.porte.ouvrir();
         secours.join().unwrap();
         // L'arrêt.
@@ -195,10 +197,9 @@ fn un_nom_lent_ne_retient_pas_le_journal() {
     b.bord.0.lents.attendre();
     j.info("essai", "un");
     assert_eq!(b.disque.noms(), [""; 0]);
-    attendre("la suite", || {
-        b.bord.avancer(1);
-        b.lignes(JOURNAL).len() == 2
-    });
+    // Le fil cesse d'attendre le nom lent à son terme : l'heure avancée l'y amène, ou le temps.
+    b.bord.avancer(1);
+    b.attendre("la suite", |b| b.lignes(JOURNAL).len() == 2);
     assert_eq!(
         b.lignes(JOURNAL),
         [
@@ -207,11 +208,11 @@ fn un_nom_lent_ne_retient_pas_le_journal() {
         ]
     );
     b.bord.0.lents.ouvrir();
-    attendre("le nom caché", || {
-        j.info("essai", "Hélène Durand");
-        vider(&j);
-        b.lignes(JOURNAL).last().unwrap().contains("<nom#")
-    });
+    attendre_le_calme(&j, "le nom lent appris", |f| f.savoir == Savoir::Tout);
+    j.info("essai", "Hélène Durand");
+    vider(&j);
+    let lignes = b.lignes(JOURNAL);
+    assert!(lignes.last().unwrap().contains("<nom#"), "{lignes:?}");
 }
 
 /// Le logiciel quitte avant que les noms soient connus : rien ne s'écrit, sinon combien de lignes

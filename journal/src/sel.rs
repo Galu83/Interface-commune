@@ -33,26 +33,3 @@ pub(crate) fn neuf(bord: &dyn Bord) -> [u8; 16] {
         (tirage() << 64 | tirage()).to_be_bytes()
     })
 }
-
-#[cfg(test)]
-mod essais {
-    use super::*;
-
-    #[test]
-    fn aller_et_retour_et_refus_d_un_fichier_abime() {
-        let sel = *b"un sel d'essai !";
-        assert_eq!(lire(&ecrire(sel)), Some(sel));
-        assert_eq!(lire(&ecrire([0; 16])), Some([0; 16]));
-        let bon = ecrire(sel);
-        for abime in [
-            String::new(),
-            bon.trim_end().to_string(),
-            bon.replace("sel 1", "sel 2"),
-            bon.replace('\n', "0\n"),
-            bon.replacen(char::is_numeric, "g", 2),
-            format!("sel 1 +{:031x}\n", 7),
-        ] {
-            assert_eq!(lire(&abime), None);
-        }
-    }
-}

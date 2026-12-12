@@ -30,8 +30,8 @@ pub(crate) const ATTENTE: Duration = Duration::from_secs(1);
 const COMPOSE: &str = "message non noté";
 
 /// Ce que fait un fil, pour le crochet.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Fil {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Fil {
     /// Un fil du logiciel.
     Autre,
     /// Le fil « journal ».
@@ -50,6 +50,11 @@ thread_local! {
 /// À dire au début du fil « journal ».
 pub(crate) fn ce_fil_est_le_journal() {
     CE_FIL.set(Fil::Journal);
+}
+
+/// Ce que fait le fil qui appelle.
+pub(crate) fn ce_fil() -> Fil {
+    CE_FIL.try_with(Cell::get).unwrap_or(Fil::Autre)
 }
 
 /// Un plantage.
@@ -73,7 +78,7 @@ pub(crate) fn poser(partage: &Arc<Partage>) {
     let partage = Arc::downgrade(partage);
     let ancien = take_hook();
     set_hook(Box::new(move |info| {
-        let ce_fil = CE_FIL.try_with(Cell::get).unwrap_or(Fil::Autre);
+        let ce_fil = ce_fil();
         if ce_fil != Fil::Secours
             && let Some(partage) = partage.upgrade()
         {

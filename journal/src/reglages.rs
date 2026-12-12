@@ -111,7 +111,8 @@ impl Reglages {
         self
     }
 
-    /// Le logiciel dit où est son journal, dans `JournauxPartages\<nom>.json` ; `installe` :
+    /// Le logiciel dit où est son journal, dans `<nom>.json`, au dossier des déclarations
+    /// ([`DOSSIER`](journal_commun_coeur::tenue::declaration::DOSSIER)) ; `installe` :
     /// `false` pour une copie d'essai, qui ne se déclare pas. Le retirer à la désinstallation
     /// reste à l'installateur.
     #[must_use]

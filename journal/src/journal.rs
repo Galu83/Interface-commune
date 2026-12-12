@@ -16,9 +16,9 @@ use crate::reglages::{Refus, Reglages};
 use crate::{ecrivain, plantage, relecture, sel};
 
 /// Ce que l'arrêt attend, au plus.
-const ARRET: Duration = Duration::from_millis(200);
+pub(crate) const ARRET: Duration = Duration::from_millis(200);
 /// Ce que le rapport attend que le fil « journal » ait écrit, au plus.
-const RELECTURE: Duration = Duration::from_secs(1);
+pub(crate) const RELECTURE: Duration = Duration::from_secs(1);
 
 /// Le journal d'un logiciel. Il se copie (tous les exemplaires sont le même journal) et se donne
 /// à qui en a besoin.

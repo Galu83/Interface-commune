@@ -1,10 +1,10 @@
 //! Reprendre un journal abîmé ou tenu par un autre programme, et le relire pour un rapport.
 
 use std::sync::atomic::Ordering;
-use std::thread::{sleep, spawn};
-use std::time::Duration;
+use std::thread::spawn;
 
 use super::outils::*;
+use crate::journal::RELECTURE;
 
 /// Une ligne à nous, et une fin de ligne.
 const LIGNE: &str = "2001-02-03 04:05:06,007 [INFO] essai : d'avant\n";
@@ -51,6 +51,8 @@ fn une_derniere_ligne_abimee_ne_perd_pas_le_journal() {
 #[test]
 fn une_fin_abimee_tenue_ailleurs_ne_retient_pas_chaque_ligne() {
     let b = Banc::new();
+    // Le temps arrêté : la minute ne passe que quand l'essai l'avance.
+    b.bord.arreter_le_temps();
     b.disque.poser(JOURNAL, &format!("{EN_TETE}2001-02"));
     b.disque.refuser(Action::Reprendre);
     let j = b.ouvrir();
@@ -71,16 +73,18 @@ fn une_fin_abimee_tenue_ailleurs_ne_retient_pas_chaque_ligne() {
         ["[ATTENTION] journal : 8 lignes perdues", "[INFO] essai : enfin"]
     );
 
+    // Effacé : la perte se dit dans le journal neuf, dès l'effacement fini, avant la suite.
     b.disque.poser(JOURNAL, &format!("{EN_TETE}2001-02"));
     b.disque.refuser(Action::Reprendre);
     j.info("essai", "perdu");
     vider(&j);
     assert!(j.effacer());
+    vider(&j);
     j.info("essai", "neuf");
     vider(&j);
     assert_eq!(
         b.lignes(JOURNAL),
-        ["[INFO] essai : neuf", "[ATTENTION] journal : 1 ligne perdue"]
+        ["[ATTENTION] journal : 1 ligne perdue", "[INFO] essai : neuf"]
     );
 }
 
@@ -190,20 +194,40 @@ fn le_rapport_suit_ce_que_fait_un_autre_programme() {
     assert!(deux.rapport("").contains("de nouveau"));
 }
 
-/// Le rapport attend un instant ce qui n'est pas encore écrit, et n'attend pas sans fin.
+/// Le rapport attend un instant ([`RELECTURE`]) ce qui n'est pas encore écrit, et n'attend pas sans
+/// fin. Le temps est arrêté : l'attente ne finit que quand l'essai le veut.
 #[test]
 fn le_rapport_attend_un_instant() {
     let b = Banc::new();
+    b.bord.arreter_le_temps();
     let j = b.ouvrir();
+    vider(&j);
     b.disque.porte.fermer();
     j.info("essai", "celui qui bloque");
     b.disque.porte.attendre();
-    assert!(!j.rapport("").contains("celui qui bloque"));
+    // Le rapport commence d'attendre (il lit l'heure, la file tenue) ; puis le disque répond.
+    let lu = b.bord.lectures();
     let autre = j.clone();
     let rapport = spawn(move || autre.rapport(""));
-    sleep(Duration::from_millis(100));
+    b.bord.attendre_les_lectures(lu + 1);
     b.disque.porte.ouvrir();
     assert!(rapport.join().unwrap().contains("celui qui bloque"));
+
+    // Le disque ne répond plus : à son terme, il rend la main sans la ligne.
+    b.disque.porte.fermer();
+    j.info("essai", "le second qui bloque");
+    b.disque.porte.attendre();
+    let lu = b.bord.lectures();
+    let autre = j.clone();
+    let rapport = spawn(move || autre.rapport(""));
+    b.bord.attendre_les_lectures(lu + 1);
+    b.bord.avancer_de(RELECTURE);
+    let texte = rapport.join().unwrap();
+    assert!(
+        texte.contains("celui qui bloque") && !texte.contains("le second"),
+        "{texte}"
+    );
+    b.disque.porte.ouvrir();
 }
 
 /// Le journal vient de tourner : la copie complète le rapport.

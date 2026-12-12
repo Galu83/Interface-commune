@@ -177,13 +177,14 @@ impl Plume {
         self.tenus.clear();
     }
 
-    /// Fait ces gestes, dans l'ordre ; `false` si l'un d'eux est refusé (les autres sont faits).
-    pub(crate) fn appliquer(&mut self, gestes: Vec<Operation>) -> bool {
+    /// Fait ces opérations, dans l'ordre ; `false` si l'une d'elles est refusée (les autres sont
+    /// faites).
+    pub(crate) fn appliquer(&mut self, operations: Vec<Operation>) -> bool {
         self.lacher();
         self.reessayer();
         let mut tout = true;
-        for geste in gestes {
-            let fait = match geste {
+        for operation in operations {
+            let fait = match operation {
                 Operation::Effacer(nom) => self.disque.effacer(&nom),
                 Operation::Renommer { de, vers } => self.renommer(&de, &vers),
                 Operation::Commencer(nom) => self.disque.commencer(&nom, self.logiciel),

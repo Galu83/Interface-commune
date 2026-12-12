@@ -92,7 +92,7 @@ fn le_fil_mort_est_relance_une_fois() {
     b.disque.plante.store(1, Ordering::SeqCst);
     j.info("essai", "celui qui plante");
     j.info("essai", "après");
-    attendre("la suite", || b.lignes(JOURNAL).len() == 3);
+    b.attendre("la suite", |b| b.lignes(JOURNAL).len() == 3);
     assert_eq!(
         b.lignes(JOURNAL),
         [
@@ -184,7 +184,7 @@ fn le_dernier_exemplaire_arrete_le_journal() {
     vider(&autre);
     assert_eq!(b.lignes(JOURNAL).len(), 1);
     drop(autre);
-    attendre("le bilan", || b.lignes(JOURNAL).len() == 2);
+    b.attendre("le bilan", |b| b.lignes(JOURNAL).len() == 2);
 }
 
 /// Les erreurs répétées : le bilan vient tout seul, quand le temps passe.

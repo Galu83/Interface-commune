@@ -11,7 +11,7 @@ use std::sync::{Arc, Barrier};
 use std::thread::{scope, spawn};
 
 use journal_commun_coeur::nettoyage::{Caches, nettoyer};
-use journal_commun_coeur::tenue::{Noms, TAILLE_LIMITE, tourner};
+use journal_commun_coeur::tenue::{Noms, TAILLE_LIMITE, declaration, tourner};
 use journal_commun_coeur::{Heure, Niveau, Sel};
 
 use super::outils::{ANCIEN, COPIES, EN_TETE, JOURNAL, LOGICIEL};
@@ -51,7 +51,7 @@ impl Dossier {
     }
 
     fn disque_dans(&self, dossier: &Path) -> VraiDisque {
-        let declaration = self.0.join("JournauxPartages").join("essai.json");
+        let declaration = self.0.join(declaration::DOSSIER).join("essai.json");
         VraiDisque::new(dossier.to_path_buf(), &noms(), Some(declaration))
     }
 }
@@ -247,7 +247,7 @@ fn aucune_declaration_a_travers_un_lien() {
     let cible = d.0.join("ailleurs");
     fs::create_dir(&cible).unwrap();
     fs::write(cible.join("essai.json"), "à quelqu'un d'autre").unwrap();
-    jonction(&d.0.join("JournauxPartages"), &cible);
+    jonction(&d.0.join(declaration::DOSSIER), &cible);
     let disque = d.disque();
     assert!(disque.poser_declaration("x").is_err());
     assert!(disque.retirer_declaration().is_err());
@@ -307,7 +307,7 @@ fn le_sel_et_la_declaration_se_remplacent() {
         assert_eq!(lu(disque.lire_sel()).as_deref(), Some(texte));
         assert_eq!(lu(disque.lire_declaration()).as_deref(), Some(texte));
     }
-    let reste = fs::read_dir(d.0.join("JournauxPartages")).unwrap().count();
+    let reste = fs::read_dir(d.0.join(declaration::DOSSIER)).unwrap().count();
     assert_eq!((reste, d.texte("journal-sel-neuf")), (1, None));
     disque.retirer_declaration().unwrap();
     assert!(matches!(disque.lire_declaration(), Lu::Absent));
@@ -332,7 +332,8 @@ fn un_fichier_abime_est_etranger() {
     assert!(matches!(disque.lire(JOURNAL), Lu::Etranger));
     // Sauf dans une dernière ligne sans fin, qu'une coupure de courant a pu abîmer.
     fs::write(d.0.join(JOURNAL), [b'a', b'\n', 0xFF, 0xFE]).unwrap();
-    assert!(matches!(disque.lire(JOURNAL), Lu::Texte(t) if t.starts_with("a\n"))); // Un dossier à sa place n'est pas à nous non plus.
+    assert!(matches!(disque.lire(JOURNAL), Lu::Texte(t) if t.starts_with("a\n")));
+    // Un dossier à sa place n'est pas à nous non plus.
     fs::remove_file(d.0.join(JOURNAL)).unwrap();
     fs::create_dir(d.0.join(JOURNAL)).unwrap();
     assert!(matches!(disque.lire(JOURNAL), Lu::Etranger));
