@@ -430,6 +430,38 @@ ressemble à un numéro (`5d5e0e1`) : `numeros::valeur_annoncee`, qu'elle change
 `numeros::ressemble_a_un_numero`, neuve, repassées de la même façon (2 minutes). 24 mutations,
 24 vues : rien de non vu. Le reste de `numeros.rs` n'a pas changé depuis la relance précédente.
 
+### Relance du 12 décembre 2026 : après la relecture de sécurité du nettoyage
+
+Après la table des annonceurs (`698b72e`) et la lecture des paires (`e6af95d`) : tout
+`nettoyage/numeros.rs` repassé, et les fonctions des paires de `nettoyage/adresses.rs`
+(`paires`, `depart_de_paires`, `suite_de_paires`, et ses essais), de la même façon, en cinq
+tranches de 2 à 5 minutes. Puis, après les retraits et l'essai qu'elles ont amenés (`7e1595d`),
+les fonctions touchées repassées (`numeros::valeur_annoncee`, `ligne_suivante`, `mot_ecrit`,
+`guid` ; `adresses::depart_de_paires`, 4 minutes).
+
+| | Premier passage | Après `7e1595d` (fonctions touchées) |
+|---|---|---|
+| Mutations essayées (sans celles qui ne compilent pas) | 230 (`numeros.rs` 172, paires 58) | 60 |
+| Vues (trop lentes comptées vues : 6, puis 1) | 224 (97,4 %) | 60 (100 %) |
+| Non vues | 6 | 0 |
+
+Les six non vues du premier passage (lignes de `698b72e`) :
+
+- **Trois conditions sans effet, retirées** (`7e1595d`) : `numeros.rs:187`, le filtre
+  `ferme_le_mot > debut` (sans guillemet, `entre_deux` ne bouge pas `debut`, et c'est le même
+  signe) ; `:221`, `ligne < c.len()` dans `ligne_suivante` (une ligne vide au bout du texte donne
+  un champ vide, qu'`annonce` ne cache jamais) ; `:385`, la longueur du mot sans ses blancs dans
+  `mot_ecrit` (sans blanc, c'est le même mot, déjà cherché).
+- **`adresses.rs:187`, `paire < i` dans `depart_de_paires`**, retirée aussi : une paire collée
+  derrière deux chiffres n'est pas en mot entier, et ne trouve rien en blancs ; elle ne relance
+  plus de lecture.
+- **`numeros.rs:399`, `n > 0` en `n < 0` dans `guid`** : le tiret entre les groupes d'un
+  identifiant unique n'était vu par aucun essai. Vu par
+  `numeros::un_identifiant_unique_a_ses_tirets`.
+- **`numeros.rs:352`, `>` en `>=` dans `fin_du_champ`**, équivalente : la même que celle de la
+  relance « un mot annonceur cache tout son champ », plus haut (le recul derrière les blancs de
+  la fin).
+
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 
 Premier passage : 12 décembre 2026 (nuit), sur f336c78, 490 mutations (dont 41 dans
