@@ -439,6 +439,40 @@ fn un_annonceur_echappe_ou_mal_lu_annonce() {
     }
 }
 
+/// Un chiffre collé derrière une abréviation (« n° », « nº », « SN », « S/N », « S.N. »,
+/// « Ser. No. ») l'annonce quand le morceau collé ressemble à un numéro (un chiffre et
+/// `MORCEAU_MIN` signes) : tout le champ part. Un morceau plus court reste lisible.
+#[test]
+fn un_chiffre_colle_a_une_abreviation_l_annonce() {
+    verifier(&[
+        ("n°12345678", "n°#*"),
+        ("N°4C4C4544AB", "N°#*"),
+        ("SN7XYZ1234", "SN#*"),
+        ("Nº1234", "Nº#*"),
+        ("S/N7XYZ1234", "S/N#*"),
+        ("S.N.7XYZ1234", "S.N.#*"),
+        ("Ser. No.7XYZ1234", "Ser. No.#*"),
+        ("sn1234", "sn#*"),
+        ("N°12-A", "N°#*"),
+        // Jusqu'à la fin du champ, comme derrière un blanc.
+        ("commande n°12345678 vue hier ; fin", "commande n°#* ; fin"),
+        ("vu (SN7XYZ1234) hier", "vu (SN#*"),
+    ]);
+    for reste in [
+        "n°2",
+        "page n°3 sur 12",
+        "N°12 sur 40",
+        "n°3.1",
+        "SN7 et S/N12A",
+        // Collé derrière un mot, jamais.
+        "aSN7XYZ1234",
+        // Un mot entier suivi d'un chiffre est un nom du code.
+        "serial0 et key1",
+    ] {
+        assert_eq!(propre(reste), reste);
+    }
+}
+
 /// Un identifiant unique a ses tirets : séparés autrement, ses groupes ne font pas un identifiant,
 /// et seule la longue suite de la fin part.
 #[test]

@@ -278,7 +278,9 @@ proptest! {
     /// Un numéro de série coupé par un signe collé ne laisse pas sa fin lisible.
     #[test]
     fn un_numero_coupe_par_un_signe_ne_survit_pas(
-        numero in "[G-Z]{2}[0-9]{3}",
+        // Pas de « SN » devant les chiffres : ce serait un annonceur, qui prend la valeur pour lui
+        // (`série : SN#…`, comme `série : S/N : #…`).
+        numero in "[G-RT-Z][G-Z][0-9]{3}",
         signe in prop::sample::select(vec![",", ";", "|", ")", "]", "'", "\"", "<", ">", "»", "«", "`"]),
         fin in "[0-9]{1,4}[G-Z]{0,3}",
     ) {
@@ -439,7 +441,7 @@ proptest! {
 /// Les formes d'annonce que tire `un_champ_annonce_ne_survit_pas` : ce qui annonce, ce qui en
 /// reste, et s'il faut un numéro devant la valeur (un mot qui n'annonce qu'avec un signe, sans
 /// signe : son premier morceau doit ressembler à un numéro).
-const ANNONCES: [(&str, &str, bool); 43] = [
+const ANNONCES: [(&str, &str, bool); 47] = [
     ("série : ", "série : ", false),
     ("S/N ", "S/N ", false),
     ("serial=", "serial=", false),
@@ -489,10 +491,15 @@ const ANNONCES: [(&str, &str, bool); 43] = [
     (r"s\u00e9rie : ", r"s\u00e9rie : ", false),
     ("num?ro : ", "num?ro : ", false),
     ("cl\u{FFFD} : ", "cl\u{FFFD} : ", false),
+    // Un chiffre collé derrière une abréviation.
+    ("n°", "n°", true),
+    ("Nº", "Nº", true),
+    ("SN", "SN", true),
+    ("S/N", "S/N", true),
 ];
 
 /// Des phrases où « clé », « numéro »… sont des mots ordinaires : elles restent lisibles.
-const LISIBLES: [&str; 8] = [
+const LISIBLES: [&str; 10] = [
     "la clé USB 3.0",
     "le numéro 3 sur 12",
     "numéro 2",
@@ -501,4 +508,6 @@ const LISIBLES: [&str; 8] = [
     "product key is missing",
     "le tag : v1.2.3",
     "la clé\nUSB 3.0",
+    "n°2",
+    "page n°3 sur 12",
 ];

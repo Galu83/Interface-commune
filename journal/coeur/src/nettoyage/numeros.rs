@@ -39,10 +39,22 @@ struct Annonceur {
     /// le suit, et s'il est suivi d'une de ses [`SUITES`] (« serialNumber », « série n° »), ce
     /// qui suit celle-ci.
     signe: bool,
+    /// Un chiffre collé juste derrière lui l'annonce-t-il (`n°12345678`, `SN7XYZ1234`) ? Alors
+    /// le morceau collé (jusqu'au blanc suivant) doit ressembler à lui seul à un numéro : un
+    /// chiffre et au moins [`MORCEAU_MIN`] signes ; « n°2 », « page n°3 sur 12 » restent
+    /// lisibles. Seulement pour un mot qu'un chiffre ne peut pas prolonger en un autre nom : une
+    /// abréviation (« SN », « S/N »), un mot qui finit par un signe (« n° », « Ser. No. »). Un
+    /// mot entier suivi d'un chiffre est le plus souvent un nom du code (`serial0`, `key1`).
+    chiffre: bool,
 }
 
-const fn annonceur(mot: &'static str, colle: Colle, signe: bool) -> Annonceur {
-    Annonceur { mot, colle, signe }
+const fn annonceur(mot: &'static str, colle: Colle, signe: bool, chiffre: bool) -> Annonceur {
+    Annonceur {
+        mot,
+        colle,
+        signe,
+        chiffre,
+    }
 }
 
 /// Tous les mots qui annoncent un numéro, avec leur forme : un annonceur de plus s'ajoute ici, et
@@ -50,22 +62,22 @@ const fn annonceur(mot: &'static str, colle: Colle, signe: bool) -> Annonceur {
 /// reconnaissent comme les noms (`texte::suit`). Le premier qui convient l'emporte :
 /// « seriennummer » avant « serie », « s n. » avant « sn ».
 const ANNONCEURS: [Annonceur; 16] = [
-    annonceur("seriennummer", Colle::Toujours, false),
-    annonceur("serie", Colle::Toujours, false),
-    annonceur("serial", Colle::Toujours, false),
-    annonceur("s/n", Colle::Jamais, false),
-    annonceur("s n.", Colle::Jamais, false),
-    annonceur("sn", Colle::Jamais, false),
-    annonceur("ser no.", Colle::Jamais, false),
-    annonceur("cle", Colle::Jamais, true),
-    annonceur("numero", Colle::Jamais, true),
-    annonceur("n°", Colle::Jamais, true),
-    annonceur("nº", Colle::Jamais, true),
-    annonceur("key", Colle::AvecUnSigne, true),
-    annonceur("number", Colle::AvecUnSigne, true),
-    annonceur("service tag", Colle::AvecUnSigne, true),
-    annonceur("asset tag", Colle::AvecUnSigne, true),
-    annonceur("product id", Colle::AvecUnSigne, true),
+    annonceur("seriennummer", Colle::Toujours, false, false),
+    annonceur("serie", Colle::Toujours, false, false),
+    annonceur("serial", Colle::Toujours, false, false),
+    annonceur("s/n", Colle::Jamais, false, true),
+    annonceur("s n.", Colle::Jamais, false, true),
+    annonceur("sn", Colle::Jamais, false, true),
+    annonceur("ser no.", Colle::Jamais, false, true),
+    annonceur("cle", Colle::Jamais, true, false),
+    annonceur("numero", Colle::Jamais, true, false),
+    annonceur("n°", Colle::Jamais, true, true),
+    annonceur("nº", Colle::Jamais, true, true),
+    annonceur("key", Colle::AvecUnSigne, true, false),
+    annonceur("number", Colle::AvecUnSigne, true, false),
+    annonceur("service tag", Colle::AvecUnSigne, true, false),
+    annonceur("asset tag", Colle::AvecUnSigne, true, false),
+    annonceur("product id", Colle::AvecUnSigne, true, false),
 ];
 
 /// Ce qui peut suivre un annonceur qui annonce toujours (« série »), collé ou non, sans éloigner
@@ -96,7 +108,8 @@ const ENVELOPPES: [&str; 3] = ["some(", "ok(", "err("];
 
 /// Ce qui peut suivre un mot annonceur, juste derrière lui, en plus d'un blanc ou d'une fin de
 /// ligne : un signe qui annonce, un guillemet ou une parenthèse qui ouvre. Derrière une virgule,
-/// un point, ou rien, il n'annonce rien (`SN, n° 4`).
+/// un point, ou rien, il n'annonce rien (`SN, n° 4`) ; derrière un chiffre, seulement s'il le
+/// permet ([`Annonceur::chiffre`]).
 const DERRIERE_LA_CLE: &str = "_-:=#>→\\\"'([«“`";
 
 /// Ce qui peut fermer un mot annonceur entre guillemets, avant son signe : `"key":"…"`, `\"key\":…`.
@@ -193,8 +206,10 @@ fn valeur_annoncee(c: &[char], i: usize) -> Option<Valeur> {
         return ligne_suivante(c, apres, annonceur.signe && signe.is_none());
     }
     if annonceur.signe && signe.is_none() {
-        let annonce =
-            blanc_de_ligne(a(c, cle)) && (signe_apres_des_mots(c, debut) || ressemble_a_un_numero(c, debut));
+        // Un chiffre collé au mot (`n°12345678`) : `apres_la_cle` l'a déjà pesé.
+        let annonce = a(c, cle).is_numeric()
+            || (blanc_de_ligne(a(c, cle))
+                && (signe_apres_des_mots(c, debut) || ressemble_a_un_numero(c, debut)));
         // Sans signe, la valeur commence au premier morceau, guillemets et parenthèses compris :
         // `numéro (555) 000-0000` part en entier.
         return annonce.then_some(Valeur {
@@ -227,12 +242,16 @@ fn ligne_suivante(c: &[char], apres: usize, sans_signe: bool) -> Option<Valeur> 
 }
 
 /// Le mot annonceur écrit à `i`, s'il est suivi de ce qui le fait annoncer (un blanc, une fin de
-/// ligne, un signe, ce qui ouvre une valeur), et où il finit.
+/// ligne, un signe, ce qui ouvre une valeur, un chiffre collé qu'il permet), et où il finit.
 fn cle_valable(c: &[char], i: usize) -> Option<(usize, Annonceur)> {
     let (cle, annonceur) = apres_la_cle(c, i)?;
     let derriere = a(c, cle);
-    (blanc_de_ligne(derriere) || fin_de_ligne(derriere) || DERRIERE_LA_CLE.contains(derriere))
-        .then_some((cle, annonceur))
+    // Un chiffre juste derrière : `apres_la_cle` ne le rend que pesé (`Annonceur::chiffre`).
+    let annonce = blanc_de_ligne(derriere)
+        || fin_de_ligne(derriere)
+        || DERRIERE_LA_CLE.contains(derriere)
+        || derriere.is_numeric();
+    annonce.then_some((cle, annonceur))
 }
 
 /// Ce qui peut séparer un annonceur de sa valeur, ou de son signe.
@@ -290,19 +309,28 @@ fn signe_apres_des_mots(c: &[char], debut: usize) -> bool {
 fn ressemble_a_un_numero(c: &[char], debut: usize) -> bool {
     let (mut j, mut chiffres) = (debut, 0);
     for _ in 0..MORCEAUX {
-        let fin = tant_que(c, j, |x| !x.is_whitespace());
+        let (fin, dedans, numero) = morceau(c, j);
         if fin == j || annonce_toujours(c, j) {
             break;
         }
-        let morceau = entre(c, j, fin);
-        let dedans = morceau.iter().filter(|x| x.is_numeric()).count();
-        if dedans > 0 && morceau.iter().filter(|x| lettre(**x) || **x == '-').count() >= MORCEAU_MIN {
+        if numero {
             return true;
         }
         chiffres += dedans;
         j = tant_que(c, fin, blanc_de_ligne);
     }
     chiffres >= CHIFFRES_MIN
+}
+
+/// Le morceau qui commence à `j`, jusqu'au blanc suivant : où il finit, combien il a de chiffres
+/// (de toute écriture), et s'il ressemble à lui seul à un numéro : un chiffre et au moins
+/// [`MORCEAU_MIN`] signes (lettres, chiffres, `-`).
+fn morceau(c: &[char], j: usize) -> (usize, usize, bool) {
+    let fin = tant_que(c, j, |x| !x.is_whitespace());
+    let morceau = entre(c, j, fin);
+    let chiffres = morceau.iter().filter(|x| x.is_numeric()).count();
+    let signes = morceau.iter().filter(|x| lettre(**x) || **x == '-').count();
+    (fin, chiffres, chiffres > 0 && signes >= MORCEAU_MIN)
 }
 
 /// Un annonceur qui annonce toujours (« série », « S/N ») est-il écrit à `j` ?
@@ -356,7 +384,8 @@ fn fin_du_champ(c: &[char], valeur: Valeur) -> usize {
 }
 
 /// Le mot annonceur d'[`ANNONCEURS`] écrit à `i`, et où il finit (derrière sa suite collée, pour
-/// un annonceur qui annonce toujours : « serialNumber »). Rien ne le prolonge.
+/// un annonceur qui annonce toujours : « serialNumber »). Rien ne le prolonge, sauf, s'il le
+/// permet, un chiffre collé dont le morceau ressemble à un numéro (`n°12345678`, mais pas `n°2`).
 fn apres_la_cle(c: &[char], i: usize) -> Option<(usize, Annonceur)> {
     let premiere = plier(a(c, i)).next();
     let colle = lettre(avant(c, i));
@@ -368,7 +397,9 @@ fn apres_la_cle(c: &[char], i: usize) -> Option<(usize, Annonceur)> {
         if annonceur.colle == Colle::Toujours {
             fin = suite(c, fin).unwrap_or(fin);
         }
-        (!lettre(a(c, fin))).then_some((fin, *annonceur))
+        let derriere = a(c, fin);
+        let chiffre = annonceur.chiffre && derriere.is_numeric() && morceau(c, fin).2;
+        (!lettre(derriere) || chiffre).then_some((fin, *annonceur))
     })
 }
 
