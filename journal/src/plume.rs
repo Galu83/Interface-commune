@@ -8,6 +8,7 @@ use journal_commun_coeur::forme::{Heure, Niveau, composer};
 use journal_commun_coeur::nettoyage::Nettoye;
 use journal_commun_coeur::tenue::{Ecriture, Noms, Operation, avant_d_ecrire, tourner, tourner_detaille};
 
+use crate::bord::Bord;
 use crate::disque::{Disque, Ouvert};
 
 /// Les lignes écrites sans rouvrir le fichier. Si un autre programme l'a tourné entre-temps,
@@ -56,6 +57,8 @@ struct EnMain {
 /// Ce qui écrit.
 pub(crate) struct Plume {
     disque: Arc<dyn Disque>,
+    /// La date de ce qui est mis de côté.
+    bord: Arc<dyn Bord>,
     logiciel: &'static str,
     noms: Noms,
     en_main: Option<EnMain>,
@@ -65,9 +68,15 @@ pub(crate) struct Plume {
 }
 
 impl Plume {
-    pub(crate) fn new(disque: Arc<dyn Disque>, logiciel: &'static str, noms: Noms) -> Self {
+    pub(crate) fn new(
+        disque: Arc<dyn Disque>,
+        bord: Arc<dyn Bord>,
+        logiciel: &'static str,
+        noms: Noms,
+    ) -> Self {
         Self {
             disque,
+            bord,
             logiciel,
             noms,
             en_main: None,
@@ -189,7 +198,7 @@ impl Plume {
         // Le journal mis de côté se garde 30 jours à partir d'aujourd'hui, pas de sa dernière
         // ligne.
         if vers == self.noms.ancien() {
-            self.disque.dater(vers)
+            self.disque.dater(vers, self.bord.secondes())
         } else {
             Ok(())
         }

@@ -158,7 +158,7 @@ impl Ecrivain {
             principal: self.principal,
             journal,
             premiere: self.premiere,
-            ancien: disque.depuis(&noms.ancien()),
+            ancien: disque.depuis(&noms.ancien(), self.partage.bord().secondes()),
             detaille: self.detaille_allume(),
         };
         let fait = self.plume.appliquer(tenue::ouvrir(noms, etat));

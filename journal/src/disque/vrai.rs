@@ -6,7 +6,7 @@ use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::os::windows::fs::{FileExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::thread::sleep;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, UNIX_EPOCH};
 
 use journal_commun_coeur::forme::en_tete;
 use journal_commun_coeur::tenue::declaration::DECLARATION_MAX;
@@ -146,19 +146,24 @@ impl Disque for VraiDisque {
         s_il_existe(fs::rename(self.chemin(de)?, self.chemin(vers)?))
     }
 
-    fn dater(&self, nom: &str) -> io::Result<()> {
+    fn dater(&self, nom: &str, secondes: u64) -> io::Result<()> {
         let chemin = self.chemin(nom)?;
+        let quand = UNIX_EPOCH
+            .checked_add(Duration::from_secs(secondes))
+            .ok_or_else(|| io::Error::new(ErrorKind::InvalidInput, "une date impossible"))?;
         let mut comment = OpenOptions::new();
         s_il_existe(
             ouvrir_fichier(comment.append(true).share_mode(PARTAGE), &chemin)
-                .and_then(|f| f.set_modified(SystemTime::now())),
+                .and_then(|f| f.set_modified(quand)),
         )
     }
 
-    fn depuis(&self, nom: &str) -> Option<Duration> {
+    fn depuis(&self, nom: &str, maintenant: u64) -> Option<Duration> {
         let chemin = self.chemin(nom).ok()?;
         let modifie = fs::symlink_metadata(chemin).ok()?.modified().ok()?;
-        Some(modifie.elapsed().unwrap_or_default())
+        // Une date à venir (l'horloge a reculé) compte pour maintenant.
+        let date = modifie.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        Some(Duration::from_secs(maintenant.saturating_sub(date)))
     }
 
     fn lire_sel(&self) -> Lu {

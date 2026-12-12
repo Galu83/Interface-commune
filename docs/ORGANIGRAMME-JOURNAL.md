@@ -145,7 +145,9 @@ n'accepte qu'un message nettoyé, un type que seul le Nettoyage sait fabriquer.
 
 ### Bord Windows
 - **Rôle** : donner l'heure, les dossiers et noms à cacher, la version de Windows, le hasard du
-  sel, le dossier des déclarations, et si le programme a plus de droits que l'utilisateur. Les noms
+  sel, le dossier des déclarations, et si le programme a plus de droits que l'utilisateur. Rien
+  d'autre ne lit l'horloge : une attente bornée (un verrou, un fil, les noms) se mesure au temps
+  écoulé qu'il donne, et la date d'un fichier à ses secondes. Les noms
   sont demandés sur un fil passager. **Tout se lit sur ce PC** : le nom affiché de l'utilisateur
   vient de ce que Windows garde pour son écran de connexion ; aucune DLL du réseau n'est importée
   (un essai le vérifie), car un logiciel peut promettre « rien en ligne ».

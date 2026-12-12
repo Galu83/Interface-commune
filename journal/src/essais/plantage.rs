@@ -281,7 +281,8 @@ fn un_verrou_empoisonne_s_attend_jusqu_au_bout() {
 
     let peu = Duration::from_millis(30);
     let depart = Instant::now();
-    drop(attendre(&m.1, verrou(&m.0), peu, |fini| !*fini));
+    let montre = BordImpose::new();
+    drop(attendre(&m.1, verrou(&m.0), peu, &montre, |fini| !*fini));
     assert!(depart.elapsed() >= peu);
 
     let autre = Arc::clone(&m);
@@ -293,7 +294,7 @@ fn un_verrou_empoisonne_s_attend_jusqu_au_bout() {
         *verrou(&autre.0) = true;
         autre.1.notify_all();
     });
-    let fini = *attendre(&m.1, verrou(&m.0), LONGTEMPS, |fini| !*fini);
+    let fini = *attendre(&m.1, verrou(&m.0), LONGTEMPS, &montre, |fini| !*fini);
     assert!(fini, "l'attente s'est arrêtée trop tôt");
     fil.join().unwrap();
 }

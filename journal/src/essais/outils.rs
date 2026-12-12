@@ -70,7 +70,10 @@ impl Porte {
 /// Le PC imité : une heure fixe, un temps qu'on fait avancer.
 pub struct Pc {
     secondes: AtomicU64,
-    ecoule: AtomicU64,
+    /// Le temps écoulé passe vraiment : une attente bornée finit d'elle-même. L'essai l'avance en
+    /// plus, d'un coup, de ce qu'il veut (`avance`).
+    depart: Instant,
+    avance: AtomicU64,
     /// Devant les noms à cacher, qui peuvent se faire attendre.
     pub noms: Porte,
     /// Devant le plus lent.
@@ -90,7 +93,8 @@ impl BordImpose {
     pub fn new() -> Self {
         Self(Arc::new(Pc {
             secondes: AtomicU64::new(ALLUME),
-            ecoule: AtomicU64::new(0),
+            depart: Instant::now(),
+            avance: AtomicU64::new(0),
             noms: Porte::ouverte(),
             lents: Porte::ouverte(),
             compte: Mutex::new(Compte::Utilisateur),
@@ -100,7 +104,7 @@ impl BordImpose {
 
     pub fn avancer(&self, minutes: u64) {
         self.0.secondes.fetch_add(minutes * 60, Ordering::SeqCst);
-        self.0.ecoule.fetch_add(minutes * 60, Ordering::SeqCst);
+        self.0.avance.fetch_add(minutes * 60, Ordering::SeqCst);
     }
 }
 
@@ -112,7 +116,7 @@ impl Bord for BordImpose {
         self.0.secondes.load(Ordering::SeqCst)
     }
     fn ecoule(&self) -> Duration {
-        Duration::from_secs(self.0.ecoule.load(Ordering::SeqCst))
+        self.0.depart.elapsed() + Duration::from_secs(self.0.avance.load(Ordering::SeqCst))
     }
     fn dossiers(&self) -> Vec<(PathBuf, DossierDuProfil)> {
         vec![(PathBuf::from(r"C:\Users\exemple"), DossierDuProfil::Profil)]
@@ -291,13 +295,13 @@ impl Disque for Le {
         Ok(())
     }
 
-    fn dater(&self, nom: &str) -> io::Result<()> {
+    fn dater(&self, nom: &str, _secondes: u64) -> io::Result<()> {
         let mut ages = self.0.ages.lock().unwrap();
         ages.insert(nom.to_string(), Duration::ZERO);
         Ok(())
     }
 
-    fn depuis(&self, nom: &str) -> Option<Duration> {
+    fn depuis(&self, nom: &str, _maintenant: u64) -> Option<Duration> {
         self.0.texte(nom)?;
         let ages = self.0.ages.lock().unwrap();
         Some(ages.get(nom).copied().unwrap_or_default())

@@ -15,7 +15,7 @@ use journal_commun_coeur::tenue::{Noms, tourner};
 use journal_commun_coeur::{Heure, Niveau, Sel};
 
 use super::outils::{ANCIEN, COPIES, EN_TETE, JOURNAL, LOGICIEL};
-use crate::bord::formes;
+use crate::bord::{Bord, BordWindows, formes};
 use crate::disque::{Disque, Lu, VraiDisque};
 use crate::plume::{Cahier, Note, Plume, RAFALE};
 
@@ -63,7 +63,12 @@ fn noms() -> Noms {
 }
 
 fn plume(d: &Dossier) -> Plume {
-    Plume::new(Arc::new(d.disque()), LOGICIEL, noms())
+    Plume::new(
+        Arc::new(d.disque()),
+        Arc::new(BordWindows::new()),
+        LOGICIEL,
+        noms(),
+    )
 }
 
 /// Écrit une ligne ; l'a-t-il pu ?
@@ -197,7 +202,7 @@ fn un_nom_inattendu_est_refuse() {
         assert!(disque.ouvrir(nom).is_err(), "{nom}");
         assert!(disque.renommer(nom, JOURNAL).is_err(), "{nom}");
         assert!(disque.renommer(JOURNAL, nom).is_err(), "{nom}");
-        assert!(disque.dater(nom).is_err(), "{nom}");
+        assert!(disque.dater(nom, 0).is_err(), "{nom}");
         assert!(matches!(disque.lire(nom), Lu::Illisible), "{nom}");
     }
     assert!(d.texte("autre.txt").is_some());
@@ -216,7 +221,8 @@ fn rien_a_travers_un_dossier_qui_est_un_lien() {
     let porte = d.0.join("porte");
     jonction(&porte, &cible);
     let disque = Arc::new(d.disque_dans(&porte));
-    let mut p = Plume::new(Arc::<VraiDisque>::clone(&disque), LOGICIEL, noms());
+    let bord = Arc::new(BordWindows::new());
+    let mut p = Plume::new(Arc::<VraiDisque>::clone(&disque), bord, LOGICIEL, noms());
     assert!(!ecrire(&mut p, "un"));
     assert!(!p.appliquer(tourner(&noms())));
     assert!(!p.appliquer(journal_commun_coeur::tenue::effacer(&noms())));
@@ -270,7 +276,7 @@ fn rien_a_travers_un_journal_qui_est_un_lien() {
     assert!(!ecrire(&mut plume(&d), "un"));
     assert!(disque.commencer(JOURNAL, LOGICIEL).is_err());
     assert!(matches!(disque.lire(JOURNAL), Lu::Etranger));
-    assert!(disque.dater(JOURNAL).is_err());
+    assert!(disque.dater(JOURNAL, 0).is_err());
     assert!(disque.renommer(JOURNAL, ANCIEN).is_ok());
     assert!(ecrire(&mut plume(&d), "un"));
     assert!(disque.effacer(ANCIEN).is_ok());
@@ -373,21 +379,31 @@ fn l_adoption_se_note() {
     assert!(d.texte("journal-adopte").is_some());
 }
 
-/// Le temps écoulé depuis la mise de côté.
+/// Le temps écoulé depuis la mise de côté, aux dates que donne le bord.
 #[test]
 fn un_fichier_date_est_de_maintenant() {
     let d = Dossier::new("date");
     let disque = d.disque();
-    assert!(disque.depuis(ANCIEN).is_none());
-    assert!(disque.dater(ANCIEN).is_ok());
+    let jour = 24 * 3600;
+    let maintenant = BordWindows::new().secondes();
+    assert!(disque.depuis(ANCIEN, maintenant).is_none());
+    assert!(disque.dater(ANCIEN, maintenant).is_ok());
     d.poser(ANCIEN, "x");
-    let vieux = std::time::SystemTime::now() - std::time::Duration::from_secs(90 * 24 * 3600);
+    let vieux = std::time::SystemTime::now() - std::time::Duration::from_secs(90 * jour);
     let f = OpenOptions::new().append(true).open(d.0.join(ANCIEN)).unwrap();
     f.set_modified(vieux).unwrap();
     drop(f);
-    assert!(disque.depuis(ANCIEN).unwrap().as_secs() > 89 * 24 * 3600);
-    disque.dater(ANCIEN).unwrap();
-    assert!(disque.depuis(ANCIEN).unwrap().as_secs() < 24 * 3600);
+    assert!(disque.depuis(ANCIEN, maintenant).unwrap().as_secs() > 89 * jour);
+    disque.dater(ANCIEN, maintenant).unwrap();
+    assert!(disque.depuis(ANCIEN, maintenant).unwrap().as_secs() < jour);
+    // Seules comptent les dates données ; une date à venir (l'horloge a reculé) compte pour
+    // maintenant.
+    let un_mois = std::time::Duration::from_secs(30 * jour);
+    assert_eq!(disque.depuis(ANCIEN, maintenant + 30 * jour), Some(un_mois));
+    assert_eq!(
+        disque.depuis(ANCIEN, maintenant - jour),
+        Some(std::time::Duration::ZERO)
+    );
 }
 
 /// Un dossier du profil qui est un lien se cache aussi sous son vrai chemin.
