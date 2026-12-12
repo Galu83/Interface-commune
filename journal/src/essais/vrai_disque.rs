@@ -19,16 +19,20 @@ use crate::bord::{Bord, BordWindows, formes};
 use crate::disque::{Disque, Lu, VraiDisque};
 use crate::plume::{Cahier, Note, Plume, RAFALE};
 
-/// Un dossier d'essai neuf, effacé à la fin.
+/// Un dossier d'essai neuf, effacé à la fin. Il est pris dans le dossier de compilation (son
+/// `tmp`, comme `CARGO_TARGET_TMPDIR`, que cargo ne donne qu'aux essais de `tests/`) : rien ne
+/// reste dans le dépôt, même si un essai s'arrête avant d'avoir rangé.
 struct Dossier(PathBuf);
 
 impl Dossier {
     fn new(nom: &str) -> Self {
-        let paquet = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
-        // Dossier par dossier : avec un « / », et sans espace dans le chemin, `mklink` croit lire
-        // une option.
-        let racine = paquet.parent().unwrap();
-        let essais = racine.join(".local").join("essais").join("journal");
+        // `<compilation>/debug/deps/journal_commun-….exe`.
+        let exe = std::env::current_exe().unwrap();
+        let compilation = exe.ancestors().nth(3).unwrap();
+        // Sans « / » : avec un « / », et sans espace dans le chemin, `mklink` croit lire une
+        // option.
+        let compilation = PathBuf::from(compilation.to_str().unwrap().replace('/', "\\"));
+        let essais = compilation.join("tmp").join("journal");
         let d = essais.join(format!("{nom}-{}", std::process::id()));
         fs::create_dir_all(&d).unwrap();
         Self(d)

@@ -22,14 +22,14 @@ const EN_TETE: &str = "Journal de Essai, format 1";
 const JOURNAL: &str = "essai.log";
 const FICHIERS: [&str; 3] = ["essai.log.2", "essai.log.1", JOURNAL];
 
-/// Un dossier d'essai neuf, effacé à la fin. Son chemin porte le nom de la session : il ne
-/// s'affiche pas.
+/// Un dossier d'essai neuf, effacé à la fin. Il est pris dans le dossier de compilation
+/// (`CARGO_TARGET_TMPDIR`) : rien ne reste dans le dépôt, même si un essai s'arrête avant d'avoir
+/// rangé. Son chemin porte le nom de la session : il ne s'affiche pas.
 struct Dossier(PathBuf);
 
 impl Dossier {
     fn new(nom: &str) -> Self {
-        let paquet = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
-        let essais = paquet.parent().unwrap().join(".local/essais/journal");
+        let essais = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("journal");
         let d = essais.join(format!("{nom}-{}", std::process::id()));
         fs::create_dir_all(&d).unwrap();
         Self(d)
