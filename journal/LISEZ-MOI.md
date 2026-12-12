@@ -127,7 +127,10 @@ plusieurs lignes.
 ## Vérifier
 
 `cargo test -p journal-commun-coeur -p journal-commun` ; `cargo clippy --all-targets -- -D
-warnings`. Les essais écrivent dans `.local/essais/journal`, jamais dans le profil.
+warnings`. Les essais écrivent dans le dossier de compilation (son `tmp/journal`), jamais dans le
+profil ni dans le dépôt.
 
-Une règle de nettoyage de plus : son fichier dans `coeur/src/nettoyage/`, son tableau dans
-`coeur/tests/essais/`, et toujours l'essai de ce qu'elle ne doit **pas** prendre (`intact.rs`).
+Une règle de nettoyage de plus : son fichier dans `coeur/src/nettoyage/` et sa place dans `REGLES`
+(`coeur/src/nettoyage.rs`), une marque neuve dans `MARQUES` (`nettoyage/marques.rs`) ; son tableau
+dans `coeur/tests/essais/` (avec son `mod`), et toujours l'essai de ce qu'elle ne doit **pas**
+prendre (`intact.rs`). Un oubli se voit : `docs/ORGANIGRAMME-JOURNAL.md` §11.
