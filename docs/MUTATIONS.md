@@ -462,6 +462,25 @@ Les six non vues du premier passage (lignes de `698b72e`) :
   relance « un mot annonceur cache tout son champ », plus haut (le recul derrière les blancs de
   la fin).
 
+### Relance du 12 décembre 2026 : le chiffre collé, les fermants (troisième audit de suivi)
+
+Après le chiffre collé derrière une abréviation, les mots fermés par `”`, `»`, `)`, `]` et la
+table lue par les essais (`audit/d-journal`) : tout `nettoyage/numeros.rs` repassé, de la même
+façon, en quatre tranches de 3 à 5 minutes (`--file`, `--shard k/4`). Puis les lignes non vues
+relancées (`--re`) avec l'essai ajouté.
+
+| | Passage | Relance des non vues |
+|---|---|---|
+| Mutations essayées (sans les 8 qui ne compilent pas) | 181 | 5 (les deux lignes) |
+| Vues (trop lentes comptées vues : 5) | 179 (98,9 %) | 4 |
+| Non vues | 2 | 1, équivalente |
+
+- **`numeros.rs:200`, `!` retiré dans `valeur_annoncee`** : la suite d'un annonceur qui annonce
+  toujours (« série n° … ») n'était sautée par aucun essai où la suite, seule, n'annonce rien.
+  Vu par la ligne `série n° AB` de `numeros::un_numero_de_serie_devient_son_empreinte`.
+- **`numeros.rs:402`, `>` en `>=` dans `fin_du_champ`**, équivalente : la même que celle des
+  relances précédentes (le recul derrière les blancs de la fin).
+
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 
 Premier passage : 12 décembre 2026 (nuit), sur f336c78, 490 mutations (dont 41 dans

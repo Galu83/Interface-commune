@@ -276,3 +276,23 @@ par `verifier-branche`.
       fonctions privées `depart_de_paires` et `suite_de_paires` ; comme pour `caches.rs`, ces
       essais sont dans le fichier, sous `#[cfg(test)]`.
     - Ni état global neuf, ni dérogation neuve, ni essai retiré.
+
+23. **Les annonceurs après le troisième audit de suivi** (12 déc.) :
+    - **La table `ANNONCEURS` devient visible** (`journal_commun_coeur::nettoyage::ANNONCEURS`,
+      avec `Annonceur` et `Colle`, champs compris) : décision de l'Atelier Master, pour que les
+      propriétés tirent leurs annonceurs de la table elle-même et non d'une copie. Une constante
+      sans effet sur le PC : le cœur reste pur. Aucun logiciel n'a à s'en servir.
+    - **Un chiffre collé n'annonce que derrière une abréviation** (la colonne `chiffre` de la
+      table : « n° », « nº », « SN », « S/N », « S.N. », « Ser. No. »), et seulement si le
+      morceau collé a un chiffre et au moins `MORCEAU_MIN` signes (décision de l'Atelier Master
+      pour la règle ; le choix des mots, ici). Raison du choix : un chiffre ne prolonge une
+      abréviation en aucun autre nom, et c'est avec elles que l'écriture collée est courante
+      (« n°12345 ») ; un mot entier suivi d'un chiffre est le plus souvent un nom du code
+      (`serial0`, `key1`, `Number2`). Ce qui reste est écrit dans `docs/SECURITE.md`, « Ce qui
+      n'est pas couvert ».
+    - **Les fermants à part des guillemets droits** : `”`, `»`, `)`, `]` ne font que fermer un
+      mot (`FERMANTS`), l'annonce continue derrière eux ; un guillemet droit ouvre aussi bien
+      qu'il ferme, et garde sa règle (`GUILLEMETS`).
+    - Ni état global neuf, ni dérogation neuve ; aucun essai retiré : les formes écrites à la
+      main (`ANNONCES`, 43) sont remplacées par celles que la table donne (plus de mille), et
+      deux essais exacts et une garde (`chaque_annonceur_a_ses_formes`) s'ajoutent.

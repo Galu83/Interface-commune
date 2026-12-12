@@ -500,3 +500,10 @@ fn un_identifiant_unique_a_ses_tirets() {
         "6f1c2b3a+1234+4abc+9def+#*",
     )]);
 }
+
+/// La suite d'un annonceur qui annonce toujours (« série n° … ») reste avec lui, même quand
+/// elle n'annoncerait rien seule : seule la valeur part.
+#[test]
+fn la_suite_d_un_annonceur_reste_avec_lui() {
+    verifier(&[("série n° AB", "série n° #*"), ("Serial No AB", "Serial No #*")]);
+}
