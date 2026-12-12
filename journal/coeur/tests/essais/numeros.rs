@@ -438,3 +438,13 @@ fn un_annonceur_echappe_ou_mal_lu_annonce() {
         assert_eq!(propre(reste), reste);
     }
 }
+
+/// Un identifiant unique a ses tirets : séparés autrement, ses groupes ne font pas un identifiant,
+/// et seule la longue suite de la fin part.
+#[test]
+fn un_identifiant_unique_a_ses_tirets() {
+    verifier(&[(
+        "6f1c2b3a+1234+4abc+9def+0123456789ab",
+        "6f1c2b3a+1234+4abc+9def+#*",
+    )]);
+}

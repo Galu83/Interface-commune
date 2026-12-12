@@ -174,6 +174,7 @@ fn paires(c: &[char], i: usize) -> Option<usize> {
 /// pas derrière une paire toute en chiffres elle-même derrière un blanc : la suite qui commence à
 /// cette paire-là contient celle-ci, et n'a rien trouvé (sans quoi elle l'aurait remplacée) ;
 /// recommencer ici relirait toute la suite, à chaque paire d'un vidage d'octets (`00 00 00 …`).
+/// Collée à cette paire, celle-ci n'est pas en mot entier : elle ne trouverait rien non plus.
 fn depart_de_paires(c: &[char], i: usize) -> Option<char> {
     let signe = a(c, i + 2);
     let blanc = blanc_de_ligne(signe);
@@ -184,8 +185,7 @@ fn depart_de_paires(c: &[char], i: usize) -> Option<char> {
     while blanc_de_ligne(avant(c, paire)) {
         paire -= 1;
     }
-    let deja_lue = paire < i
-        && avant(c, paire).is_ascii_digit()
+    let deja_lue = avant(c, paire).is_ascii_digit()
         && avant(c, paire - 1).is_ascii_digit()
         && blanc_de_ligne(avant(c, paire - 2));
     (!(blanc && deja_lue)).then_some(signe)

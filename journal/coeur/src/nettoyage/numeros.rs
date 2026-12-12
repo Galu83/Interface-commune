@@ -181,10 +181,10 @@ fn valeur_annoncee(c: &[char], i: usize) -> Option<Valeur> {
         // « série n° 12 », « serial number : 12 ».
         debut = entre_deux(c, fin);
     }
-    // Le signe, ou derrière un guillemet qui ferme le mot (`"key":"…"`).
+    // Le signe, ou derrière un guillemet qui ferme le mot (`"key":"…"`) ; sans guillemet,
+    // `ferme_le_mot` est `debut`, et c'est le même signe.
     let ferme_le_mot = tant_que(c, debut, |x| GUILLEMETS.contains(x));
-    let signe =
-        signe(c, debut).or_else(|| signe(c, entre_deux(c, ferme_le_mot)).filter(|_| ferme_le_mot > debut));
+    let signe = signe(c, debut).or_else(|| signe(c, entre_deux(c, ferme_le_mot)));
     if annonceur.colle == Colle::AvecUnSigne && lettre(avant(c, i)) && signe.is_none() {
         return None;
     }
@@ -218,7 +218,7 @@ fn valeur_annoncee(c: &[char], i: usize) -> Option<Valeur> {
 fn ligne_suivante(c: &[char], apres: usize, sans_signe: bool) -> Option<Valeur> {
     let ligne = tant_que(c, apres, char::is_whitespace);
     let a_lui = cle_valable(c, ligne).is_some_and(|(_, autre)| !autre.signe);
-    let annonce = ligne < c.len() && !a_lui && !(sans_signe && !ressemble_a_un_numero(c, ligne));
+    let annonce = !a_lui && !(sans_signe && !ressemble_a_un_numero(c, ligne));
     annonce.then_some(Valeur {
         debut: ligne,
         ferme: None,
@@ -382,9 +382,7 @@ fn mot_ecrit(c: &[char], i: usize, mot: &str) -> Option<usize> {
     }
     suit(c, i, &modele).or_else(|| {
         let sans_blanc: Vec<char> = mot.chars().filter(|x| *x != JOINTURE).collect();
-        (sans_blanc.len() < modele.len())
-            .then(|| suit(c, i, &sans_blanc))
-            .flatten()
+        suit(c, i, &sans_blanc)
     })
 }
 
