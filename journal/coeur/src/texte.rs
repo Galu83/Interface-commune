@@ -76,6 +76,17 @@ pub(crate) fn separe(x: char) -> bool {
     matches!(x, '\\' | '/')
 }
 
+/// Un blanc qui ne finit pas la ligne : l'espace, la tabulation, l'insécable et tous les autres
+/// blancs d'Unicode (`U+2000` à `U+200A`, `U+202F`, `U+3000`…). Une donnée coupée par l'un d'eux
+/// se lit aussi bien que coupée par une espace.
+pub(crate) fn blanc_de_ligne(x: char) -> bool {
+    x.is_whitespace()
+        && !matches!(
+            x,
+            '\n' | '\r' | '\u{B}' | '\u{C}' | '\u{85}' | '\u{2028}' | '\u{2029}'
+        )
+}
+
 /// Où finit, à partir de `i`, la suite de lettres qui répondent `oui`.
 pub(crate) fn tant_que(c: &[char], i: usize, oui: impl Fn(char) -> bool) -> usize {
     i + c.iter().skip(i).take_while(|x| oui(**x)).count()
@@ -177,14 +188,21 @@ fn jointure(x: char) -> bool {
     x.is_whitespace() || matches!(x, '_' | '-' | '.' | '+')
 }
 
-/// Le modèle plié d'un dossier : les séparateurs, seuls ou doublés, deviennent [`SEPARATEUR`].
+/// Le modèle plié d'un dossier : les séparateurs, seuls ou doublés, deviennent [`SEPARATEUR`] ;
+/// les blancs, tirets, points et soulignés, seuls ou plusieurs, [`JOINTURE`].
 pub(crate) fn modele_de_dossier(dossier: &str) -> Vec<char> {
     let mut modele: Vec<char> = Vec::new();
     for x in dossier.trim().chars() {
-        if !separe(x) {
+        let groupe = if separe(x) {
+            SEPARATEUR
+        } else if jointure(x) {
+            JOINTURE
+        } else {
             modele.extend(plier(x));
-        } else if modele.last() != Some(&SEPARATEUR) {
-            modele.push(SEPARATEUR);
+            continue;
+        };
+        if modele.last() != Some(&groupe) {
+            modele.push(groupe);
         }
     }
     while modele.last() == Some(&SEPARATEUR) {
@@ -193,13 +211,19 @@ pub(crate) fn modele_de_dossier(dossier: &str) -> Vec<char> {
     modele
 }
 
-/// Le modèle plié d'un nom : ses blancs, tirets, points et soulignés deviennent [`JOINTURE`].
+/// Le modèle plié d'un nom : ses blancs, tirets, points et soulignés, seuls ou plusieurs,
+/// deviennent une [`JOINTURE`].
 pub(crate) fn modele_de_nom(nom: &str) -> Vec<char> {
     let nom = nom.trim_matches(|x: char| !lettre(x));
-    nom.chars()
-        .flat_map(plier)
-        .map(|x| if jointure(x) { JOINTURE } else { x })
-        .collect()
+    let mut modele: Vec<char> = Vec::new();
+    for x in nom.chars().flat_map(plier) {
+        if !jointure(x) {
+            modele.push(x);
+        } else if modele.last() != Some(&JOINTURE) {
+            modele.push(JOINTURE);
+        }
+    }
+    modele
 }
 
 /// Où finit ce qui est écrit comme `modele` (plié) à partir de `i`, accents mal lus compris ;
@@ -219,14 +243,19 @@ fn tel_quel(c: &[char], i: usize, modele: &[char]) -> Result<usize, usize> {
     let mut m = modele.iter().peekable();
     while let Some(&&attendu) = m.peek() {
         let x = *c.get(j).ok_or(j)?;
-        if separe(x) && attendu == SEPARATEUR {
+        // Un séparateur, ou une jointure, en vaut plusieurs (`Hélène  Inventée`, `Hélène - Inventée`).
+        let groupe: Option<fn(char) -> bool> = match attendu {
+            SEPARATEUR if separe(x) => Some(separe),
+            JOINTURE if jointure(x) => Some(jointure),
+            _ => None,
+        };
+        if let Some(du_groupe) = groupe {
             m.next();
-            j = tant_que(c, j, separe);
+            j = tant_que(c, j, du_groupe);
             continue;
         }
         for p in plier(x) {
-            let voulu = *m.next().ok_or(j)?;
-            if p != voulu && !(voulu == JOINTURE && jointure(p)) {
+            if p != *m.next().ok_or(j)? {
                 return Err(j);
             }
         }

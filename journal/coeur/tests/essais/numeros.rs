@@ -167,3 +167,39 @@ fn une_longue_suite_hexadecimale_devient_son_empreinte() {
     assert_eq!(propre("0123456789a"), "0123456789a");
     assert_eq!(propre("0123456789ab"), propre("0123456789AB"));
 }
+
+/// Un numéro écrit en morceaux, séparés par des blancs de toutes sortes ou par un tiret entouré
+/// de blancs : aucun morceau ne reste lisible. Jamais au-delà de la ligne.
+#[test]
+fn un_numero_en_morceaux_ne_laisse_rien_lisible() {
+    verifier(&[
+        ("série : AB12  3456", "série : #*"),
+        ("série : AB12\t3456", "série : #*"),
+        ("série : AB12\u{a0}3456", "série : #*"),
+        ("série : AB12 - 3456", "série : #*"),
+        ("série : AB12  3456 vu", "série : #* vu"),
+        (
+            "série : AB12\u{2007}\u{202f}\u{3000}34 56\u{2009}–\u{2009}78 vu",
+            "série : #* vu",
+        ),
+        ("série : AB12 / 3456 _ 78 vu", "série : #* vu"),
+        ("S/N : AB12 \t 3456, vu", "S/N : #*, vu"),
+        ("série AB12\t3456 vue", "série #* vue"),
+        // Un blanc autre que l'espace autour du signe qui annonce la valeur.
+        ("série :\u{a0}AB12345678 vu", "série :\u{a0}#* vu"),
+        ("série\u{a0}:\u{a0}ABCDEFGH vu", "série\u{a0}:\u{a0}#* vu"),
+        ("série\t= AB12\t3456", "série\t= #*"),
+        // Une empreinte imitée, suivie d'un morceau : le tout.
+        ("série : #numéro-1a2b3c 3456 vu", "série : #* vu"),
+        // Un morceau sans chiffre, ou sur la ligne suivante, n'en est pas un.
+        ("série : AB12  vu  ici", "série : #*  vu  ici"),
+        ("série : AB12 - fin", "série : #* - fin"),
+        ("série : AB12\n3456", "série : #*\n3456"),
+        ("série : AB12\r\n3456", "série : #*\r\n3456"),
+        ("série : AB12, 34 vu", "série : #*, 34 vu"),
+    ]);
+    rien_ne_reste(
+        "série : AB12  3456 ; série : AB12\t3456 ; série : AB12\u{a0}3456 ; série : AB12 - 3456",
+        &["3456", "ab12"],
+    );
+}

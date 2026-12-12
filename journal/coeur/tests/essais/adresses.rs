@@ -128,3 +128,25 @@ fn une_adresse_materielle_disparait() {
     ]);
     rien_ne_reste("reçu 02:00:00:aa:bb:cc/02:00:00:aa:bb:cd", &["aa:bb", "cc", "cd"]);
 }
+
+/// Entre les paires, des blancs de toutes sortes, autant qu'il y en a : l'adresse part aussi.
+#[test]
+fn une_adresse_materielle_aux_blancs_d_unicode_disparait() {
+    verifier(&[
+        (
+            "vu 02\u{a0}00\u{a0}00\u{a0}aa\u{a0}bb\u{a0}cc ici",
+            "vu <adresse> ici",
+        ),
+        ("vu 02\t00\t00\taa\tbb\tcc ici", "vu <adresse> ici"),
+        ("vu 02  00  00  aa  bb  cc ici", "vu <adresse> ici"),
+        (
+            "vu 02 \u{2007}00\u{3000}00\u{202f}aa\u{2009}bb  cc ici",
+            "vu <adresse> ici",
+        ),
+        // Jamais au-delà de la ligne ; des nombres sans lettre restent des nombres ; collée à une
+        // lettre, ce n'en est pas une.
+        ("vu 02 00 00\naa bb cc", "vu 02 00 00\naa bb cc"),
+        ("vu 10\t20\t30\t40\t50\t60", "vu 10\t20\t30\t40\t50\t60"),
+        ("vu 02\t00\t00\taa\tbb\tccx", "vu 02\t00\t00\taa\tbb\tccx"),
+    ]);
+}

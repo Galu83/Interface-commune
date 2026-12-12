@@ -95,6 +95,28 @@ fn piege() -> impl Strategy<Value = String> {
     prop::collection::vec(prop_oneof![signes, mots, marques], 0..14).prop_map(|m| m.concat())
 }
 
+/// Les blancs d'Unicode qui ne finissent pas la ligne (la tabulation d'abord).
+const BLANCS: [char; 17] = [
+    '\t', ' ', '\u{a0}', '\u{2000}', '\u{2001}', '\u{2002}', '\u{2003}', '\u{2004}', '\u{2005}', '\u{2006}',
+    '\u{2007}', '\u{2008}', '\u{2009}', '\u{200a}', '\u{202f}', '\u{205f}', '\u{3000}',
+];
+
+/// Une suite de blancs mêlés, de la longueur demandée.
+fn blancs(combien: std::ops::Range<usize>) -> impl Strategy<Value = String> {
+    prop::collection::vec(prop::sample::select(BLANCS.to_vec()), combien).prop_map(String::from_iter)
+}
+
+/// Ce qui peut séparer deux morceaux d'un numéro : des blancs, un tiret entre des blancs (ou
+/// collé d'un côté).
+fn entre_deux_morceaux() -> impl Strategy<Value = String> {
+    let tiret = prop::sample::select(vec!["", "-", "–", "—", "/", "_", "."]);
+    (blancs(0..3), tiret, blancs(0..3))
+        .prop_filter("au moins un signe", |(a, t, b)| {
+            !(a.is_empty() && t.is_empty() && b.is_empty())
+        })
+        .prop_map(|(a, t, b)| format!("{a}{t}{b}"))
+}
+
 /// Ce qui n'est ni une lettre, ni un chiffre, ni un accent.
 const PAS_UNE_LETTRE: &str = "[^\\p{L}\\p{N}\\p{M}]{0,6}";
 
@@ -257,6 +279,64 @@ proptest! {
         let texte = format!("série : {numero}{signe}{fin} vu");
         let lu = propre(&texte);
         prop_assert_eq!(sans_codes(&lu), "série : #* vu", "{:?} → {:?}", texte, lu);
+    }
+
+    /// Un numéro de série en morceaux, séparés par des blancs de toutes sortes (un ou plusieurs,
+    /// mêlés), avec ou sans tiret : aucun morceau ne reste lisible, sous aucun blanc.
+    #[test]
+    fn un_numero_en_morceaux_ne_survit_pas(
+        premier in "[G-Z]{2}[0-9]{2,4}",
+        suite in prop::collection::vec(("[0-9]{2,4}[G-Z]{0,2}", entre_deux_morceaux()), 1..4),
+        signe in prop::sample::select(vec![": ", " : ", "=", ":\u{a0}", "\u{a0}:\u{a0}", "\t:\t", " = "]),
+    ) {
+        let numero: String = suite.iter().fold(premier, |n, (morceau, entre)| format!("{n}{entre}{morceau}"));
+        let texte = format!("série{signe}{numero} vu");
+        let lu = propre(&texte);
+        // Les morceaux n'ont que des chiffres et des majuscules ; le reste du texte, aucun.
+        let reste = sans_codes(&lu);
+        let lisible = reste.chars().any(|x| x.is_ascii_digit() || x.is_ascii_uppercase());
+        let autour = reste.starts_with(&format!("série{signe}")) && reste.ends_with(" vu");
+        prop_assert!(!lisible && autour, "{:?} → {:?}", texte, lu);
+    }
+
+    /// Un nom écrit avec plusieurs blancs ou tirets entre ses mots, de toutes sortes, ne survit
+    /// pas.
+    #[test]
+    fn un_nom_aux_blancs_doubles_ne_survit_pas(
+        entre in blancs(1..4),
+        tiret in prop::sample::select(vec!["", "-", "_", "."]),
+        apres in blancs(0..3),
+        avant in prop::sample::select(vec!["", "vu ", "(", "« ", "\""]),
+    ) {
+        let texte = format!("{avant}Hélène{entre}{tiret}{apres}Inventée vu");
+        let lu = propre(&texte);
+        prop_assert_eq!(sans_codes(&lu), format!("{avant}<nom#*> vu"), "{:?} → {:?}", texte, lu);
+    }
+
+    /// Un chemin dont un nom de dossier contient un autre blanc que l'espace ne survit pas.
+    #[test]
+    fn un_chemin_aux_blancs_d_unicode_ne_survit_pas(
+        // Pas la tabulation : elle ne peut pas être dans un nom de fichier, et finit le chemin.
+        blanc in prop::sample::select(BLANCS[1..].to_vec()),
+        debut in prop::sample::select(vec![r"Documents\", r"HKCU\Software\", r"~\"]),
+        secret in "qz[a-z]{3,8}",
+    ) {
+        let texte = format!("vu {debut}Mon{blanc}{secret}\\fichier.txt");
+        let lu = propre(&texte);
+        prop_assert!(!lu.contains(&secret) && !lu.contains("fichier"), "{:?} → {:?}", texte, lu);
+    }
+
+    /// Une adresse matérielle dont les paires sont séparées par des blancs de toutes sortes ne
+    /// survit pas.
+    #[test]
+    fn une_adresse_materielle_aux_blancs_d_unicode_ne_survit_pas(
+        octets in prop::array::uniform6(0xA0u8..=0xFF),
+        entre in prop::collection::vec(blancs(1..3), 5),
+    ) {
+        let paires = octets.map(|o| format!("{o:02X}"));
+        let secret: String = paires[0].clone() + &(1..6).map(|n| format!("{}{}", entre[n - 1], paires[n])).collect::<String>();
+        let texte = format!("vu {secret} ici");
+        prop_assert_eq!(propre(&texte), "vu <adresse> ici", "{:?}", texte);
     }
 
     /// Un nom où s'est glissée une lettre illisible, ou qui ne s'affiche pas, ne survit pas.

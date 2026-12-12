@@ -2,7 +2,7 @@
 //! deviennent `<adresse>`.
 
 use super::marques::ADRESSE;
-use crate::texte::{a, avant, entre, lettre, tant_que};
+use crate::texte::{a, avant, blanc_de_ligne, entre, lettre, tant_que};
 
 /// Le nom le plus long d'un protocole (`https`) cherché devant `://`.
 const PROTOCOLE_MAX: usize = 32;
@@ -152,24 +152,37 @@ fn materielle(c: &[char], i: usize) -> Option<usize> {
 
 /// Au moins six paires hexadécimales et le même signe entre elles. `:` et `-` : même collées à un
 /// mot ; les autres signes, seulement en mot entier (et avec une lettre, pour des nombres qui se
-/// suivent).
+/// suivent). Des blancs de la ligne, de toutes sortes et autant qu'il y en a, comptent pour un
+/// même signe : `AA BB`, `AA\tBB`, `AA  BB`.
 fn paires(c: &[char], i: usize) -> Option<usize> {
     let signe = a(c, i + 2);
-    if !matches!(signe, ':' | '-' | '.' | '_' | ' ') || !(hexa(a(c, i)) && hexa(a(c, i + 1))) {
+    let blanc = blanc_de_ligne(signe);
+    if !(blanc || matches!(signe, ':' | '-' | '.' | '_')) || !(hexa(a(c, i)) && hexa(a(c, i + 1))) {
         return None;
     }
-    let mut fin = i + 2;
-    while a(c, fin) == signe && hexa(a(c, fin + 1)) && hexa(a(c, fin + 2)) && !colle(signe, a(c, fin + 3)) {
-        fin += 3;
+    let apres_le_signe = |j: usize| {
+        if blanc {
+            tant_que(c, j, blanc_de_ligne)
+        } else {
+            j + usize::from(a(c, j) == signe)
+        }
+    };
+    let (mut fin, mut lues) = (i + 2, 1);
+    loop {
+        let paire = apres_le_signe(fin);
+        if paire == fin || !(hexa(a(c, paire)) && hexa(a(c, paire + 1))) || colle(signe, a(c, paire + 2)) {
+            break;
+        }
+        (fin, lues) = (paire + 2, lues + 1);
     }
-    if fin < i + 2 + 3 * (OCTETS - 1) {
+    if lues < OCTETS {
         return None;
     }
     let en_mot = !lettre(avant(c, i));
     let avec_lettre = entre(c, i, fin).iter().any(|x| x.is_ascii_alphabetic());
     let sur = match signe {
         ':' | '-' => true,
-        ' ' => en_mot && avec_lettre,
+        _ if blanc => en_mot && avec_lettre,
         _ => en_mot,
     };
     sur.then_some(fin)

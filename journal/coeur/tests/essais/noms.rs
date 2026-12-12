@@ -1,7 +1,7 @@
 //! Les noms à cacher.
 
-use journal_commun_coeur::Caches;
 use journal_commun_coeur::nettoyage::NomRefuse;
+use journal_commun_coeur::{Caches, nettoyer};
 
 use super::{caches, propre, rien_ne_reste, sans_codes, sel, verifier};
 
@@ -297,4 +297,27 @@ fn un_nom_au_bout_d_une_suite_illisible_est_cache() {
     let lu = propre(&format!("vu H{suite}l{suite}ne Inventée"));
     assert!(!lu.contains("Inventée"), "{lu}");
     assert_eq!(propre(&suite), "\u{FFFD}\u{FFFD}");
+}
+
+/// Plusieurs blancs ou tirets entre les mots d'un nom, de toutes sortes : le nom part quand même,
+/// mal lu ou non, et garde le même code.
+#[test]
+fn un_nom_aux_jointures_doublees_est_cache() {
+    verifier(&[
+        ("vu Hélène  Inventée", "vu <nom#*>"),
+        ("vu Hélène - Inventée", "vu <nom#*>"),
+        ("vu Hélène\u{a0}\u{a0}Inventée", "vu <nom#*>"),
+        ("vu Hélène\t_ Inventée", "vu <nom#*>"),
+        ("vu H?l?ne  Invent?e", "vu <nom#*>"),
+        ("vu H\\u00e9l\\u00e8ne -- Invent\\u00e9e", "vu <nom#*>"),
+        ("vu poste  -  invente", "vu <nom#*>"),
+    ]);
+    assert_eq!(propre("Hélène - Inventée"), propre("Hélène Inventée"));
+    // Donné avec des jointures doublées, c'est le même nom, sous toutes ses écritures.
+    let mut c = Caches::default();
+    c.nom("Zoé  -  Inventée").unwrap();
+    for texte in ["vu Zoé Inventée", "vu Zoé-Inventée", "vu Zoé  -  Inventée"] {
+        let lu = nettoyer(texte, &c, &sel());
+        assert_eq!(sans_codes(lu.texte()), "vu <nom#*>", "{texte}");
+    }
 }

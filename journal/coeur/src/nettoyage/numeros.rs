@@ -2,7 +2,7 @@
 //! devient son empreinte.
 
 use super::{Sel, marques};
-use crate::texte::{a, avant, entre, fin_de_valeur, lettre, suit_mot, tant_que};
+use crate::texte::{a, avant, blanc_de_ligne, entre, fin_de_valeur, lettre, suit_mot, tant_que};
 
 /// Une suite hexadécimale compte comme un numéro à partir de cette longueur.
 const HEXA_MIN: usize = 12;
@@ -19,6 +19,11 @@ const SUITES: [&str; 8] = ["number", "numero", "num", "no", "n", "id", "key", "n
 
 /// Ce que Rust écrit autour d'une valeur.
 const ENVELOPPES: [&str; 3] = ["some(", "ok(", "err("];
+
+/// Ce qui peut séparer deux morceaux d'un numéro, entouré de blancs (`AB12 - 3456`) : les tirets,
+/// la barre, le point, le souligné. Pas la virgule ni le point-virgule : suivis d'un blanc, ils
+/// finissent la valeur (`AB12, 34 vus`).
+const ENTRE_MORCEAUX: &str = "-‐‑‒–—―−/._·";
 
 pub(super) fn ici(c: &[char], i: usize, sel: &Sel) -> Option<(usize, String)> {
     let (debut, fin) = serie(c, i).or_else(|| Some((i, compte(c, i).or_else(|| hexadecimal(c, i))?)))?;
@@ -69,25 +74,42 @@ fn serie(c: &[char], i: usize) -> Option<(usize, usize)> {
         }
     };
     let guillemet = avant(c, debut);
-    let mut fin = match guillemet {
+    let premier = match guillemet {
         '"' => tant_que(c, debut, |x| x != '"' && x != '\n'),
         _ => fin_du_numero(c, debut),
     };
-    // Une marque déjà posée, et rien d'autre : elle reste.
-    let deja = marques::longueur(c, debut) == Some(fin - debut);
-    if deja || fin <= debut || !(proche || (chiffre(c, debut, fin) && fin - debut >= VALEUR_MIN)) {
+    if premier <= debut || !(proche || (chiffre(c, debut, premier) && premier - debut >= VALEUR_MIN)) {
         return None;
     }
-    // Un numéro écrit en plusieurs morceaux (`AB 1234 56`) ; une empreinte déjà posée n'en est
-    // pas un, quels que soient ses chiffres.
-    while guillemet != '"' && a(c, fin) == ' ' {
-        let morceau = fin_du_numero(c, fin + 1);
-        if marques::empreinte(c, fin + 1).is_some() || !chiffre(c, fin + 1, morceau) {
-            break;
+    let fin = match guillemet {
+        '"' => premier,
+        _ => morceaux(c, premier),
+    };
+    // Une marque déjà posée, et rien d'autre : elle reste.
+    (marques::longueur(c, debut) != Some(fin - debut)).then_some((debut, fin))
+}
+
+/// Où finit un numéro dont le premier morceau finit à `fin`, s'il en a d'autres : `AB 1234 56`,
+/// `AB12\t3456`, `AB12 - 3456`. Chacun a un chiffre ; une empreinte déjà posée n'en est jamais
+/// un, quels que soient ses chiffres.
+fn morceaux(c: &[char], mut fin: usize) -> usize {
+    loop {
+        let suivant = morceau_suivant(c, fin);
+        let morceau = fin_du_numero(c, suivant);
+        if marques::empreinte(c, suivant).is_some() || !chiffre(c, suivant, morceau) {
+            return fin;
         }
         fin = morceau;
     }
-    Some((debut, fin))
+}
+
+/// Où commence le morceau qui suit un numéro fini à `fin` : derrière les blancs de la ligne
+/// (autant qu'il y en a, et de toutes sortes), et un signe d'[`ENTRE_MORCEAUX`] entouré de blancs.
+/// Jamais au-delà de la ligne.
+fn morceau_suivant(c: &[char], fin: usize) -> usize {
+    let signe = tant_que(c, fin, blanc_de_ligne);
+    let apres_le_signe = tant_que(c, signe, |x| ENTRE_MORCEAUX.contains(x));
+    tant_que(c, apres_le_signe, blanc_de_ligne)
 }
 
 /// Où finit un numéro qui commence à `i` : comme une valeur, sauf qu'un signe collé entre deux
@@ -122,7 +144,7 @@ fn chiffre(c: &[char], debut: usize, fin: usize) -> bool {
 fn valeur(c: &[char], i: usize) -> usize {
     let mut debut = i;
     loop {
-        debut = tant_que(c, debut, |x| " \t\"'\\=:>→[(«“`".contains(x));
+        debut = tant_que(c, debut, |x| blanc_de_ligne(x) || "\"'\\=:>→[(«“`".contains(x));
         match ENVELOPPES.iter().find_map(|e| suit_mot(c, debut, e)) {
             Some(fin) => debut = fin,
             None => return debut,
@@ -144,7 +166,8 @@ fn apres_la_cle(c: &[char], i: usize) -> Option<usize> {
 /// Le `:`, le `=`, le `#` ou la flèche qui annonce la valeur, quelques mots plus loin au plus ; et si rien d'autre
 /// que « numéro », « number »… ne l'en sépare.
 fn signe(c: &[char], i: usize) -> Option<(usize, bool)> {
-    let signe = (i..i + LIAISON_MAX).find(|j| !lettre(a(c, *j)) && !" \t_-'\"\\°’".contains(a(c, *j)))?;
+    let entre_les_mots = |x: char| lettre(x) || blanc_de_ligne(x) || "_-'\"\\°’".contains(x);
+    let signe = (i..i + LIAISON_MAX).find(|j| !entre_les_mots(a(c, *j)))?;
     let fleche = a(c, signe) == '>' && avant(c, signe) == '-';
     if !fleche && !matches!(a(c, signe), ':' | '=' | '#' | '→') {
         return None;

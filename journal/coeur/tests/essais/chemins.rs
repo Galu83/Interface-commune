@@ -342,3 +342,15 @@ fn un_dossier_sans_lecteur_mal_lu_est_cache() {
     let lu = journal_commun_coeur::nettoyer(r"lu \Donn\u00e9es\Priv\u00e9\a.txt", &c, &super::sel());
     assert_eq!(lu.texte(), r"lu %USERPROFILE%\…");
 }
+
+/// Un nom de dossier peut contenir tout blanc de la ligne, pas seulement l'espace : le chemin
+/// part entier.
+#[test]
+fn un_chemin_aux_blancs_d_unicode_disparait() {
+    verifier(&[
+        ("lu Documents\\Mon\u{a0}dossier\\lettre.pdf", "lu <chemin>"),
+        ("lu Documents\\Mon\u{2007}dossier\\lettre.pdf", "lu <chemin>"),
+        ("lu HKCU\\Software\\Mon\u{3000}logiciel\\x", "lu HKCU\\<chemin>"),
+        ("lu ~\\Mon\u{202f}dossier\\x", "lu <chemin>"),
+    ]);
+}

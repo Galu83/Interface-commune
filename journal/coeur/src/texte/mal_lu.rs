@@ -86,17 +86,23 @@ fn avancer(modele: &[char], place: usize, lue: Option<char>) -> Option<usize> {
     let Some(x) = lue else {
         return attendu.is_alphanumeric().then_some(place + 1);
     };
-    if separe(x) {
-        let encore = place > 0 && modele.get(place - 1) == Some(&SEPARATEUR);
-        return match attendu {
-            SEPARATEUR => Some(place + 1),
-            _ => encore.then_some(place),
+    // Un séparateur, ou une jointure, en vaut plusieurs : `H?l?ne  Invent?e` aussi.
+    let groupe = if separe(x) {
+        Some(SEPARATEUR)
+    } else {
+        jointure(x).then_some(JOINTURE)
+    };
+    if let Some(groupe) = groupe {
+        let encore = place > 0 && modele.get(place - 1) == Some(&groupe);
+        return if attendu == groupe {
+            Some(place + 1)
+        } else {
+            encore.then_some(place)
         };
     }
     let mut place = place;
     for p in plier(x) {
-        let attendu = *modele.get(place)?;
-        if p != attendu && !(attendu == JOINTURE && jointure(p)) {
+        if p != *modele.get(place)? {
             return None;
         }
         place += 1;
