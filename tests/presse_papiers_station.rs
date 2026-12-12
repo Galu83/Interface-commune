@@ -89,7 +89,12 @@ fn depuis_le_dehors() {
     let numero = unsafe { GetClipboardSequenceNumber() };
 
     let nom = format!("essai-{:016x}", RandomState::new().hash_one(std::process::id()));
-    let rapport = std::env::temp_dir().join(format!("{nom}.txt"));
+    let dossier = std::env::var_os("CARGO_MANIFEST_DIR")
+        .map_or_else(|| PathBuf::from("."), PathBuf::from)
+        .join(".local")
+        .join("essais");
+    std::fs::create_dir_all(&dossier).expect("dossier des essais");
+    let rapport = dossier.join(format!("{nom}.txt"));
     let sortie = lancer_dans_une_station(&nom, &rapport);
     println!("{}", std::fs::read_to_string(&rapport).unwrap_or_default());
     let _ = std::fs::remove_file(&rapport);

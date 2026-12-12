@@ -208,7 +208,11 @@ fn redirection_jamais_locale() {
     use std::os::windows::process::CommandExt;
     /// `CREATE_NO_WINDOW` : aucune fenêtre ne s'ouvre.
     const SANS_FENETRE: u32 = 0x0800_0000;
-    let d = std::env::temp_dir().join(format!("interface-commune-jonction-{}", std::process::id()));
+    let d = std::env::var_os("CARGO_MANIFEST_DIR")
+        .map_or_else(|| std::path::PathBuf::from("."), std::path::PathBuf::from)
+        .join(".local")
+        .join("essais")
+        .join(format!("jonction-{}", std::process::id()));
     ignorer(std::fs::remove_dir_all(&d), "le dossier n'existe pas encore");
     let cible = d.join("cible");
     std::fs::create_dir_all(cible.join("dedans")).expect("dossier");

@@ -3,7 +3,7 @@
 //!
 //! Aucune fenêtre : l'exemple écrit deux captures PNG en clair, la section repliée puis
 //! ouverte (comme si on était arrivé par « Rechercher un paramètre ») :
-//! `cargo run --example section_repliable [-- <dossier>]` (sans dossier : le dossier temporaire).
+//! `cargo run --example section_repliable [-- <dossier>]` (sans dossier : `.local/essais/section_repliable` du dépôt).
 //!
 //! Dans un vrai logiciel :
 //!
@@ -85,9 +85,16 @@ impl Reglages for Exemple {
 }
 
 fn principal() -> Result<(), String> {
-    let dossier = std::env::args_os()
-        .nth(1)
-        .map_or_else(std::env::temp_dir, PathBuf::from);
+    let dossier = std::env::args_os().nth(1).map_or_else(
+        || {
+            std::env::var_os("CARGO_MANIFEST_DIR")
+                .map_or_else(|| PathBuf::from("."), PathBuf::from)
+                .join(".local")
+                .join("essais")
+                .join("section_repliable")
+        },
+        PathBuf::from,
+    );
     let exemple = Exemple {
         identite: Identite {
             nom: "Exemple".into(),

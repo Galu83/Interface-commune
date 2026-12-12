@@ -3,7 +3,7 @@
 //! « Annuler ». Un logiciel inventé, des valeurs inventées.
 //!
 //! Aucune fenêtre : l'exemple écrit quatre captures PNG (clair et sombre, avant et après un
-//! choix) : `cargo run --example couleurs [-- <dossier>]` (sans dossier : le dossier temporaire).
+//! choix) : `cargo run --example couleurs [-- <dossier>]` (sans dossier : `.local/essais/couleurs` du dépôt).
 //!
 //! Dans un vrai logiciel, la page tient en quelques lignes :
 //!
@@ -121,9 +121,16 @@ impl Reglages for Exemple {
 }
 
 fn principal() -> Result<(), String> {
-    let dossier = std::env::args_os()
-        .nth(1)
-        .map_or_else(std::env::temp_dir, PathBuf::from);
+    let dossier = std::env::args_os().nth(1).map_or_else(
+        || {
+            std::env::var_os("CARGO_MANIFEST_DIR")
+                .map_or_else(|| PathBuf::from("."), PathBuf::from)
+                .join(".local")
+                .join("essais")
+                .join("couleurs")
+        },
+        PathBuf::from,
+    );
     for (sombre, theme) in [(false, "clair"), (true, "sombre")] {
         let exemple = Exemple {
             identite: Identite {

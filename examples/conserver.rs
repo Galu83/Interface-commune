@@ -5,7 +5,7 @@
 //!
 //! Aucune fenêtre : l'exemple met en page les Paramètres avec la carte ouverte et écrit deux
 //! captures PNG (clair et sombre) : `cargo run --example conserver [-- <dossier>]` (sans
-//! dossier : le dossier temporaire).
+//! dossier : `.local/essais/conserver` du dépôt).
 //!
 //! Dans un vrai logiciel, tout tient en une ligne dans la page du réglage :
 //!
@@ -99,9 +99,16 @@ impl Reglages for Exemple {
 }
 
 fn principal() -> Result<(), String> {
-    let dossier = std::env::args_os()
-        .nth(1)
-        .map_or_else(std::env::temp_dir, PathBuf::from);
+    let dossier = std::env::args_os().nth(1).map_or_else(
+        || {
+            std::env::var_os("CARGO_MANIFEST_DIR")
+                .map_or_else(|| PathBuf::from("."), PathBuf::from)
+                .join(".local")
+                .join("essais")
+                .join("conserver")
+        },
+        PathBuf::from,
+    );
     let exemple = Exemple {
         identite: Identite {
             nom: "Exemple".into(),

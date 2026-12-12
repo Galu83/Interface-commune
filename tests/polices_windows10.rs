@@ -37,7 +37,11 @@ fn c92_repli_des_polices_de_windows_10() {
     };
 
     // Un faux Windows 10 : son dossier Fonts n'a que les trois polices d'avant.
-    let racine: PathBuf = std::env::temp_dir().join(format!("ic-polices-w10-{}", std::process::id()));
+    let racine: PathBuf = std::env::var_os("CARGO_MANIFEST_DIR")
+        .map_or_else(|| PathBuf::from("."), PathBuf::from)
+        .join(".local")
+        .join("essais")
+        .join(format!("polices-w10-{}", std::process::id()));
     let fonts = racine.join("Fonts");
     std::fs::create_dir_all(&fonts).expect("dossier temporaire");
     for (n, o) in noms.iter().zip(&octets) {

@@ -4,7 +4,7 @@
 //!
 //! Aucune fenêtre : l'exemple écrit des captures PNG, en clair et en sombre, à 100 % et à
 //! 150 %, et une capture où le menu s'ouvre **au-dessus** de la case (elle est en bas) :
-//! `cargo run --example menu_choix [-- <dossier>]` (sans dossier : le dossier temporaire).
+//! `cargo run --example menu_choix [-- <dossier>]` (sans dossier : `.local/essais/menu_choix` du dépôt).
 //!
 //! Dans un vrai logiciel, la case et son menu tiennent en quelques lignes :
 //!
@@ -128,9 +128,16 @@ fn scene(
 }
 
 fn principal() -> Result<(), String> {
-    let dossier = std::env::args_os()
-        .nth(1)
-        .map_or_else(std::env::temp_dir, PathBuf::from);
+    let dossier = std::env::args_os().nth(1).map_or_else(
+        || {
+            std::env::var_os("CARGO_MANIFEST_DIR")
+                .map_or_else(|| PathBuf::from("."), PathBuf::from)
+                .join(".local")
+                .join("essais")
+                .join("menu_choix")
+        },
+        PathBuf::from,
+    );
     for (sombre, theme) in [(false, "clair"), (true, "sombre")] {
         scene(sombre, 1.0, false, &dossier, &format!("menu-choix-{theme}"))?;
         scene(sombre, 1.5, false, &dossier, &format!("menu-choix-{theme}-150"))?;

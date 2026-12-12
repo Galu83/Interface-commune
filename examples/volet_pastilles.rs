@@ -250,10 +250,13 @@ fn a_confirmer(b: &mut Brique) {
 }
 
 fn main() -> Result<(), String> {
-    let dossier = std::env::args_os()
-        .nth(1)
-        .map(PathBuf::from)
-        .unwrap_or_else(|| std::env::temp_dir().join("volet-pastilles"));
+    let dossier = std::env::args_os().nth(1).map(PathBuf::from).unwrap_or_else(|| {
+        std::env::var_os("CARGO_MANIFEST_DIR")
+            .map_or_else(|| PathBuf::from("."), PathBuf::from)
+            .join(".local")
+            .join("essais")
+            .join("volet-pastilles")
+    });
     let l = Partage {
         identite: Identite {
             nom: "Démo".into(),

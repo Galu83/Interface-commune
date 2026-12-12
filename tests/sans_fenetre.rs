@@ -175,7 +175,11 @@ fn captures_pour_la_documentation() {
     let dossier = std::env::var_os("CAPTURES_VERS")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| {
-            std::env::temp_dir().join(format!("interface-commune-captures-{}", std::process::id()))
+            std::env::var_os("CARGO_MANIFEST_DIR")
+                .map_or_else(|| std::path::PathBuf::from("."), std::path::PathBuf::from)
+                .join(".local")
+                .join("essais")
+                .join(format!("captures-{}", std::process::id()))
         });
     let faites = capture::toutes(&demo, &dossier, 1.0).expect("captures");
     // Volet + petit menu + Accueil, 2 pages propres, Général, Mise à jour, À propos : 8 × 2 thèmes.

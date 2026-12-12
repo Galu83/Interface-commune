@@ -77,10 +77,13 @@ impl Logiciel for Appareils {
 }
 
 fn main() -> Result<(), String> {
-    let dossier = std::env::args_os()
-        .nth(1)
-        .map(PathBuf::from)
-        .unwrap_or_else(|| std::env::temp_dir().join("volet-qui-grandit"));
+    let dossier = std::env::args_os().nth(1).map(PathBuf::from).unwrap_or_else(|| {
+        std::env::var_os("CARGO_MANIFEST_DIR")
+            .map_or_else(|| PathBuf::from("."), PathBuf::from)
+            .join(".local")
+            .join("essais")
+            .join("volet-qui-grandit")
+    });
     let l = Appareils {
         identite: Identite {
             nom: "Démo".into(),

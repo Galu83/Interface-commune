@@ -3,8 +3,8 @@
 //! logiciel inventé, des valeurs inventées.
 //!
 //! Aucune fenêtre : l'exemple écrit trois captures PNG en clair (à jour, version disponible,
-//! erreur) : `cargo run --example mise_a_jour [-- <dossier>]` (sans dossier : le dossier
-//! temporaire).
+//! erreur) : `cargo run --example mise_a_jour [-- <dossier>]` (sans dossier :
+//! `.local/essais/mise_a_jour` du dépôt).
 
 #![allow(
     clippy::print_stderr,
@@ -59,9 +59,16 @@ impl Reglages for Exemple {
 }
 
 fn principal() -> Result<(), String> {
-    let dossier = std::env::args_os()
-        .nth(1)
-        .map_or_else(std::env::temp_dir, PathBuf::from);
+    let dossier = std::env::args_os().nth(1).map_or_else(
+        || {
+            std::env::var_os("CARGO_MANIFEST_DIR")
+                .map_or_else(|| PathBuf::from("."), PathBuf::from)
+                .join(".local")
+                .join("essais")
+                .join("mise_a_jour")
+        },
+        PathBuf::from,
+    );
     let exemple = Exemple {
         identite: Identite {
             nom: "Exemple".into(),
