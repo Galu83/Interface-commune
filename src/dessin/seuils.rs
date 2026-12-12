@@ -119,8 +119,9 @@ fn touches(ui: &Ui) -> (i32, Option<Borne>) {
 /// La barre à seuils : `zones` de gauche à droite, `seuils` les limites entre deux zones
 /// (`zones.len() - 1` nombres qui montent). `id` la distingue d'une autre barre de la page.
 ///
-/// # Panics
-/// Si `seuils.len() + 1 != zones.len()`.
+/// Si `seuils.len() + 1 != zones.len()` (une erreur du logiciel), rien n'est dessiné et la
+/// réponse est vide : la fenêtre reste debout, et la barre absente se voit (le dessin n'écrit pas
+/// au journal : `docs/ORGANIGRAMME.md`, §10).
 pub fn barre_seuils(
     ui: &mut Ui,
     p: &Palette,
@@ -129,8 +130,10 @@ pub fn barre_seuils(
     seuils: &mut [u8],
     options: &Options<'_>,
 ) -> ReponseSeuils {
-    assert_eq!(seuils.len() + 1, zones.len(), "une limite entre deux zones");
     let mut reponse = ReponseSeuils::default();
+    if seuils.len() + 1 != zones.len() {
+        return reponse;
+    }
     let hauteur = BULLE + ECART_BULLE + DEPASSE + BARRE + DEPASSE + REPERES;
     let (zone, _) = ui.allocate_exact_size(vec2(ui.available_width(), hauteur), Sense::hover());
     let g = Gabarit::de(zone, options.max.max(1));
@@ -344,6 +347,33 @@ mod tests {
         assert_eq!(texte_valeur(30, ""), "30");
     }
 
+    /// A12-15 : des seuils qui ne vont pas avec les zones ne font pas tomber la fenêtre.
+    #[test]
+    fn des_seuils_qui_ne_vont_pas_ne_dessinent_rien() {
+        let ctx = Context::default();
+        let p = palette();
+        let zones = [Zone {
+            nom: "Seule",
+            couleur: Rgb(0, 160, 0),
+        }];
+        let trois = [zones[0]; 3];
+        // Une seule zone avec deux limites (de trop), puis trois zones avec une seule (il en manque).
+        for (zones, mut seuils) in [(&zones[..], vec![30_u8, 60]), (&trois[..], vec![30])] {
+            let avant_essai = seuils.clone();
+            let mut sortie = None;
+            let mut rendu = ctx.run_ui(RawInput::default(), |ui| {
+                let avant = ui.cursor().min;
+                let r = barre_seuils(ui, &p, "faux", zones, &mut seuils, &Options::default());
+                sortie = Some((r, ui.cursor().min == avant));
+            });
+            rendu.textures_delta.clear();
+            let (r, rien_pris) = sortie.expect("une image");
+            assert!(!r.change && !r.glisse && !r.termine);
+            assert!(rien_pris, "aucune place prise");
+            assert_eq!(seuils, avant_essai);
+        }
+    }
+
     const LARGEUR: f32 = 432.0;
 
     /// Une image de la barre (trois zones) dans une fenêtre de `LARGEUR` points de large.
@@ -493,20 +523,5 @@ mod tests {
         let r = image(&ctx, vec![touche(Key::ArrowRight, Modifiers::NONE)], &mut s);
         assert_eq!(r, ReponseSeuils::default());
         assert_eq!(s, [20, 50]);
-    }
-
-    #[test]
-    #[should_panic(expected = "une limite entre deux zones")]
-    fn les_limites_vont_avec_les_zones() {
-        let ctx = Context::default();
-        let p = palette();
-        drop(ctx.run_ui(RawInput::default(), |ui| {
-            let mut s = [10u8];
-            let zones = [Zone {
-                nom: "a",
-                couleur: Rgb(0, 0, 0),
-            }; 3];
-            barre_seuils(ui, &p, "x", &zones, &mut s, &Options::default());
-        }));
     }
 }
