@@ -1,19 +1,21 @@
 //! Ce que l'écrivain retient du journal après l'ouverture ou « Effacer » : à nous (déclarable),
 //! à rouvrir (il ne tourne pas d'ici là), l'adoption à noter, le détaillé à effacer encore.
 
-use journal_commun_coeur::tenue::{ApresOuverture, Contenu, EtatDuJournal, Ouverture, efface, ouvert};
+use journal_commun_coeur::tenue::{
+    ApresOuverture, ContenuLu, EtatDuJournal, OuvertureDuJournal, efface, ouvert,
+};
 
 /// Un lancement principal, à sa première ouverture depuis l'adoption, sans journal de côté ni mode
 /// détaillé.
-const PRINCIPAL: Ouverture = Ouverture {
+const PRINCIPAL: OuvertureDuJournal = OuvertureDuJournal {
     principal: true,
-    journal: Contenu::ANous,
+    journal: ContenuLu::ANous,
     premiere: false,
     ancien: None,
     detaille: false,
 };
 
-const AJOUT_SEUL: Ouverture = Ouverture {
+const AJOUT_SEUL: OuvertureDuJournal = OuvertureDuJournal {
     principal: false,
     ..PRINCIPAL
 };
@@ -27,19 +29,19 @@ fn etat(a_nous: bool, a_rouvrir: bool) -> EtatDuJournal {
 #[test]
 fn a_qui_est_le_journal() {
     for (journal, principal, fait, a_nous) in [
-        (Contenu::Rien, true, true, true),
-        (Contenu::Rien, false, false, true),
-        (Contenu::ANous, true, false, true),
-        (Contenu::ANous, false, true, true),
-        (Contenu::Inconnu, true, true, true),
+        (ContenuLu::Rien, true, true, true),
+        (ContenuLu::Rien, false, false, true),
+        (ContenuLu::ANous, true, false, true),
+        (ContenuLu::ANous, false, true, true),
+        (ContenuLu::Inconnu, true, true, true),
         // La mise de côté a échoué : ses lignes ne sont pas nettoyées.
-        (Contenu::Inconnu, true, false, false),
+        (ContenuLu::Inconnu, true, false, false),
         // L'ajout seul ne met rien de côté.
-        (Contenu::Inconnu, false, true, false),
-        (Contenu::Illisible, true, true, false),
-        (Contenu::Illisible, false, true, false),
+        (ContenuLu::Inconnu, false, true, false),
+        (ContenuLu::Illisible, true, true, false),
+        (ContenuLu::Illisible, false, true, false),
     ] {
-        let o = Ouverture {
+        let o = OuvertureDuJournal {
             journal,
             principal,
             ..PRINCIPAL
@@ -55,21 +57,21 @@ fn a_qui_est_le_journal() {
 /// Un journal qui n'a pas pu être lu est rouvert par le principal, et ne tourne pas d'ici là.
 #[test]
 fn un_journal_illisible_est_a_rouvrir() {
-    let illisible = Ouverture {
-        journal: Contenu::Illisible,
+    let illisible = OuvertureDuJournal {
+        journal: ContenuLu::Illisible,
         ..PRINCIPAL
     };
     let apres = ouvert(illisible, true).journal;
     assert_eq!(apres, etat(false, true));
     assert!(!apres.peut_tourner(true));
     // L'ajout seul n'y revient pas : il n'a rien à y décider.
-    let ajout = Ouverture {
-        journal: Contenu::Illisible,
+    let ajout = OuvertureDuJournal {
+        journal: ContenuLu::Illisible,
         ..AJOUT_SEUL
     };
     assert_eq!(ouvert(ajout, true).journal, etat(false, false));
-    for journal in [Contenu::Rien, Contenu::ANous, Contenu::Inconnu] {
-        let o = Ouverture { journal, ..PRINCIPAL };
+    for journal in [ContenuLu::Rien, ContenuLu::ANous, ContenuLu::Inconnu] {
+        let o = OuvertureDuJournal { journal, ..PRINCIPAL };
         assert!(!ouvert(o, false).journal.a_rouvrir, "{journal:?}");
     }
 }
@@ -87,10 +89,10 @@ fn qui_peut_tourner() {
 /// L'effacement du détaillé se refait s'il a pu échouer, et seulement si le mode est éteint.
 #[test]
 fn le_detaille_reste_a_effacer() {
-    let detaille = |o: Ouverture, fait| ouvert(o, fait).detaille_a_effacer;
+    let detaille = |o: OuvertureDuJournal, fait| ouvert(o, fait).detaille_a_effacer;
     assert!(detaille(PRINCIPAL, false));
     assert!(!detaille(PRINCIPAL, true));
-    let allume = Ouverture {
+    let allume = OuvertureDuJournal {
         detaille: true,
         ..PRINCIPAL
     };
@@ -102,7 +104,7 @@ fn le_detaille_reste_a_effacer() {
 /// à rouvrir : ses copies restent.
 #[test]
 fn l_adoption_se_note_une_fois_faite() {
-    let premiere = Ouverture {
+    let premiere = OuvertureDuJournal {
         premiere: true,
         ..PRINCIPAL
     };
@@ -116,13 +118,13 @@ fn l_adoption_se_note_une_fois_faite() {
     );
     assert!(!ouvert(premiere, false).adopter);
     assert!(!ouvert(PRINCIPAL, true).adopter);
-    let ajout = Ouverture {
+    let ajout = OuvertureDuJournal {
         premiere: true,
         ..AJOUT_SEUL
     };
     assert!(!ouvert(ajout, true).adopter);
-    let illisible = Ouverture {
-        journal: Contenu::Illisible,
+    let illisible = OuvertureDuJournal {
+        journal: ContenuLu::Illisible,
         ..premiere
     };
     assert!(!ouvert(illisible, true).adopter);

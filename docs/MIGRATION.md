@@ -146,6 +146,18 @@ Gardent leur nom : `zone::Zone`, `fenetres::Reprise`, `menu::Choix`, `menu_choix
 `toutes_faites::Reponse`, `horloge::Reveil`, `clics::Suite`. `parametres::modele::Confirmation`,
 que nul logiciel ne prend, devient `parametres::modele::Conservation`, sans ancien nom (plus bas).
 
+Dans le journal commun, quatre noms changent **sans ancien nom gardé** : aucun logiciel ne les
+emploie (KVMSoft, Vocalis et PowerPeek relus) ; seul le code de la bibliothèque y touche.
+
+| Ancien nom | Nouveau nom |
+|---|---|
+| `journal_commun::Niveau`, `journal_commun_coeur::forme::Niveau` | `NiveauDeLigne` |
+| `journal_commun_coeur::tenue::Ouverture` | `OuvertureDuJournal` |
+| `journal_commun_coeur::tenue::Contenu` | `ContenuLu` |
+| `journal_commun_coeur::tenue::Pertes` | `PertesDuJournal` |
+
+`journal_commun::Reglages` garde son nom : les trois logiciels l'emploient.
+
 ## La clé d'une fenêtre va au journal (refonte, pour tous)
 
 - Les lignes du journal qui parlent d'une fenêtre la nomment par **sa clé**

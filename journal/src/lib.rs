@@ -57,7 +57,7 @@ pub use bord::{Bord, Compte};
 pub use journal::Journal;
 pub use reglages::{Refus, Reglages};
 
-pub use journal_commun_coeur::forme::{Heure, Ligne, Niveau, relire};
+pub use journal_commun_coeur::forme::{Heure, Ligne, NiveauDeLigne, relire};
 #[cfg(any(test, feature = "essais"))]
 pub use journal_commun_coeur::nettoyage::DossierDuProfil;
 pub use journal_commun_coeur::nettoyage::NomRefuse;

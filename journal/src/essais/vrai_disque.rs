@@ -12,7 +12,7 @@ use std::thread::{scope, spawn};
 
 use journal_commun_coeur::nettoyage::{Caches, nettoyer};
 use journal_commun_coeur::tenue::{Noms, TAILLE_LIMITE, declaration, tourner};
-use journal_commun_coeur::{Heure, Niveau, Sel};
+use journal_commun_coeur::{Heure, NiveauDeLigne, Sel};
 
 use super::outils::{ANCIEN, COPIES, EN_TETE, JOURNAL, LOGICIEL};
 use crate::bord::{Bord, BordWindows, formes};
@@ -79,7 +79,7 @@ fn plume(d: &Dossier) -> Plume {
 fn ecrire(p: &mut Plume, dit: &str) -> bool {
     let note = Note {
         heure: Heure::INCONNUE,
-        niveau: Niveau::Info,
+        niveau: NiveauDeLigne::Info,
         auteur: "essai",
         message: &nettoyer(dit, &Caches::default(), &Sel::new([0; 16])),
     };

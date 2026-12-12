@@ -13,7 +13,7 @@ use std::sync::mpsc::sync_channel;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use journal_commun_coeur::forme::Niveau;
+use journal_commun_coeur::forme::NiveauDeLigne;
 use journal_commun_coeur::nettoyage::{Caches, Nettoye, Sel, borner, nettoyer, plantage, plantage_seul};
 
 use crate::ecrivain::AUTEUR;
@@ -165,14 +165,26 @@ pub(crate) fn secourir(partage: &Partage, accident: &Accident) {
         }
     };
     if let Some(perdues) = pertes.a_dire()
-        && ecrire(Cahier::Ordinaire, heure, Niveau::Attention, AUTEUR, &perdues)
+        && ecrire(
+            Cahier::Ordinaire,
+            heure,
+            NiveauDeLigne::Attention,
+            AUTEUR,
+            &perdues,
+        )
     {
         pertes.dites();
     }
     if let Some(attendent) = ils_attendent(reprise.restent) {
-        ecrire(Cahier::Ordinaire, heure, Niveau::Attention, AUTEUR, &attendent);
+        ecrire(
+            Cahier::Ordinaire,
+            heure,
+            NiveauDeLigne::Attention,
+            AUTEUR,
+            &attendent,
+        );
     }
-    if !ecrire(Cahier::Ordinaire, heure, Niveau::Erreur, AUTEUR, &dit) {
+    if !ecrire(Cahier::Ordinaire, heure, NiveauDeLigne::Erreur, AUTEUR, &dit) {
         pertes.perdre(1);
     }
 }

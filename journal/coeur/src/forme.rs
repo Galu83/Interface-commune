@@ -99,7 +99,7 @@ impl fmt::Display for Heure {
 
 /// L'importance d'une ligne.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Niveau {
+pub enum NiveauDeLigne {
     /// Ce qui arrive d'ordinaire.
     Info,
     /// Quelque chose d'anormal, sans gravité.
@@ -108,7 +108,7 @@ pub enum Niveau {
     Erreur,
 }
 
-impl Niveau {
+impl NiveauDeLigne {
     /// Tous les niveaux.
     pub const TOUS: [Self; 3] = [Self::Info, Self::Attention, Self::Erreur];
 
@@ -128,7 +128,7 @@ pub struct Ligne<'a> {
     /// Quand.
     pub heure: Heure,
     /// Son importance.
-    pub niveau: Niveau,
+    pub niveau: NiveauDeLigne,
     /// La partie du logiciel qui l'a notée.
     pub auteur: &'a str,
     /// Ce qu'elle dit.
@@ -138,7 +138,7 @@ pub struct Ligne<'a> {
 /// La ligne à écrire, sans sa fin de ligne : les retours du message deviennent ` / `. `auteur`
 /// est un nom fixe du code (il ne passe pas au nettoyage, d'où `'static`) ; une lettre qui ne
 /// convient pas devient `-`.
-pub fn composer(heure: Heure, niveau: Niveau, auteur: &'static str, message: &Nettoye) -> String {
+pub fn composer(heure: Heure, niveau: NiveauDeLigne, auteur: &'static str, message: &Nettoye) -> String {
     let auteur: String = auteur
         .chars()
         .take(AUTEUR_MAX)
@@ -175,7 +175,7 @@ pub fn relire(ligne: &str) -> Option<Ligne<'_>> {
         milli,
     )?;
     let (nom, reste) = reste.split_once("] ")?;
-    let niveau = Niveau::TOUS.into_iter().find(|n| n.nom() == nom)?;
+    let niveau = NiveauDeLigne::TOUS.into_iter().find(|n| n.nom() == nom)?;
     let (auteur, message) = reste.split_once(" : ")?;
     let bon = !auteur.is_empty() && auteur.len() <= AUTEUR_MAX && auteur.chars().all(d_auteur);
     bon.then_some(Ligne {

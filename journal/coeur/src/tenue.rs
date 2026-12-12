@@ -74,7 +74,7 @@ pub enum Operation {
 
 /// Ce que contient un fichier déjà là.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Contenu {
+pub enum ContenuLu {
     /// Absent, ou vide.
     Rien,
     /// Notre première ligne, et toutes les autres se relisent.
@@ -88,16 +88,16 @@ pub enum Contenu {
 /// Ce que contient ce texte, lu en entier. Une seule ligne inconnue suffit : elle peut venir
 /// d'une ancienne version du logiciel, qui ne nettoyait rien. Une dernière ligne sans fin ne
 /// compte pas : une coupure de courant laisse ainsi une ligne coupée, ou des zéros.
-pub fn reconnaitre(texte: &str, logiciel: &'static str) -> Contenu {
+pub fn reconnaitre(texte: &str, logiciel: &'static str) -> ContenuLu {
     let (entieres, reste) = lignes_entieres(texte);
     let mut lignes = entieres.lines();
     match lignes.next() {
-        None if en_tete(logiciel).starts_with(reste.trim_end_matches('\0')) => Contenu::Rien,
-        None => Contenu::Inconnu,
+        None if en_tete(logiciel).starts_with(reste.trim_end_matches('\0')) => ContenuLu::Rien,
+        None => ContenuLu::Inconnu,
         Some(premiere) if premiere == en_tete(logiciel) && lignes.all(|l| relire(l).is_some()) => {
-            Contenu::ANous
+            ContenuLu::ANous
         }
-        Some(_) => Contenu::Inconnu,
+        Some(_) => ContenuLu::Inconnu,
     }
 }
 
@@ -143,11 +143,11 @@ pub fn reprendre(octets: &[u8], logiciel: &'static str) -> Raccord {
 
 /// Ce qu'on sait à l'ouverture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Ouverture {
+pub struct OuvertureDuJournal {
     /// Ce lancement est le principal : sinon, il ne fait qu'ajouter ses lignes.
     pub principal: bool,
     /// Ce que contient le journal.
-    pub journal: Contenu,
+    pub journal: ContenuLu,
     /// Aucun lancement principal n'a encore effacé les copies d'avant l'adoption.
     pub premiere: bool,
     /// Depuis quand un journal est de côté, s'il y en a un.
@@ -157,12 +157,12 @@ pub struct Ouverture {
 }
 
 /// Que faire à l'ouverture, et quand un lancement devient le principal.
-pub fn ouvrir(noms: &Noms, etat: Ouverture) -> Vec<Operation> {
+pub fn ouvrir(noms: &Noms, etat: OuvertureDuJournal) -> Vec<Operation> {
     let mut gestes = Vec::new();
     if etat.principal {
-        let inconnu = etat.journal == Contenu::Inconnu;
+        let inconnu = etat.journal == ContenuLu::Inconnu;
         // Les copies d'un journal qui n'est pas à nous n'ont pas été nettoyées non plus.
-        if inconnu || (etat.premiere && etat.journal != Contenu::Illisible) {
+        if inconnu || (etat.premiere && etat.journal != ContenuLu::Illisible) {
             gestes.extend(noms.copies.iter().cloned().map(Operation::Effacer));
         }
         if inconnu {
@@ -178,9 +178,9 @@ pub fn ouvrir(noms: &Noms, etat: Ouverture) -> Vec<Operation> {
         }
     }
     let neuf = match etat.journal {
-        Contenu::Rien => true,
-        Contenu::ANous | Contenu::Illisible => false,
-        Contenu::Inconnu => etat.principal,
+        ContenuLu::Rien => true,
+        ContenuLu::ANous | ContenuLu::Illisible => false,
+        ContenuLu::Inconnu => etat.principal,
     };
     if neuf {
         gestes.push(Operation::Commencer(noms.journal.clone()));
@@ -219,13 +219,13 @@ pub struct ApresOuverture {
 
 /// Ce qu'on sait une fois faites les opérations d'[`ouvrir`] (`etat`, ce qu'on lui a donné) ;
 /// `fait` : toutes ont réussi.
-pub fn ouvert(etat: Ouverture, fait: bool) -> ApresOuverture {
-    let a_rouvrir = etat.principal && etat.journal == Contenu::Illisible;
+pub fn ouvert(etat: OuvertureDuJournal, fait: bool) -> ApresOuverture {
+    let a_rouvrir = etat.principal && etat.journal == ContenuLu::Illisible;
     let a_nous = match etat.journal {
-        Contenu::Rien | Contenu::ANous => true,
+        ContenuLu::Rien | ContenuLu::ANous => true,
         // Mis de côté, un neuf commence à sa place ; sinon, on y ajoute à des lignes inconnues.
-        Contenu::Inconnu => etat.principal && fait,
-        Contenu::Illisible => false,
+        ContenuLu::Inconnu => etat.principal && fait,
+        ContenuLu::Illisible => false,
     };
     ApresOuverture {
         journal: EtatDuJournal { a_nous, a_rouvrir },
@@ -329,15 +329,15 @@ pub fn detaille(depuis: Option<u64>, maintenant: u64) -> bool {
 
 /// Les lignes qui n'ont pas pu être écrites, jusqu'à ce qu'on ait pu le dire.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Pertes(u64);
+pub struct PertesDuJournal(u64);
 
-impl Pertes {
+impl PertesDuJournal {
     /// Compte des lignes perdues.
     pub fn perdre(&mut self, lignes: u64) {
         self.0 = self.0.saturating_add(lignes);
     }
 
-    /// La ligne qui les dit, s'il y en a. Le compte reste tant que [`Pertes::dites`] ne confirme
+    /// La ligne qui les dit, s'il y en a. Le compte reste tant que [`PertesDuJournal::dites`] ne confirme
     /// pas qu'elle est écrite.
     pub fn a_dire(&self) -> Option<Nettoye> {
         (self.0 > 0).then(|| Nettoye::perdues(self.0))

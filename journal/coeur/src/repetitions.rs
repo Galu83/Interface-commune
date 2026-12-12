@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use crate::forme::Niveau;
+use crate::forme::NiveauDeLigne;
 use crate::nettoyage::Nettoye;
 
 /// Les plantages notés, par période, au plus ; les suivants sont comptés.
@@ -24,7 +24,7 @@ pub const SUIVIES_MAX: usize = 64;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bilan {
     /// L'importance du message répété.
-    pub niveau: Niveau,
+    pub niveau: NiveauDeLigne,
     /// Son auteur.
     pub auteur: &'static str,
     /// « répété 37 fois : … ».
@@ -43,7 +43,7 @@ pub struct Sort {
 /// Une erreur suivie.
 #[derive(Debug, Clone)]
 struct Suivie {
-    niveau: Niveau,
+    niveau: NiveauDeLigne,
     auteur: &'static str,
     message: Nettoye,
     fois: u64,
@@ -74,12 +74,12 @@ impl Repetitions {
     /// chiffre sont deux messages.
     pub fn noter(
         &mut self,
-        niveau: Niveau,
+        niveau: NiveauDeLigne,
         auteur: &'static str,
         message: &Nettoye,
         maintenant: Duration,
     ) -> Sort {
-        if niveau == Niveau::Info {
+        if niveau == NiveauDeLigne::Info {
             return Sort {
                 ecrire: true,
                 oubliee: None,

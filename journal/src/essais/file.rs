@@ -3,7 +3,7 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use journal_commun_coeur::forme::{Heure, Niveau};
+use journal_commun_coeur::forme::{Heure, NiveauDeLigne};
 use journal_commun_coeur::tenue::ATTENTE_MAX;
 
 use super::outils::*;
@@ -16,7 +16,7 @@ fn les_lignes_s_ecrivent_dans_l_ordre() {
     j.attention("b", "deux");
     j.erreur("c", "trois\nquatre");
     let heure = Heure::new(2000, 12, 31, 23, 59, 58, 999).unwrap();
-    j.noter_a(heure, Niveau::Info, "d", "venu d'ailleurs");
+    j.noter_a(heure, NiveauDeLigne::Info, "d", "venu d'ailleurs");
     vider(&j);
     assert_eq!(
         b.lignes(JOURNAL),

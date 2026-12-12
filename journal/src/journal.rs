@@ -4,7 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use journal_commun_coeur::forme::{Heure, Niveau};
+use journal_commun_coeur::forme::{Heure, NiveauDeLigne};
 use journal_commun_coeur::nettoyage::{Caches, NomRefuse, Sel, borner};
 use journal_commun_coeur::rapport::Rapport;
 
@@ -92,22 +92,33 @@ impl Journal {
     /// Le message est nettoyé, mais le nettoyage ne devine pas tout : jamais un titre de fenêtre,
     /// un texte de l'utilisateur ni un mot de passe.
     pub fn info(&self, auteur: &'static str, message: impl AsRef<str>) {
-        self.deposer(Cahier::Ordinaire, Niveau::Info, auteur, message.as_ref());
+        self.deposer(Cahier::Ordinaire, NiveauDeLigne::Info, auteur, message.as_ref());
     }
 
     /// Note quelque chose d'anormal, sans gravité. Le même message, encore, est compté et non
     /// réécrit.
     pub fn attention(&self, auteur: &'static str, message: impl AsRef<str>) {
-        self.deposer(Cahier::Ordinaire, Niveau::Attention, auteur, message.as_ref());
+        self.deposer(
+            Cahier::Ordinaire,
+            NiveauDeLigne::Attention,
+            auteur,
+            message.as_ref(),
+        );
     }
 
     /// Note quelque chose qui n'a pas marché. Le même message, encore, est compté et non réécrit.
     pub fn erreur(&self, auteur: &'static str, message: impl AsRef<str>) {
-        self.deposer(Cahier::Ordinaire, Niveau::Erreur, auteur, message.as_ref());
+        self.deposer(Cahier::Ordinaire, NiveauDeLigne::Erreur, auteur, message.as_ref());
     }
 
     /// Note une ligne qui vient d'ailleurs (un autre programme), à l'heure qu'elle porte.
-    pub fn noter_a(&self, heure: Heure, niveau: Niveau, auteur: &'static str, message: impl AsRef<str>) {
+    pub fn noter_a(
+        &self,
+        heure: Heure,
+        niveau: NiveauDeLigne,
+        auteur: &'static str,
+        message: impl AsRef<str>,
+    ) {
         self.partage()
             .deposer(Cahier::Ordinaire, heure, niveau, auteur, message.as_ref());
     }
@@ -116,7 +127,7 @@ impl Journal {
     /// dans un rapport.
     pub fn detaille(&self, auteur: &'static str, message: impl AsRef<str>) {
         if self.detaille_allume() {
-            self.deposer(Cahier::Detaille, Niveau::Info, auteur, message.as_ref());
+            self.deposer(Cahier::Detaille, NiveauDeLigne::Info, auteur, message.as_ref());
         }
     }
 
@@ -196,7 +207,7 @@ impl Journal {
         self.partage().arreter(ARRET);
     }
 
-    fn deposer(&self, cahier: Cahier, niveau: Niveau, auteur: &'static str, message: &str) {
+    fn deposer(&self, cahier: Cahier, niveau: NiveauDeLigne, auteur: &'static str, message: &str) {
         let heure = self.partage().bord().heure();
         self.partage().deposer(cahier, heure, niveau, auteur, message);
     }

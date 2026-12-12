@@ -4,7 +4,7 @@
 use std::io::{self, ErrorKind};
 use std::sync::Arc;
 
-use journal_commun_coeur::forme::{Heure, Niveau, composer};
+use journal_commun_coeur::forme::{Heure, NiveauDeLigne, composer};
 use journal_commun_coeur::nettoyage::Nettoye;
 use journal_commun_coeur::tenue::{Ecriture, Noms, Operation, avant_d_ecrire, tourner, tourner_detaille};
 
@@ -42,7 +42,7 @@ pub(crate) enum Cahier {
 /// Une chose à écrire.
 pub(crate) struct Note<'a> {
     pub(crate) heure: Heure,
-    pub(crate) niveau: Niveau,
+    pub(crate) niveau: NiveauDeLigne,
     pub(crate) auteur: &'static str,
     pub(crate) message: &'a Nettoye,
 }

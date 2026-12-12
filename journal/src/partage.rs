@@ -7,10 +7,10 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::thread::sleep;
 use std::time::Duration;
 
-use journal_commun_coeur::forme::{Heure, Niveau};
+use journal_commun_coeur::forme::{Heure, NiveauDeLigne};
 use journal_commun_coeur::nettoyage::{Caches, Nettoye, NomRefuse, Sel, borner};
 use journal_commun_coeur::repetitions::Rafale;
-use journal_commun_coeur::tenue::{self, ATTENTE_MAX, Noms, Pertes};
+use journal_commun_coeur::tenue::{self, ATTENTE_MAX, Noms, PertesDuJournal};
 
 use crate::bord::{ACacher, Bord};
 use crate::disque::Disque;
@@ -27,7 +27,7 @@ pub(crate) const MINUTE: Duration = Duration::from_secs(60);
 pub(crate) struct Message {
     pub(crate) cahier: Cahier,
     pub(crate) heure: Heure,
-    pub(crate) niveau: Niveau,
+    pub(crate) niveau: NiveauDeLigne,
     pub(crate) auteur: &'static str,
     pub(crate) texte: String,
 }
@@ -157,7 +157,7 @@ impl Partage {
         &self,
         cahier: Cahier,
         heure: Heure,
-        niveau: Niveau,
+        niveau: NiveauDeLigne,
         auteur: &'static str,
         m: &str,
     ) {
@@ -333,7 +333,7 @@ impl Partage {
             partage: None,
             messages: Vec::new(),
             restent: 0,
-            pertes: Pertes::default(),
+            pertes: PertesDuJournal::default(),
         };
         let Some(f) = verrou_patient(&self.file, au_plus, self.bord()) else {
             return reprise;
@@ -463,7 +463,7 @@ pub(crate) struct Reprise<'a> {
     /// Les messages laissés dans la file.
     pub(crate) restent: usize,
     /// Les messages perdus, pas encore dits : ceux qui le restent retournent à la file.
-    pub(crate) pertes: Pertes,
+    pub(crate) pertes: PertesDuJournal,
 }
 
 impl Drop for Reprise<'_> {

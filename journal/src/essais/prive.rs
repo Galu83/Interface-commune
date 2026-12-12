@@ -7,7 +7,7 @@ use std::thread::spawn;
 use super::outils::*;
 use crate::partage::Savoir;
 use crate::plantage::{Accident, secourir};
-use crate::{Compte, Heure, Journal, Niveau, Refus};
+use crate::{Compte, Heure, Journal, NiveauDeLigne, Refus};
 
 /// Un message plein de données privées inventées (le chemin à la fin : tout ce qui le suit part
 /// avec lui).
@@ -39,7 +39,7 @@ fn tout_noter(j: &Journal) {
         j.erreur("essai", PRIVE);
     }
     j.detaille("essai", PRIVE);
-    j.noter_a(Heure::INCONNUE, Niveau::Info, "essai", PRIVE);
+    j.noter_a(Heure::INCONNUE, NiveauDeLigne::Info, "essai", PRIVE);
 }
 
 #[test]

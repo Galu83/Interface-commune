@@ -7,7 +7,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread::spawn;
 use std::time::{Duration, Instant};
 
-use journal_commun_coeur::forme::Niveau;
+use journal_commun_coeur::forme::NiveauDeLigne;
 
 use super::outils::*;
 use crate::journal::ARRET;
@@ -126,7 +126,12 @@ fn un_nom_cache_pendant_le_plantage_est_cache() {
     b.bord.0.heure.attendre();
     j.cacher("Casque inventé").unwrap();
     // À son heure : `info` la demanderait, et attendrait derrière lui.
-    j.noter_a(heure_du_pc(), Niveau::Info, "essai", "Casque inventé branché");
+    j.noter_a(
+        heure_du_pc(),
+        NiveauDeLigne::Info,
+        "essai",
+        "Casque inventé branché",
+    );
     b.bord.0.heure.ouvrir();
     // Le plantage écrit à son tour.
     b.disque.porte.attendre_les(2);
@@ -175,7 +180,7 @@ fn rien_ne_passe_devant_un_ordre_commence() {
     p.deposer(
         Cahier::Ordinaire,
         p.bord().heure(),
-        Niveau::Info,
+        NiveauDeLigne::Info,
         "essai",
         "après",
     );
@@ -185,7 +190,7 @@ fn rien_ne_passe_devant_un_ordre_commence() {
     p.deposer(
         Cahier::Ordinaire,
         p.bord().heure(),
-        Niveau::Info,
+        NiveauDeLigne::Info,
         "essai",
         "encore",
     );

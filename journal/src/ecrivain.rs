@@ -5,11 +5,11 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::time::Duration;
 
-use journal_commun_coeur::forme::{Heure, Niveau};
+use journal_commun_coeur::forme::{Heure, NiveauDeLigne};
 use journal_commun_coeur::nettoyage::{Caches, Nettoye, Sel, nettoyer};
 use journal_commun_coeur::repetitions::{Bilan, Repetitions};
 use journal_commun_coeur::tenue::declaration::{Decision, Presente, Situation, decider};
-use journal_commun_coeur::tenue::{self, Contenu, EtatDuJournal, Ouverture, Pertes};
+use journal_commun_coeur::tenue::{self, ContenuLu, EtatDuJournal, OuvertureDuJournal, PertesDuJournal};
 
 use crate::disque::Lu;
 use crate::partage::{Depot, MINUTE, Message, Ordre, Partage, Tour};
@@ -49,7 +49,7 @@ struct Ecrivain {
     partage: Arc<Partage>,
     plume: Plume,
     repetitions: Repetitions,
-    pertes: Pertes,
+    pertes: PertesDuJournal,
     /// Les fichiers sont ouverts.
     pret: bool,
     /// Les copies d'avant l'adoption n'ont pas encore été effacées.
@@ -73,7 +73,7 @@ impl Ecrivain {
         Self {
             plume: partage.plume(),
             repetitions: Repetitions::default(),
-            pertes: Pertes::default(),
+            pertes: PertesDuJournal::default(),
             pret: false,
             premiere: false,
             principal: false,
@@ -155,12 +155,12 @@ impl Ecrivain {
         let disque = &self.partage.disque;
         let noms = &self.partage.noms;
         let journal = match disque.lire(noms.journal()) {
-            Lu::Absent => Contenu::Rien,
-            Lu::Etranger => Contenu::Inconnu,
-            Lu::Illisible => Contenu::Illisible,
+            Lu::Absent => ContenuLu::Rien,
+            Lu::Etranger => ContenuLu::Inconnu,
+            Lu::Illisible => ContenuLu::Illisible,
             Lu::Texte(t) => tenue::reconnaitre(&t, self.partage.reglages.logiciel),
         };
-        let etat = Ouverture {
+        let etat = OuvertureDuJournal {
             principal: self.principal,
             journal,
             premiere: self.premiere,
@@ -248,7 +248,7 @@ impl Ecrivain {
     fn avertir(&mut self, dit: &'static str) {
         let heure = self.partage.bord().heure();
         let dit = nettoyer(dit, &Caches::default(), &Sel::new([0; 16]));
-        self.ecrire(Cahier::Ordinaire, heure, Niveau::Attention, AUTEUR, &dit);
+        self.ecrire(Cahier::Ordinaire, heure, NiveauDeLigne::Attention, AUTEUR, &dit);
     }
 
     fn minute(&mut self) {
@@ -298,12 +298,19 @@ impl Ecrivain {
     fn dire_les_plantages(&mut self, tout_de_suite: bool) {
         if let Some(dit) = self.partage.plantages_tus(tout_de_suite) {
             let heure = self.partage.bord().heure();
-            self.ecrire(Cahier::Ordinaire, heure, Niveau::Erreur, AUTEUR, &dit);
+            self.ecrire(Cahier::Ordinaire, heure, NiveauDeLigne::Erreur, AUTEUR, &dit);
         }
     }
 
     /// Écrit une ligne ; si c'est refusé, elle est comptée perdue.
-    fn ecrire(&mut self, cahier: Cahier, heure: Heure, niveau: Niveau, auteur: &'static str, m: &Nettoye) {
+    fn ecrire(
+        &mut self,
+        cahier: Cahier,
+        heure: Heure,
+        niveau: NiveauDeLigne,
+        auteur: &'static str,
+        m: &Nettoye,
+    ) {
         if !self.tenter(cahier, heure, niveau, auteur, m) {
             self.pertes.perdre(1);
         }
@@ -313,7 +320,7 @@ impl Ecrivain {
         &mut self,
         cahier: Cahier,
         heure: Heure,
-        niveau: Niveau,
+        niveau: NiveauDeLigne,
         auteur: &'static str,
         message: &Nettoye,
     ) -> bool {
@@ -335,7 +342,7 @@ impl Ecrivain {
         self.pertes.perdre(self.partage.perdus());
         if let Some(dit) = self.pertes.a_dire() {
             let heure = self.partage.bord().heure();
-            if self.tenter(Cahier::Ordinaire, heure, Niveau::Attention, AUTEUR, &dit) {
+            if self.tenter(Cahier::Ordinaire, heure, NiveauDeLigne::Attention, AUTEUR, &dit) {
                 self.pertes.dites();
                 self.muet = self.partage.secrets().is_none();
             }
