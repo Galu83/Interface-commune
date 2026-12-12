@@ -204,8 +204,26 @@ mesuré au temps arrêté) : corrigé en 2866670, toutes les attentes des essais
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A12e-1 | moyen, 5a | `journal/coeur` | Un chiffre collé n'est pesé que sur le premier morceau : `n°06 12 34 56 78` reste lisible | corrigé (1a11e77), à confirmer |
-| A12e-2 | mineur, 5a | `journal/coeur` | Des voisins qui fuient : `S/N. …`, `N°. …`, `numéro-…`, les guillemets `’` et `›` | corrigé (1a11e77 ; souligné ajouté, point et tiret valent un blanc), à confirmer |
-| A12e-3 | mineur, 5a | `journal/coeur` | Le choix « chiffre collé derrière les abréviations seulement » repose sur une raison fausse | corrigé (1a11e77, 542966f : DECISIONS n° 23 remplacé), à confirmer |
-| A12e-4 | mineur, 6 (sa baisse est bloquante) | racine (`docs/`) | `docs/SECURITE.md` cite des numéros de ligne de `numeros.rs` qui ont glissé | corrigé (542966f, f60b0c9 : noms partout dans SECURITE et MUTATIONS ; ANALYSE, datée, laissée), à confirmer |
-| A12e-5 | moyen, 5b | `journal` | La CI « Vérifications » de `refonte` est rouge depuis c92dc49 : le programme d'essai ne se lie pas sous Linux | corrigé (d5adf02, 27b1fcb), CI verte à confirmer sur le commit donné |
+| A12e-1 | moyen, 5a | `journal/coeur` | Un chiffre collé n'est pesé que sur le premier morceau : `n°06 12 34 56 78` reste lisible | fermé (suivi n° 5) |
+| A12e-2 | mineur, 5a | `journal/coeur` | Des voisins qui fuient : `S/N. …`, `N°. …`, `numéro-…`, les guillemets `’` et `›` | fermé (suivi n° 5) |
+| A12e-3 | mineur, 5a | `journal/coeur` | Le choix « chiffre collé derrière les abréviations seulement » repose sur une raison fausse | fermé (suivi n° 5) |
+| A12e-4 | mineur, 6 (sa baisse est bloquante) | racine (`docs/`) | `docs/SECURITE.md` cite des numéros de ligne de `numeros.rs` qui ont glissé | fermé (suivi n° 5) |
+| A12e-5 | moyen, 5b | `journal` | La CI « Vérifications » de `refonte` est rouge depuis c92dc49 : le programme d'essai ne se lie pas sous Linux | fermé (suivi n° 5) |
+
+## Cinquième audit de suivi (13 déc., sur `refonte` 1812fd3)
+
+Rapport : `docs/audits/2026-12-13-suivi-5.md`. **À la hauteur** : E1 à E6 tenues, CI verte
+(passage n° 49035862660), aucun bloquant, aucune baisse, aucune note sous son plancher. A12e-1 à
+A12e-5 sont fermés. Décision de l'Atelier Master sur A12f-1 : pas d'exception, un point juste
+derrière l'annonceur vaut un blanc, même pour un annonceur qui annonce toujours (`S/N. ABCDEFGH`
+et `Serial. 123` sont cachés). Les A12f se corrigent dans une petite passe, versée dans `refonte`
+avant la bascule ; le prochain audit de suivi les juge. Remarques à corriger avec eux : la
+dépendance inutile vue par clippy sous Linux, et `docs/SOBRIETE.md` qui doit citer la mesure
+n° 49020941890 sur afa6bad.
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A12f-1 | mineur, 5a | `journal/coeur` | Derrière un point, un annonceur qui annonce toujours pèse sa valeur : `S/N. ABCDEFGH` reste lisible | ouvert |
+| A12f-2 | mineur, 5a | `journal/coeur` | Une ouverture collée (`n°(…`, `N°«…`) et un chiffre collé derrière un mot fermé (`[SN]7…`) fuient | ouvert |
+| A12f-3 | mineur, 6 | racine (`docs/`) | Deux raisons fausses dans « Ce qui n'est pas couvert » de `docs/SECURITE.md` | ouvert |
+| A12f-4 | mineur, 5b | `journal` | Des attentes sans borne restent dans les essais par le programme d'essai ; DECISIONS n° 24 dit trop | ouvert |
