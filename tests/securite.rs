@@ -150,62 +150,80 @@ const CRATES_PERMISES: [CratePermise; 1] = [CratePermise {
              elle n'a ni réseau ni entrées-sorties",
 }];
 
-/// Les dépendances de la crate `nom` dans ce `Cargo.lock` (leur nom seul), ou `None` si elle n'y
-/// est pas.
-fn dependances(verrou: &str, nom: &str) -> Option<Vec<String>> {
+/// Les dépendances (leur nom seul) de **chaque** version de la crate `nom` dans ce `Cargo.lock`,
+/// un bloc par version ; vide si elle n'y est pas. Une seconde version, tirée par une autre
+/// crate, y est lue comme la première.
+fn dependances(verrou: &str, nom: &str) -> Vec<Vec<String>> {
     let entete = format!("name = \"{nom}\"");
-    let mut lignes = verrou.lines().skip_while(|l| l.trim() != entete);
-    lignes.next()?;
-    let bloc = lignes.take_while(|l| !l.trim().is_empty() && l.trim() != "[[package]]");
-    let mut dans_la_liste = false;
-    let mut trouvees = Vec::new();
-    for ligne in bloc {
-        let ligne = ligne.trim();
-        if ligne.starts_with("dependencies = [") {
-            dans_la_liste = true;
-        } else if dans_la_liste && ligne.starts_with(']') {
-            dans_la_liste = false;
-        } else if dans_la_liste {
-            let nom = ligne.trim_matches(|c| c == '"' || c == ',');
-            trouvees.push(nom.split_whitespace().next().unwrap_or("").to_string());
+    let mut blocs = Vec::new();
+    let mut lignes = verrou.lines();
+    while let Some(ligne) = lignes.next() {
+        if ligne.trim() != entete {
+            continue;
         }
+        let mut dans_la_liste = false;
+        let mut trouvees = Vec::new();
+        for ligne in lignes
+            .by_ref()
+            .take_while(|l| !l.trim().is_empty() && l.trim() != "[[package]]")
+        {
+            let ligne = ligne.trim();
+            if ligne.starts_with("dependencies = [") {
+                dans_la_liste = true;
+            } else if dans_la_liste && ligne.starts_with(']') {
+                dans_la_liste = false;
+            } else if dans_la_liste {
+                let nom = ligne.trim_matches(|c| c == '"' || c == ',');
+                trouvees.push(nom.split_whitespace().next().unwrap_or("").to_string());
+            }
+        }
+        blocs.push(trouvees);
     }
-    Some(trouvees)
+    blocs
 }
 
 #[test]
 fn aucune_crate_n_ouvre_d_adresse_ni_de_connexion() {
     for nom in CRATES_DEFENDUES {
-        let Some(prises) = dependances(VERROU, nom) else {
+        let versions = dependances(VERROU, nom);
+        if versions.is_empty() {
             continue;
-        };
+        }
         let permise = CRATES_PERMISES.iter().find(|p| p.nom == nom);
         let Some(permise) = permise else {
             panic!("{nom} dans Cargo.lock : il ouvrirait une adresse ou une connexion (docs/SECURITE.md)");
         };
-        let de_trop: Vec<_> = prises
-            .iter()
-            .filter(|d| !permise.seules_dependances.contains(&d.as_str()))
-            .collect();
-        assert!(
-            de_trop.is_empty(),
-            "{nom} n'est permise que sans autre dépendance que {:?} ({}) ; elle prend aussi \
-             {de_trop:?}",
-            permise.seules_dependances,
-            permise.raison
-        );
+        // Chaque version de la crate doit tenir la règle, pas seulement la première.
+        for prises in &versions {
+            let de_trop: Vec<_> = prises
+                .iter()
+                .filter(|d| !permise.seules_dependances.contains(&d.as_str()))
+                .collect();
+            assert!(
+                de_trop.is_empty(),
+                "{nom} n'est permise que sans autre dépendance que {:?} ({}) ; elle prend aussi \
+                 {de_trop:?}",
+                permise.seules_dependances,
+                permise.raison
+            );
+        }
     }
 }
 
-/// La lecture de `Cargo.lock` trouve les dépendances d'une crate, et seulement les siennes.
+/// La lecture de `Cargo.lock` trouve les dépendances de chaque version d'une crate, et
+/// seulement les siennes.
 #[test]
 fn les_dependances_se_lisent_dans_le_verrou() {
     let verrou = "[[package]]\nname = \"tokio\"\nversion = \"1.0.0\"\ndependencies = [\n \"mio\",\n \
                   \"pin-project-lite 0.2.1\",\n]\n\n[[package]]\nname = \"zz\"\ndependencies = [\n \
+                  \"socket2\",\n]\n\n[[package]]\nname = \"tokio\"\nversion = \"2.0.0\"\ndependencies = [\n \
                   \"socket2\",\n]\n";
     assert_eq!(
         dependances(verrou, "tokio"),
-        Some(vec!["mio".to_string(), "pin-project-lite".to_string()])
+        vec![
+            vec!["mio".to_string(), "pin-project-lite".to_string()],
+            vec!["socket2".to_string()]
+        ]
     );
-    assert_eq!(dependances(verrou, "absente"), None);
+    assert!(dependances(verrou, "absente").is_empty());
 }
