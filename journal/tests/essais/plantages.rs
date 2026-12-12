@@ -2,7 +2,7 @@
 
 use super::*;
 
-const PLANTAGE: &str = "[ERREUR] journal : plantage, main.rs:";
+const PLANTAGE: &str = "[ERREUR] journal : plantage, scenes.rs:";
 
 /// Le plantage écrit par la scène, une ligne : les textes cités et les noms n'y sont pas.
 fn un_plantage(ligne: &str) {

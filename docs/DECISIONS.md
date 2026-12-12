@@ -143,7 +143,7 @@ par `verifier-branche`.
       C'est le vrai disque de Windows : aucun signal ne dit que l'autre a essayé et attend. Sans la
       pause, l'essai passerait encore, mais sans plus rien prouver. Toutes les autres attentes
       passent par le temps du PC imité, que l'essai arrête et avance.
-    - L'état global du programme d'essai (`RATTRAPE`, `journal/programme-d-essai/main.rs`, déjà
+    - L'état global du programme d'essai (`RATTRAPE`, `journal/programme-d-essai/scenes.rs`, déjà
       là) devient un verrou et son signal, au lieu d'un drapeau relu en boucle.
     - Des noms deviennent visibles dans le paquet (`pub(crate)`), pour les essais seulement :
       `Fil` et `ce_fil` (`plantage.rs`), `ARRET` et `RELECTURE` (`journal.rs`), `calme` et
