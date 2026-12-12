@@ -150,3 +150,36 @@ fn fin_de_session_decodee() {
     let c = FinDeSession::de(WM_ENDSESSION, 1, large).unwrap();
     assert!(c.critique && !c.deconnexion && !c.application);
 }
+
+/// Les messages internes de la fenêtre cachée (une commande du logiciel, le menu de secours) ne
+/// passent qu'avec le jeton de ce processus : posté par un autre programme, ils sont ignorés.
+/// Ceux qui viennent d'ailleurs par nature (un second lancement, le rappel de l'icône, la
+/// fermeture) passent sans jeton, et sont lus avec prudence plus loin.
+#[test]
+fn un_message_interne_sans_le_jeton_est_ignore() {
+    let j = jeton();
+    assert_eq!(j, jeton(), "le même pour tout le processus");
+    assert_eq!(j & 1, 1, "jamais zéro");
+    for msg in [WM_COMMANDE, WM_MENU_DE_SECOURS] {
+        assert!(message_permis(msg, j));
+        for faux in [0, 1, j ^ 1, j ^ (1 << 20), j.wrapping_add(2), usize::MAX]
+            .into_iter()
+            .filter(|f| *f != j)
+        {
+            assert!(!message_permis(msg, faux), "{msg:#x} {faux:#x}");
+        }
+    }
+    for msg in [WM_COPYDATA, WM_OUVRIR_PARAMETRES, WM_ICONE, WM_CLOSE] {
+        assert!(message_permis(msg, 0), "{msg:#x}");
+    }
+}
+
+proptest::proptest! {
+    /// Un autre programme qui devine au hasard : son message interne est ignoré.
+    #[test]
+    fn un_jeton_au_hasard_ne_passe_pas(wp in proptest::prelude::any::<usize>()) {
+        proptest::prop_assume!(wp != jeton());
+        proptest::prop_assert!(!message_permis(WM_COMMANDE, wp));
+        proptest::prop_assert!(!message_permis(WM_MENU_DE_SECOURS, wp));
+    }
+}

@@ -1,0 +1,245 @@
+# Sécurité de l'interface commune
+
+Ce document tient l'analyse des menaces de la bibliothèque (paquets `interface-commune`, `ic-coeur`,
+`journal-commun`, `journal-commun-coeur`), ses parades et la trace de ses relectures de sécurité.
+On le relit à chaque grande fonction nouvelle, et à chaque changement dans une zone sensible
+(liste plus bas).
+
+## Ce qu'on protège, contre qui
+
+La bibliothèque tourne **dans le processus du logiciel qui la prend**, avec les droits de
+l'utilisateur, sur son PC. Elle n'a ni réseau, ni mise à jour, ni droits élevés, ni secret.
+
+On protège :
+
+- **les données privées de l'utilisateur** : ce qu'il tape dans les champs, ce qu'il copie, ses
+  noms (compte, PC, domaine), ses dossiers, ses numéros de matériel ; ils ne doivent jamais finir
+  dans le journal, un rapport « Signaler un problème » ou l'historique du presse-papiers sans qu'il
+  l'ait voulu ;
+- **le logiciel lui-même** : une donnée venue d'ailleurs (un autre programme, le presse-papiers,
+  le registre, un fichier) ne doit ni le faire planter, ni lui faire lancer quoi que ce soit ;
+- **les fichiers de l'utilisateur** : le journal n'écrit, ne renomme et n'efface que ses propres
+  fichiers, dans son propre dossier, jamais à travers un lien.
+
+Contre qui :
+
+- **un autre programme de la même session, aux droits plus faibles** (une page web dans un
+  navigateur bac à sable, un programme en « intégrité basse ») : il ne doit pas pouvoir piloter
+  le logiciel ;
+- **un autre programme ordinaire de la même session**, qui écrit dans le presse-papiers, poste des
+  messages Windows, lance une seconde copie du logiciel avec des arguments de son choix, ou pose
+  des liens dans un dossier : il ne doit pas pouvoir faire planter le logiciel par des données
+  malformées, ni lui faire écrire ailleurs que prévu ;
+- **une personne qui lit le journal ou un rapport** envoyé pour un dépannage : elle ne doit pas y
+  trouver de quoi remonter à l'utilisateur ou à son PC.
+
+## Les parades retenues, et l'essai qui vérifie chacune
+
+### Arguments reçus d'une seconde copie (instance unique)
+
+| Parade | Code | Essai |
+|---|---|---|
+| Un seul logiciel par session : verrou dans `Local\` (jamais `Global\`), qu'un second lancement ne garde pas vivant | `src/bords/unique.rs:101` | `src/bords/unique/essais.rs:185` (`verrou_dans_la_session`) |
+| Bornes : 16 arguments, 4 096 octets en tout, aucun zéro dedans ; hors bornes, rien ne part | `src/bords/unique/codage.rs:34` | `src/bords/unique/essais.rs:36`, `:57`, au hasard `:227` |
+| À l'arrivée, rien n'est lu sans la marque `ICAR`, ni au-delà de 4 096 octets, ni à une adresse nulle ; la taille est vérifiée **avant** de toucher aux octets | `src/bords/unique.rs:174`, `src/bords/unique/codage.rs:72` | `src/bords/unique/essais.rs:129`, au hasard `:246` |
+| Des octets quelconques ne font jamais planter le décodage ; ce qui est accepté se recode à l'identique (UTF-8 vérifié, zéro final exigé) | `src/bords/unique/codage.rs:51` | au hasard : `src/bords/unique/essais.rs:212` |
+| Le journal ne note qu'une raison nommée, jamais les arguments | `src/bords/unique/codage.rs:158` | `src/bords/unique/essais.rs:103` (`traduction_pour_l_api`) |
+| Les messages internes de la fenêtre cachée (commande, menu de secours) exigent un jeton tiré au hasard au lancement : posté par un autre programme, ils sont ignorés | `src/bords/icone/decodage.rs:38`, `:52` | `src/bords/icone/decodage/essais.rs:159`, au hasard `:180` |
+| Le filtre des messages de Windows n'est jamais baissé : un programme aux droits plus faibles ne peut pas envoyer `WM_COPYDATA` ni les messages de la fenêtre cachée | (aucun appel à `ChangeWindowMessageFilter…`) | `tests/securite.rs:55` |
+
+### Presse-papiers
+
+| Parade | Code | Essai |
+|---|---|---|
+| Le texte lu est borné à 100 000 unités, coupé au premier zéro, sans moitié de caractère ; une suite mal formée devient « � », jamais une panique | `crates/ic-coeur/src/gestes/presse_papiers.rs:115`, `src/bords/systeme/presse_papiers.rs:65` | `crates/ic-coeur/src/gestes/presse_papiers.rs:225`, `:236`, au hasard `:254` |
+| Le presse-papiers n'est touché que par un fil à part ; un programme figé n'est pas lu ; rien n'est collé après 2 s, ni dans une autre fenêtre, ni dans un autre champ | `src/bords/presse_papiers.rs:110`, `:211` | `src/bords/presse_papiers/essais.rs:192`, `:224`, `:233`, `:244` ; sur GitHub, `tests/presse_papiers_station.rs` (un vrai presse-papiers, dans une station de fenêtres à part) |
+| Le texte copié ou collé n'est jamais écrit au journal | `src/bords/presse_papiers.rs:48` | `src/bords/presse_papiers/essais.rs:192` |
+| Un champ de mot de passe ne laisse rien copier | egui | `src/bords/presse_papiers/essais.rs:276` |
+| Ce que copie « Signaler un problème » porte les trois marques « ni historique, ni presse-papiers en ligne » ; une marque refusée, rien n'est copié ; jamais par la copie ordinaire | `crates/ic-coeur/src/gestes/signaler/sortie.rs:92` | `crates/ic-coeur/src/gestes/signaler/essais.rs:216`, `:237`, `:269` ; `src/bords/fenetres/signaler/essais.rs:222` ; `src/bords/presse_papiers/essais.rs:295` |
+
+### Fichiers écrits par « Signaler un problème »
+
+| Parade | Code | Essai |
+|---|---|---|
+| Le rapport n'est écrit qu'à l'endroit choisi par l'utilisateur dans la boîte de Windows, qui demande avant de remplacer un fichier ; il n'entre pas dans les documents récents | `src/bords/systeme/enregistrer_sous.rs:58` | `src/bords/systeme/enregistrer_sous.rs:105` (la boîte se prépare) ; `src/bords/fenetres/signaler/essais.rs:313`, `:336` |
+| Le nom proposé ne porte ni date ni nom de personne, ni caractère que Windows refuse | `crates/ic-coeur/src/gestes/signaler/sortie.rs:36` | `crates/ic-coeur/src/gestes/signaler/essais.rs:315` |
+| L'utilisateur relit le rapport à l'écran avant de le copier ou de l'enregistrer ; le fichier est exactement ce qu'il a vu (UTF-8, sans zéro) | `crates/ic-coeur/src/gestes/signaler/sortie.rs:19` | `crates/ic-coeur/src/gestes/signaler/essais.rs:305` |
+
+Les captures (`interface_commune::capture`) ne servent qu'à la documentation : elles sont
+écrites là où le programmeur le dit, jamais pendant la marche du logiciel.
+
+### Dossier choisi
+
+| Parade | Code | Essai |
+|---|---|---|
+| Le sélecteur ne part que d'un dossier d'un disque fixe de ce PC, jamais d'un partage, d'un lecteur réseau ou amovible, ni à travers un lien ou une jonction | `src/bords/systeme/dossier.rs:79`, `:99`, `:116` | `src/bords/systeme/essais.rs:178`, `:207`, `:252` |
+| Un dossier de départ quelconque (réglage modifiable à la main) ne fait jamais planter, et ne donne une racine que pour `X:\…` | `src/bords/systeme/dossier.rs:134` | au hasard : `src/bords/systeme/essais.rs:266` |
+| Seulement des dossiers du disque (`FOS_FORCEFILESYSTEM`), pas d'emplacement virtuel | `src/bords/systeme/dossier.rs:41` | — (relu ; l'essai demanderait d'ouvrir la boîte) |
+
+### Journal
+
+| Parade | Code | Essai |
+|---|---|---|
+| Une ligne non nettoyée ne peut pas s'écrire : le type `Nettoye` ne se fabrique que dans le nettoyage | `journal/coeur/src/nettoyage.rs:42` | `journal/coeur/src/nettoyage.rs:38` (essai `compile_fail`) |
+| Le nettoyage retire noms (compte, PC, domaine, ceux du logiciel), chemins du profil, adresses, numéros de série ; il ne plante sur aucun texte ; une entrée est bornée à 64 Kio, un message à 16 000 caractères | `journal/coeur/src/nettoyage.rs` | au hasard : `journal/coeur/tests/essais/proprietes.rs:92` à `:204` ; `journal/coeur/tests/essais/bornes.rs:132` |
+| Rien n'est écrit tant que les noms à cacher ne sont pas connus, pas même un plantage ; aucun chemin ne laisse passer une donnée privée | `journal/src/ecrivain.rs:185` | `journal/src/essais/prive.rs:45`, `:88`, `:122`, `:157` |
+| Un plantage n'écrit son message que s'il est tout entier dans le code (sinon, fichier et ligne seulement) | `journal/src/plantage.rs:1` | `journal/coeur/tests/essais/plantage.rs` ; `journal/tests/essais/plantages.rs` |
+| Les noms sont remplacés par un code (SipHash-2-4 à clé, la clé tirée par Windows et gardée dans `journal-sel`) ; un sel abîmé est refait | `journal/coeur/src/nettoyage/caches.rs:77`, `journal/src/sel.rs:22` | `journal/coeur/src/nettoyage/caches.rs:217` ; `journal/src/sel.rs:42` ; `journal/src/essais/fichiers.rs:291` |
+| Le journal ne touche qu'à ses noms de fichiers, dans son dossier : de simples noms (ni `..`, ni `:`, ni nom réservé), le dossier absolu | `journal/src/reglages.rs:181`, `journal/src/disque/vrai.rs:64` | `journal/src/reglages.rs:207` ; `journal/src/essais/vrai_disque.rs:190` |
+| Jamais à travers un lien : le dossier et chaque fichier sont refusés s'ils sont un point de redirection ; le fichier est ouvert sans suivre le lien, puis contrôlé une fois ouvert ; un remplacement passe par un fichier neuf (`create_new`) renommé | `journal/src/disque/vrai.rs:219`, `:238`, `:339` | `journal/src/essais/vrai_disque.rs:209`, `:235`, `:254`, `:283` |
+| Fichiers bornés : 2 Mio pour un journal (plus, il n'est pas à nous), 64 octets pour le sel, 4 Kio pour la déclaration ; rotation à 1 Mio | `journal/src/disque/vrai.rs:26`, `:310` ; `journal/coeur/src/tenue.rs:12` | `journal/src/essais/vrai_disque.rs:308` ; `journal/src/essais/fichiers.rs:35`, `:57` |
+| Plusieurs processus du même logiciel : chaque ligne entière, aucune perdue, une seule première ligne ; seul le lancement principal fait tourner et déclare | `journal/src/disque/vrai.rs:124` | `journal/tests/essais/a_plusieurs.rs:15`, `:41`, `:69` ; `journal/src/essais/vrai_disque.rs:100` |
+| Le journal détaillé est à part, et s'éteint seul | `journal/src/ecrivain.rs:228` | `journal/src/essais/detaille.rs:8`, `:31`, `:49` |
+| Aucun journal pour un programme lancé en administrateur ni pour un service | `journal/src/reglages.rs:144` | `journal/src/essais/prive.rs:322` |
+| La déclaration (le fichier qui dit où est le journal) ne se pose que si toutes ses lignes ont été nettoyées ; une déclaration quelconque déjà là ne fait pas planter | `journal/coeur/src/tenue/declaration.rs` | `journal/coeur/tests/essais/declaration.rs:55`, `:70`, au hasard `:137`, `:145` |
+
+### Autres données venues d'ailleurs
+
+| Parade | Code | Essai |
+|---|---|---|
+| Le thème lu dans le registre de l'utilisateur : des valeurs quelconques ne font jamais planter ; la palette n'est prise que complète ; le tampon de lecture est borné | `crates/ic-coeur/src/theme/registre.rs:18`, `src/bords/systeme/registre.rs:30` | `crates/ic-coeur/src/theme/registre.rs:80`, au hasard `:105` |
+| Le code livré ne lance aucun programme, n'ouvre aucune adresse, ne charge aucune bibliothèque par son nom, ne demande aucune élévation | — | `tests/securite.rs:55` |
+| Aucune crate qui ouvrirait une adresse (`webbrowser`, `open`) : un lien d'egui reste sans effet | `Cargo.toml` (eframe sans ses options) | `tests/securite.rs:79` |
+| Une police à laquelle manque un caractère dessine un carré, jamais une panique (réglage d'egui par défaut, jamais changé) | — | relu (aucun `MissingGlyphPolicy` dans le code) |
+
+### Code sûr par défaut
+
+- `unsafe` interdit dans tout l'espace de travail, autorisé seulement dans les bords, chaque bloc
+  commenté (`[workspace.lints]` de `Cargo.toml`, `undocumented_unsafe_blocks`) ; le cœur et le
+  dessin n'appellent jamais Windows (`tests/etages.rs`).
+- `unwrap`, `expect`, `panic`, l'indexation et le découpage de chaînes sans contrôle sont refusés
+  hors des essais (clippy, `-D warnings`, sur GitHub à chaque envoi).
+
+## Ce qui n'est pas couvert
+
+Dit franchement :
+
+- **Un programme malveillant qui tourne déjà avec les droits de l'utilisateur peut presque
+  tout faire** : lire et modifier les fichiers du logiciel, son journal et son sel, son registre,
+  ses réglages ; arrêter le logiciel ; injecter du code dans son processus. Aucune parade ici ne
+  vise ce cas.
+- **Prise du verrou à l'avance** : un programme de la session qui crée `Local\<nom>-une-seule`
+  avant le logiciel l'empêche de démarrer (déni de service), et une fenêtre de classe
+  `<nom>-principal` à lui recevrait les arguments des seconds lancements. Les arguments ne doivent
+  donc jamais porter de secret.
+- **Les arguments transmis sont du texte non fiable** : la bibliothèque les borne et les vérifie,
+  mais c'est le logiciel qui les interprète (`Horloge::recevoir_arguments`) ; il doit les traiter
+  comme une ligne de commande tapée par n'importe qui (liste de ce qui est permis, aucun chemin
+  ni commande exécutés tels quels). Un `WM_COPYDATA` capturé peut être rejoué : il n'est ni signé
+  ni daté.
+- **Un plantage dans le code du logiciel appelé par la fenêtre cachée arrête tout le
+  processus** (voir la relecture du 12 décembre 2026, constat 1).
+- **Un `WM_POWERBROADCAST` fabriqué** par un programme de la même session, avec une adresse
+  fausse, ferait lire une adresse invalide (`src/bords/icone/horloge/principal.rs:44`) : le
+  logiciel s'arrêterait. Windows ne le permet pas à un programme aux droits plus faibles ; un
+  programme aux mêmes droits peut de toute façon arrêter le logiciel.
+- **Le sel est rangé à côté du journal** : qui lit le dossier peut essayer un nom deviné et voir
+  s'il donne le même code (6 chiffres hexadécimaux). Le sel protège le journal ou le rapport qui
+  part sans lui (dépannage), pas le dossier lui-même.
+- **La déclaration du journal** contient le chemin complet du journal (donc le dossier du
+  profil). Elle reste sur le PC ; le programme qui la lit (aujourd'hui KVMSoft) doit vérifier que
+  le chemin déclaré est bien un journal attendu avant de le lire ou de l'envoyer ailleurs.
+- **Le rapport enregistré** : entre le choix du fichier et son écriture, un programme de la
+  session pourrait remplacer le fichier choisi par un lien ; l'écriture suivrait ce lien. Même
+  cas que le premier point.
+- **Une copie ordinaire depuis un champ** (Ctrl+C) entre dans l'historique du presse-papiers de
+  Windows, comme dans tout logiciel, et l'ancien contenu n'est pas remis : c'est ce que demande
+  l'utilisateur (C-142). Un champ qui montre un secret doit être un champ de mot de passe, que
+  egui refuse de copier ; c'est au logiciel de le choisir.
+- **Les polices** sont lues dans le dossier de Windows (retrouvé par `WINDIR`) et analysées par
+  egui et skrifa, sans essai au hasard de notre part.
+- **Les bibliothèques système** chargées par les dépendances (OpenGL) suivent l'ordre de recherche
+  de Windows : le logiciel doit être installé dans un dossier où l'utilisateur ordinaire ne peut
+  pas écrire (règle de l'installateur, hors de cette bibliothèque).
+- Les essais du verrou et des fenêtres cachées tournent sur ce PC ; l'essai du vrai presse-papiers
+  et celui des vraies fenêtres ne tournent que sur GitHub.
+
+## Les zones sensibles
+
+| Zone | Fichiers | Pourquoi |
+|---|---|---|
+| Arguments d'un autre programme | `src/bords/unique.rs`, `src/bords/unique/codage.rs`, `src/bords/icone/horloge/principal.rs` (réception), `src/bords/icone/decodage.rs` (jeton) | donnée d'un autre processus, lue à une adresse donnée par Windows (`unsafe`) |
+| Messages Windows de la fenêtre cachée | `src/bords/icone/zone.rs`, `src/bords/icone/horloge/principal.rs` | n'importe quel programme de la session peut poster ou envoyer un message |
+| Presse-papiers | `src/bords/presse_papiers.rs`, `src/bords/systeme/presse_papiers.rs`, `crates/ic-coeur/src/gestes/presse_papiers.rs`, `crates/ic-coeur/src/gestes/signaler/sortie.rs` | contenu écrit par n'importe quel logiciel (aussi celui d'un autre PC, par un KVM) ; texte privé qui sort |
+| Fichiers écrits | `src/bords/fenetres/signaler/sortie.rs`, `src/bords/systeme/enregistrer_sous.rs`, `src/dessin/capture.rs` | écriture sur le disque |
+| Dossier choisi | `src/bords/systeme/dossier.rs` | chemin venu des réglages et de l'utilisateur |
+| Journal | `journal/` (tout) ; surtout `journal/src/disque/vrai.rs`, `journal/src/sel.rs`, `journal/src/ecrivain.rs`, `journal/src/plantage.rs`, `journal/coeur/src/nettoyage/` | données privées, fichiers partagés entre processus, liens |
+| Registre | `src/bords/systeme/registre.rs`, `crates/ic-coeur/src/theme/registre.rs`, `journal/src/bord/appels.rs` | valeurs modifiables par l'utilisateur |
+
+**Zones de très haute sensibilité (règles de sécurité, point 17) : aucune aujourd'hui.** La
+bibliothèque ne tourne jamais avec des droits élevés (le journal refuse même d'écrire pour un
+programme administrateur ou un service), ne reçoit rien du réseau ni d'un autre PC (le
+presse-papiers rempli par un KVM est lu comme n'importe quel presse-papiers, borné et vérifié),
+ne télécharge ni n'installe rien, et ne manipule aucun secret (le sel du journal n'ouvre aucun
+compte). Cela change dès qu'une de ces quatre choses entre dans la bibliothèque.
+
+## Les briques à surveiller
+
+Dépendances du code livré (`Cargo.toml`, versions figées par `Cargo.lock`) :
+
+| Brique | Pourquoi la surveiller |
+|---|---|
+| `egui`, `epaint`, `eframe`, `egui-winit`, `egui_glow` 0.37 | tout le texte affiché, les champs (collage), les polices ; un lien d'egui ne doit jamais ouvrir d'adresse (option `links` coupée) |
+| `winit` 0.30, `raw-window-handle` 0.6 | les fenêtres et leurs messages |
+| `windows` 0.62 | toutes les fonctions de Windows appelées (`unsafe`) |
+| `skrifa` 0.44 | lit les fichiers de polices du PC |
+| `image` 0.25 (PNG seulement) | n'écrit que les captures de documentation ; ne lit aucune image venue d'ailleurs |
+| `std::hash::SipHasher` (dans Rust) | marqué « déprécié » ; le calcul des codes du journal en dépend (`journal/coeur/src/nettoyage/caches.rs:10`) |
+
+Essais seulement : `proptest`.
+
+Contrôle automatique (`deny.toml`, lancé sur GitHub à chaque envoi) : toute faille connue et toute
+version retirée bloquent ; crates.io seulement (ni Git ni autre registre) ; licences de la liste
+verte seulement ; versions jokers refusées.
+
+Projets d'inspiration à surveiller : aucun pour l'instant.
+
+## Relectures
+
+### 12 décembre 2026 — relecture de sécurité de la refonte (audit A12-2)
+
+- **Par** : Claude Opus, dans une session qui n'a pas écrit ce code (relecture « attaquant »).
+- **Relu** : `src/bords/unique.rs`, `src/bords/unique/codage.rs` et ses essais ;
+  `src/bords/icone/decodage.rs`, `src/bords/icone/zone.rs` (procédure de la fenêtre cachée),
+  `src/bords/icone/horloge/principal.rs` (réception des messages) ; `src/bords/presse_papiers.rs`,
+  `src/bords/systeme/presse_papiers.rs`, `crates/ic-coeur/src/gestes/presse_papiers.rs`,
+  `crates/ic-coeur/src/gestes/signaler/sortie.rs` ; `src/bords/fenetres/signaler/sortie.rs`,
+  `src/bords/systeme/enregistrer_sous.rs`, `src/dessin/capture.rs` ;
+  `src/bords/systeme/dossier.rs` ; `src/bords/systeme/registre.rs`,
+  `crates/ic-coeur/src/theme/registre.rs`, `src/bords/systeme/polices.rs` ; `journal/src/sel.rs`,
+  `journal/src/disque/vrai.rs`, `journal/src/ecrivain.rs` (chemin d'écriture),
+  `journal/src/plantage.rs` (début), `journal/src/reglages.rs` (noms permis),
+  `journal/src/bord/ce_pc.rs`, `journal/coeur/src/nettoyage.rs`,
+  `journal/coeur/src/nettoyage/caches.rs` (le code des noms),
+  `journal/coeur/src/tenue/declaration.rs` (début) ; la liste des essais du journal ; `Cargo.toml`,
+  `Cargo.lock` (recherche d'une crate qui ouvrirait une adresse), `deny.toml`. Recherche dans tout
+  le code livré : lancement de programme, ouverture d'adresse, chargement de bibliothèque,
+  écriture de fichier, lecture du registre et de l'environnement.
+- **Trouvé** (aucun défaut élevé : rien ne donne la main sur le PC, rien de privé ne fuit, aucune
+  donnée extérieure ne fait planter le code de la bibliothèque) :
+  1. *Moyen.* Les fonctions du logiciel appelées depuis la procédure de la fenêtre cachée
+     (`Horloge::recevoir_arguments`, `src/bords/icone/horloge/principal.rs:138` ; de même les
+     messages transmis au logiciel) ne sont pas protégées contre une panique. La procédure est une
+     fonction `extern "system"` (`src/bords/icone/zone.rs:291`) : une panique qui la traverse
+     arrête tout le processus. Des arguments hostiles qui font paniquer le code du logiciel
+     arrêtent donc le logiciel entier. Correction proposée : appeler `f(args)` sous
+     `catch_unwind(AssertUnwindSafe(…))`, répondre 0 et noter l'échec au journal (comme la boucle
+     des fenêtres le fait déjà, `src/bords/fenetres/boucle.rs:138`) ; de même pour le récepteur
+     des messages. Pas corrigé ici (hors des fichiers de cette relecture, et pas élevé).
+  2. *Faible.* La prise du verrou par un autre programme, et la fenêtre de même classe qui
+     recevrait les arguments (voir « Ce qui n'est pas couvert »). Gardé tel quel : le nom du
+     verrou est une promesse entre deux versions.
+  3. *Faible.* Un `WM_POWERBROADCAST` fabriqué fait lire une adresse fausse
+     (`src/bords/icone/horloge/principal.rs:44`). Windows ne laisse pas un programme aux droits plus
+     faibles l'envoyer ; gardé tel quel.
+  4. *Faible.* Le sel est à côté du journal (voir « Ce qui n'est pas couvert »).
+  5. *Aucun essai* ne vérifiait le jeton des messages internes, ni un essai au hasard sur les
+     arguments reçus, le texte du presse-papiers, le dossier de départ et les valeurs du registre.
+- **Corrigé** : aucun défaut du code. Ajoutés, les essais qui manquaient :
+  `src/bords/icone/decodage/essais.rs:159` et `:180` (jeton) ; `src/bords/unique/essais.rs:212`,
+  `:227`, `:246` (au hasard) ; `crates/ic-coeur/src/gestes/presse_papiers.rs:254` (au hasard) ;
+  `src/bords/systeme/essais.rs:266` (au hasard) ; `crates/ic-coeur/src/theme/registre.rs:105` (au
+  hasard) ; `tests/securite.rs` (ni programme lancé, ni adresse ouverte, ni filtre des messages
+  baissé). Ce document est créé.
+- **Reste à faire** : le constat 1 ; l'essai manuel « Win+V n'a rien gardé » de C-137
+  (`docs/COMPORTEMENTS.md`).

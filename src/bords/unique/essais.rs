@@ -3,6 +3,7 @@
 //! `Local\`, avec des noms inventés propres à ce processus. Aucun essai n'ouvre de fenêtre ni
 //! n'en cherche une qui existerait vraiment.
 
+use proptest::prelude::*;
 use windows::Win32::Foundation::CloseHandle;
 use windows::Win32::System::Threading::{OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE};
 
@@ -195,4 +196,66 @@ fn verrou_dans_la_session() {
     let encore = prendre_le_verrou(&nom).unwrap();
     assert!(verrou_present("Local", &nom));
     drop(encore);
+}
+
+/// Des octets faits surtout de zéros, de lettres et de morceaux d'UTF-8 : ce qui passe le plus
+/// près de ce que le codage accepte.
+fn octets_presque_bons() -> impl Strategy<Value = Vec<u8>> {
+    let pieces = prop::sample::select(vec![0u8, b'a', b'-', 0xC3, 0xA9, 0xF0, 0x9F, 0xFF]);
+    prop::collection::vec(pieces, 0..64)
+}
+
+proptest! {
+    /// Des octets reçus d'un autre programme, quels qu'ils soient : jamais de panique ; ce qui est
+    /// accepté tient dans les bornes et se recode à l'identique (rien d'inventé, rien de perdu).
+    #[test]
+    fn des_octets_quelconques_ne_font_rien_de_mal(
+        octets in prop_oneof![
+            prop::collection::vec(any::<u8>(), 0..=ARGUMENTS_OCTETS_MAX + 64),
+            octets_presque_bons(),
+        ]
+    ) {
+        if let Some(args) = decoder_arguments(&octets) {
+            prop_assert!(args.len() <= ARGUMENTS_MAX);
+            prop_assert_eq!(coder_arguments(&args), Some(octets));
+        }
+    }
+
+    /// Des arguments quelconques : dans les bornes, ils font l'aller-retour ; sinon (trop, trop
+    /// gros, un zéro dedans), rien ne part.
+    #[test]
+    fn tout_argument_fait_l_aller_retour_ou_ne_part_pas(
+        args in prop::collection::vec("(?s).{0,300}", 0..=ARGUMENTS_MAX + 2)
+    ) {
+        let octets_en_tout: usize = args.iter().map(|a| a.len() + 1).sum();
+        let hors_bornes = args.len() > ARGUMENTS_MAX
+            || octets_en_tout > ARGUMENTS_OCTETS_MAX
+            || args.iter().any(|a| a.contains('\0'));
+        match coder_arguments(&args) {
+            Some(octets) => {
+                prop_assert!(!hors_bornes);
+                prop_assert_eq!(decoder_arguments(&octets), Some(args));
+            }
+            None => prop_assert!(hors_bornes),
+        }
+    }
+
+    /// Un `WM_COPYDATA` quelconque (marque, taille, octets) : jamais de panique, jamais lu sans la
+    /// marque, et lu exactement comme le décodage le dit.
+    #[test]
+    fn une_copie_quelconque_est_lue_avec_prudence(
+        marque in prop_oneof![Just(MARQUE_ARGUMENTS), any::<usize>()],
+        octets in prop_oneof![
+            prop::collection::vec(any::<u8>(), 0..=ARGUMENTS_OCTETS_MAX + 64),
+            octets_presque_bons(),
+        ]
+    ) {
+        let copie = COPYDATASTRUCT {
+            dwData: marque,
+            cbData: octets.len() as u32,
+            lpData: octets.as_ptr().cast_mut().cast(),
+        };
+        let attendu = (marque == MARQUE_ARGUMENTS).then(|| decoder_arguments(&octets)).flatten();
+        prop_assert_eq!(lire_arguments(&raw const copie as isize), attendu);
+    }
 }

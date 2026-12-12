@@ -257,3 +257,28 @@ fn disque_local_repond_vite() {
     let duree = debut.elapsed();
     assert!(duree < Duration::from_secs(1), "{duree:?}");
 }
+
+proptest::proptest! {
+    /// Un dossier de départ quelconque (il vient des réglages du logiciel, modifiables à la
+    /// main) : jamais de panique ; une racine de lecteur seulement pour `X:\…` ou `X:/…`, jamais
+    /// pour un chemin réseau ou de périphérique.
+    #[test]
+    fn un_chemin_quelconque_ne_donne_une_racine_que_s_il_en_a_une(
+        texte in "(?s).{0,40}",
+        lettre in "[A-Za-z]",
+        separateur in "[\\\\/]",
+        reste in "(?s).{0,20}",
+    ) {
+        if let Some(racine) = racine_de_lecteur(Path::new(&texte)) {
+            let o = texte.as_bytes();
+            proptest::prop_assert!(o.len() >= 3 && o[0].is_ascii_alphabetic() && o[1] == b':');
+            proptest::prop_assert!(o[2] == b'\\' || o[2] == b'/');
+            proptest::prop_assert_eq!(racine, format!("{}:\\", char::from(o[0])));
+        }
+        let lecteur = format!("{lettre}:{separateur}{reste}");
+        proptest::prop_assert_eq!(racine_de_lecteur(Path::new(&lecteur)), Some(format!("{lettre}:\\")));
+        for ailleurs in [format!("\\\\{reste}"), format!("//{reste}"), format!("\\\\?\\{lecteur}")] {
+            proptest::prop_assert_eq!(racine_de_lecteur(Path::new(&ailleurs)), None);
+        }
+    }
+}

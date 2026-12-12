@@ -97,4 +97,20 @@ mod essais {
         );
         assert_eq!(choix_du_registre(None, None, Some(&[]), None).nuances, None);
     }
+
+    proptest::proptest! {
+        /// Des valeurs quelconques (le registre de l'utilisateur se modifie à la main) : jamais de
+        /// panique ; la palette ne compte que si elle a ses 28 octets.
+        #[test]
+        fn des_valeurs_quelconques_du_registre(
+            applications in proptest::option::of(proptest::prelude::any::<u32>()),
+            barre in proptest::option::of(proptest::prelude::any::<u32>()),
+            palette in proptest::option::of(proptest::collection::vec(proptest::prelude::any::<u8>(), 0..80)),
+            accent in proptest::option::of(proptest::prelude::any::<u32>()),
+        ) {
+            let choix = choix_du_registre(applications, barre, palette.as_deref(), accent);
+            proptest::prop_assert_eq!(choix.nuances.is_some(), palette.is_some_and(|p| p.len() >= 28));
+            proptest::prop_assert_eq!(choix.accent.is_some(), accent.is_some());
+        }
+    }
 }

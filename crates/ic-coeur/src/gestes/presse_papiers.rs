@@ -245,4 +245,23 @@ mod essais {
         assert_eq!(pour_un_champ("\0\0"), None);
         assert_eq!(pour_un_champ(""), None);
     }
+
+    proptest::proptest! {
+        /// Des unités quelconques venues d'un autre logiciel (le presse-papiers est à tous) :
+        /// jamais de panique, rien après le premier zéro, jamais plus long que ce qui a été lu ;
+        /// le champ reçoit un texte sans zéro, ou rien.
+        #[test]
+        fn des_unites_quelconques_ne_font_rien_de_mal(
+            unites in proptest::collection::vec(proptest::prelude::any::<u16>(), 0..512)
+        ) {
+            let texte = texte_des_unites(&unites);
+            let avant_le_zero = unites.iter().take_while(|u| **u != 0).count();
+            proptest::prop_assert!(!texte.contains('\0'));
+            proptest::prop_assert!(texte.encode_utf16().count() <= avant_le_zero);
+            if let Some(champ) = pour_un_champ(&texte) {
+                proptest::prop_assert!(!champ.is_empty() && !champ.contains('\0'));
+                proptest::prop_assert!(champ.len() <= texte.len());
+            }
+        }
+    }
 }
