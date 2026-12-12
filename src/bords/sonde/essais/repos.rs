@@ -5,7 +5,7 @@ use super::*;
 
 /// Un tour de plus toutes les 5 s à partir de `t`, `n` fois : le nombre de réveils envoyés et
 /// les lignes écrites.
-fn tours(s: &mut Surveillance, t: Instant, n: u32, fils: &[Arc<Fil>]) -> (usize, Vec<String>) {
+fn tours(s: &mut SurveillanceDesFils, t: Instant, n: u32, fils: &[Arc<Fil>]) -> (usize, Vec<String>) {
     let mut lignes = Vec::new();
     let mut signaux = 0;
     for i in 0..n {
@@ -26,7 +26,7 @@ fn un_fil_au_repos_n_est_ni_reveille_ni_dit_bloque() {
     f.battre();
     f.reposer();
     let fils = [f.clone()];
-    let mut s = Surveillance::avec_pas(sec(15), sec(5));
+    let mut s = SurveillanceDesFils::avec_pas(sec(15), sec(5));
     // Une heure de repos, un tour toutes les 5 s.
     let (signaux, lignes) = tours(&mut s, t0, 720, &fils);
     assert_eq!(signaux, 0, "un fil au repos a été réveillé");
@@ -93,7 +93,7 @@ fn un_fil_au_repos_attendu_est_de_nouveau_surveille() {
     f.battre();
     f.reposer();
     let fils = [f.clone()];
-    let mut s = Surveillance::avec_pas(sec(15), sec(5));
+    let mut s = SurveillanceDesFils::avec_pas(sec(15), sec(5));
     let (signaux, lignes) = tours(&mut s, t0, 12, &fils);
     assert_eq!((signaux, lignes.len()), (0, 0), "{lignes:?}");
     // Une demande lui est envoyée ; il ne bat plus.
@@ -125,7 +125,7 @@ fn le_repos_apres_un_blocage_et_les_fils_d_avant() {
     f.battre();
     let ancien = Fil::nouveau("fil d'un projet", Some(Box::new(|| {})));
     let fils = [f.clone(), ancien.clone()];
-    let mut s = Surveillance::new(sec(15));
+    let mut s = SurveillanceDesFils::new(sec(15));
     let mut lignes = Vec::new();
     let mut signaux = 0;
     for i in 0..4u64 {

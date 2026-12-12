@@ -19,18 +19,18 @@ use crate::bords::verrou::verrou;
 /// Le réveil du fil des fenêtres entre deux fenêtres. Sous Windows, il répond en attendant
 /// aux messages que Windows envoie aux fenêtres du fil (sinon Windows le croit bloqué).
 #[cfg(windows)]
-pub(crate) type Reveil = crate::systeme::Reveil;
+pub(crate) type ReveilDuFil = crate::systeme::ReveilDuFil;
 
 /// Le réveil du fil des fenêtres entre deux fenêtres.
 #[cfg(not(windows))]
 #[derive(Default)]
-pub struct Reveil {
+pub struct ReveilDuFil {
     sonne: Mutex<bool>,
     cv: std::sync::Condvar,
 }
 
 #[cfg(not(windows))]
-impl Reveil {
+impl ReveilDuFil {
     /// Réveille le fil qui attend, ou fera rendre la main tout de suite à sa prochaine attente.
     pub fn sonner(&self) {
         *verrou(&self.sonne) = true;
@@ -54,7 +54,7 @@ type Lecteur = Arc<Mutex<Option<egui::Context>>>;
 #[derive(Clone)]
 pub struct Demandes {
     envoi: Sender<Demande>,
-    reveil: Arc<Reveil>,
+    reveil: Arc<ReveilDuFil>,
     lecteur: Lecteur,
     /// La fenêtre principale de la boucle (HWND ; 0 tant qu'elle n'est pas prête).
     racine: Arc<std::sync::atomic::AtomicIsize>,
@@ -117,7 +117,7 @@ impl Demandes {
 /// La réception des demandes, côté fil des fenêtres.
 pub struct Reception {
     reception: Receiver<Demande>,
-    reveil: Arc<Reveil>,
+    reveil: Arc<ReveilDuFil>,
     lecteur: Lecteur,
     racine: Arc<std::sync::atomic::AtomicIsize>,
     non_lues: Arc<Mutex<NonLues>>,
@@ -183,7 +183,7 @@ impl Reception {
 /// Le canal des demandes vers le fil des fenêtres.
 pub fn canal() -> (Demandes, Reception) {
     let (envoi, reception) = std::sync::mpsc::channel();
-    let reveil = Arc::new(Reveil::default());
+    let reveil = Arc::new(ReveilDuFil::default());
     let lecteur = Lecteur::default();
     let racine = Arc::new(std::sync::atomic::AtomicIsize::new(0));
     let non_lues = Arc::new(Mutex::new(NonLues::default()));

@@ -19,24 +19,24 @@ use super::{FILS, Fil, delais, noter};
 
 /// La surveillance des fils : la décision « bloqué » du cœur, nourrie des compteurs des
 /// [`Fil`]s. L'heure est donnée à chaque tour.
-pub(crate) struct Surveillance {
+pub(crate) struct SurveillanceDesFils {
     decision: coeur::Surveillance<usize, Instant>,
 }
 
-impl Surveillance {
+impl SurveillanceDesFils {
     /// Une surveillance sans pas connu : un grand écart entre deux tours reste un blocage.
     #[cfg(test)]
-    pub(crate) fn new(blocage: Duration) -> Surveillance {
-        Surveillance {
+    pub(crate) fn new(blocage: Duration) -> SurveillanceDesFils {
+        SurveillanceDesFils {
             decision: coeur::Surveillance::new(blocage),
         }
     }
 
-    /// Comme [`Surveillance::new`], pour une boucle qui tourne tous les `pas` : un écart bien
+    /// Comme [`SurveillanceDesFils::new`], pour une boucle qui tourne tous les `pas` : un écart bien
     /// plus long entre deux tours est une veille du PC ([`coeur::est_une_veille`]) ; les repères
     /// de tous les fils repartent de zéro, sans alerte, avec une seule ligne au journal.
-    pub(crate) fn avec_pas(blocage: Duration, pas: Duration) -> Surveillance {
-        Surveillance {
+    pub(crate) fn avec_pas(blocage: Duration, pas: Duration) -> SurveillanceDesFils {
+        SurveillanceDesFils {
             decision: coeur::Surveillance::avec_pas(blocage, pas),
         }
     }
@@ -83,7 +83,7 @@ pub(super) fn demarrer_la_surveillance() {
         let d = delais();
         // Sans ce fil (lancement refusé, déjà noté), rien n'est surveillé, le logiciel marche.
         lancer("sonde", move || {
-            let mut s = Surveillance::avec_pas(d.blocage, d.pas);
+            let mut s = SurveillanceDesFils::avec_pas(d.blocage, d.pas);
             let mut avant = Instant::now();
             loop {
                 std::thread::sleep(d.pas);

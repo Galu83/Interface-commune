@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use super::chien::{Surveillance, regler_le_seuil_de_creation};
+use super::chien::{SurveillanceDesFils, regler_le_seuil_de_creation};
 use super::*;
 use crate::bords::ignorer::ignorer;
 
@@ -34,7 +34,7 @@ fn debrancher() {
     *SORTIE.write().unwrap() = None;
 }
 
-fn tour(s: &mut Surveillance, t: Instant, fils: &[Arc<Fil>]) -> Vec<String> {
+fn tour(s: &mut SurveillanceDesFils, t: Instant, fils: &[Arc<Fil>]) -> Vec<String> {
     let mut v = Vec::new();
     s.tour(t, fils, &mut |l| v.push(l));
     v
@@ -50,7 +50,7 @@ fn la_surveillance_lit_les_vrais_fils() {
     f.battre();
     f.poser("Shell_NotifyIcon");
     let fils = [f.clone()];
-    let mut s = Surveillance::new(sec(15));
+    let mut s = SurveillanceDesFils::new(sec(15));
     assert!(tour(&mut s, t0, &fils).is_empty());
     let avant = f.entrer("TrackPopupMenu", t0 + sec(2));
     assert_eq!(avant, None);
@@ -77,7 +77,7 @@ fn deux_vrais_fils_un_seul_bloque() {
     let a = Fil::nouveau("icône", None);
     let b = Fil::nouveau("fenêtres", None);
     let fils = [a.clone(), b.clone()];
-    let mut s = Surveillance::new(Duration::from_secs(15));
+    let mut s = SurveillanceDesFils::new(Duration::from_secs(15));
     let mut lignes = Vec::new();
     for i in 0..5u64 {
         a.battre();
@@ -157,7 +157,7 @@ fn un_reveil_bloque_ne_bloque_pas_la_surveillance() {
     b.battre();
     b.poser("attente d'un message");
     let fils = [a.clone(), b.clone()];
-    let mut s = Surveillance::new(Duration::from_secs(15));
+    let mut s = SurveillanceDesFils::new(Duration::from_secs(15));
     let mut lignes = Vec::new();
     let debut = Instant::now();
     for i in 0..5u64 {

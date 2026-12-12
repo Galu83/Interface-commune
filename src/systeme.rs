@@ -22,4 +22,4 @@ pub use crate::bords::systeme::fenetre::{
 };
 pub use crate::bords::systeme::registre::choix_windows;
 pub use crate::bords::systeme::ressources::{Ressources, ressources};
-pub(crate) use crate::bords::systeme::reveil::Reveil;
+pub(crate) use crate::bords::systeme::reveil::ReveilDuFil;

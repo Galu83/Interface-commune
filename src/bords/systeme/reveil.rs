@@ -16,13 +16,13 @@ use crate::bords::ignorer::ignorer;
 /// une demande ; il doit pourtant répondre aux messages que Windows envoie à la fenêtre
 /// cachée que winit lui laisse (« Winit Thread Event Target ») : sinon Windows le croit bloqué,
 /// et à la fermeture de session il arrête le logiciel de force (« s'est bloquée »).
-pub(crate) struct Reveil(isize);
+pub(crate) struct ReveilDuFil(isize);
 
-impl Reveil {
+impl ReveilDuFil {
     pub(crate) fn new() -> Self {
         // SAFETY: événement anonyme à remise automatique, fermé par `Drop`.
         let h = unsafe { CreateEventW(None, false, false, PCWSTR::null()) };
-        Reveil(h.map_or(0, |h| h.0 as isize))
+        ReveilDuFil(h.map_or(0, |h| h.0 as isize))
     }
 
     /// Lève le fil qui attend (une demande vient d'être envoyée).
@@ -66,13 +66,13 @@ impl Reveil {
     }
 }
 
-impl Default for Reveil {
+impl Default for ReveilDuFil {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Drop for Reveil {
+impl Drop for ReveilDuFil {
     fn drop(&mut self) {
         if self.0 != 0 {
             // SAFETY: événement créé par `new`, fermé une seule fois.
