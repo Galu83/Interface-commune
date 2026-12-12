@@ -15,9 +15,9 @@ Rapport : `docs/audits/2026-12-12.md`. 38 défauts ; bloquants : A12-1, A12-2, A
 | A12-3 | E4, bloquant | — | Aucun budget de sobriété mesuré | fermé (suivi du 12 déc.) |
 | A12-4 | majeur, critères 2 et 6 | racine | La règle de reprise après une fenêtre perdue est écrite deux fois | fermé (suivi du 12 déc.) |
 | A12-5 | majeur, critère 4 | racine | Le pied du volet ne demande pas la confirmation | fermé (suivi du 12 déc.) |
-| A12-6 | moyen, critère 1 | racine | Plus de trois types publics du même nom | **en partie deux fois : BLOQUANT** (suivi n° 2) ; corrigé (a39b20c, eaeff61), à confirmer |
+| A12-6 | moyen, critère 1 | racine | Plus de trois types publics du même nom | fermé (suivi n° 3) |
 | A12-7 | moyen, critère 1 | racine | Commentaires devenus faux | fermé (suivi du 12 déc.) |
-| A12-8 | moyen, critère 2 | racine | Des durées et des décisions du produit vivent dans les bords et le dessin | **en partie deux fois : BLOQUANT** (suivi n° 2) ; corrigé (bd79e11), à confirmer |
+| A12-8 | moyen, critère 2 | racine | Des durées et des décisions du produit vivent dans les bords et le dessin | fermé (suivi n° 3) |
 | A12-9 | moyen, critère 2 | racine | Le dessin prend une fonction par la façade des bords | fermé (suivi n° 2) |
 | A12-10 | moyen, critère 3 | racine | Le seuil de 3 s du chien des créations en deux copies | fermé (suivi du 12 déc.) |
 | A12-11 | moyen, critères 3 et 5a | racine | Pas de lanceur de fils unique | fermé (suivi du 12 déc.) |
@@ -111,26 +111,26 @@ au vocabulaire).
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A12c-1 | **majeur**, bloquant, 5a | `journal/coeur` | Un numéro en morceaux séparés par deux espaces, une tabulation ou une insécable laisse sa fin lisible | corrigé (8d57f8d, 1d641de ; principe des annonceurs 72973e3, 5d5e0e1, 698b72e ; relecture 0ca24cd), à confirmer |
-| A12c-2 | moyen, 5a | racine | `Poignee::changer` appelé dans `changer` : le changement intérieur est écrasé sans trace | corrigé (69a07dd), à confirmer |
-| A12c-3 | moyen, 4 ; bloquant par la baisse | racine | Changer le nombre de pertes oblige à toucher `src/bords/fenetres/essais.rs`, que le plan ne nomme pas | corrigé (749e748), à confirmer |
-| A12c-4 | mineur (oubli silencieux), 4 | `ic-coeur` | Une variante de `PageCommune` oubliée dans `TOUTES` compile sans signal | corrigé (30613b1), à confirmer |
-| A12c-5 | moyen, 5b | `journal/coeur` | Mutations pas refaites sur le code neuf du nettoyage | corrigé (1d641de, c92dc49, ec7b119, dcc2723, 7e1595d, d5dc765), à confirmer |
-| A12c-6 | moyen, 5b | `ic-coeur` | Mutations du cœur antérieures aux réécritures du placement, de `secours` et des pages | corrigé (e670a95, 0ce8e24, 8e7aa34, 5821fbf, 3fce1f8), à confirmer |
-| A12c-7 | mineur, 5b | `journal` | La mutation `plantage.rs:85` n'est vue par aucun essai | corrigé (9a09b58), à confirmer |
-| A12c-8 | mineur, 5b | `journal` | Une boucle d'essai sans borne (`ce_pc.rs:165`) | corrigé (9a09b58), à confirmer |
-| A12c-9 | mineur, 4 | `journal` | Quatre essais comptent exactement les lectures de l'horloge | corrigé (9a09b58), à confirmer |
-| A12c-10 | mineur, 5b | `journal/coeur` | `le_calcul_est_siphash` ne garde pas `Sel::empreinte` | corrigé (f0aa24e), à confirmer |
-| A12c-11 | moyen, 4 ; bloquant par la baisse | racine | `heure()` en `Option` : un réglage changé peut être jeté sans trace (6 endroits) | corrigé (5ff85ec), à confirmer |
-| A12c-12 | mineur, 5b | racine | Rien n'exige que chaque `extern "system"` passe par `sans_panique` | corrigé (68d76fa), à confirmer |
-| A12c-13 | mineur, 5b | racine | Ce que l'essai d'étage ne voit pas encore (façades, `super::super`, alias d'`Instant`) | corrigé (68d76fa), à confirmer |
-| A12c-14 | mineur, 5b | racine | `la_police_posee_repond_comme_la_police_lue` passe sans rien vérifier sans la police | corrigé (fbed476), à confirmer |
-| A12c-15 | mineur, 3 | racine | Deux réponses à « ce glyphe existe-t-il ? » | corrigé (fbed476, 0c0edee), à confirmer |
-| A12c-16 | mineur, 3 | racine | La fenêtre cachée garde sa propre copie de la garde de panique | corrigé (68d76fa), à confirmer |
-| A12c-17 | écart non écrit, 6 | racine | La table du plan place `semibold` dans les bords | corrigé (f20eec0), à confirmer |
-| A12c-18 | mineur, 6 | `journal` | La CI Linux ne compile pas le journal, alors que le commit le promet | corrigé (45b5cfd), à confirmer |
-| A12c-19 | mineur, 5b (ajouté par l'Atelier Master) | racine, `journal` | Trois essais à délais réels ont échoué une fois sous la charge | corrigé (0f55d03, 9abc59b, 0c0edee, c92dc49), à confirmer |
-| A12c-20 | mineur, sécurité (ajouté par l'Atelier Master) | racine | `tokio` dans `Cargo.lock` sans être dans la liste des crates réseau défendues | corrigé (8b18cef), à confirmer |
+| A12c-1 | **majeur**, bloquant, 5a | `journal/coeur` | Un numéro en morceaux séparés par deux espaces, une tabulation ou une insécable laisse sa fin lisible | fermé (suivi n° 3) |
+| A12c-2 | moyen, 5a | racine | `Poignee::changer` appelé dans `changer` : le changement intérieur est écrasé sans trace | fermé (suivi n° 3) |
+| A12c-3 | moyen, 4 ; bloquant par la baisse | racine | Changer le nombre de pertes oblige à toucher `src/bords/fenetres/essais.rs`, que le plan ne nomme pas | **en partie** (suivi n° 3, 1re fois) : `tests/compatibilite/powerpeek.rs` et le §15.3 ; bloquant à la prochaine fois |
+| A12c-4 | mineur (oubli silencieux), 4 | `ic-coeur` | Une variante de `PageCommune` oubliée dans `TOUTES` compile sans signal | fermé (suivi n° 3) |
+| A12c-5 | moyen, 5b | `journal/coeur` | Mutations pas refaites sur le code neuf du nettoyage | fermé (suivi n° 3) |
+| A12c-6 | moyen, 5b | `ic-coeur` | Mutations du cœur antérieures aux réécritures du placement, de `secours` et des pages | fermé (suivi n° 3) |
+| A12c-7 | mineur, 5b | `journal` | La mutation `plantage.rs:85` n'est vue par aucun essai | fermé (suivi n° 3) |
+| A12c-8 | mineur, 5b | `journal` | Une boucle d'essai sans borne (`ce_pc.rs:165`) | fermé (suivi n° 3) |
+| A12c-9 | mineur, 4 | `journal` | Quatre essais comptent exactement les lectures de l'horloge | fermé (suivi n° 3) |
+| A12c-10 | mineur, 5b | `journal/coeur` | `le_calcul_est_siphash` ne garde pas `Sel::empreinte` | fermé (suivi n° 3) |
+| A12c-11 | moyen, 4 ; bloquant par la baisse | racine | `heure()` en `Option` : un réglage changé peut être jeté sans trace (6 endroits) | fermé (suivi n° 3) |
+| A12c-12 | mineur, 5b | racine | Rien n'exige que chaque `extern "system"` passe par `sans_panique` | fermé (suivi n° 3) |
+| A12c-13 | mineur, 5b | racine | Ce que l'essai d'étage ne voit pas encore (façades, `super::super`, alias d'`Instant`) | fermé (suivi n° 3) |
+| A12c-14 | mineur, 5b | racine | `la_police_posee_repond_comme_la_police_lue` passe sans rien vérifier sans la police | fermé (suivi n° 3) |
+| A12c-15 | mineur, 3 | racine | Deux réponses à « ce glyphe existe-t-il ? » | fermé (suivi n° 3) |
+| A12c-16 | mineur, 3 | racine | La fenêtre cachée garde sa propre copie de la garde de panique | fermé (suivi n° 3) |
+| A12c-17 | écart non écrit, 6 | racine | La table du plan place `semibold` dans les bords | fermé (suivi n° 3) |
+| A12c-18 | mineur, 6 | `journal` | La CI Linux ne compile pas le journal, alors que le commit le promet | fermé (suivi n° 3) |
+| A12c-19 | mineur, 5b (ajouté par l'Atelier Master) | racine, `journal` | Trois essais à délais réels ont échoué une fois sous la charge | fermé (suivi n° 3) |
+| A12c-20 | mineur, sécurité (ajouté par l'Atelier Master) | racine | `tokio` dans `Cargo.lock` sans être dans la liste des crates réseau défendues | fermé (suivi n° 3) |
 
 ### Après le deuxième suivi : ce qui a été fait en plus des corrections
 
@@ -151,3 +151,27 @@ au vocabulaire).
   par la zone de travail (d182007, 4b2adab).
 - **Mutations** : celles du cœur ont été repassées sur tout le code réécrit (0ce8e24, 5821fbf, 3fce1f8),
   celles du nettoyage sur la règle neuve (ec7b119, dcc2723, d5dc765).
+
+## Troisième audit de suivi du 12 décembre 2026 (`refonte` d2552ed) : pas à la hauteur
+
+Rapport : `docs/audits/2026-12-12-suivi-3.md`. E1 à E6 tenues ; A12-6, A12-8 et les A12c fermés,
+sauf A12c-3 (« en partie », 1re fois : bloquant s'il reste ouvert au prochain audit). Aucune note
+sous le plancher. Bloquants : deux baisses en facilité à modifier (racine 9 → 8,5 ; `journal/coeur`
+10 → 8,5), par A12c-3, A12d-3 et A12d-4. Décisions de l'Atelier Master : un chiffre collé à un
+annonceur l'annonce (A12d-1), avec la même règle des quatre signes dont un chiffre pour garder
+lisibles « n°2 » et « page n°3 sur 12 » ; la propriété tire ses annonceurs de la table elle-même
+(A12d-3) ; la limite « séries : » s'écrit dans « Ce qui n'est pas couvert » ; pas de relecture à part
+des corrections du masquage, que le suivi n° 4 lira.
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A12d-1 | moyen, 5a | `journal/coeur` | Un annonceur suivi d'un chiffre collé (`n°12345678`, `SN7XYZ1234`) n'annonce rien | ouvert |
+| A12d-2 | mineur, 5a | `journal/coeur` | Un annonceur fermé par `”`, `»`, `)` ou `]` n'annonce rien | ouvert |
+| A12d-3 | mineur, 4 (sa baisse est bloquante) | `journal/coeur` | Rien ne lie `ANNONCES` des propriétés à la table `ANNONCEURS` (`nº` déjà oublié) | ouvert |
+| A12d-4 | mineur, 4 (sa baisse est bloquante) | racine | La liste fermée des clés de pages (`src/parametres/modele.rs`) ne suit pas `TOUTES` | ouvert |
+| A12d-5 | mineur, 4 | racine | Un essai du bord recopie la taille attendue du cœur | ouvert |
+| A12d-6 | mineur, 5b | racine | Des délais réels dans des essais que DECISIONS n° 20 ne cite pas | ouvert |
+| A12d-7 | mineur, 5b | racine | La garde des procédures accepte le mot `sans_panique` sans appel, et ne lit que `src/` | ouvert |
+| A12d-8 | mineur, 5b | racine | Seul le premier bloc `tokio` du `Cargo.lock` est lu | ouvert |
+| A12d-9 | mineur, 1 | `ic-coeur` | La doc de `taille_d_ouverture` ne dit pas le cas d'une échelle négative | ouvert |
+| A12d-10 | mineur, 5b | `journal` | Un essai du sel compare l'écrivain à lui-même | ouvert |
