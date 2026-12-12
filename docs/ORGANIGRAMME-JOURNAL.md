@@ -287,7 +287,7 @@ programme lancé en administrateur (§2).
 
 | Changement probable | Blocs touchés | Fichiers à toucher | Essai qui le prouve |
 |---|---|---|---|
-| une donnée privée de plus à reconnaître | Nettoyage | sa règle, son tableau d'essais | la ligne inventée, et « rien ne survit » |
+| une donnée privée de plus à reconnaître | Nettoyage | sa règle (son fichier, sa place dans `REGLES` de `nettoyage.rs`, sa marque dans `MARQUES` de `marques.rs` si elle en pose une neuve) ; son tableau d'essais (son fichier sous `tests/essais/`, son `mod`) | la ligne inventée (`verifier`), et « rien ne survit ». Un oubli ne passe pas en silence : une règle hors de `REGLES` ne sert à rien, le compilateur le dit ; une marque neuve non déclarée est reprise au second nettoyage, `verifier` le voit ; un fichier d'essais sans son `mod` fait échouer `chaque_fichier_d_essais_est_compile` |
 | un logiciel de plus | aucun | son code seulement | ses essais |
 | l'envoi en ligne, si le propriétaire le décide un jour | Fenêtre (un bouton de plus) | `signaler.rs` ; l'envoi lui-même dans une pièce nouvelle | aucun envoi sans clic |
 | un contrat de déclaration version 2 | Tenue | un fichier | l'essai croisé |

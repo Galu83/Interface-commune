@@ -14,6 +14,7 @@ mod adresses;
 mod apres_ouverture;
 mod bornes;
 mod chemins;
+mod compiles;
 mod declaration;
 mod forme;
 mod intact;
@@ -98,7 +99,39 @@ pub fn verifier(tableau: &[(&str, &str)]) {
         let lu = propre(avant);
         assert_eq!(sans_codes(&lu), *apres, "{avant}");
         assert_eq!(propre(&lu), lu, "nettoyé deux fois : {avant}");
+        marques_tenues(avant, &lu);
     }
+}
+
+/// Les marques que le nettoyage a posées (`<…>`, absentes du message de départ) tiennent : leurs
+/// mots cachés comme des noms, un second nettoyage les laisse telles quelles. Une marque neuve
+/// qu'une règle poserait sans la déclarer dans `marques.rs` serait reprise, et l'essai le dirait.
+fn marques_tenues(avant: &str, lu: &str) {
+    let mut c = caches();
+    let mut posees = Vec::new();
+    let mut reste = lu;
+    while let Some((_, apres)) = reste.split_once('<') {
+        reste = apres;
+        let Some((dedans, _)) = apres.split_once('>') else {
+            break;
+        };
+        let marque = format!("<{dedans}>");
+        if dedans.is_empty() || dedans.contains(['<', ' ']) || avant.contains(&marque) {
+            continue;
+        }
+        for mot in dedans.split(|x: char| !x.is_alphanumeric()) {
+            // Un mot trop court ou trop courant n'est pas caché : il ne reprendrait rien.
+            c.nom(mot).unwrap_or_default();
+        }
+        posees.push(marque);
+    }
+    let texte = posees.join(" ");
+    let relu = nettoyer(&texte, &c, &sel());
+    assert_eq!(
+        relu.texte(),
+        texte,
+        "une marque reprise au second nettoyage : {avant}"
+    );
 }
 
 /// Rien de `secrets` ne reste dans ce que devient `texte` (ni casse ni accents ne comptent).

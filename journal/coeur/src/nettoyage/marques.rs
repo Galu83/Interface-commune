@@ -17,6 +17,10 @@ pub(crate) const DATE: &str = "<date>";
 /// La suite d'un chemin.
 pub(super) const SUITE: &str = r"\…";
 
+/// Les marques qui s'écrivent toujours de même. Une marque neuve s'ajoute ici : sans cela, elle
+/// serait reprise au second nettoyage, et `verifier` (les essais) le verrait.
+pub(crate) const MARQUES: [&str; 5] = [ADRESSE, RESEAU, CHEMIN, HEURE, DATE];
+
 /// Ce qui précède l'empreinte d'un nom.
 const NOM: &str = "<nom#";
 /// Ce qui précède l'empreinte d'un numéro, ou d'un appareil. Pas de `<` : posée avant que les
@@ -40,14 +44,10 @@ pub(super) fn numero(empreinte: &str) -> String {
 pub(crate) fn longueur(c: &[char], i: usize) -> Option<usize> {
     let l = |t: &str| t.chars().count();
     match a(c, i) {
-        '<' => [ADRESSE, RESEAU, CHEMIN, HEURE, DATE]
-            .into_iter()
-            .find(|m| ecrit(c, i, m))
-            .map(l)
-            .or_else(|| {
-                let fin = l(NOM) + EMPREINTE;
-                (ecrit(c, i, NOM) && empreinte(c, i + l(NOM)) && a(c, i + fin) == '>').then_some(fin + 1)
-            }),
+        '<' => MARQUES.into_iter().find(|m| ecrit(c, i, m)).map(l).or_else(|| {
+            let fin = l(NOM) + EMPREINTE;
+            (ecrit(c, i, NOM) && empreinte(c, i + l(NOM)) && a(c, i + fin) == '>').then_some(fin + 1)
+        }),
         '#' => {
             let fin = l(NUMERO) + EMPREINTE;
             (ecrit(c, i, NUMERO) && empreinte(c, i + l(NUMERO)) && !lettre(a(c, i + fin))).then_some(fin)

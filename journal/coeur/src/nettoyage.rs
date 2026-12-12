@@ -1,8 +1,8 @@
 //! Le nettoyage : retirer d'un message tout ce qui mènerait à l'utilisateur ou à son matériel.
 //!
-//! Les règles passent toujours dans le même ordre (un fichier chacune) : appareils Windows,
-//! chemins réseau, dossiers et chemins, adresses, numéros, noms ; puis seulement le message trop
-//! long est coupé. Dans le doute, on remplace.
+//! Les règles passent toujours dans le même ordre, celui de `REGLES` (un fichier chacune) :
+//! appareils Windows, chemins réseau, dossiers et chemins, adresses, numéros, noms ; puis seulement
+//! le message trop long est coupé. Dans le doute, on remplace.
 //!
 //! [`Nettoye`] ne se fabrique qu'ici, et [`crate::composer`] n'accepte que lui : écrire une ligne
 //! qui n'est pas nettoyée ne se compile pas.
@@ -109,14 +109,25 @@ pub fn nettoyer(texte: &str, caches: &Caches, sel: &Sel) -> Nettoye {
     Nettoye(couper(&propre, MESSAGE_MAX))
 }
 
-/// Toutes les règles, une fois, dans l'ordre de l'organigramme.
+/// Une règle : à la lettre `i` du message, ce qu'elle reconnaît (jusqu'où) et par quoi elle le
+/// remplace ; elle reçoit les noms à cacher et le sel, qu'elle s'en serve ou non.
+type Regle = fn(&[char], usize, &Caches, &Sel) -> Option<(usize, String)>;
+
+/// Les règles, dans l'ordre où elles passent (celui de l'organigramme, §2). Une donnée privée de
+/// plus : sa règle prend sa place ici, et nulle part ailleurs ; oubliée ici, le compilateur dit
+/// qu'elle ne sert à rien. Une marque neuve qu'elle pose va dans `marques::MARQUES`.
+const REGLES: [Regle; 6] = [
+    |c, i, _, sel| appareils::ici(c, i, sel),
+    |c, i, _, _| reseau::ici(c, i),
+    |c, i, caches, _| chemins::dossier_connu(c, i, caches).or_else(|| chemins::ici(c, i)),
+    |c, i, _, _| adresses::ici(c, i),
+    |c, i, _, sel| numeros::ici(c, i, sel),
+    |c, i, caches, sel| noms::ici(c, i, caches, sel),
+];
+
+/// Toutes les règles, une fois, dans l'ordre de `REGLES`.
 fn un_passage(texte: &str, caches: &Caches, sel: &Sel) -> String {
-    let t = remplacer(texte, |c, i| appareils::ici(c, i, sel));
-    let t = remplacer(&t, reseau::ici);
-    let t = remplacer(&t, |c, i| {
-        chemins::dossier_connu(c, i, caches).or_else(|| chemins::ici(c, i))
-    });
-    let t = remplacer(&t, adresses::ici);
-    let t = remplacer(&t, |c, i| numeros::ici(c, i, sel));
-    remplacer(&t, |c, i| noms::ici(c, i, caches, sel))
+    REGLES.iter().fold(texte.to_string(), |t, regle| {
+        remplacer(&t, |c, i| regle(c, i, caches, sel))
+    })
 }
