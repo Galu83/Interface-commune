@@ -12,12 +12,13 @@ mod principal;
 use std::sync::Arc;
 
 use super::decodage::{WM_COMMANDE, jeton};
-use super::fil::{ATTENTE_FERMETURE, attendre_la_fin, lancer_le_fil_des_fenetres, secours_de_l_horloge};
+use super::fil::{attendre_la_fin, lancer_le_fil_des_fenetres, secours_de_l_horloge};
 use crate::Logiciel;
 use crate::bords::ignorer::ignorer;
 use crate::bords::poste::{Poste, ReveilParMessage};
 use crate::bords::systeme::echelle::reglage_dpi;
 use crate::fenetres::{self, Demande, Liens, Reception};
+use ic_coeur::gestes::secours::ATTENTE_FERMETURE;
 use principal::boucle;
 
 /// Un message de Windows reçu par la fenêtre cachée du logiciel (celle de l'icône).

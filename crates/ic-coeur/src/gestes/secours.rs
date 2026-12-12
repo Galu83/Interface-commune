@@ -14,6 +14,9 @@ use super::temps::Horodatage;
 pub const RECREATIONS_EN_RAFALE: usize = 3;
 /// La fenêtre de temps des pertes en rafale.
 pub const RAFALE: Duration = Duration::from_secs(60);
+/// Le temps qu'une fenêtre qui ne répond plus peut retenir la fermeture du logiciel (C-12) :
+/// au-delà, il se ferme sans l'attendre.
+pub const ATTENTE_FERMETURE: Duration = Duration::from_secs(5);
 
 /// Les pertes récentes des fenêtres (la fenêtre du volet, ou toute la boucle des fenêtres).
 /// `T` : l'instant ([`Horodatage`]).
@@ -233,6 +236,12 @@ mod essais {
 
     fn s(n: u64) -> Duration {
         Duration::from_secs(1_000 + n)
+    }
+
+    /// Une fenêtre qui ne répond plus ne retient pas la fermeture plus de 5 s (C-12).
+    #[test]
+    fn la_fermeture_n_attend_pas_plus_de_5_s() {
+        assert_eq!(ATTENTE_FERMETURE, Duration::from_secs(5));
     }
 
     /// Les pertes se comptent sur la dernière minute ; plus de trois font une rafale.

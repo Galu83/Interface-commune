@@ -7,7 +7,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use super::decodage::{Evenement, Message};
-use super::fil::{ATTENTE_FERMETURE, Secours, attendre_la_fin, lancer_le_fil_des_fenetres};
+use super::fil::{Secours, attendre_la_fin, lancer_le_fil_des_fenetres};
 use crate::Logiciel;
 use crate::bords::ignorer::ignorer;
 use crate::fenetres::{self, Aiguillage, Demande, Demandes, Liens, envoyer_le_clic};
@@ -15,6 +15,7 @@ use crate::zone::Zone;
 use ic_coeur::gestes::aiguilleur::{
     Ordre, SuiviDesIcones, fermer_avant_la_fenetre_principale, ordre, point_de_secours,
 };
+use ic_coeur::gestes::secours::ATTENTE_FERMETURE;
 
 /// Ce que le logiciel fait d'un geste sur une de ses icônes, une fois passé par les
 /// mécanismes communs ([`Aiguilleur::recevoir`], [`FenetresCommunes::geste`]).
@@ -203,7 +204,7 @@ impl FenetresCommunes {
         self.liens.redessiner();
     }
 
-    /// Ferme les fenêtres et attend la fin de leur fil (`horloge::ATTENTE_FERMETURE` au
+    /// Ferme les fenêtres et attend la fin de leur fil ([`ATTENTE_FERMETURE`] au
     /// plus) ; faux s'il a fallu partir sans l'attendre (c'est noté au journal).
     pub fn fermer(mut self) -> bool {
         self.arreter()
