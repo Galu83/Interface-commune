@@ -41,6 +41,9 @@ enum Fil {
 }
 
 thread_local! {
+    // ÉTAT GLOBAL : un par fil. Le crochet de Rust est appelé sans paramètre, sur le fil qui
+    // plante : seul ce fil peut dire s'il est le fil « journal » ou celui d'un plantage
+    // (`docs/ORGANIGRAMME-JOURNAL.md` §6).
     static CE_FIL: Cell<Fil> = const { Cell::new(Fil::Autre) };
 }
 
@@ -61,7 +64,7 @@ pub(crate) struct Accident {
 /// Pose le crochet de ce journal, devant celui déjà là, qui garde son rôle.
 pub(crate) fn poser(partage: &Arc<Partage>) {
     // ÉTAT GLOBAL : le crochet de Rust l'est ; deux journaux ouverts à la fois ne doivent pas
-    // s'en faire perdre un.
+    // s'en faire perdre un (`docs/ORGANIGRAMME-JOURNAL.md` §5 et §6 : le troisième verrou).
     static UN_A_LA_FOIS: Mutex<()> = Mutex::new(());
     if std::thread::panicking() {
         return; // Rust refuse qu'on y touche pendant un plantage.

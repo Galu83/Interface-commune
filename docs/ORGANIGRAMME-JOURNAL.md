@@ -214,13 +214,22 @@ Un seul fil de plus par logiciel, « journal » (et, un instant, celui qui deman
 à cacher, ou celui qui écrit un plantage) : il nettoie, compose et écrit, et se réveille chaque
 minute pour les bilans. Les autres coupent un message trop long (64 Kio, à un espace), prennent
 l'heure et déposent. La file est une liste **sous un verrou** (et non un canal de messages), pour que
-le crochet de plantage puisse la vider. Deux verrous en tout, tenus le temps d'une copie, jamais
-pendant une écriture : la file, les noms à cacher.
+le crochet de plantage puisse la vider. Deux verrous dans chaque journal, tenus le temps d'une
+copie, jamais pendant une écriture : la file, les noms à cacher. Un troisième, global, ne sert qu'à
+poser le crochet de plantage (§6).
 
 ## 6. Où vit l'état
 
 Dans l'Écrivain seul : la file, les répétitions en cours, les lignes perdues, les noms à cacher. Aucun état global : le logiciel garde son `Journal` et le donne à qui en a
-besoin. Le logiciel garde l'heure d'allumage du détaillé dans ses réglages, comme aujourd'hui.
+besoin.
+
+**L'exception : le crochet de plantage.** Rust n'en tient qu'un pour tout le programme, et
+l'appelle sans paramètre ; deux états globaux le servent, commentés `// ÉTAT GLOBAL`
+(`journal/src/plantage.rs`), et ne gardent ni message ni nom :
+- `UN_A_LA_FOIS`, le verrou qui le pose : deux journaux ouverts en même temps ne doivent pas se
+  faire perdre l'un l'autre (prendre l'ancien crochet et poser le neuf ne se font pas d'un coup) ;
+- `CE_FIL`, le rôle de chaque fil, un par fil : le crochet doit savoir si c'est le fil « journal »
+  qui plante (il n'attend pas qu'il finisse) ou celui qui écrit un plantage (il n'insiste pas). Le logiciel garde l'heure d'allumage du détaillé dans ses réglages, comme aujourd'hui.
 
 ## 7. Les fichiers écrits
 
