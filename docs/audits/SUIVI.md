@@ -15,9 +15,9 @@ Rapport : `docs/audits/2026-12-12.md`. 38 défauts ; bloquants : A12-1, A12-2, A
 | A12-3 | E4, bloquant | — | Aucun budget de sobriété mesuré | fermé (suivi du 12 déc.) |
 | A12-4 | majeur, critères 2 et 6 | racine | La règle de reprise après une fenêtre perdue est écrite deux fois | fermé (suivi du 12 déc.) |
 | A12-5 | majeur, critère 4 | racine | Le pied du volet ne demande pas la confirmation | fermé (suivi du 12 déc.) |
-| A12-6 | moyen, critère 1 | racine | Plus de trois types publics du même nom | **en partie deux fois : BLOQUANT** (suivi n° 2) ; à reprendre |
+| A12-6 | moyen, critère 1 | racine | Plus de trois types publics du même nom | **en partie deux fois : BLOQUANT** (suivi n° 2) ; corrigé (a39b20c, eaeff61), à confirmer |
 | A12-7 | moyen, critère 1 | racine | Commentaires devenus faux | fermé (suivi du 12 déc.) |
-| A12-8 | moyen, critère 2 | racine | Des durées et des décisions du produit vivent dans les bords et le dessin | **en partie deux fois : BLOQUANT** (suivi n° 2) ; à reprendre |
+| A12-8 | moyen, critère 2 | racine | Des durées et des décisions du produit vivent dans les bords et le dessin | **en partie deux fois : BLOQUANT** (suivi n° 2) ; corrigé (bd79e11), à confirmer |
 | A12-9 | moyen, critère 2 | racine | Le dessin prend une fonction par la façade des bords | fermé (suivi n° 2) |
 | A12-10 | moyen, critère 3 | racine | Le seuil de 3 s du chien des créations en deux copies | fermé (suivi du 12 déc.) |
 | A12-11 | moyen, critères 3 et 5a | racine | Pas de lanceur de fils unique | fermé (suivi du 12 déc.) |
@@ -111,23 +111,43 @@ au vocabulaire).
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A12c-1 | **majeur**, bloquant, 5a | `journal/coeur` | Un numéro en morceaux séparés par deux espaces, une tabulation ou une insécable laisse sa fin lisible | ouvert |
-| A12c-2 | moyen, 5a | racine | `Poignee::changer` appelé dans `changer` : le changement intérieur est écrasé sans trace | ouvert |
-| A12c-3 | moyen, 4 ; bloquant par la baisse | racine | Changer le nombre de pertes oblige à toucher `src/bords/fenetres/essais.rs`, que le plan ne nomme pas | ouvert |
-| A12c-4 | mineur (oubli silencieux), 4 | `ic-coeur` | Une variante de `PageCommune` oubliée dans `TOUTES` compile sans signal | ouvert |
-| A12c-5 | moyen, 5b | `journal/coeur` | Mutations pas refaites sur le code neuf du nettoyage | ouvert |
-| A12c-6 | moyen, 5b | `ic-coeur` | Mutations du cœur antérieures aux réécritures du placement, de `secours` et des pages | ouvert |
-| A12c-7 | mineur, 5b | `journal` | La mutation `plantage.rs:85` n'est vue par aucun essai | ouvert |
-| A12c-8 | mineur, 5b | `journal` | Une boucle d'essai sans borne (`ce_pc.rs:165`) | ouvert |
-| A12c-9 | mineur, 4 | `journal` | Quatre essais comptent exactement les lectures de l'horloge | ouvert |
-| A12c-10 | mineur, 5b | `journal/coeur` | `le_calcul_est_siphash` ne garde pas `Sel::empreinte` | ouvert |
-| A12c-11 | moyen, 4 ; bloquant par la baisse | racine | `heure()` en `Option` : un réglage changé peut être jeté sans trace (6 endroits) | ouvert |
-| A12c-12 | mineur, 5b | racine | Rien n'exige que chaque `extern "system"` passe par `sans_panique` | ouvert |
-| A12c-13 | mineur, 5b | racine | Ce que l'essai d'étage ne voit pas encore (façades, `super::super`, alias d'`Instant`) | ouvert |
-| A12c-14 | mineur, 5b | racine | `la_police_posee_repond_comme_la_police_lue` passe sans rien vérifier sans la police | ouvert |
-| A12c-15 | mineur, 3 | racine | Deux réponses à « ce glyphe existe-t-il ? » | ouvert |
-| A12c-16 | mineur, 3 | racine | La fenêtre cachée garde sa propre copie de la garde de panique | ouvert |
-| A12c-17 | écart non écrit, 6 | racine | La table du plan place `semibold` dans les bords | ouvert |
-| A12c-18 | mineur, 6 | `journal` | La CI Linux ne compile pas le journal, alors que le commit le promet | ouvert |
-| A12c-19 | mineur, 5b (ajouté par l'Atelier Master) | racine, `journal` | Trois essais à délais réels ont échoué une fois sous la charge | ouvert |
-| A12c-20 | mineur, sécurité (ajouté par l'Atelier Master) | racine | `tokio` dans `Cargo.lock` sans être dans la liste des crates réseau défendues | ouvert |
+| A12c-1 | **majeur**, bloquant, 5a | `journal/coeur` | Un numéro en morceaux séparés par deux espaces, une tabulation ou une insécable laisse sa fin lisible | corrigé (8d57f8d, 1d641de ; principe des annonceurs 72973e3, 5d5e0e1, 698b72e ; relecture 0ca24cd), à confirmer |
+| A12c-2 | moyen, 5a | racine | `Poignee::changer` appelé dans `changer` : le changement intérieur est écrasé sans trace | corrigé (69a07dd), à confirmer |
+| A12c-3 | moyen, 4 ; bloquant par la baisse | racine | Changer le nombre de pertes oblige à toucher `src/bords/fenetres/essais.rs`, que le plan ne nomme pas | corrigé (749e748), à confirmer |
+| A12c-4 | mineur (oubli silencieux), 4 | `ic-coeur` | Une variante de `PageCommune` oubliée dans `TOUTES` compile sans signal | corrigé (30613b1), à confirmer |
+| A12c-5 | moyen, 5b | `journal/coeur` | Mutations pas refaites sur le code neuf du nettoyage | corrigé (1d641de, c92dc49, ec7b119, dcc2723, 7e1595d, d5dc765), à confirmer |
+| A12c-6 | moyen, 5b | `ic-coeur` | Mutations du cœur antérieures aux réécritures du placement, de `secours` et des pages | corrigé (e670a95, 0ce8e24, 8e7aa34, 5821fbf, 3fce1f8), à confirmer |
+| A12c-7 | mineur, 5b | `journal` | La mutation `plantage.rs:85` n'est vue par aucun essai | corrigé (9a09b58), à confirmer |
+| A12c-8 | mineur, 5b | `journal` | Une boucle d'essai sans borne (`ce_pc.rs:165`) | corrigé (9a09b58), à confirmer |
+| A12c-9 | mineur, 4 | `journal` | Quatre essais comptent exactement les lectures de l'horloge | corrigé (9a09b58), à confirmer |
+| A12c-10 | mineur, 5b | `journal/coeur` | `le_calcul_est_siphash` ne garde pas `Sel::empreinte` | corrigé (f0aa24e), à confirmer |
+| A12c-11 | moyen, 4 ; bloquant par la baisse | racine | `heure()` en `Option` : un réglage changé peut être jeté sans trace (6 endroits) | corrigé (5ff85ec), à confirmer |
+| A12c-12 | mineur, 5b | racine | Rien n'exige que chaque `extern "system"` passe par `sans_panique` | corrigé (68d76fa), à confirmer |
+| A12c-13 | mineur, 5b | racine | Ce que l'essai d'étage ne voit pas encore (façades, `super::super`, alias d'`Instant`) | corrigé (68d76fa), à confirmer |
+| A12c-14 | mineur, 5b | racine | `la_police_posee_repond_comme_la_police_lue` passe sans rien vérifier sans la police | corrigé (fbed476), à confirmer |
+| A12c-15 | mineur, 3 | racine | Deux réponses à « ce glyphe existe-t-il ? » | corrigé (fbed476, 0c0edee), à confirmer |
+| A12c-16 | mineur, 3 | racine | La fenêtre cachée garde sa propre copie de la garde de panique | corrigé (68d76fa), à confirmer |
+| A12c-17 | écart non écrit, 6 | racine | La table du plan place `semibold` dans les bords | corrigé (f20eec0), à confirmer |
+| A12c-18 | mineur, 6 | `journal` | La CI Linux ne compile pas le journal, alors que le commit le promet | corrigé (45b5cfd), à confirmer |
+| A12c-19 | mineur, 5b (ajouté par l'Atelier Master) | racine, `journal` | Trois essais à délais réels ont échoué une fois sous la charge | corrigé (0f55d03, 9abc59b, 0c0edee, c92dc49), à confirmer |
+| A12c-20 | mineur, sécurité (ajouté par l'Atelier Master) | racine | `tokio` dans `Cargo.lock` sans être dans la liste des crates réseau défendues | corrigé (8b18cef), à confirmer |
+
+### Après le deuxième suivi : ce qui a été fait en plus des corrections
+
+- **E3** : la relecture de sécurité du nettoyage a été faite par une session neuve, qui n'avait pas écrit
+  ce code. Elle couvre d119499, la correction d'A12c-1 et le principe des annonceurs. Son entrée est
+  dans `docs/SECURITE.md`, section « Relectures » (0ca24cd, 36693b7). Tous les constats y sont
+  corrigés (36693b7, e6af95d à d5dc765), sauf ceux laissés avec leur raison sous « Ce qui n'est pas
+  couvert ».
+- **Principe des annonceurs** (décision de sécurité de l'Atelier Master) : derrière un mot qui annonce
+  un numéro, tout le champ est caché, sans découpage en morceaux. Les annonceurs sont réunis dans une
+  seule table, `ANNONCEURS`. « clé », « key », « numéro » et « number », suivis d'un blanc, annoncent
+  quand leurs trois premiers morceaux ressemblent à un numéro. Un annonceur seul sur sa ligne prend la
+  première ligne non vide qui suit (72973e3, 5d5e0e1, 698b72e).
+- **E4** : la sobriété a été mesurée de nouveau sur ec7b119 (passage n° 49001611234). Depuis, ni `src/`, ni
+  `crates/`, ni les exemples, ni les dépendances n'ont changé. Tous les budgets sont tenus
+  (`docs/SOBRIETE.md`).
+- **« Signaler un problème » sur un petit écran** : la fenêtre s'ouvre maintenant à une taille bornée
+  par la zone de travail (d182007, 4b2adab).
+- **Mutations** : celles du cœur ont été repassées sur tout le code réécrit (0ce8e24, 5821fbf, 3fce1f8),
+  celles du nettoyage sur la règle neuve (ec7b119, dcc2723, d5dc765).
