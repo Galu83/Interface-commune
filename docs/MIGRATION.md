@@ -119,6 +119,31 @@ de travail par projet, sur sa branche.
 - **Licences** : copier `docs/LICENCES.md` (avis MIT d'egui et des crates sans fichier de
   licence) dans l'avis de licence livré avec le logiciel.
 
+## Les noms d'avant (refonte, A12-6 et A12-25, pour tous)
+
+Des types publics différents portaient le même nom (trois `Geste`, trois `Evenement`…). Chacun a
+maintenant un nom à lui ; **les anciens noms restent valables**, à leurs anciens chemins
+(`tests/compatibilite/` le vérifie) : rien à changer. Le nouveau nom est aussi au même chemin, à
+préférer dans le code neuf.
+
+| Ancien chemin | Nouveau nom (même chemin) |
+|---|---|
+| `clics::Evenement`, `clics::Geste` | `EvenementIcone`, `GesteIcone` |
+| `fenetres::Evenement` | `EvenementPerte` |
+| `zone::Evenement`, `zone::Bouton`, `zone::Image` | `EvenementZone`, `BoutonSouris`, `ImageIcone` |
+| `signaler::Geste` | `GesteSignaler` |
+| `briques::Geste` | `GesteBrique` |
+| `alerte::Confirmation`, `briques::Confirmation` | `Alerte` |
+| `capture::Options`, `capture::Image` | `OptionsCapture`, `ImageCapture` |
+| `seuils::Options`, `seuils::Zone` | `OptionsSeuils`, `ZoneSeuils` |
+| `toutes_faites::Bouton`, `Choix`, `Clic` | `BoutonSimple`, `ChoixSimple`, `ClicSimple` |
+| `menu::Ligne` | `LignePetitMenu` |
+| `menu_choix::Ligne` | `LigneMenuChoix` |
+| `fenetres::Reveil` (hors de Windows seulement) | `ReveilDuFil` |
+
+Gardent leur nom : `zone::Zone`, `fenetres::Reprise`, `menu::Choix`, `menu_choix::Touche`,
+`toutes_faites::Reponse`, `horloge::Reveil`, `parametres::modele::Confirmation`, `clics::Suite`.
+
 ## La clé d'une fenêtre va au journal (refonte, pour tous)
 
 - Les lignes du journal qui parlent d'une fenêtre la nomment par **sa clé**

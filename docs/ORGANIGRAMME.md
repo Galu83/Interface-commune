@@ -764,20 +764,21 @@ français sans accent ; ceux imposés par Windows, egui et winit restent.
 | Mot | Dans le code | À l'écran | Ce que c'est |
 |---|---|---|---|
 | icône | `Horloge` (une icône), `Zone` des bords (plusieurs) | l'icône près de l'horloge | le point d'entrée du logiciel |
+| geste | `GesteIcone` (sur l'icône), `GesteBrique` (sur une brique), `GestePressePapiers`, `GesteSignaler` ; ce que Windows en dit : `EvenementIcone`, `EvenementZone` | un clic, une touche | ce que l'utilisateur fait, avant que la bibliothèque en décide la suite |
 | volet | `Surface::Volet`, `dessin::volet` et `dessin::surface` | (pas de titre) | la fenêtre qui s'ouvre au clic gauche sur l'icône |
 | petit menu | `Surface::Menu`, `dessin::surface` | (pas de titre) | le menu du clic droit, dessiné par la bibliothèque |
 | menu de secours | `bords::icone::zone::menu` | (pas de titre) | le menu gris de Windows, quand les fenêtres ne peuvent plus s'ouvrir |
 | brique | `Brique` | une ligne ou un bouton du volet | ce que le logiciel met dans le volet et son pied |
-| alerte | `dessin::alerte::Confirmation`, `gestes::alerte` | les deux boutons d'un choix à confirmer | un choix du volet confirmé sur place (C-122) |
+| alerte | `Alerte` (`dessin::alerte`), `ReponseAlerte` et `gestes::alerte` | les deux boutons d'un choix à confirmer | un choix du volet confirmé sur place (C-122) |
 | Paramètres | `Parametres` | « Paramètres » | la fenêtre des réglages |
 | page | `Page`, `PageCommune` | une entrée de la navigation | une page des Paramètres : commune (Accueil, Général, Mise à jour, À propos) ou propre au logiciel |
 | changement | `Changement`, `Parametres::changer` | — | un réglage modifié, rendu au logiciel aussitôt |
 | bulle « Annuler » | `Annulation` | « « … » modifié. » et « Annuler » | défaire le dernier changement, quelques secondes |
-| carte « Conserver » | `parametres::Confirmation` (homonyme d'`alerte::Confirmation`, A12-6) | « Conserver ces modifications ? » | un changement à confirmer, qui revient seul après le délai |
+| carte « Conserver » | `parametres::Confirmation` | « Conserver ces modifications ? » | un changement à confirmer, qui revient seul après le délai |
 | limites, emplacement | `Limites` (gauche, haut, droite, bas), `Emplacement` (gauche, haut, largeur, hauteur), `placement::pixels` ; `place::Rect` et `place::Place` à l'API | — | un rectangle de l'écran en pixels, et la place d'une fenêtre : deux types que le compilateur ne confond pas |
 | pastille | `dessin::pastilles` | le carré d'un appareil | un appareil du logiciel dans le volet |
-| perte | `Perte`, `Pertes` | — | une fenêtre du volet détruite (panique, contexte OpenGL perdu) |
-| reprise | `Reprise` de `secours` (homonyme de `garage::Reprise`, A12-25), `decider_la_reprise` | — | quand recréer la fenêtre perdue : tout de suite, ou au clic suivant |
+| perte | `Perte`, `Pertes`, `EvenementPerte` (ce que la supervision en dit au logiciel) | — | une fenêtre du volet détruite (panique, contexte OpenGL perdu) |
+| reprise | `Reprise` de `secours`, `decider_la_reprise` (la fenêtre gardée cachée, elle, sort du garage : `SortieDuGarage`) | — | quand recréer la fenêtre perdue : tout de suite, ou au clic suivant |
 | sonde | `sonde`, `bords::sonde` | — | qui surveille les fils et note au journal un fil bloqué |
 | journal | `journal_commun` | « Journal » (page Général) | le fichier des événements du logiciel |
 | lancer un fil | `bords::lanceur::lancer` | — | le seul lanceur de fils des bords ; il note l'échec au journal |
