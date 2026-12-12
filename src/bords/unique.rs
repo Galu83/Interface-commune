@@ -4,15 +4,16 @@
 //! Un second lancement ne s'ouvre pas (C-15) : il prévient la copie déjà lancée, puis
 //! s'arrête. Selon le [`Reveil`] qu'on lui donne, il lui demande de s'ouvrir (sa fenêtre
 //! principale, sinon ses Paramètres, C-17), lui transmet ses arguments (bornés à
-//! [`codage::ARGUMENTS_MAX`] et [`codage::ARGUMENTS_OCTETS_MAX`], marqués, vérifiés à l'arrivée), ou ne lui dit
-//! rien.
+//! [`ARGUMENTS_MAX`](ic_coeur::gestes::lancement::ARGUMENTS_MAX) et
+//! [`ARGUMENTS_OCTETS_MAX`](ic_coeur::gestes::lancement::ARGUMENTS_OCTETS_MAX), marqués,
+//! vérifiés à l'arrivée), ou ne lui dit rien.
 //!
 //! Ce que ce bloc ne fait pas : interpréter les arguments (le logiciel, par
 //! `Horloge::recevoir_arguments`) ; créer la fenêtre cachée qui les reçoit (l'icône, bloc M) ;
 //! ouvrir la page demandée (le canal `Liens::montrer_page` de la boucle des fenêtres, bloc J).
 //!
-//! La partie pure (noms, codage, décisions) est dans `unique/codage.rs` ; ici, seulement les
-//! appels à Windows, chacun commenté. Repris à son chemin d'aujourd'hui :
+//! La partie pure (noms, codage, décisions) est dans le cœur (`ic_coeur::gestes::lancement`) ;
+//! ici, seulement les appels à Windows, chacun commenté. Repris à son chemin d'aujourd'hui :
 //! `interface_commune::horloge::{instance_unique, instance_unique_avec, Unique, …}`.
 
 use windows::Win32::Foundation::{
@@ -29,22 +30,18 @@ use ic_coeur::contrat::Reveil;
 
 use crate::bords::ignorer::ignorer;
 
-mod codage;
 #[cfg(test)]
 mod essais;
 
-use codage::{
-    Decision, ErreurUnique, Issue, copie_a_lire, decoder_arguments, ligne_du_journal, que_dire, traduire,
+use ic_coeur::gestes::lancement::{
+    self as codage, ATTENTE_TRANSMISSION_MS, Decision, ErreurUnique, Issue, copie_a_lire, decoder_arguments,
+    ligne_du_journal, que_dire, traduire,
 };
 
 /// Le message qu'un second lancement poste à la fenêtre cachée de la copie déjà lancée : « ouvre
 /// le logiciel ». Il vient d'un autre programme : il ne porte pas le jeton des messages
 /// internes de la fenêtre cachée.
 pub(crate) const WM_OUVRIR_PARAMETRES: u32 = WM_APP + 3;
-
-/// Le temps que le second lancement attend la copie en cours (ms ; au-delà, la demande est
-/// perdue : un second lancement ne reste jamais accroché).
-const ATTENTE_TRANSMISSION: u32 = 3000;
 
 /// Le nom de la classe de la fenêtre cachée, en chaîne de Windows (créée par l'icône, bloc M ;
 /// cherchée par un second lancement).
@@ -156,7 +153,7 @@ fn transmettre(fenetre: HWND, octets: &[u8]) -> Result<(), ErreurUnique> {
             WPARAM(0),
             LPARAM(&raw const copie as isize),
             SMTO_ABORTIFHUNG,
-            ATTENTE_TRANSMISSION,
+            ATTENTE_TRANSMISSION_MS,
             Some(&raw mut reponse),
         )
     };

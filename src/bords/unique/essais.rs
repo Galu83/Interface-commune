@@ -1,17 +1,16 @@
-//! Les essais de l'instance unique, sans fenêtre : le codage, la lecture et les décisions
-//! (purs) ; la lecture prudente d'un `WM_COPYDATA` fabriqué à la main ; le vrai verrou dans
-//! `Local\`, avec des noms inventés propres à ce processus. Aucun essai n'ouvre de fenêtre ni
+//! Les essais de l'instance unique, sans fenêtre : la lecture prudente d'un `WM_COPYDATA`
+//! fabriqué à la main ; le vrai verrou dans `Local\`, avec des noms inventés propres à ce
+//! processus (le codage et les décisions, purs, s'essaient dans le cœur :
+//! `ic_coeur::gestes::lancement`). Aucun essai n'ouvre de fenêtre ni
 //! n'en cherche une qui existerait vraiment.
 
 use proptest::prelude::*;
 use windows::Win32::Foundation::CloseHandle;
 use windows::Win32::System::Threading::{OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE};
 
-use super::codage::{
-    ARGUMENTS_MAX, ARGUMENTS_OCTETS_MAX, MARQUE_ARGUMENTS, coder_arguments, nom_de_la_fenetre, nom_du_verrou,
-};
 use super::*;
 use crate::bords::ignorer::ignorer;
+use ic_coeur::gestes::lancement::{ARGUMENTS_OCTETS_MAX, MARQUE_ARGUMENTS, coder_arguments};
 
 /// Un nom de logiciel inventé, propre à cet essai et à ce processus.
 fn nom_d_essai(quoi: &str) -> String {
@@ -30,98 +29,10 @@ fn verrou_present(espace: &str, nom: &str) -> bool {
         .is_ok()
 }
 
-/// Les arguments d'un second lancement font l'aller-retour ; tout ce qui ne vient pas de
-/// `coder_arguments` est refusé.
+/// La classe de la fenêtre cachée, en chaîne de Windows : le nom du rendez-vous du cœur (C-18).
 #[test]
-fn arguments_du_second_lancement() {
-    let args: Vec<String> = ["--choisir=2", "un deux", "é"].map(String::from).into();
-    let octets = coder_arguments(&args).unwrap();
-    assert_eq!(decoder_arguments(&octets), Some(args));
-    assert_eq!(coder_arguments(&[]).as_deref(), Some(&[][..]));
-    assert_eq!(decoder_arguments(&[]), Some(vec![]));
-    // Trop, trop gros, un zéro dedans.
-    let trop: Vec<String> = (0..=ARGUMENTS_MAX).map(|i| i.to_string()).collect();
-    assert_eq!(coder_arguments(&trop), None);
-    assert_eq!(coder_arguments(&["x".repeat(ARGUMENTS_OCTETS_MAX)]), None);
-    assert_eq!(coder_arguments(&["a\0b".into()]), None);
-    // Reçu : pas de zéro final, UTF-8 invalide, trop long, trop d'arguments.
-    assert_eq!(decoder_arguments(b"abc"), None);
-    assert_eq!(decoder_arguments(&[0xFF, 0]), None);
-    assert_eq!(decoder_arguments(&vec![b'a'; ARGUMENTS_OCTETS_MAX + 1]), None);
-    assert_eq!(decoder_arguments(&[0u8; ARGUMENTS_MAX + 1]), None);
-}
-
-/// Les bornes exactes passent : 16 arguments, 4 096 octets en tout (zéros compris) ; un
-/// argument vide reste un argument.
-#[test]
-fn bornes_exactes() {
-    assert_eq!((ARGUMENTS_MAX, ARGUMENTS_OCTETS_MAX), (16, 4096));
-    let seize: Vec<String> = (0..ARGUMENTS_MAX).map(|i| format!("--a{i}")).collect();
-    let octets = coder_arguments(&seize).unwrap();
-    assert_eq!(decoder_arguments(&octets), Some(seize));
-    // Un seul argument de 4 095 octets + son zéro : 4 096, la borne.
-    let plein = vec!["y".repeat(ARGUMENTS_OCTETS_MAX - 1)];
-    let octets = coder_arguments(&plein).unwrap();
-    assert_eq!(octets.len(), ARGUMENTS_OCTETS_MAX);
-    assert_eq!(decoder_arguments(&octets), Some(plein));
-    let vides = vec![String::new(), "x".into(), String::new()];
-    assert_eq!(coder_arguments(&vides).as_deref(), Some(&b"\0x\0\0"[..]));
-    assert_eq!(decoder_arguments(b"\0x\0\0"), Some(vides));
-}
-
-/// Les noms du rendez-vous entre deux copies sont des promesses (C-18) : le verrou dans
-/// `Local\`, la fenêtre cachée `<nom>-principal`.
-#[test]
-fn noms_du_rendez_vous() {
-    assert_eq!(nom_du_verrou("Fictif"), "Local\\Fictif-une-seule");
-    assert_eq!(nom_de_la_fenetre("Fictif"), "Fictif-principal");
+fn classe_du_rendez_vous() {
     assert_eq!(classe("Fictif"), HSTRING::from("Fictif-principal"));
-    assert_eq!(MARQUE_ARGUMENTS.to_be_bytes()[4..], *b"ICAR");
-}
-
-/// Ce que dit un second lancement, selon son réveil.
-#[test]
-fn decisions_du_second_lancement() {
-    assert_eq!(que_dire(&Reveil::Rien), Decision::SArreter);
-    assert_eq!(que_dire(&Reveil::Parametres), Decision::Ouvrir);
-    assert_eq!(que_dire(&Reveil::default()), Decision::Ouvrir);
-    let args = vec!["--choisir=2".to_string()];
-    assert_eq!(
-        que_dire(&Reveil::Arguments(args.clone())),
-        Decision::Transmettre(coder_arguments(&args).unwrap())
-    );
-    // Hors des bornes : rien ne part.
-    let trop: Vec<String> = (0..=ARGUMENTS_MAX).map(|i| i.to_string()).collect();
-    assert_eq!(
-        que_dire(&Reveil::Arguments(trop)),
-        Decision::Refuser(ErreurUnique::ArgumentsRefuses)
-    );
-}
-
-/// La traduction pour l'API d'aujourd'hui, et la ligne du journal d'une demande perdue.
-#[test]
-fn traduction_pour_l_api() {
-    assert_eq!(traduire(Issue::Seul(())), Ok(()));
-    assert_eq!(traduire(Issue::<()>::Prevenue), Err(true));
-    assert_eq!(traduire(Issue::<()>::RienADemander), Err(true));
-    for e in [
-        ErreurUnique::FenetreIntrouvable,
-        ErreurUnique::MessageNonParti,
-        ErreurUnique::PasDeReponse,
-        ErreurUnique::ArgumentsNonPris,
-        ErreurUnique::ArgumentsRefuses,
-    ] {
-        assert_eq!(traduire(Issue::<()>::Perdue(e)), Err(false));
-        let ligne = ligne_du_journal(&Issue::<()>::Perdue(e)).unwrap();
-        assert!(
-            ligne.starts_with("Second lancement : demande perdue ("),
-            "{ligne}"
-        );
-        assert!(ligne.contains(&e.to_string()), "{ligne}");
-    }
-    assert_eq!(ligne_du_journal(&Issue::Seul(())), None);
-    assert_eq!(ligne_du_journal(&Issue::<()>::Prevenue), None);
-    assert_eq!(ligne_du_journal(&Issue::<()>::RienADemander), None);
 }
 
 /// Un `WM_COPYDATA` sans la marque, vide ou mal fait n'est pas lu ; avec elle, il l'est.
@@ -146,11 +57,6 @@ fn copie_de_donnees_lue_avec_prudence() {
     copie.lpData = std::ptr::null_mut();
     assert_eq!(lire_arguments(&raw const copie as isize), None);
     assert_eq!(lire_arguments(0), None);
-    // La vérification avant lecture, seule.
-    assert!(copie_a_lire(MARQUE_ARGUMENTS, ARGUMENTS_OCTETS_MAX, false));
-    assert!(!copie_a_lire(MARQUE_ARGUMENTS, ARGUMENTS_OCTETS_MAX + 1, false));
-    assert!(!copie_a_lire(MARQUE_ARGUMENTS, 0, true));
-    assert!(!copie_a_lire(0, 0, false));
 }
 
 /// Un second lancement ne fait rien quand c'est ce qu'on lui a dit, et un seul logiciel à la
@@ -206,40 +112,6 @@ fn octets_presque_bons() -> impl Strategy<Value = Vec<u8>> {
 }
 
 proptest! {
-    /// Des octets reçus d'un autre programme, quels qu'ils soient : jamais de panique ; ce qui est
-    /// accepté tient dans les bornes et se recode à l'identique (rien d'inventé, rien de perdu).
-    #[test]
-    fn des_octets_quelconques_ne_font_rien_de_mal(
-        octets in prop_oneof![
-            prop::collection::vec(any::<u8>(), 0..=ARGUMENTS_OCTETS_MAX + 64),
-            octets_presque_bons(),
-        ]
-    ) {
-        if let Some(args) = decoder_arguments(&octets) {
-            prop_assert!(args.len() <= ARGUMENTS_MAX);
-            prop_assert_eq!(coder_arguments(&args), Some(octets));
-        }
-    }
-
-    /// Des arguments quelconques : dans les bornes, ils font l'aller-retour ; sinon (trop, trop
-    /// gros, un zéro dedans), rien ne part.
-    #[test]
-    fn tout_argument_fait_l_aller_retour_ou_ne_part_pas(
-        args in prop::collection::vec("(?s).{0,300}", 0..=ARGUMENTS_MAX + 2)
-    ) {
-        let octets_en_tout: usize = args.iter().map(|a| a.len() + 1).sum();
-        let hors_bornes = args.len() > ARGUMENTS_MAX
-            || octets_en_tout > ARGUMENTS_OCTETS_MAX
-            || args.iter().any(|a| a.contains('\0'));
-        match coder_arguments(&args) {
-            Some(octets) => {
-                prop_assert!(!hors_bornes);
-                prop_assert_eq!(decoder_arguments(&octets), Some(args));
-            }
-            None => prop_assert!(hors_bornes),
-        }
-    }
-
     /// Un `WM_COPYDATA` quelconque (marque, taille, octets) : jamais de panique, jamais lu sans la
     /// marque, et lu exactement comme le décodage le dit.
     #[test]

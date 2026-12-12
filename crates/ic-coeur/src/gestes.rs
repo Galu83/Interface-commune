@@ -31,6 +31,7 @@ pub mod clics;
 pub mod demandes;
 pub mod garage;
 pub mod icone;
+pub mod lancement;
 pub mod menu;
 pub mod ouverture;
 pub mod presse_papiers;
