@@ -128,8 +128,8 @@ complète, bloc par bloc, est au §13.
   leur courbe, les mesures du volet, du menu et des Paramètres, l'opacité d'une image
   d'animation ; et **la décision de suivre Windows** : relire le clair ou sombre et l'accent
   quand Windows prévient d'un changement de réglage (la fenêtre cachée de l'icône l'écoute,
-  C-127), ou **toutes les 2 s** si aucune fenêtre n'écoute, et changer la palette dès qu'ils
-  changent (C-90), sauf thème imposé par le logiciel.
+  C-127), ou **à chaque `RELECTURE`** (`theme::relecture`) si aucune fenêtre n'écoute, et
+  changer la palette dès qu'ils changent (C-90), sauf thème imposé par le logiciel.
 - **Ne fait pas** : lire Windows (bloc L), charger les polices (bloc L), convertir une couleur en
   couleur d'egui (bloc F).
 - **Entrées / sorties** : clair ou sombre, l'accent, « effets d'animation » oui ou non, l'instant
@@ -137,7 +137,7 @@ complète, bloc par bloc, est au §13.
 - **Touche le système ?** non.
 - **Test sans matériel** : contrastes (4,5:1, 3:1), écart des pastilles (paires de Sharma),
   courbe d'animation à des instants donnés, animation jouée en entier même après une image
-  retardée, relecture à 2 s, quand personne n'écoute Windows, avec une fausse horloge.
+  retardée, relecture à chaque `RELECTURE`, quand personne n'écoute Windows, avec une fausse horloge.
 
 #### D. Les gestes, le placement et les secours
 - **Rôle** :
@@ -399,7 +399,7 @@ complète, bloc par bloc, est au §13.
 | D (gestes) | K (guichet) | la suite : volet, menu, principale, Paramètres, secours | après chaque geste |
 | D (placement) | G (volet, menu) | le rectangle où dessiner | à l'ouverture |
 | L (système) | D (placement) | barre, zone de travail, échelle, souris | à l'ouverture du volet ou du menu |
-| L (système) | C (thème) | clair ou sombre, accent, effets d'animation | au message de Windows (C-127) ; sinon relu toutes les 2 s (C-90) |
+| L (système) | C (thème) | clair ou sombre, accent, effets d'animation | au message de Windows (C-127) ; sinon relu à chaque `RELECTURE` (C-90) |
 | K (guichet) | J (boucle de la bibliothèque) | demande d'ouverture, de redessin, de fermeture | message + réveil de la fenêtre |
 | K (guichet) | M (icône) | notifier, changer l'icône, code sur le fil de l'icône | message Windows à la fenêtre cachée |
 | Logiciel (tout fil) | K (guichet) | notifier, redessiner, ouvrir, quitter | appel de `Poste` |
@@ -684,10 +684,10 @@ compatibilité) ; l'intérieur est réécrit.
 | `mesures` | 100 | C | `ic-coeur` | chemin gardé |
 | `couleurs` | 179 | C (valeurs), F (choix de couleur) | `ic-coeur` + `src/dessin/` | chemin gardé (`palette`) ; **les rangs 0 à 9 sont un format** : KVMSoft envoie à un autre PC le rang de la couleur d'un appareil, donc ni l'ordre ni la valeur des dix couleurs ne changent (essai `les_rangs_des_couleurs_restent`) ; une couleur de plus va derrière |
 | `icones` | 91 | C | `ic-coeur` | chemin gardé (`INSTALLER`…) |
-| `apparence` (`Apparence`, `couleur`, `choix_windows`) | 156 | C (relire à 2 s), F (`couleur`), L (lecture) | `ic-coeur` + `src/dessin/` + `src/bords/` | chemin gardé |
+| `apparence` (`Apparence`, `couleur`, `choix_windows`) | 156 | C (le délai de relecture), F (`couleur`), L (lecture) | `ic-coeur` + `src/dessin/couleur.rs` + `src/bords/systeme/apparence.rs` | chemin gardé |
 | `clics` | 201 | D | `ic-coeur` | chemin gardé |
 | `menu` (`Action`, `lignes`) | 201 | D (`Action` et l'ordre des lignes) | `ic-coeur` | chemin gardé |
-| `place` (`Place`, `PlacementVolet`) | 789 | D | `ic-coeur` | chemin gardé |
+| `place` (`Place`, `PlacementVolet`) | 789 | D | `ic-coeur` ; `src/place.rs` garde les tableaux `Rect` et `Place` de l'API d'avant et les traduit pour le cœur | chemin gardé |
 | `parametres::modele` | 879 | E | `ic-coeur` | chemin gardé |
 | `parametres` (`Parametres`, `Parametres::dessiner`, `Parametres::titre_fenetre`, `Contexte`, `TAILLE`) | 1 390 | H (+ E : présentation de la mise à jour) | `src/dessin/parametres/`, un fichier par page | chemin gardé |
 | `parametres::fenetre` (`ouvrir_dans_boucle`, `PageVoulue`, `ouverture`, `choisir_dossier`, `icone_fenetre`) | 340 | J | `src/bords/fenetres/parametres.rs`, repris à ce chemin | chemin gardé |
@@ -699,11 +699,11 @@ compatibilité) ; l'intérieur est réécrit.
 | `nuancier` (`bouton_nuancier`) | 227 | F | `src/dessin/nuancier.rs` | chemin gardé |
 | `surface` (`dessiner_borne`) | 417 | G | `src/dessin/surface.rs` | chemin gardé |
 | `volet` (dessin, fenêtre, veilleur) | 1 268 | G (dessin), J (fenêtre), D (veille, C-34) | `src/dessin/volet/` + `src/bords/fenetres/volet.rs` | chemin gardé |
-| `toutes_faites` (`Simple`, `FenetreSimple`, `ouvrir_simple`, `dessiner_simple`, `Champ`…) | 1 299 | H | `src/dessin/toutes_faites/simple.rs`, `lecture.rs`, `prete.rs` | chemin gardé |
+| `toutes_faites` (`Simple`, `FenetreSimple`, `ouvrir_simple`, `dessiner_simple`, `Champ`…) | 1 299 | H (dessin), J (fenêtre), D (Échap, phrases) | `src/dessin/toutes_faites/simple.rs`, `lecture.rs`, `prete.rs` (`Simple`, `Champ`, `dessiner_simple`) + `src/bords/fenetres/toutes_faites.rs` (`ouvrir_simple`, `FenetreSimple`, la poignée) + `ic-coeur` (`gestes::toutes_faites`, `gestes::simple`) | chemin gardé |
 | `capture` (`capture`, `Options`) | 494 | I | `src/dessin/capture.rs` | chemin gardé ; **les images de référence de PowerPeek** (il compare ses pages au pixel avant chaque dépôt) **sont un critère de bascule** (plan §6) |
 | `fenetres` (`envoyer_le_clic`, `Demande`, `Ouvert`, `Liens`, `superviser_les_fenetres`) | 1 629 | J (+ D : décision du clic, des pertes) | `src/bords/fenetres/` + `ic-coeur` | chemin gardé |
 | `autres_fenetres` (`Ouverture`, `AutresFenetres` avec `lier` et `montrer`, `Contenu`, `Cadre`) | 1 500 | J | `src/bords/fenetres/autres.rs` | chemin gardé ; la boucle du logiciel (`lier`, `montrer`) en fait partie |
-| `horloge` (`Horloge`, `Horloge::new`, `Reveil`, `Poste`, `Niveau`, `MessageWindows`, `reglage_dpi`, `instance_unique_avec`) | 1 508 | M, K, N, L, A (`Reveil`, `Niveau`) | `src/bords/icone/`, `poste.rs`, `unique.rs` | chemin gardé (`Horloge` façade sur `Zone`) ; `Horloge::new` reste sans effet sur Windows avant `lancer` : les tests de KVMSoft s'en servent sans jamais attendre |
+| `horloge` (`Horloge`, `Horloge::new`, `Reveil`, `Poste`, `Niveau`, `MessageWindows`, `reglage_dpi`, `instance_unique_avec`) | 1 508 | M, K, N, L, A (`Reveil`, `Niveau`) | `src/bords/icone/`, `src/bords/poste.rs`, `src/bords/unique.rs`, `src/bords/systeme/echelle.rs` (`reglage_dpi`) | chemin gardé (`Horloge` façade sur `Zone`) ; `Horloge::new` reste sans effet sur Windows avant `lancer` : les tests de KVMSoft s'en servent sans jamais attendre |
 | `zone` (`Zone`, `FenetresCommunes`, `Aiguilleur`, `guid_stable`, `FinDeSession`, `Image`, `LigneMenu`, `Bouton`, `Evenement`, `Message`, `SuiteDuGeste`) | 1 617 | M (+ D : l'aiguilleur unique) | `src/bords/icone/` + `ic-coeur` | chemin gardé ; GUID de l'icône gardé |
 | `systeme` (`ecran_autour`, `position_souris`, `disque_local`, `choix_windows`…) | 802 | L | `src/bords/systeme/` | chemin gardé ; **`disque_local` est une parade de sécurité** (le sélecteur de dossier ne part jamais d'un partage, d'un lecteur réseau ni d'une jonction) : son comportement garde ses essais (C-111) |
 | `echelle` (`suivre_windows`) | 90 | L | `src/bords/systeme/echelle.rs` | chemin gardé |
@@ -876,7 +876,22 @@ et `RAFALE`, ou une reprise toujours différée après une perte au réveil).
 - `docs/COMPORTEMENTS.md` : la ligne C-50.
 - Les deux boucles (`src/bords/fenetres/boucle.rs`, la nôtre ; `supervision.rs`, celle du
   logiciel) suivent sans changer : l'essai `les_deux_boucles_suivent_la_decision_du_coeur`
-  (`src/bords/fenetres/essais/reprise.rs`) le vérifie.
+  (`src/bords/fenetres/essais/reprise.rs`) le vérifie. Les essais de la racine
+  (`src/bords/fenetres/essais.rs`) tirent leurs attentes de `RECREATIONS_EN_RAFALE` et `RAFALE` :
+  ils suivent aussi sans changer.
+- Les autres endroits qui touchent une fenêtre perdue **ne décident pas de la reprise**, et
+  n'appellent donc pas `decider_la_reprise` :
+  - `src/bords/fenetres/autres/relance.rs` vient **après** la décision : la boucle a déjà été
+    relancée (par la boucle qui a suivi `decider_la_reprise`), et il refait les fenêtres du
+    logiciel dans la boucle neuve (C-135) ;
+  - la fenêtre fautive (C-143, dans `relance.rs`) est une autre règle du cœur,
+    `gestes::secours::Fautes` : une fenêtre qui fait perdre la boucle deux fois de suite est
+    fermée. Elle prend la même `RAFALE` comme fenêtre de temps : changer `RAFALE` la change aussi,
+    voulu (ses essais sont dans `crates/ic-coeur/src/gestes/secours.rs` et
+    `src/bords/fenetres/autres/essais/relance.rs`) ;
+  - `src/bords/fenetres/autres/garage.rs` ne perd pas de boucle : une fenêtre gardée cachée
+    qu'eframe n'a pas pu montrer est détruite, et à la relance toutes les fenêtres gardées sont
+    lâchées (C-131, C-135 ; règle du cœur `gestes::garage`). Rien n'y dépend d'une rafale.
 
 ---
 
