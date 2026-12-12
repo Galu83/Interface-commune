@@ -24,6 +24,15 @@
 //!   dans sa fenêtre, ou [`autres_fenetres`] et `parametres::fenetre::ouvrir_seuls`) ;
 //! - [`Logiciel`] (qui comprend [`Reglages`]) : en plus, l'icône près de l'horloge, le volet
 //!   et le petit menu (`horloge::Horloge`).
+//!
+//! **Windows seulement.** Hors de Windows, la bibliothèque refuse de compiler, avec une phrase
+//! claire ; son cœur (`crates/ic-coeur`), pur, compile partout (`docs/DECISIONS.md`).
+
+#[cfg(not(windows))]
+compile_error!(
+    "interface-commune ne compile que sous Windows (son cœur, ic-coeur, compile partout) : \
+     docs/DECISIONS.md"
+);
 
 pub mod alerte {
     //! L'alerte du volet : un choix illustré « à confirmer » montre une phrase et deux boutons

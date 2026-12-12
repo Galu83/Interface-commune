@@ -11,6 +11,9 @@
     clippy::print_stdout,
     reason = "un programme d'essai : un plantage est justement ce qu'il essaie"
 )]
+// Hors de Windows, le journal est vide : ce programme aussi, sans `main`.
+#![cfg_attr(not(windows), no_main)]
+#![cfg(windows)]
 
 use std::io::{BufRead, Write};
 use std::path::PathBuf;

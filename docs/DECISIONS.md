@@ -113,3 +113,16 @@ par `verifier-branche`.
     - la borne de la file d'événements d'une zone d'icônes (`src/bords/icone/zone.rs`) ;
     - la taille d'un `DWORD` lu dans un message de Windows (`src/bords/icone/horloge/principal.rs`).
     Aucune dérogation neuve ; les essais du cœur augmentent (rien n'est retiré).
+
+14. **Windows seulement, sauf le cœur** (12 déc.) : la racine ne compilait pas hors de Windows
+    (`src/bords/unique.rs`, `src/bords/fenetres/toutes_faites.rs` prennent `windows` et
+    `eframe`, qui ne sont des dépendances que sous Windows), et rien ne le contrôlait. Choix :
+    `compile_error!` hors de Windows au début de `src/lib.rs`, une phrase claire avant les
+    erreurs d'imports. La bibliothèque est une interface de Windows 11 : la rendre portable
+    demanderait des garde-fous partout, pour aucun logiciel. Le cœur reste portable : il ne
+    prend ni `windows` ni egui (`tests/etages.rs`), et compile pour Linux (`cargo check -p
+    ic-coeur -p journal-commun-coeur -p journal-commun --all-targets --target
+    x86_64-unknown-linux-gnu`, essayé le 12 déc.). Le programme d'essai du journal, vide hors de
+    Windows comme le journal, n'y a pas de `main` (`#![cfg_attr(not(windows), no_main)]`). Les
+    branches `cfg(not(windows))` de la racine restent, jamais compilées : les retirer est un
+    autre travail. Ni dérogation, ni état global neufs.
