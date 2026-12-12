@@ -4,6 +4,7 @@ use std::sync::atomic::Ordering;
 use std::thread::spawn;
 
 use super::outils::*;
+use crate::bord::Bord;
 use crate::journal::RELECTURE;
 
 /// Une ligne à nous, et une fin de ligne.
@@ -205,7 +206,8 @@ fn le_rapport_attend_un_instant() {
     b.disque.porte.fermer();
     j.info("essai", "celui qui bloque");
     b.disque.porte.attendre();
-    // Le rapport commence d'attendre (il lit l'heure, la file tenue) ; puis le disque répond.
+    // Le rapport commence d'attendre (il lit l'heure au moins une fois, la file tenue) ; puis le
+    // disque répond.
     let lu = b.bord.lectures();
     let autre = j.clone();
     let rapport = spawn(move || autre.rapport(""));
@@ -213,15 +215,19 @@ fn le_rapport_attend_un_instant() {
     b.disque.porte.ouvrir();
     assert!(rapport.join().unwrap().contains("celui qui bloque"));
 
-    // Le disque ne répond plus : à son terme, il rend la main sans la ligne.
+    // Le disque ne répond plus : à son terme, il rend la main sans la ligne. Le fil du rapport
+    // lit l'heure en finissant : l'essai l'apprend sans délai.
     b.disque.porte.fermer();
     j.info("essai", "le second qui bloque");
     b.disque.porte.attendre();
-    let lu = b.bord.lectures();
-    let autre = j.clone();
-    let rapport = spawn(move || autre.rapport(""));
-    b.bord.attendre_les_lectures(lu + 1);
-    b.bord.avancer_de(RELECTURE);
+    let (autre, montre) = (j.clone(), b.bord.clone());
+    let rapport = spawn(move || {
+        let texte = autre.rapport("");
+        montre.ecoule();
+        texte
+    });
+    b.bord
+        .avancer_jusqu_a(RELECTURE, "la fin du rapport", || rapport.is_finished());
     let texte = rapport.join().unwrap();
     assert!(
         texte.contains("celui qui bloque") && !texte.contains("le second"),

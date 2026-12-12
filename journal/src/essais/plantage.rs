@@ -12,7 +12,7 @@ use journal_commun_coeur::forme::NiveauDeLigne;
 use super::outils::*;
 use crate::journal::ARRET;
 use crate::partage::{Depot, Ordre, Partage, Tour, attendre, verrou};
-use crate::plantage::{ATTENTE, Accident, Fil, ce_fil, secourir};
+use crate::plantage::{ATTENTE, Accident, Fil, a_noter, ce_fil, secourir};
 use crate::plume::Cahier;
 
 fn accident(le_sien: bool) -> Accident {
@@ -210,7 +210,7 @@ fn le_secours_s_attend() {
     assert!(!j.vider(Duration::ZERO), "le secours en cours");
     let lu = b.bord.lectures();
     assert!(j.effacer());
-    // Le fil a pris l'ordre (une lecture de l'heure), puis compte son attente (une autre).
+    // Deux lectures de l'heure au moins : le fil a pris l'ordre, et commencé d'attendre.
     b.bord.attendre_les_lectures(lu + 2);
     assert_eq!(
         b.lignes(JOURNAL),
@@ -218,8 +218,8 @@ fn le_secours_s_attend() {
         "l'ordre n'a pas attendu"
     );
     // Au bout de son attente, il n'attend plus, même si le secours n'a pas fini.
-    b.bord.avancer_de(ATTENTE);
-    b.attendre("l'effacement", |b| b.lignes(JOURNAL).is_empty());
+    b.bord
+        .avancer_jusqu_a(ATTENTE, "l'effacement", || b.lignes(JOURNAL).is_empty());
     drop(reprise);
     vider(&j);
     assert_eq!(b.lignes(JOURNAL), [""; 0]);
@@ -388,20 +388,17 @@ fn le_secours_attend_une_file_tenue_un_instant() {
     j.info("essai", "celui qui bloque");
     b.disque.porte.attendre();
     j.info("essai", "qui attend");
+    // La file tenue ici ; le secours l'essaie sur un autre fil.
+    let file = verrou(&j.partage().file);
+    let lu = b.bord.lectures();
     let partage = Arc::clone(j.partage());
-    let (pris, est_pris) = std::sync::mpsc::channel();
-    // Il la rend dès que le secours l'a essayée une fois en vain (il relit alors l'heure).
-    let (montre, lu) = (b.bord.clone(), b.bord.lectures());
-    let tient = spawn(move || {
-        let _file = verrou(&partage.file);
-        pris.send(()).unwrap();
-        montre.attendre_les_lectures(lu + 2);
-    });
-    est_pris.recv().unwrap();
-    let reprise = j.partage().reprendre(true, true, LONGTEMPS);
-    assert_eq!(reprise.messages.len(), 1);
-    drop(reprise);
-    tient.join().unwrap();
+    let secours = spawn(move || partage.reprendre(true, true, LONGTEMPS).messages.len());
+    // Deux lectures de l'heure au moins (il la lit en commençant, puis après chaque essai) : il a
+    // essayé la file. Elle tenue, il ne rend pas la main : il n'a pas renoncé.
+    b.bord.attendre_les_lectures(lu + 2);
+    assert!(!secours.is_finished(), "le secours a renoncé");
+    drop(file);
+    assert_eq!(secours.join().unwrap(), 1);
     b.disque.porte.ouvrir();
 }
 
@@ -440,4 +437,13 @@ fn le_fil_journal_se_fait_connaitre_du_crochet() {
     vider(&j);
     assert_eq!(*b.bord.0.fil_journal.lock().unwrap(), Some(Fil::Journal));
     assert_eq!(ce_fil(), Fil::Autre);
+}
+
+/// Ce que le crochet fait du plantage de chaque fil : celui du fil « journal » est le sien (il ne
+/// s'attend pas lui-même), celui d'un autre fil non ; celui du fil de secours n'est pas noté.
+#[test]
+fn le_crochet_sait_qui_plante() {
+    assert_eq!(a_noter(Fil::Journal), Some(true));
+    assert_eq!(a_noter(Fil::Autre), Some(false));
+    assert_eq!(a_noter(Fil::Secours), None);
 }

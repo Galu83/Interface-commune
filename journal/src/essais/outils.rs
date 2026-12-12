@@ -23,6 +23,8 @@ use crate::relecture;
 
 /// Le temps laissé à ce qui doit arriver, quelle que soit la vitesse du PC.
 pub const LONGTEMPS: Duration = Duration::from_secs(120);
+/// Les avances du temps arrêté au plus, pour une même attente.
+const AVANCES_MAX: usize = 1000;
 
 /// Une porte : qui arrive attend qu'elle s'ouvre, et on sait qu'il est là.
 pub struct Porte {
@@ -159,6 +161,23 @@ impl BordImpose {
         let n = self.0.lectures.lock().unwrap();
         let attente = self.0.lu.wait_timeout_while(n, LONGTEMPS, |n| *n < combien);
         assert!(!attente.unwrap().1.timed_out(), "le temps n'a pas été lu");
+    }
+
+    /// Avance le temps arrêté de `pas`, autant de fois qu'il le faut, jusqu'à ce que `fait` soit
+    /// vrai : une attente qui a lu son départ après une avance attend la suivante, et l'essai n'a
+    /// pas à savoir combien de fois l'heure est lue avant. Entre deux avances, il attend une
+    /// lecture de plus (celle de qui se réveille, ou qui a fini : un fil de l'essai le dit en
+    /// lisant l'heure) : un événement, jamais un délai.
+    pub fn avancer_jusqu_a(&self, pas: Duration, quoi: &str, fait: impl Fn() -> bool) {
+        for _ in 0..AVANCES_MAX {
+            let lu = self.lectures();
+            if fait() {
+                return;
+            }
+            self.avancer_de(pas);
+            self.attendre_les_lectures(lu + 1);
+        }
+        assert!(fait(), "jamais arrivé : {quoi}");
     }
 }
 

@@ -78,14 +78,23 @@ pub(crate) fn poser(partage: &Arc<Partage>) {
     let partage = Arc::downgrade(partage);
     let ancien = take_hook();
     set_hook(Box::new(move |info| {
-        let ce_fil = ce_fil();
-        if ce_fil != Fil::Secours
+        if let Some(le_sien) = a_noter(ce_fil())
             && let Some(partage) = partage.upgrade()
         {
-            noter(&partage, info, ce_fil == Fil::Journal);
+            noter(&partage, info, le_sien);
         }
         ancien(info);
     }));
+}
+
+/// Le plantage de ce fil est-il à noter, et est-ce celui du fil « journal » (`Some(true)`) ? Celui
+/// qui écrit un plantage et plante à son tour n'est pas noté : on n'insiste pas.
+pub(crate) fn a_noter(fil: Fil) -> Option<bool> {
+    match fil {
+        Fil::Autre => Some(false),
+        Fil::Journal => Some(true),
+        Fil::Secours => None,
+    }
 }
 
 /// Ce qu'on peut écrire d'un message de plantage : lui-même s'il est fixe, écrit d'avance dans le

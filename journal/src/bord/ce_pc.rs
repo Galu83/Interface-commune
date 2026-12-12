@@ -160,9 +160,13 @@ mod essais {
     #[test]
     fn les_noms_sont_ceux_de_ce_pc() {
         let pc = BordWindows::new();
-        // Le temps écoulé avance : lu encore et encore, sans attendre, il finit par changer.
+        // Le temps écoulé avance : lu encore et encore, sans attendre, il finit par changer. Lu un
+        // nombre borné de fois (bien plus qu'il n'en faut à l'horloge du PC, qui change toutes les
+        // 100 ns au plus) : une horloge arrêtée fait échouer l'essai, sans le bloquer.
+        const LECTURES_MAX: u32 = 10_000_000;
         let avant = pc.ecoule();
-        assert!((0..).map(|_| pc.ecoule()).find(|e| *e != avant) > Some(avant));
+        let apres = (0..LECTURES_MAX).map(|_| pc.ecoule()).find(|e| *e != avant);
+        assert!(apres > Some(avant), "le temps écoulé n'avance pas");
         let noms = pc.noms();
         let a = |nom: &str| noms.iter().any(|n| n.eq_ignore_ascii_case(nom));
         let variable = |nom| std::env::var(nom).unwrap_or_default();
