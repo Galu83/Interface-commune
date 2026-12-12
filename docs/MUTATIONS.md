@@ -502,6 +502,20 @@ tranches de 4 à 6 minutes (`--file`, `--shard k/4`). Puis les fonctions non vue
 - **`numeros.rs`, `>` en `>=` dans `fin_du_champ`**, équivalente : la même que celle des
   relances précédentes (le recul derrière les blancs de la fin).
 
+Après le cinquième audit de suivi (A12f-1 à A12f-3 : le point sans exception, l'ouverture collée,
+ce qui est collé derrière un mot fermé, la lettre collée derrière un annonceur écrit avec un
+signe) : les fonctions changées ou neuves de `nettoyage/numeros.rs` repassées
+(`valeur_annoncee`, `cle_valable`, `annonce_derriere`, `annonce_toujours`, `apres_la_cle`,
+`ecrit_avec_un_signe`), depuis une copie `git archive` hors du dépôt, en deux tranches
+(`--file`, `--re` sur ces noms, `--shard k/2`), 1 et 2 minutes. Les journaux relus : aucune
+mutation vue par une propriété seule.
+
+| | Relance |
+|---|---|
+| Mutations essayées (sans les 6 qui ne compilent pas) | 38 |
+| Vues | 38 (100 %) |
+| Non vues | 0 |
+
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 
 Premier passage : 12 décembre 2026 (nuit), sur f336c78, 490 mutations (dont 41 dans
