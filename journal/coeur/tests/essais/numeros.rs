@@ -259,11 +259,18 @@ fn une_longue_suite_hexadecimale_devient_son_empreinte() {
         ("id=0123456789ABCDEF0123, ok", "id=#*, ok"),
         ("xabcdef012345y", "x#*y"),
         ("0x0123456789ABCDEF", "0x#*"),
+        // Un identifiant unique part en entier : son début suffirait à le retrouver.
+        ("{550e8400-e29b-41d4-a716-446655440000}", "{#*}"),
         (
-            "{550e8400-e29b-41d4-a716-446655440000}",
-            "{550e8400-<adresse>-#*}",
+            "MachineGuid 6f1c2b3a-1234-4ABC-9def-0123456789ab vue",
+            "MachineGuid #* vue",
         ),
+        ("deviceid6f1c2b3a-1234-4abc-9def-0123456789ab;", "deviceid#*;"),
     ]);
+    rien_ne_reste(
+        "machine 6f1c2b3a-1234-4abc-9def-0123456789ab vue, x6f1c2b3a-1234-4abc-9def-0123456789abx",
+        &["6f1c2b3a", "1234", "4abc", "9def"],
+    );
     // Douze, pas onze ; et le même numéro garde son code.
     assert_eq!(propre("0123456789a"), "0123456789a");
     assert_eq!(propre("0123456789ab"), propre("0123456789AB"));

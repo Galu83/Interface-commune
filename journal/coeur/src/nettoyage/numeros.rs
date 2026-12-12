@@ -54,13 +54,16 @@ pub(super) fn ici(c: &[char], i: usize, sel: &Sel) -> Option<(usize, String)> {
     Some((fin, format!("{devant}{marque}")))
 }
 
-/// Douze chiffres hexadécimaux et plus d'une traite, même collés à un mot.
+/// Douze chiffres hexadécimaux et plus d'une traite, même collés à un mot ; ou un identifiant
+/// unique entier (GUID).
 fn hexadecimal(c: &[char], i: usize) -> Option<usize> {
-    if avant(c, i).is_ascii_hexdigit() {
-        return None;
-    }
-    let fin = tant_que(c, i, |x| x.is_ascii_hexdigit());
-    (fin - i >= HEXA_MIN).then_some(fin)
+    guid(c, i).or_else(|| {
+        if avant(c, i).is_ascii_hexdigit() {
+            return None;
+        }
+        let fin = tant_que(c, i, |x| x.is_ascii_hexdigit());
+        (fin - i >= HEXA_MIN).then_some(fin)
+    })
 }
 
 /// `S-1-5-21-…`.
@@ -180,4 +183,24 @@ fn apres_la_cle(c: &[char], i: usize) -> Option<(usize, bool)> {
         None => (AVEC_SIGNE.iter().find_map(|m| mot(m))?, true),
     };
     (!lettre(a(c, fin))).then_some((fin, avec_signe))
+}
+
+/// Les groupes de chiffres hexadécimaux d'un identifiant unique (GUID), séparés par `-`.
+const GUID: [usize; 5] = [8, 4, 4, 4, 12];
+
+/// Où finit l'identifiant unique (`6f1c2b3a-1234-4abc-9def-0123456789ab`) écrit à `i`. Il part
+/// en entier : de ses seuls douze derniers chiffres cachés, le début suffirait à le retrouver.
+fn guid(c: &[char], i: usize) -> Option<usize> {
+    let mut fin = i;
+    for (n, taille) in GUID.into_iter().enumerate() {
+        if n > 0 && a(c, fin) != '-' {
+            return None;
+        }
+        let debut = fin + usize::from(n > 0);
+        fin = tant_que(c, debut, |x| x.is_ascii_hexdigit());
+        if fin - debut != taille {
+            return None;
+        }
+    }
+    Some(fin)
 }
