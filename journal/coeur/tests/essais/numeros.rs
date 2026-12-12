@@ -102,6 +102,8 @@ fn un_mot_ordinaire_suivi_d_un_numero_l_annonce() {
         ("CLÉ AB12 vue", "CLÉ #*"),
         ("Numéro\t4C4C-4544 lu", "Numéro\t#*"),
         ("NUMÉRO  1234", "NUMÉRO  #*"),
+        // Un tiret juste derrière vaut un blanc.
+        ("clé-1234", "clé-#*"),
     ]);
     for reste in [
         "la clé USB",
@@ -112,8 +114,6 @@ fn un_mot_ordinaire_suivi_d_un_numero_l_annonce() {
         "clé ABCD-EFGH",
         "numéro 1.2.3",
         "clé 12,3",
-        // Pas un blanc juste derrière.
-        "clé-1234",
     ] {
         assert_eq!(propre(reste), reste);
     }
@@ -439,11 +439,12 @@ fn un_annonceur_echappe_ou_mal_lu_annonce() {
     }
 }
 
-/// Un chiffre collé derrière une abréviation (« n° », « nº », « SN », « S/N », « S.N. »,
-/// « Ser. No. ») l'annonce quand le morceau collé ressemble à un numéro (un chiffre et
-/// `MORCEAU_MIN` signes) : tout le champ part. Un morceau plus court reste lisible.
+/// Un chiffre collé derrière un annonceur, quel qu'il soit, se pèse comme derrière un blanc : les
+/// `MORCEAUX` premiers morceaux qui commencent à lui doivent ressembler à un numéro (l'un a un
+/// chiffre et `MORCEAU_MIN` signes, ou ils ont ensemble `CHIFFRES_MIN` chiffres). Alors tout le
+/// champ part.
 #[test]
-fn un_chiffre_colle_a_une_abreviation_l_annonce() {
+fn un_chiffre_colle_a_un_annonceur_se_pese() {
     verifier(&[
         ("n°12345678", "n°#*"),
         ("N°4C4C4544AB", "N°#*"),
@@ -454,6 +455,19 @@ fn un_chiffre_colle_a_une_abreviation_l_annonce() {
         ("Ser. No.7XYZ1234", "Ser. No.#*"),
         ("sn1234", "sn#*"),
         ("N°12-A", "N°#*"),
+        // Plusieurs morceaux, comme derrière un blanc (« n° 06 12 34 56 78 »).
+        ("n°06 12 34 56 78", "n°#*"),
+        ("N°12 345 678", "N°#*"),
+        ("N°12 sur 40", "N°#*"),
+        // Un mot entier aussi.
+        ("Serial7XYZ1234", "Serial#*"),
+        ("serie12345678", "serie#*"),
+        ("SerialNo12345678", "SerialNo#*"),
+        ("SerialNumber7XYZ1234", "SerialNumber#*"),
+        ("numéro12345678", "numéro#*"),
+        // Le prix : un nom du code qui ressemble à un numéro part aussi.
+        ("key2048", "key#*"),
+        ("serial8250", "serial#*"),
         // Jusqu'à la fin du champ, comme derrière un blanc.
         ("commande n°12345678 vue hier ; fin", "commande n°#* ; fin"),
         ("vu (SN7XYZ1234) hier", "vu (SN#*"),
@@ -461,20 +475,51 @@ fn un_chiffre_colle_a_une_abreviation_l_annonce() {
     for reste in [
         "n°2",
         "page n°3 sur 12",
-        "N°12 sur 40",
         "n°3.1",
-        "SN7 et S/N12A",
+        "SN7",
+        "S/N12A",
+        "serial0",
+        "key1",
         // Collé derrière un mot, jamais.
         "aSN7XYZ1234",
-        // Un mot entier suivi d'un chiffre est un nom du code.
-        "serial0 et key1",
     ] {
         assert_eq!(propre(reste), reste);
     }
 }
 
-/// Un annonceur fermé par un guillemet ou une parenthèse (`”`, `»`, `)`, `]`) annonce comme s'il
-/// finissait là.
+/// Un point, un tiret ou un souligné juste derrière un annonceur qui n'annonce qu'avec un signe
+/// valent un blanc : la valeur se pèse comme derrière un blanc. Derrière un point, un annonceur
+/// qui annonce toujours pèse aussi la sienne.
+#[test]
+fn un_point_ou_un_tiret_derriere_l_annonceur_vaut_un_blanc() {
+    verifier(&[
+        ("S/N. 7XYZ1234", "S/N. #*"),
+        ("N°. 12345678", "N°. #*"),
+        ("numéro-12345678", "numéro-#*"),
+        ("N°-12345678", "N°-#*"),
+        ("clé-12345678", "clé-#*"),
+        ("clé_12345678", "clé_#*"),
+        ("numéro-AB12CD", "numéro-#*"),
+        ("SerialNo.12345678", "SerialNo.#*"),
+        ("clé. ABCD-1234 ; fin", "clé. #* ; fin"),
+        ("S/N.\n7XYZ1234", "S/N.\n#*"),
+    ]);
+    for reste in [
+        // Une fin de phrase.
+        "fin de la série. Ensuite",
+        "fin de la série.\nDémarrage",
+        // Rien qui ressemble à un numéro.
+        "la clé-de-voûte",
+        "le numéro. Puis 3 essais",
+        "numéro-ABCD",
+        "N°. 3 sur 12",
+    ] {
+        assert_eq!(propre(reste), reste);
+    }
+}
+
+/// Un annonceur fermé par un guillemet ou une parenthèse (`”`, `»`, `’`, `›`, `)`, `]`) annonce
+/// comme s'il finissait là.
 #[test]
 fn un_annonceur_entre_guillemets_ou_parentheses_annonce() {
     verifier(&[
@@ -485,6 +530,8 @@ fn un_annonceur_entre_guillemets_ou_parentheses_annonce() {
         ("« clé » : ABCD-1234 ; fin", "« clé » : #* ; fin"),
         ("(numéro) 4C4C-4544", "(numéro) #*"),
         ("(série)\nAB12", "(série)\n#*"),
+        ("‘serial’: AB12 3456", "‘serial’: #*"),
+        ("‹série› : AB12-3456", "‹série› : #*"),
     ]);
     for reste in ["(numéro) 3 sur 12", "(la clé) USB", "«série», vue"] {
         assert_eq!(propre(reste), reste);

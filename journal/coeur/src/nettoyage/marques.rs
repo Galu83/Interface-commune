@@ -40,6 +40,13 @@ pub(super) fn numero(empreinte: &str) -> String {
     format!("{NUMERO}{empreinte}")
 }
 
+/// Le mot écrit à `i` est-il celui d'une marque de numéro (le `numéro` de `#numéro-…`), même
+/// suivie d'autre chose que son empreinte ? Il n'annonce rien : sans cela, la marque serait
+/// coupée en deux, et nettoyer deux fois changerait encore le message.
+pub(super) fn mot_d_une_marque(c: &[char], i: usize) -> bool {
+    i > 0 && ecrit(c, i - 1, NUMERO)
+}
+
 /// La longueur de la marque qui commence à `i`, s'il y en a une.
 pub(crate) fn longueur(c: &[char], i: usize) -> Option<usize> {
     let l = |t: &str| t.chars().count();

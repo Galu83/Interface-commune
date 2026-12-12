@@ -319,14 +319,16 @@ proptest! {
     /// signe, suivis d'un blanc et de morceaux qui ne ressemblent pas à un numéro (sans chiffre,
     /// ou moins de `MORCEAU_MIN` signes, et moins de `CHIFFRES_MIN` chiffres en tout), sans signe
     /// derrière eux, n'annoncent rien : la phrase reste telle quelle (les mots viennent
-    /// d'`ANNONCEURS`). Une abréviation suivie d'un morceau collé de moins de `MORCEAU_MIN` signes
-    /// (« n°2 ») n'annonce rien non plus. De même pour les phrases de `LISIBLES`.
+    /// d'`ANNONCEURS`). Un point, un tiret ou un souligné derrière le mot valent un blanc. Tout
+    /// annonceur suivi d'un chiffre collé dont les morceaux ne ressemblent pas à un numéro
+    /// (« n°2 », « serial0 », « key1 ») n'annonce rien non plus. De même pour les phrases de
+    /// `LISIBLES`.
     #[test]
     fn un_mot_ordinaire_laisse_la_phrase(
         mot in prop::sample::select(mots_ordinaires()),
-        abreviation in prop::sample::select(abreviations()),
+        annonceur in prop::sample::select(annonceurs_ecrits()),
         court in "[0-9][A-B-]{0,2}",
-        entre in blancs(1..3),
+        entre in prop_oneof![blancs(1..3), prop::sample::select(vec!["-", "_", ". "]).prop_map(String::from)],
         morceau in prop_oneof!["[a-hj-mo-rt-zA-HJ-MO-RT-Z-]{1,10}", "[0-9][A-B-]{0,2}", "[A-B-]{0,2}[0-9]"],
         apres in prop::sample::select(vec![
             "", " reste là", " ; fin", ", 1 sur 2", " sur 12", " 3.0", " de voûte", "\nUSB 3.0",
@@ -336,7 +338,7 @@ proptest! {
     ) {
         let texte = format!("la {mot}{entre}{morceau}{apres}");
         prop_assert_eq!(propre(&texte), texte.clone());
-        let colle = format!("la {abreviation}{court}{apres}");
+        let colle = format!("la {annonceur}{court}{apres}");
         prop_assert_eq!(propre(&colle), colle.clone());
         let phrase = format!("{lisible}{suite}");
         prop_assert_eq!(propre(&phrase), phrase);
@@ -450,9 +452,11 @@ type Annonce = (String, String, bool);
 const SIGNES_D_ANNONCE: [&str; 7] = [": ", " : ", "=", " -> ", "\u{a0}: ", "\t:\t", " → "];
 
 /// Ce qui ferme un mot annonceur, avec ce qui l'ouvre : guillemets et parenthèses.
-const ENTOURES: [(&str, &str); 5] = [
+const ENTOURES: [(&str, &str); 7] = [
     ("«", "» : "),
     ("“", "”: "),
+    ("‘", "’: "),
+    ("‹", "› : "),
     ("\"", "\": "),
     ("(", ") "),
     ("[", "] "),
@@ -490,9 +494,10 @@ fn ecritures(mot: &str) -> Vec<String> {
     toutes
 }
 
-/// Les formes d'annonce d'un annonceur de la table, d'après sa forme : seul et suivi d'un signe ou
-/// d'un blanc ; suivi de mots puis d'un signe ; entre guillemets ou parenthèses ; seul au bout de
-/// sa ligne ; suivi d'un chiffre collé s'il le permet ; collé derrière un mot s'il le permet.
+/// Les formes d'annonce d'un annonceur de la table, d'après sa forme : seul et suivi d'un signe,
+/// d'un blanc, d'un point ou d'un tiret ; suivi de mots puis d'un signe ; entre guillemets ou
+/// parenthèses ; seul au bout de sa ligne ; suivi d'un chiffre collé ; collé derrière un mot s'il
+/// le permet.
 fn formes(annonceur: &Annonceur) -> Vec<Annonce> {
     let mut formes: Vec<Annonce> = Vec::new();
     let mut ajouter = |annonce: String, garde: Option<String>, numero: bool| {
@@ -503,9 +508,11 @@ fn formes(annonceur: &Annonceur) -> Vec<Annonce> {
         for signe in SIGNES_D_ANNONCE {
             ajouter(format!("{e}{signe}"), None, false);
         }
-        for blanc in [" ", "\u{a0}", "  \t"] {
+        for blanc in [" ", "\u{a0}", "  \t", "-", "_"] {
             ajouter(format!("{e}{blanc}"), None, annonceur.signe);
         }
+        // Derrière un point, tout annonceur pèse sa valeur.
+        ajouter(format!("{e}. "), None, true);
         ajouter(format!("{e} de la carte : "), Some(format!("{e} ")), false);
         for (ouvre, ferme) in ENTOURES {
             let sans_signe = !ferme.contains(':');
@@ -513,9 +520,7 @@ fn formes(annonceur: &Annonceur) -> Vec<Annonce> {
         }
         ajouter(format!("{e}\r\n"), None, annonceur.signe);
         ajouter(format!("{e} :\n"), None, false);
-        if annonceur.chiffre {
-            ajouter(e.clone(), None, true);
-        }
+        ajouter(e.clone(), None, true);
     }
     let colle = capitales(annonceur.mot).replace(' ', "");
     match annonceur.colle {
@@ -569,13 +574,10 @@ fn mots_ordinaires() -> Vec<String> {
         .collect()
 }
 
-/// Les mots de la table qu'un chiffre collé peut annoncer, sous toutes leurs écritures.
-fn abreviations() -> Vec<String> {
-    ANNONCEURS
-        .iter()
-        .filter(|a| a.chiffre)
-        .flat_map(|a| ecritures(a.mot))
-        .collect()
+/// Tous les mots de la table, sous toutes leurs écritures : un chiffre collé derrière chacun se
+/// pèse.
+fn annonceurs_ecrits() -> Vec<String> {
+    ANNONCEURS.iter().flat_map(|a| ecritures(a.mot)).collect()
 }
 
 /// Chaque annonceur de la table a ses formes, et chacune annonce : une valeur derrière elle part,
@@ -593,7 +595,7 @@ fn chaque_annonceur_a_ses_formes() {
 }
 
 /// Des phrases où « clé », « numéro »… sont des mots ordinaires : elles restent lisibles.
-const LISIBLES: [&str; 10] = [
+const LISIBLES: [&str; 14] = [
     "la clé USB 3.0",
     "le numéro 3 sur 12",
     "numéro 2",
@@ -604,4 +606,8 @@ const LISIBLES: [&str; 10] = [
     "la clé\nUSB 3.0",
     "n°2",
     "page n°3 sur 12",
+    "serial0",
+    "key1",
+    "la clé-de-voûte",
+    "le numéro. Puis 3 essais",
 ];
