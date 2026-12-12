@@ -21,6 +21,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+#[path = "commun/imports.rs"]
+mod imports_deplies;
+use imports_deplies::{est_identifiant, imports};
+
 const RACINE: &str = env!("CARGO_MANIFEST_DIR");
 const VERROU: &str = include_str!("../Cargo.lock");
 
@@ -77,10 +81,6 @@ fn sans_commentaires(texte: &str) -> String {
         .map(|l| l.split_once("//").map_or(l, |(avant, _)| avant))
         .collect::<Vec<_>>()
         .join("\n")
-}
-
-fn est_identifiant(c: char) -> bool {
-    c.is_alphanumeric() || c == '_'
 }
 
 /// `motif` est-il dans `code` comme un mot : rien d'un identifiant juste avant, ni juste après
@@ -316,52 +316,6 @@ const EXCEPTIONS_DU_DESSIN: [Exception; 6] = [
         raison: "les essais du dessin posent les polices du PC, comme le font les fenêtres",
     },
 ];
-
-/// Les chemins d'un `use`, dépliés : `crate::{a, b::{c, d as e}}` donne `crate::a`, `crate::b::c`
-/// et `crate::b::d as e`. Un motif caché dans un import groupé se voit ainsi.
-fn deplier(chemin: &str) -> Vec<String> {
-    let chemin = chemin.split_whitespace().collect::<Vec<_>>().join(" ");
-    let (Some(ouverte), Some(fermee)) = (chemin.find('{'), chemin.rfind('}')) else {
-        return vec![chemin];
-    };
-    let prefixe = chemin.get(..ouverte).unwrap_or("");
-    let interieur = chemin.get(ouverte + 1..fermee).unwrap_or("");
-    let mut parties = Vec::new();
-    let (mut profondeur, mut debut) = (0_usize, 0);
-    for (i, c) in interieur.char_indices() {
-        match c {
-            '{' => profondeur += 1,
-            '}' => profondeur = profondeur.saturating_sub(1),
-            ',' if profondeur == 0 => {
-                parties.push(interieur.get(debut..i).unwrap_or(""));
-                debut = i + 1;
-            }
-            _ => {}
-        }
-    }
-    parties.push(interieur.get(debut..).unwrap_or(""));
-    parties
-        .into_iter()
-        .map(str::trim)
-        .filter(|p| !p.is_empty())
-        .flat_map(|p| deplier(&format!("{prefixe}{p}")))
-        .collect()
-}
-
-/// Les chemins dépliés de chaque `use` du code (sans commentaires).
-fn imports(code: &str) -> Vec<String> {
-    let mut chemins = Vec::new();
-    for (i, _) in code.match_indices("use ") {
-        let (avant, suite) = code.split_at(i);
-        if avant.chars().last().is_some_and(est_identifiant) {
-            continue;
-        }
-        let instruction = suite.strip_prefix("use ").unwrap_or(suite);
-        let instruction = instruction.split_once(';').map_or(instruction, |(u, _)| u);
-        chemins.extend(deplier(instruction));
-    }
-    chemins
-}
 
 /// Ce que le dessin écrit de défendu dans `code` (le fichier `relatif`, sous `src/dessin/`) :
 /// (le motif, la ligne ou le chemin importé qui le porte), exceptions écartées et notées dans

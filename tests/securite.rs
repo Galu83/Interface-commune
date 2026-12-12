@@ -5,13 +5,21 @@
 //!   aucune élévation demandée ;
 //! - aucune porte ouverte aux messages d'un programme aux droits plus faibles (le filtre de
 //!   Windows reste tel quel) ;
-//! - aucune crate qui ouvrirait une adresse : un lien d'egui (`OpenUrl`) reste sans effet.
+//! - aucune connexion au réseau (`std::net`), aucune crate qui en ouvrirait une ou qui ouvrirait
+//!   une adresse : un lien d'egui (`OpenUrl`) reste sans effet.
+//!
+//! Les imports sont dépliés (`tests/commun/imports.rs`) : un nom défendu caché dans un import
+//! groupé ou renommé (`use std::process::{Command as Lancer}`) se voit aussi.
 //!
 //! Les essais (`essais.rs`, `essais_…`, dossiers `essais/`) ne sont pas regardés : certains
 //! créent une jonction par `cmd`, sans fenêtre.
 
 use std::fs;
 use std::path::{Path, PathBuf};
+
+#[path = "commun/imports.rs"]
+mod imports_deplies;
+use imports_deplies::imports;
 
 const RACINE: &str = env!("CARGO_MANIFEST_DIR");
 const VERROU: &str = include_str!("../Cargo.lock");
@@ -20,8 +28,12 @@ const VERROU: &str = include_str!("../Cargo.lock");
 const DOSSIERS: [&str; 4] = ["src", "crates/ic-coeur/src", "journal/src", "journal/coeur/src"];
 
 /// Ce que le code livré n'écrit jamais.
-const INTERDITS: [&str; 10] = [
+const INTERDITS: [&str; 14] = [
     "process::Command",
+    "std::net",
+    "TcpStream",
+    "UdpSocket",
+    "TcpListener",
     "Command::new",
     "CreateProcess",
     "ShellExecute",
@@ -62,10 +74,12 @@ fn le_code_livre_ne_lance_rien_et_n_ouvre_rien() {
     let mut fautes = Vec::new();
     for chemin in &fichiers {
         let texte = fs::read_to_string(chemin).unwrap_or_else(|e| panic!("{chemin:?} : {e}"));
-        for motif in INTERDITS.iter().filter(|m| texte.contains(**m)) {
-            let relatif = chemin.strip_prefix(RACINE).unwrap_or(chemin);
-            fautes.push(format!("{} : « {motif} »", relatif.display()));
-        }
+        let relatif = chemin.strip_prefix(RACINE).unwrap_or(chemin);
+        fautes.extend(
+            interdits(&texte)
+                .into_iter()
+                .map(|motif| format!("{} : « {motif} »", relatif.display())),
+        );
     }
     assert!(
         fautes.is_empty(),
@@ -75,13 +89,55 @@ fn le_code_livre_ne_lance_rien_et_n_ouvre_rien() {
     );
 }
 
+/// Les motifs défendus que porte `texte`, tel qu'écrit ou dans ses imports dépliés.
+fn interdits(texte: &str) -> Vec<&'static str> {
+    let deplies = imports(texte).join("\n");
+    INTERDITS
+        .into_iter()
+        .filter(|m| texte.contains(m) || deplies.contains(m))
+        .collect()
+}
+
+/// Un nom défendu se voit aussi dans un import groupé ou renommé.
 #[test]
-fn aucune_crate_n_ouvre_d_adresse() {
-    for nom in ["webbrowser", "open", "opener"] {
+fn un_import_groupe_ou_renomme_ne_cache_rien() {
+    assert_eq!(
+        interdits("use std::process::{Command as Lancer};"),
+        ["process::Command"]
+    );
+    assert_eq!(
+        interdits("use std::{net::{TcpStream as T}, io};"),
+        ["std::net", "TcpStream"]
+    );
+    assert_eq!(
+        interdits("use std::{process, io};\nfn f() { process::id(); }"),
+        [""; 0]
+    );
+}
+
+/// Les crates qui ouvriraient une adresse (un lien d'egui) ou une connexion au réseau.
+const CRATES_DEFENDUES: [&str; 12] = [
+    "webbrowser",
+    "open",
+    "opener",
+    "reqwest",
+    "ureq",
+    "hyper",
+    "curl",
+    "isahc",
+    "attohttpc",
+    "surf",
+    "socket2",
+    "tungstenite",
+];
+
+#[test]
+fn aucune_crate_n_ouvre_d_adresse_ni_de_connexion() {
+    for nom in CRATES_DEFENDUES {
         let entete = format!("name = \"{nom}\"");
         assert!(
             !VERROU.lines().any(|l| l.trim() == entete),
-            "{nom} dans Cargo.lock : un lien d'egui ouvrirait une adresse (docs/SECURITE.md)"
+            "{nom} dans Cargo.lock : il ouvrirait une adresse ou une connexion (docs/SECURITE.md)"
         );
     }
 }
