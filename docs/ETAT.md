@@ -13,7 +13,11 @@
 
 ## Points ouverts
 
-- **Les règles du produit dans le cœur** (A12-8, A12-20, 12 déc., sous-agent, branche `audit/a12-regles`) : les attentes des fenêtres et du réveil de Windows, le second lancement, la fermeture bornée à 5 s, la fenêtre simple et le plan des cases d'écran passent des bords et du dessin à `ic_coeur` (`gestes::{attentes, lancement, simple, secours}`, `theme`) ; mutation : 124 sur 124 vues (`docs/MUTATIONS.md`).
+- **L'audit complet du 12 déc.** (cc3c646, « pas à la hauteur », 38 défauts,
+  `docs/audits/2026-12-12.md`) : 36 corrigés, 1 en partie (A12-35), 1 en cours (A12-37, la
+  mutation du journal) ; l'état de chacun, avec son commit, dans `docs/audits/SUIVI.md`. Seul
+  l'audit de suivi les ferme. Vu en passant, pas corrigé : le code hors de Windows ne compile
+  pas (`cargo check --target x86_64-unknown-linux-gnu`), et aucun contrôle ne le demande.
 - **Sobriété** (A12-3, 12 déc.) : méthode, budgets et chiffres côte à côte avec l'ancienne version
   dans `docs/SOBRIETE.md` ; mesurée sur GitHub seulement (workflow `sobriete.yml`) : **tous les
   budgets tenus** (mémoire au repos 64,4 Mo contre 64,3 ; zéro image au repos ; volet à froid
