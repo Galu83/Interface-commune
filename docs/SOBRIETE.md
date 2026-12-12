@@ -61,6 +61,11 @@ versions passent sur le même serveur, dans le même passage ; un chiffre seul n
 
 ## Les chiffres
 
+**Dernière mesure** : passage n° 49020941890 du workflow « Sobriété », sur afa6bad : **les 17
+budgets tenus**. Elle vaut pour `refonte` 1812fd3 : entre les deux, ni `src/`, ni `crates/`, ni
+les exemples, ni les dépendances n'ont changé. Les chiffres ci-dessous sont ceux de la mesure
+d'avant, au même verdict.
+
 **Mesuré le 12 décembre 2026** : passage n° 49001611234 du workflow « Sobriété ». La refonte est
 à ec7b119 (`mesure/sobriete-refonte`) ; depuis, ni `src/`, ni `crates/`, ni les exemples, ni les
 dépendances n'ont changé. L'ancienne version est c33849c (`main` 262ae1f, avec le même programme de
