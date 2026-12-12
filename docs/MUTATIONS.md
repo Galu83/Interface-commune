@@ -4,9 +4,11 @@ Une section par paquet : `ic-coeur`, `journal-commun-coeur`, `journal-commun`.
 
 ## `ic-coeur`
 
-Dernier passage : nuit du 12 décembre 2026, sur `refonte` (9fb1518), puis les essais ajoutés
-(cbb55fe et 5e41a46). Règle : 80 % au moins de mutations vues dans les modules
-critiques (méthode, note 5b).
+Passage complet : nuit du 12 décembre 2026, sur `refonte` (9fb1518), puis les essais ajoutés
+(cbb55fe et 5e41a46). Le code réécrit depuis (le placement, les règles venues des bords) a été
+repassé le 12 déc. dans l'après-midi, sur `refonte` (f82c313), puis l'essai ajouté (e670a95) :
+voir « Le passage sur le code réécrit » plus bas. Règle : 80 % au moins de mutations vues dans
+les modules critiques (méthode, note 5b).
 
 ### Comment le relancer
 
@@ -17,7 +19,11 @@ cargo-mutants hérite du `.cargo/config.toml` local, toutes les mutations se con
 un seul dossier et les résultats sont faux (perdu une fois, le 12 déc.). Jamais
 `CARGO_TARGET_DIR` sur cet appel.
 
-### Le résultat
+### Le résultat du passage complet
+
+Les chiffres de la nuit du 12 déc. Pour le placement et les fichiers des règles venues des
+bords, réécrits depuis, les chiffres qui valent sont ceux du passage sur le code réécrit (plus
+bas).
 
 | | Premier passage | Après les essais |
 |---|---|---|
@@ -31,28 +37,73 @@ Avant les essais, sept fichiers étaient sous 80 % : `theme/mesures.rs` (0 %), `
 `textes/raccourcis.rs` 92 %, `theme/couleurs.rs` 98 %, `gestes/temps.rs` 60 % (voir plus bas),
 tous les autres fichiers 100 %.
 
+### Le passage sur le code réécrit (12 déc. 2026, après-midi)
+
+Depuis le passage complet, `placement.rs`, `placement/pixels.rs` et `gestes/secours.rs` ont été
+réécrits, et les règles venues des bords ont bougé. Repassés sur `refonte` (f82c313) : tout le
+placement (`placement.rs` et `placement/`) et les quatre fichiers des règles venues des bords
+qui le demandaient (`gestes/secours.rs`, `gestes/attentes.rs`, `gestes/lancement.rs`,
+`gestes/simple.rs`). Depuis une copie extraite par `git archive` hors du dépôt, `TMP`, `TEMP`
+et `TMPDIR` dans cette copie, en quatre tranches d'environ 3 minutes, chacune par
+`chacun-son-tour --fond` :
+
+`cargo mutants -p ic-coeur -f crates/ic-coeur/src/placement.rs -f 'crates/ic-coeur/src/placement/*.rs'
+-f crates/ic-coeur/src/gestes/secours.rs -f crates/ic-coeur/src/gestes/attentes.rs
+-f crates/ic-coeur/src/gestes/lancement.rs -f crates/ic-coeur/src/gestes/simple.rs --shard k/4
+--jobs 2 --timeout 60 --no-shuffle`
+
+711 mutations, dont 32 qui ne compilent pas (non comptées). Aucune trop lente. Puis l'essai
+ajouté (e670a95), et les 38 mutations des lignes de `couvre` et de `tient` de `loin_de`
+relancées seules (`--re '^crates/ic-coeur/src/placement\.rs:45[3-5]:'`) : toutes vues.
+
+| Fichier | Essayées | Vues avant l'essai | Vues après | Non vues |
+|---|---|---|---|---|
+| `placement.rs` | 256 | 255 (99,6 %) | 256 (100 %) | 0 |
+| `placement/pixels.rs` | 70 | 66 (94,3 %) | 66 (94,3 %) | 4, équivalentes |
+| `placement/plan.rs` | 145 | 145 (100 %) | 145 (100 %) | 0 |
+| `placement/surface.rs` | 101 | 101 (100 %) | 101 (100 %) | 0 |
+| `gestes/secours.rs` | 29 | 29 (100 %) | 29 (100 %) | 0 |
+| `gestes/attentes.rs` | 28 | 28 (100 %) | 28 (100 %) | 0 |
+| `gestes/lancement.rs` | 35 | 35 (100 %) | 35 (100 %) | 0 |
+| `gestes/simple.rs` | 15 | 15 (100 %) | 15 (100 %) | 0 |
+| **Total** | **679** | **674 (99,3 %)** | **675 (99,4 %)** | **4** |
+
+La mutation vue grâce à l'essai : `placement.rs`, dans `couvre` de `loin_de`, la marge sous la
+place centrée (`c[1] + h + m` en `c[1] + h - m`). Les essais regardaient le point juste à droite
+de la place centrée, pas dessous : `loin_de_juste_a_cote_du_centre` le regarde maintenant des
+quatre côtés, à la marge près. Aucun code redondant trouvé.
+
+Mesurés le même jour, de la même façon, sans essai ajouté : les autres fichiers du cœur changés
+depuis le passage complet (`contrat.rs`, `gestes/aiguilleur.rs`, `alerte.rs`, `clics.rs`,
+`demandes.rs`, `garage.rs`, `icone.rs`, `menu.rs`, `ouverture.rs`, `presse_papiers.rs`,
+`signaler.rs`, `parametres/conserver.rs`, `envois.rs`, `textes/raccourcis.rs`, `theme/animation.rs`,
+`marque.rs`, `mesures.rs`, `registre.rs`, `ton.rs` ; pas `parametres/pages.rs`, en chantier) :
+489 mutations, 69 qui ne compilent pas, 420 essayées, 418 vues (99,5 %, une trop lente comptée
+vue : `theme/animation.rs`, `||` en `&&` dans `ouverture`). **Deux non vues, à traiter** :
+`theme/mesures.rs`, `PLACE_PETIT_GLYPHE` (`+` en `-` ou en `*`), une constante qu'aucun essai du
+cœur ne lit (seul le dessin la prend).
+
 ### Les mutations équivalentes (aucune entrée ne change le résultat)
 
-Après le retrait du code redondant (audit A12-28, ci-dessous), relancé le 12 déc. sur
-`placement.rs`, `placement/pixels.rs` et `textes/raccourcis.rs` : `placement.rs` 302 vues sur
-306 (98,7 %), `pixels.rs` 3 sur 3, `textes/raccourcis.rs` 45 sur 45 (100 %). Il ne reste que
-quatre mutations équivalentes dans ces fichiers (au lieu de 39).
-
-- **`placement.rs`, 2 mutations du repli de `vers_i32`** (`<` en `<=` ou `==`) : toutes les
-  places sont bornées par le bas, le repli ne voit jamais de valeur négative trop grande. Il y en
-  avait 16 : `vers_i32` était recopiée dans sept fonctions, c'est maintenant une seule fonction.
-- **`placement.rs`, les `> 0` de `ecran_de`** (2) : un côté nul donne une aire nulle.
-- **`theme/couleurs.rs:41`, `>` en `>=` dans `contraste`** : à luminances égales, même paire.
-
-Disparues avec le code retiré : les 16 mutations de la garde des zones vides et des places de
-départ de `placer`, `placer_au_point` et `placer_contre_l_icone` (le calcul commun `Pose` porte une seule garde,
-nécessaire), le `!` de `loin_de`, et les 4 de `textes/raccourcis.rs`. Retirer le `!couvre` de
-`loin_de` a montré quatre mutations de `couvre` que plus aucun essai ne voyait (le point à droite
-de la place centrée) : l'essai `loin_de_juste_a_cote_du_centre` les voit.
+- **`placement/pixels.rs`, `aire`, les deux `> 0` en `>= 0`** : un côté nul donne un produit nul,
+  le même 0 que la branche « sans surface ». (Ce sont les deux `> 0` d'`ecran_de` d'avant : la
+  règle de surface n'a plus qu'une copie, dans `aire`.)
+- **`placement/pixels.rs`, `sature`, `>` en `>=` et `<` en `<=`** : à `i32::MAX` tout juste (ou
+  `i32::MIN`), la branche rend la même valeur que la conversion. (Ce sont les deux mutations du
+  repli de `vers_i32` d'avant : une seule fonction pour tout le placement.)
+- **`theme/couleurs.rs:41`, `>` en `>=` dans `contraste`** : à luminances égales, même paire
+  (passage complet ; fichier pas repassé, inchangé).
 - **`gestes/temps.rs:23`, 2 mutations de `<impl Horodatage for Instant>::depuis`** : pas
   équivalentes, mais impossibles à essayer dans le cœur (un `Instant` ne se crée que par
   `Instant::now`, interdit au cœur par `tests/etages.rs`) ; la logique pure passe par la fausse
   horloge.
+
+Disparues avec le code redondant retiré (ci-dessous) : les 16 mutations de la garde des zones
+vides et des places de départ de `placer`, `placer_au_point` et `placer_contre_l_icone` (le
+calcul commun `Pose` porte une seule garde, nécessaire), le `!` de `loin_de`, et les 4 de
+`textes/raccourcis.rs` (relancé alors : 45 vues sur 45). Retirer le `!couvre` de `loin_de` a
+montré des mutations de `couvre` que plus aucun essai ne voyait : `loin_de_juste_a_cote_du_centre`
+les voit.
 
 ## Code redondant trouvé (traité le 12 déc., audit A12-28)
 
@@ -71,27 +122,27 @@ de la place centrée) : l'essai `loin_de_juste_a_cote_du_centre` les voit.
 
 ## Les règles venues des bords et du dessin (A12-8, A12-20 ; 12 déc. 2026)
 
-Passage sur `audit/a12-regles` (cb39689), après le déplacement dans le cœur des règles qui
-vivaient dans les bords et le dessin (A12-8). Les cinq fichiers qui les ont reçues, en deux
-tranches : `cargo mutants -p ic-coeur -f crates/ic-coeur/src/gestes/attentes.rs
--f crates/ic-coeur/src/gestes/lancement.rs -f crates/ic-coeur/src/gestes/simple.rs
--f crates/ic-coeur/src/gestes/secours.rs -f crates/ic-coeur/src/theme/marque.rs --shard k/2
---jobs 2 --timeout 60 --no-shuffle`, par `chacun-son-tour --fond`, `TMP` hors du dépôt (environ
-2 minutes par tranche).
+Premier passage, la nuit du 12 déc., sur une branche de travail depuis intégrée et
+recalée : le commit qu'elle portait n'est pas dans l'histoire de `refonte`, et ces fichiers ont
+changé depuis (`gestes/secours.rs` surtout, réécrit). **Les chiffres qui valent** sont ceux du
+passage sur le code réécrit (section `ic-coeur`, 12 déc. après-midi, sur `refonte` (f82c313),
+puis e670a95), où ces fichiers sont repassés avec le placement ; `theme/marque.rs`, changé
+aussi, est repassé le même jour avec les autres fichiers changés du cœur.
 
-| Fichier | Ce qu'il a reçu | Essayées | Vues |
+| Fichier | Ce qu'il a reçu | Premier passage | Repassé le 12 déc. après-midi |
 |---|---|---|---|
-| `gestes/attentes.rs` | `bords/fenetres/autres/delais.rs`, `bords/reprise.rs` | 28 | 28 (100 %) |
-| `gestes/lancement.rs` | `bords/unique/codage.rs` | 35 | 35 (100 %) |
-| `gestes/simple.rs` | `dessin/toutes_faites/simple.rs` | 15 | 15 (100 %) |
-| `gestes/secours.rs` | `ATTENTE_FERMETURE` (`bords/icone/fil.rs`) | 24 | 24 (100 %) |
-| `theme/marque.rs` | `dessin/pastilles/cases.rs` | 22 | 22 (100 %) |
-| **Total** | | **124** | **124 (100 %)** |
+| `gestes/attentes.rs` | `bords/fenetres/autres/delais.rs`, `bords/reprise.rs` | 28 sur 28 | 28 sur 28 (100 %) |
+| `gestes/lancement.rs` | `bords/unique/codage.rs` | 35 sur 35 | 35 sur 35 (100 %) |
+| `gestes/simple.rs` | `dessin/toutes_faites/simple.rs` | 15 sur 15 | 15 sur 15 (100 %) |
+| `gestes/secours.rs` | `ATTENTE_FERMETURE` (`bords/icone/fil.rs`) | 24 sur 24 | 29 sur 29 (100 %) |
+| `theme/marque.rs` | `dessin/pastilles/cases.rs` | 22 sur 22 | 12 sur 12 (100 %) |
+| **Total** | | **124 sur 124** | **119 sur 119 (100 %)** |
 
-Onze mutations ne compilent pas (un `Default::default()` sur un type qui n'en a pas : `Marque`,
-`VueCase`, `GenreCase`, `Rgb`, `Duration` dans un `const fn`, `CauseDAttente`, `Decision`,
-`Reprise`, `Relance`) : non comptées. Aucune mutation non vue, aucune trop lente : rien à
-classer comme équivalent, aucun code redondant trouvé. Les essais écrits pour ce passage
+Les mutations qui ne compilent pas (un `Default::default()` sur un type qui n'en a pas :
+`Marque`, `VueCase`, `GenreCase`, `Rgb`, `Duration` dans un `const fn`, `CauseDAttente`,
+`Decision`, `Reprise`, `Relance`) ne sont pas comptées : 13 au dernier passage. Aucune
+mutation non vue, aucune trop lente : rien à classer comme équivalent, aucun code redondant
+trouvé. Les essais écrits pour ce passage
 sont ceux qui partent avec les règles (bornes exactes, destruction constatée à la limite, la
 dernière destruction qui l'emporte, la cause de la première attente, Entrée sur un bouton à
 confirmer, les erreurs du second lancement qui se disent chacune autrement).
