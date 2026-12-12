@@ -138,8 +138,13 @@ jobs:
           rustup default stable
       - name: Contrôle du code
         run: cargo clippy -p ic-coeur -p journal-commun-coeur -p journal-commun --all-targets -- -D warnings
+      # Le journal lui-même se compile vide hors de Windows : ses essais tournent (vides), mais
+      # pas les exemples de sa documentation, écrits pour Windows (ils tournent dans le passage
+      # Windows).
       - name: Tests
-        run: cargo test -p ic-coeur -p journal-commun-coeur -p journal-commun
+        run: |
+          cargo test -p ic-coeur -p journal-commun-coeur
+          cargo test -p journal-commun --lib --bins --tests
 
   dependances:
     name: Failles connues et licences des dépendances (cargo-deny)
