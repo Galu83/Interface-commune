@@ -27,14 +27,14 @@ name = "essais"
 path = "tests/essais/main.rs"
 required-features = ["essais"]
 
-[dependencies]
-journal-commun-coeur = { path = "coeur" }
-
 [dev-dependencies]
 # Lui-même : c'est ce qui allume `essais` pour ses propres essais.
 journal-commun = { path = ".", features = ["essais"] }
 
+# Le journal n'existe que sous Windows (`#![cfg(windows)]`) : ailleurs, il se compile vide, et son
+# cœur ne lui servirait à rien.
 [target.'cfg(windows)'.dependencies]
+journal-commun-coeur = { path = "coeur" }
 # L'heure locale, les noms et les dossiers à cacher, la version de Windows, le hasard.
 windows = { version = "0.62", features = [
     "Wdk_System_SystemServices",
