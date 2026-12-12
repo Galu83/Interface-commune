@@ -89,8 +89,10 @@ impl Zone {
         let ident = Ident::Guid(self.guid(id));
         // Une icône restée d'un programme arrêté brutalement a le même GUID : retirée avant.
         let reste = self.donnees(ident);
-        // Échoue sans conséquence s'il n'y a rien à retirer.
-        let _ = shell(NIM_DELETE, &reste);
+        ignorer(
+            shell(NIM_DELETE, &reste),
+            "échoue sans conséquence s'il n'y a rien à retirer",
+        );
         let ok = self.poser_hicon(id, ident, message, hicon, &infobulle);
         if let Ok(mut p) = self.partage.try_borrow_mut() {
             p.rappels.insert(message, (id.to_string(), ident));
@@ -140,7 +142,12 @@ impl Zone {
             || shell(NIM_ADD, d),
             || shell(NIM_MODIFY, d),
             || {
-                let _ = shell(NIM_SETVERSION, d);
+                if !shell(NIM_SETVERSION, d) {
+                    crate::sonde::noter(
+                        "Interface : Windows a refusé la version 4 de l'icône (gestes sous l'ancienne forme)."
+                            .to_string(),
+                    );
+                }
             },
         )
     }
@@ -189,7 +196,10 @@ impl Zone {
             return;
         };
         let d = self.donnees(p.ident);
-        let _ = shell(NIM_DELETE, &d);
+        ignorer(
+            shell(NIM_DELETE, &d),
+            "déjà retirée par Windows (l'Explorateur arrêté) : rien à faire",
+        );
         detruire_image(Some(p.hicon));
         if let Ok(mut s) = self.partage.try_borrow_mut()
             && s.rappels.get(&p.message).is_some_and(|(i, _)| i == id)

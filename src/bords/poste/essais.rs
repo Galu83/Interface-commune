@@ -134,6 +134,28 @@ fn boite_pleine_en_rafale() {
     ));
 }
 
+/// A12-13 : un message refusé est signalé ; seul le premier refus depuis la dernière lecture
+/// est marqué « premier » (le seul que le guichet note au journal).
+#[test]
+fn le_premier_refus_est_signale_une_fois() {
+    let boite = Boite::<usize>::default();
+    for n in 0..CAPACITE {
+        assert_eq!(boite.deposer(n), Depot::Pris);
+    }
+    assert_eq!(boite.deposer(CAPACITE), Depot::Refuse { premier: true });
+    assert_eq!(boite.deposer(CAPACITE + 1), Depot::Refuse { premier: false });
+    assert_eq!(boite.vider(), (0..CAPACITE).collect::<Vec<_>>());
+    assert_eq!(boite.deposer(0), Depot::Pris);
+    for n in 1..CAPACITE {
+        assert_eq!(boite.deposer(n), Depot::Pris);
+    }
+    assert_eq!(
+        boite.deposer(CAPACITE),
+        Depot::Refuse { premier: true },
+        "de nouveau noté après une lecture"
+    );
+}
+
 /// Un faux fil de l'icône vide la boîte à chaque réveil pendant que quatre fils y déposent :
 /// il reçoit exactement ce qui a été accepté, une seule fois, dans l'ordre de chaque fil, et
 /// rien ne reste en attente après le dernier réveil.
@@ -160,7 +182,7 @@ fn le_fil_reveille_trouve_tout() {
                 let (reveil, acceptes) = (&reveil, &acceptes);
                 s.spawn(move || {
                     for n in 0..PAR_FIL {
-                        if boite.deposer((f, n)) {
+                        if boite.deposer((f, n)) == Depot::Pris {
                             acceptes.fetch_add(1, Ordering::SeqCst);
                         }
                         reveil.reveiller();

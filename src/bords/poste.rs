@@ -67,33 +67,58 @@ pub(crate) enum Commande {
 
 /// La boîte bornée d'un fil : on y dépose de tout fil, le fil destinataire la vide d'un coup.
 pub(crate) struct Boite<T> {
-    file: Mutex<VecDeque<T>>,
+    file: Mutex<Contenu<T>>,
+}
+
+/// Ce que garde la boîte, sous son verrou.
+struct Contenu<T> {
+    messages: VecDeque<T>,
+    /// Un message a été refusé depuis que la boîte a été vidée.
+    refus: bool,
+}
+
+/// Ce que devient un message déposé.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Depot {
+    Pris,
+    /// Refusé, la boîte est pleine ; `premier` : le premier refus depuis qu'elle a été vidée
+    /// (le seul à noter : un logiciel qui envoie sans fin ne remplit pas le journal).
+    Refuse {
+        premier: bool,
+    },
 }
 
 impl<T> Default for Boite<T> {
     fn default() -> Self {
         Boite {
-            file: Mutex::new(VecDeque::new()),
+            file: Mutex::new(Contenu {
+                messages: VecDeque::new(),
+                refus: false,
+            }),
         }
     }
 }
 
 impl<T> Boite<T> {
-    /// Dépose un message ; faux s'il est refusé (boîte pleine). Un verrou empoisonné est repris
+    /// Dépose un message, s'il y a la place ([`CAPACITE`]). Un verrou empoisonné est repris
     /// ([`verrou`]) : la file reste utilisable.
-    pub(crate) fn deposer(&self, m: T) -> bool {
+    pub(crate) fn deposer(&self, m: T) -> Depot {
         let mut f = verrou(&self.file);
-        if f.len() < CAPACITE {
-            f.push_back(m);
-            true
+        if f.messages.len() < CAPACITE {
+            f.messages.push_back(m);
+            Depot::Pris
         } else {
-            false
+            let premier = !f.refus;
+            f.refus = true;
+            Depot::Refuse { premier }
         }
     }
 
     /// Tous les messages en attente, dans l'ordre d'arrivée ; la boîte est vide après.
     pub(crate) fn vider(&self) -> Vec<T> {
-        verrou(&self.file).drain(..).collect()
+        let mut f = verrou(&self.file);
+        f.refus = false;
+        f.messages.drain(..).collect()
     }
 }
 
@@ -159,9 +184,15 @@ impl Poste {
     }
 
     /// Dépose le message dans la boîte du fil de l'icône, puis le réveille (même si la boîte
-    /// est pleine : il la videra).
+    /// est pleine : il la videra). Un message refusé est perdu ; le premier refus depuis la
+    /// dernière lecture est noté au journal.
     fn envoyer(&self, c: Commande) {
-        let _ = self.boite.deposer(c);
+        if self.boite.deposer(c) == (Depot::Refuse { premier: true }) {
+            crate::bords::sonde::noter(format!(
+                "Interface : la boîte du fil de l'icône est pleine ({CAPACITE} messages) ; les \
+                 demandes du logiciel sont perdues jusqu'à sa prochaine lecture."
+            ));
+        }
         self.reveil.reveiller();
     }
 

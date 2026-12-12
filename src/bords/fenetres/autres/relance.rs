@@ -12,6 +12,7 @@ use super::AutresFenetres;
 use super::fenetre::PRISES;
 use super::registre::Partagee;
 use crate::bords::fenetres::supervision::cause_de_panique;
+use crate::bords::ignorer::ignorer;
 use crate::bords::verrou::verrou;
 
 impl AutresFenetres {
@@ -68,13 +69,18 @@ impl AutresFenetres {
     fn fermer_la_fautive(&self, cle: &str, f: Partagee) {
         verrou(&self.registre).oter(cle, &f);
         crate::sonde::noter(phrase_fenetre_fautive(cle));
-        let _ = f.avec(|g| {
-            rattraper(cle, || {
-                // Fermée sans lui demander son avis : le refus ne compte pas.
-                let _ = g.contenu.peut_fermer(true);
-            });
-            rattraper(cle, || g.contenu.fermee(None));
-        });
+        ignorer(
+            f.avec(|g| {
+                rattraper(cle, || {
+                    ignorer(
+                        g.contenu.peut_fermer(true),
+                        "fermée sans lui demander son avis : le refus ne compte pas",
+                    );
+                });
+                rattraper(cle, || g.contenu.fermee(None));
+            }),
+            "rien n'est rendu : la fenêtre est fermée, qu'elle ait été trouvée ou non",
+        );
         rattraper(cle, || drop(f));
     }
 }

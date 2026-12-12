@@ -14,6 +14,7 @@ use super::fenetre::{Fenetre, PRISES};
 use super::ouverture::Ouverture;
 use super::registre::Partagee;
 use super::{AutresFenetres, id_de};
+use crate::bords::ignorer::ignorer;
 use crate::bords::verrou::verrou;
 
 /// Une fenêtre de Windows gardée cachée.
@@ -52,8 +53,10 @@ fn montrer_vide(ctx: &egui::Context, cle: &str, constructeur: ViewportBuilder, h
         });
     }));
     if r.is_err() {
-        // Son lieu ne doit pas être pris, plus tard, pour celui d'une autre panique.
-        let _ = crate::sonde::lieu_de_la_derniere_panique();
+        ignorer(
+            crate::sonde::lieu_de_la_derniere_panique(),
+            "son lieu ne doit pas être pris, plus tard, pour celui d'une autre panique",
+        );
     }
     r.is_ok() && dessinee.get()
 }

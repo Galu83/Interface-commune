@@ -11,6 +11,7 @@ use super::delais::{CREATIONS_MAX, SUIVI_DE_LA_REPRISE, attente_du_nouvel_essai,
 use super::fenetre::Apres;
 use super::registre::Partagee;
 use super::{AutresFenetres, id_de};
+use crate::bords::ignorer::ignorer;
 use crate::bords::verrou::verrou;
 use crate::theme::Palette;
 
@@ -160,9 +161,10 @@ impl AutresFenetres {
 
     /// eframe n'a pas pu créer la fenêtre : un nouvel essai plus tard, ou fermée.
     fn creation_ratee(&self, cle: &str, f: &Partagee) -> Apres {
-        // Panique rattrapée : son lieu ne doit pas être pris, plus tard, pour celui
-        // d'une autre panique (la sonde le garde pour le journal).
-        let _ = crate::sonde::lieu_de_la_derniere_panique();
+        ignorer(
+            crate::sonde::lieu_de_la_derniere_panique(),
+            "panique rattrapée : son lieu ne doit pas être pris, plus tard, pour celui d'une autre",
+        );
         let compter = f.avec(|g| {
             g.ratees = g.ratees.saturating_add(1);
             g.ratees
@@ -195,8 +197,10 @@ impl AutresFenetres {
         f.marques.presence(false);
         f.avec(|f| {
             if !f.consulte {
-                // Fermée par le logiciel ou par son contenu : le refus ne compte pas.
-                let _ = f.contenu.peut_fermer(true);
+                ignorer(
+                    f.contenu.peut_fermer(true),
+                    "fermée par le logiciel ou par son contenu : le refus ne compte pas",
+                );
             }
             let place = f.place();
             self.ranger(ctx, cle, f, vue);

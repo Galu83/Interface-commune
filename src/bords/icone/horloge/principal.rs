@@ -104,9 +104,10 @@ impl Principal {
         }
         match destinataire(msg, wp, self.taskbar_created) {
             Destinataire::Bibliotheque => {}
-            Destinataire::LesDeux => {
-                let _ = self.transmettre(msg, wp, lp);
-            }
+            Destinataire::LesDeux => ignorer(
+                self.transmettre(msg, wp, lp),
+                "vu des deux : la réponse rendue à Windows est celle de la bibliothèque",
+            ),
             Destinataire::Logiciel => return self.transmettre(msg, wp, lp),
         }
         self.bibliotheque(msg, wp, lp)
@@ -227,10 +228,18 @@ impl Principal {
                     self.au_clic = au_clic;
                     crate::sonde::etape("Shell_NotifyIcon (notification)");
                     let titre = self.logiciel.identite().nom.clone();
-                    let _ = self.zone.notifier(ICONE, &titre, &texte, niveau);
+                    if !self.zone.notifier(ICONE, &titre, &texte, niveau) {
+                        crate::sonde::noter(
+                            "Interface : la notification n'a pas pu être montrée (icône absente, ou refus de Windows)."
+                                .to_string(),
+                        );
+                    }
                 }
                 Commande::Infobulle(t) => {
-                    let _ = self.zone.modifier(ICONE, None, Some(&t));
+                    ignorer(
+                        self.zone.modifier(ICONE, None, Some(&t)),
+                        "refusée : l'info-bulle est gardée, posée avec l'icône quand elle est remise",
+                    );
                 }
                 Commande::Icone => self.icone_demandee(),
                 Commande::OuvrirVolet(cle) => self.ouvrir_volet(cle),
