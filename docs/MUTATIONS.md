@@ -7,7 +7,9 @@ Une section par paquet : `ic-coeur`, `journal-commun-coeur`, `journal-commun`.
 Passage complet : nuit du 12 décembre 2026, sur `refonte` (9fb1518), puis les essais ajoutés
 (cbb55fe et 5e41a46). Le code réécrit depuis (le placement, les règles venues des bords) a été
 repassé le 12 déc. dans l'après-midi, sur `refonte` (f82c313), puis l'essai ajouté (e670a95) :
-voir « Le passage sur le code réécrit » plus bas. Règle : 80 % au moins de mutations vues dans
+voir « Le passage sur le code réécrit » plus bas. Le code neuf ou réécrit ensuite (0ce8e24 à
+0c0edee) a été passé le 12 déc. en fin d'après-midi : voir « Le passage sur le code neuf ».
+Règle : 80 % au moins de mutations vues dans
 les modules critiques (méthode, note 5b).
 
 ### Comment le relancer
@@ -79,9 +81,61 @@ depuis le passage complet (`contrat.rs`, `gestes/aiguilleur.rs`, `alerte.rs`, `c
 `signaler.rs`, `parametres/conserver.rs`, `envois.rs`, `textes/raccourcis.rs`, `theme/animation.rs`,
 `marque.rs`, `mesures.rs`, `registre.rs`, `ton.rs` ; pas `parametres/pages.rs`, en chantier) :
 489 mutations, 69 qui ne compilent pas, 420 essayées, 418 vues (99,5 %, une trop lente comptée
-vue : `theme/animation.rs`, `||` en `&&` dans `ouverture`). **Deux non vues, à traiter** :
-`theme/mesures.rs`, `PLACE_PETIT_GLYPHE` (`+` en `-` ou en `*`), une constante qu'aucun essai du
-cœur ne lit (seul le dessin la prend).
+vue : `theme/animation.rs`, `||` en `&&` dans `ouverture`), et deux non vues :
+`theme/mesures.rs`, `PLACE_PETIT_GLYPHE` (`+` en `-` ou en `*`). Toutes trois réglées depuis :
+voir « Le passage sur le code neuf ».
+
+### Le passage sur le code neuf (12 déc. 2026, fin d'après-midi)
+
+Le code du cœur ajouté ou réécrit de 0ce8e24 à 0c0edee, hors essais
+(`git diff 0ce8e24 0c0edee -- crates/ic-coeur/src`) : les règles venues des bords et
+`parametres/pages.rs`, réécrit en entier (le rang exhaustif `PageCommune::rang`, vérifié à la
+compilation). Depuis une copie extraite par `git archive` hors du dépôt, `TMP`, `TEMP` et
+`TMPDIR` dans cette copie, chaque lancement par `chacun-son-tour --fond` (moins d'une minute
+chacun) :
+
+`cargo mutants -p ic-coeur --in-diff <diff> -e crates/ic-coeur/src/parametres/pages.rs --jobs 2
+--timeout 60 --no-shuffle`, puis `-f crates/ic-coeur/src/parametres/pages.rs` (le fichier
+entier).
+
+Puis, sur le commit des essais et de la règle de taille de « Signaler un problème » (2015c1d),
+la même chose pour le code neuf de ce commit (`--in-diff`, `taille_d_ouverture`), et
+`theme/mesures.rs` et `theme/animation.rs` en entier (`-f`), pour les trois mutations qui
+restaient.
+
+| Fichier | Essayées | Vues | Non vues | Équivalentes | Ne compilent pas |
+|---|---|---|---|---|---|
+| `gestes/ouverture.rs` (`fermer_sans_choix`) | 4 | 4 | 0 | 0 | 0 |
+| `gestes/secours.rs` (`message_de_panique`) | 2 | 2 | 0 | 0 | 0 |
+| `gestes/toutes_faites.rs` | 2 | 2 | 0 | 0 | 1 |
+| `parametres/pages.rs` (entier) | 38 | 38 | 0 | 0 | 17 |
+| `gestes/signaler.rs` (`taille_d_ouverture`, 2015c1d) | 9 | 9 | 0 | 0 | 0 |
+| `theme/mesures.rs` (entier, 2015c1d) | 10 | 10 | 0 | 0 | 0 |
+| `theme/animation.rs` (entier, 2015c1d) | 37 | 37 | 0 | 0 | 3 |
+| **Total** | **102** | **102 (100 %)** | **0** | **0** | **21** |
+
+Le code neuf de `gestes/signaler.rs` (avant 2015c1d), `gestes/simple.rs`, `gestes/sonde.rs` et
+`theme/mesures.rs` n'est que des constantes écrites telles quelles : cargo-mutants n'y trouve
+rien à changer. Aucune trop lente.
+
+**Les 17 de `parametres/pages.rs` qui ne compilent pas.** Neuf sont refusées par les
+vérifications que le fichier fait à la compilation : les mutations de `PageCommune::rang`, de
+`rang_dans_toutes` (son résultat, son `==`, son `+=`) et du `+=` du bloc qui refuse un doublon
+dans `TOUTES` arrêtent la compilation (« une page commune est deux fois dans
+PageCommune::TOUTES », ou un débordement sous zéro) : la règle est vue par le compilateur, avant
+tout essai. Les huit autres ne sont pas des mutations possibles (un `Default::default()` sur
+un type qui n'en a pas : `PageCommune`, `Page`, `PageSuivie` ; le `- 1` de la longueur du
+tableau rendu par `pages_communes`, qui change son type).
+
+**Réglées dans ce passage.**
+- `theme/mesures.rs`, `PLACE_PETIT_GLYPHE`, `+` en `-` et en `*` : la constante dit une règle
+  (la place d'un petit glyphe dans une ligne : le glyphe à `TAILLE_PETIT`, puis `ECART_PETIT`,
+  ni plus ni moins) ; l'essai `place_d_un_petit_glyphe` la fixe.
+- `theme/animation.rs`, `||` en `&&` dans `ouverture` (trop lente) : l'essai
+  `un_retard_ne_fait_pas_sauter_l_animation` comptait les images jusqu'à la fin de l'ouverture,
+  sans borne ; une ouverture qui ne finit jamais (effets actifs, avec la mutation) le faisait
+  tourner jusqu'à la limite de temps. La boucle échoue maintenant au bout de 60 images : la
+  mutation est vue en moins d'une seconde.
 
 ### Les mutations équivalentes (aucune entrée ne change le résultat)
 
