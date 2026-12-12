@@ -153,4 +153,35 @@ mod essais {
         let mal_finis = pc.noms().iter().filter(|n| n.contains('\0')).count();
         assert_eq!(mal_finis, 0, "un nom garde la fin de son tampon");
     }
+
+    /// Les noms à cacher sont ceux de la session, du dossier du profil et du PC, et seulement eux ;
+    /// les variables d'environnement disent les mêmes. Aucune valeur ne s'affiche si l'essai échoue.
+    #[test]
+    fn les_noms_sont_ceux_de_ce_pc() {
+        let pc = BordWindows::new();
+        let avant = pc.ecoule();
+        std::thread::sleep(Duration::from_millis(5));
+        assert!(pc.ecoule() > avant);
+        let noms = pc.noms();
+        let a = |nom: &str| noms.iter().any(|n| n.eq_ignore_ascii_case(nom));
+        let variable = |nom| std::env::var(nom).unwrap_or_default();
+        let session = appels::session().unwrap_or_default();
+        assert!(session.eq_ignore_ascii_case(&variable("USERNAME")));
+        assert!(a(&session));
+        // Le nom du PC vient de Windows, pas seulement de la variable du domaine, qui le répète.
+        let du_pc = appels::noms_du_pc();
+        assert!(
+            du_pc
+                .iter()
+                .any(|n| n.eq_ignore_ascii_case(&variable("COMPUTERNAME")))
+        );
+        assert!(du_pc.iter().all(|n| !n.is_empty()));
+        let profil = PathBuf::from(variable("USERPROFILE"));
+        assert!(a(profil.file_name().and_then(|n| n.to_str()).unwrap_or("?")));
+        // Les autres dossiers du profil n'y mettent pas leur nom (« Roaming », « Local »).
+        assert!(!a("Roaming") && !a("Local"));
+        assert!(pc.noms_lents().is_empty());
+        let ici = std::env::current_dir().unwrap();
+        assert!(appels::chemin_court(&ici).is_some_and(|c| c.is_dir()));
+    }
 }

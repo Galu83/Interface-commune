@@ -1,6 +1,6 @@
 //! Les numéros de série, de compte et les longues suites hexadécimales.
 
-use super::{propre, rien_ne_reste, verifier};
+use super::{propre, rien_ne_reste, sans_codes, verifier};
 
 #[test]
 fn un_numero_de_serie_devient_son_empreinte() {
@@ -21,6 +21,9 @@ fn un_numero_de_serie_devient_son_empreinte() {
         ("SN=XYZ12;", "SN=#*;"),
         ("série XYZ12 AB34 vue", "série #* vue"),
         ("série n° XYZ12", "série n° #*"),
+        ("série number : abc", "série number : #*"),
+        // Une virgule finit la valeur.
+        ("série : AB12,34 vu", "série : #*,34 vu"),
         // Ce qu'écrit Rust autour d'une valeur ; d'autres façons de l'annoncer.
         (r#"serial: Some("XYZ12"), vu"#, r##"serial: Some("#*"), vu"##),
         ("serial=Ok(XYZ12)", "serial=Ok(#*)"),
@@ -42,6 +45,19 @@ fn un_numero_de_serie_devient_son_empreinte() {
     rien_ne_reste("série : #SECRET123 ; serial=#1a2b3csecret", &["secret"]);
 }
 
+/// Une valeur annoncée de loin, trop courte ou sans vrai signe ; une clé collée à un mot.
+#[test]
+fn ce_qui_n_est_pas_vraiment_annonce_reste() {
+    for dit in [
+        "série du casque : A1",
+        "série > AB1",
+        "aSN=XYZ12 et SNx=XYZ12",
+        "série de ce casque sans fil bien rangé dans le tiroir : AB12",
+    ] {
+        assert_eq!(propre(dit), dit);
+    }
+}
+
 #[test]
 fn un_numero_de_six_signes_n_est_pas_une_empreinte() {
     // Un numéro de six signes, derrière un dièse : ce n'est pas notre empreinte.
@@ -58,9 +74,17 @@ fn un_numero_de_six_signes_n_est_pas_une_empreinte() {
         "série : #numéro-1a2b3c",
         "serial #numéro-1a2b3c",
         "(#numéro-1a2b3c)",
+        "série : <nom#1a2b3c>",
+        r"série : D:\…",
+        r"série : D:\… dans les dossiers",
+        r"série : %USERPROFILE%\…",
+        "S/N :  %TEMP%",
     ] {
         assert_eq!(propre(dit), dit);
     }
+    // Une marque imitée, non.
+    assert_eq!(sans_codes(&propre(r"série : xy\…")), "série : #*");
+    assert_eq!(propre("#numéro-1a2b3cx.example.com"), "#<adresse>");
     rien_ne_reste(
         "série : #numéro-1a2b3c-secret ; serial=#numéro-1a2b3cd'secret",
         &["-secret", "1a2b3cd"],
@@ -75,6 +99,8 @@ fn un_compte_windows_devient_son_empreinte() {
             "compte #* vu",
         ),
         ("(s-1-5-18)", "(#*)"),
+        ("compte S-1-5-21-, vu", "compte #*-, vu"),
+        ("compte S-1-x et S-1-", "compte S-1-x et S-1-"),
     ]);
 }
 

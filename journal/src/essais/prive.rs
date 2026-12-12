@@ -152,6 +152,18 @@ fn un_nom_de_plus_est_cache_dans_les_bilans() {
     );
 }
 
+/// Un nom accepté, ou refusé parce que trop court, ne se dit pas dans le journal.
+#[test]
+fn un_nom_cache_ne_se_dit_pas() {
+    let b = Banc::new();
+    let j = b.principal();
+    j.cacher("Casque Zoé").unwrap();
+    assert!(j.cacher("ab").is_err());
+    j.info("essai", "fin");
+    vider(&j);
+    assert_eq!(b.lignes(JOURNAL), ["[INFO] essai : fin"]);
+}
+
 /// Un logiciel qui donne trop de noms : ceux du PC sont cachés quand même, et le refus se voit.
 #[test]
 fn trop_de_noms_n_empechent_pas_ceux_du_pc() {
@@ -315,6 +327,24 @@ fn un_effacement_demande_avant_de_quitter_est_fait() {
     assert_eq!(b.disque.noms(), [JOURNAL]);
     assert_eq!(b.lignes(JOURNAL), [""; 0]);
     b.bord.0.noms.ouvrir();
+}
+
+/// Les réglages s'affichent sans leur dossier, qui contient le nom de l'utilisateur ; chaque refus
+/// se dit en clair.
+#[test]
+fn les_reglages_s_affichent_sans_dossier() {
+    let vu = format!("{:?}", Banc::new().reglages());
+    assert!(vu.starts_with("Reglages {") && vu.contains(LOGICIEL), "{vu}");
+    assert!(!vu.contains("Exemple"), "{vu}");
+    assert_eq!(format!("{:?}", Banc::new().ouvrir()), vu);
+    assert_eq!(
+        Refus::Nom("a b").to_string(),
+        "« a b » n'est pas un nom de fichier simple"
+    );
+    assert_eq!(
+        Refus::Service.to_string(),
+        "pas de journal pour un service de Windows"
+    );
 }
 
 /// Ni pour un programme lancé en administrateur, ni pour un service : aucun fichier touché.

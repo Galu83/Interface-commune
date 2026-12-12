@@ -113,6 +113,7 @@ fn le_fil_mort_deux_fois_compte_les_pertes() {
         j.info("essai", format!("message {n}"));
     }
     attendre_la_fin(&j);
+    assert!(!j.effacer(), "plus personne pour le suivre");
     j.info("essai", "trop tard");
     vider(&j);
     j.arreter();
@@ -132,6 +133,16 @@ fn l_arret_n_attend_pas_un_disque_qui_ne_repond_plus() {
     j.arreter();
     drop(j);
     b.disque.porte.ouvrir();
+}
+
+/// L'arrêt rend la main quand tout est écrit.
+#[test]
+fn l_arret_rend_la_main_quand_tout_est_ecrit() {
+    let b = Banc::new();
+    let j = b.ouvrir();
+    j.info("essai", "le dernier");
+    j.arreter();
+    assert_eq!(b.lignes(JOURNAL), ["[INFO] essai : le dernier"]);
 }
 
 /// À l'arrêt : ce qui attendait, puis les bilans, puis les pertes ; ensuite, plus rien n'entre.

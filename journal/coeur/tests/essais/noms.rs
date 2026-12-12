@@ -32,6 +32,12 @@ fn un_nom_cache_en_mot_entier() {
         ("He\u{301}le\u{300}ne Invente\u{301}e", "<nom#*>"),
         ("Casque de Zoe branché", "<nom#*> branché"),
         (r"HELENE~1 est là", "<nom#*> est là"),
+        // Derrière un signe codé d'adresse Web (`%20`, `%2C`), mais pas derrière une lettre codée.
+        ("vu%20Exemple, a%2CExemple", "vu%20<nom#*>, a%2C<nom#*>"),
+        (
+            "a2CExemple %41Exemple %C3Exemple",
+            "a2CExemple %41Exemple %C3Exemple",
+        ),
     ]);
 }
 
@@ -53,6 +59,14 @@ fn un_nom_accentue_mal_lu_est_cache() {
         // Des lettres que personne n'a su lire.
         ("H�l�ne Invent�e", "<nom#*>"),
         ("H��l��ne Invent��e", "<nom#*>"),
+        ("H��ène Inventée", "<nom#*>"),
+        // Quatre barres au plus devant la lettre échappée.
+        (r"H\\\\u00e9l\\\\u00e8ne Invent\\\\u00e9e", "<nom#*>"),
+        // Une autre lettre à la place du blanc : un autre mot.
+        (
+            r"H\u00e9l\u00e8neXInvent\u00e9e",
+            r"H\u00e9l\u00e8neXInvent\u00e9e",
+        ),
         ("casque de zo�", "<nom#*>"),
         ("casque de zo�� vu", "<nom#*> vu"),
     ]);
@@ -60,6 +74,9 @@ fn un_nom_accentue_mal_lu_est_cache() {
     let mut c = Caches::default();
     c.nom("Élise").unwrap();
     c.nom("àbc").unwrap();
+    c.nom("Mỹ Inventée").unwrap();
+    // Un pseudonyme en lettres de fantaisie (quatre octets en UTF-8).
+    c.nom("𝓩oé Lima").unwrap();
     let n = |t: &str| sans_codes(journal_commun_coeur::nettoyer(t, &c, &sel()).texte());
     for ecrit in [
         "Ã‰lise",
@@ -69,10 +86,16 @@ fn un_nom_accentue_mal_lu_est_cache() {
         "%c9lise",
         "Ãbc",
         "Ã\u{A0}bc",
+        "��bc",
+        "Ãlise",
+        "M%E1%BB%B9 Invent%C3%A9e",
+        "%F0%9D%93%A9o%C3%A9 Lima",
     ] {
         assert_eq!(n(&format!("vu {ecrit}, vu")), "vu <nom#*>, vu", "{ecrit}");
     }
+    assert_eq!(n(r"\u00c9lise vu"), "<nom#*> vu", "au tout début");
     // Ce qui n'en est pas.
+    assert_eq!(n(r"vu \u+0c9lise"), r"vu \u+0c9lise");
     for autre in ["��", "�� ��", "100 %, a%zz", r"\u \u{} \uzz", "Ã, Â", "�b�"] {
         assert_eq!(n(autre), autre);
     }
@@ -182,12 +205,40 @@ fn la_liste_des_noms_est_bornee() {
     assert_eq!(c.nom_du_pc("ab"), Err(NomRefuse::TropCourt));
     let lu = journal_commun_coeur::nettoyer("sur POSTE-INVENTE", &c, &sel());
     assert_eq!(sans_codes(lu.texte()), "sur <nom#*>");
-    // Donnés d'abord, ils ne prennent pas celle du logiciel.
-    let mut c = Caches::default();
-    c.nom_du_pc("poste-invente").unwrap();
-    for n in 0..256 {
-        assert_eq!(c.nom(&format!("appareil-{n}")), Ok(()));
+    // Donnés d'abord, ils ne prennent pas celle du logiciel ; ni quand le logiciel donne aussi
+    // le même, avant ou après.
+    for pc_d_abord in [true, false] {
+        let mut c = Caches::default();
+        if pc_d_abord {
+            c.nom_du_pc("poste-invente").unwrap();
+            c.nom("poste-invente").unwrap();
+        } else {
+            c.nom("poste-invente").unwrap();
+            c.nom_du_pc("poste-invente").unwrap();
+        }
+        for n in 0..256 {
+            assert_eq!(c.nom(&format!("appareil-{n}")), Ok(()), "{pc_d_abord}");
+        }
     }
+}
+
+/// Le nom court à l'ancienne (`EXEMPL~1`) d'un nom de plus de huit signes, ou qui a un blanc.
+#[test]
+fn le_nom_court_d_un_nom_long_ou_en_deux_mots() {
+    let mut c = Caches::default();
+    c.nom("Exemplaire").unwrap();
+    c.nom("Zoé Lima").unwrap();
+    let lu = journal_commun_coeur::nettoyer("EXEMPL~1 et ZOELIM~2", &c, &sel());
+    assert_eq!(sans_codes(lu.texte()), "<nom#*> et <nom#*>");
+    // Un tilde, au moins un chiffre, et rien de collé derrière.
+    let dit = "EXEMPL12, EXEMPL~ et EXEMPL~1x";
+    assert_eq!(journal_commun_coeur::nettoyer(dit, &c, &sel()).texte(), dit);
+    // Huit lettres d'un seul mot : pas de nom court.
+    c.nom("Inventée").unwrap();
+    assert_eq!(
+        journal_commun_coeur::nettoyer("INVENT~1", &c, &sel()).texte(),
+        "INVENT~1"
+    );
 }
 
 #[test]
@@ -197,6 +248,11 @@ fn une_racine_de_disque_n_est_pas_un_dossier_a_cacher() {
     c.dossier("", journal_commun_coeur::nettoyage::DossierDuProfil::Profil);
     let lu = journal_commun_coeur::nettoyer(r"C: et C:\ sont pleins", &c, &sel());
     assert_eq!(lu.texte(), r"C: et C:\ sont pleins");
+    // Trois signes, c'est trop court pour un dossier ; quatre suffisent.
+    c.dossier(r"\ab\", journal_commun_coeur::nettoyage::DossierDuProfil::Profil);
+    c.dossier(r"D:\a", journal_commun_coeur::nettoyage::DossierDuProfil::Profil);
+    let lu = journal_commun_coeur::nettoyer(r"lu \ab\x et D:\a\x", &c, &sel());
+    assert_eq!(lu.texte(), r"lu \ab\x et %USERPROFILE%\…");
 }
 
 /// Une longue suite de lettres illisibles se ramène à deux : un nom n'y échappe pas pour autant.

@@ -83,6 +83,8 @@ pub struct Pc {
     pub compte: Mutex<Compte>,
     /// Demander les noms plante.
     pub noms_plantent: AtomicBool,
+    /// Windows ne tire pas de hasard.
+    pub sans_hasard: AtomicBool,
 }
 
 #[derive(Clone)]
@@ -107,6 +109,7 @@ impl BordImpose {
             lents: Porte::ouverte(),
             compte: Mutex::new(Compte::Utilisateur),
             noms_plantent: AtomicBool::new(false),
+            sans_hasard: AtomicBool::new(false),
         }))
     }
 
@@ -150,7 +153,7 @@ impl Bord for BordImpose {
         Windows::Onze
     }
     fn hasard(&self) -> Option<[u8; 16]> {
-        Some(*b"un sel d'essai !")
+        (!self.0.sans_hasard.load(Ordering::SeqCst)).then_some(*b"un sel d'essai !")
     }
 }
 

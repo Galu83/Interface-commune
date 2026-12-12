@@ -11,7 +11,7 @@ use std::sync::{Arc, Barrier};
 use std::thread::{scope, spawn};
 
 use journal_commun_coeur::nettoyage::{Caches, nettoyer};
-use journal_commun_coeur::tenue::{Noms, tourner};
+use journal_commun_coeur::tenue::{Noms, TAILLE_LIMITE, tourner};
 use journal_commun_coeur::{Heure, Niveau, Sel};
 
 use super::outils::{ANCIEN, COPIES, EN_TETE, JOURNAL, LOGICIEL};
@@ -322,11 +322,20 @@ fn un_fichier_abime_est_etranger() {
     assert!(matches!(disque.lire_sel(), Lu::Etranger));
     d.poser(JOURNAL, &"x".repeat(3 * 1024 * 1024));
     assert!(matches!(disque.lire(JOURNAL), Lu::Etranger));
+    // Un peu plus que sa taille limite : deux programmes qui ajoutent en même temps.
+    let depasse = usize::try_from(TAILLE_LIMITE).unwrap() + 100 * 1024;
+    d.poser(JOURNAL, &format!("{EN_TETE}{}", "x\n".repeat(depasse / 2)));
+    assert!(matches!(disque.lire(JOURNAL), Lu::Texte(_)));
     fs::write(d.0.join(JOURNAL), [0xFF, 0xFE, b'a', b'\n']).unwrap();
+    assert!(matches!(disque.lire(JOURNAL), Lu::Etranger));
+    fs::write(d.0.join(JOURNAL), [b'a', 0xFF, b'\n']).unwrap();
     assert!(matches!(disque.lire(JOURNAL), Lu::Etranger));
     // Sauf dans une dernière ligne sans fin, qu'une coupure de courant a pu abîmer.
     fs::write(d.0.join(JOURNAL), [b'a', b'\n', 0xFF, 0xFE]).unwrap();
-    assert!(matches!(disque.lire(JOURNAL), Lu::Texte(t) if t.starts_with("a\n")));
+    assert!(matches!(disque.lire(JOURNAL), Lu::Texte(t) if t.starts_with("a\n"))); // Un dossier à sa place n'est pas à nous non plus.
+    fs::remove_file(d.0.join(JOURNAL)).unwrap();
+    fs::create_dir(d.0.join(JOURNAL)).unwrap();
+    assert!(matches!(disque.lire(JOURNAL), Lu::Etranger));
 }
 
 /// Un fichier qu'un autre programme tient seul : illisible pour l'instant, pas inconnu.
@@ -341,6 +350,23 @@ fn un_fichier_tenu_seul_est_illisible() {
     assert!(matches!(d.disque().lire(JOURNAL), Lu::Texte(_)));
 }
 
+/// Effacer ou renommer un fichier absent ne fait rien ; un fichier tenu sans le permettre refuse.
+#[test]
+fn effacer_ou_renommer_un_fichier_tenu_est_refuse() {
+    let d = Dossier::new("efface-tenu");
+    let disque = d.disque();
+    assert!(disque.effacer(JOURNAL).is_ok());
+    assert!(disque.renommer(JOURNAL, COPIES[0]).is_ok());
+    d.poser(JOURNAL, EN_TETE);
+    let comment = &mut OpenOptions::new();
+    let tenu = comment.read(true).share_mode(1).open(d.0.join(JOURNAL)).unwrap();
+    assert!(disque.effacer(JOURNAL).is_err());
+    assert!(disque.renommer(JOURNAL, COPIES[0]).is_err());
+    drop(tenu);
+    assert!(disque.effacer(JOURNAL).is_ok());
+    assert_eq!(d.texte(JOURNAL), None);
+}
+
 /// Une fin de fichier abîmée est retirée, si personne d'autre n'y écrit ; celle d'un fichier qui
 /// n'est pas à nous est finie.
 #[test]
@@ -353,7 +379,10 @@ fn une_fin_abimee_se_reprend() {
     assert!(!ecrire(&mut plume(&d), "un"), "un autre y écrit");
     assert!(fs::read(d.0.join(JOURNAL)).unwrap() == abime);
     drop(autre);
+    // Qui ne fait que le lire n'empêche pas de la retirer.
+    let lecteur = OpenOptions::new().read(true).open(d.0.join(JOURNAL)).unwrap();
     assert!(ecrire(&mut plume(&d), "un"));
+    drop(lecteur);
     let texte = d.texte(JOURNAL).unwrap();
     let suite = texte.strip_prefix(&format!("{EN_TETE}x\n")).unwrap();
     assert!(suite.ends_with("[INFO] essai : un\n") && suite.lines().count() == 1);

@@ -11,6 +11,9 @@ use super::{caches, propre, sel};
 #[test]
 fn un_texte_trop_long_est_coupe_a_un_blanc() {
     assert_eq!(borner("court"), "court");
+    // 64 Kio : un long message de 60 000 octets passe entier.
+    let long = "mot ".repeat(15_000);
+    assert_eq!(borner(&long), long);
     let pile = "a".repeat(ENTREE_MAX);
     assert_eq!(borner(&pile), pile);
     // L'adresse à cheval sur la borne part entière.

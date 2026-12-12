@@ -115,6 +115,28 @@ fn un_petit_recul_de_l_heure_garde_le_compte() {
     );
 }
 
+/// La fin de février, les années bissextiles et les siècles (2100 n'a pas de 29 février, 2000 et
+/// 2400 en ont un) : le temps écoulé ne compte ni un jour de trop, ni un de moins.
+#[test]
+fn le_temps_passe_la_fin_de_fevrier() {
+    for (avant, apres, ecoule) in [
+        ("2031-02-28 23:59:30", "2031-03-01 00:00:10", "+00:00:40"),
+        ("2032-02-29 23:59:30", "2032-03-01 00:00:10", "+00:00:40"),
+        ("2100-02-28 23:59:30", "2100-03-01 00:00:10", "+00:00:40"),
+        ("2000-02-29 23:59:50", "2000-03-01 00:00:05", "+00:00:15"),
+        ("2400-02-29 23:59:50", "2400-03-01 00:00:05", "+00:00:15"),
+    ] {
+        let lignes = [avant, apres].map(|h| format!("{h},000 [INFO] essai : x"));
+        let texte = rapport("", &lignes.each_ref().map(String::as_str));
+        let comptes: Vec<&str> = texte
+            .lines()
+            .skip_while(|l| !l.starts_with('+'))
+            .map(|l| l.get(..9).unwrap_or(l))
+            .collect();
+        assert_eq!(comptes, ["+00:00:00", ecoule], "{avant} → {apres}");
+    }
+}
+
 #[test]
 fn un_rapport_vide() {
     let texte = rapport(" \n ", &["pas à nous"]);
@@ -221,6 +243,44 @@ fn les_dates_et_les_heures_sont_masquees() {
     ] {
         assert_eq!(dit(avant), apres, "{avant}");
     }
+}
+
+/// Les bords de chaque forme : ce qui y entre tout juste, et ce qui n'y entre pas.
+#[test]
+fn les_dates_et_les_heures_a_leurs_bords() {
+    for (avant, apres) in [
+        ("de 00:00 à 24:00", "de <heure> à <heure>"),
+        ("14h 30 et 14 h30", "<heure> et <heure>"),
+        ("à 11:35: fin, 11:35 ABC vu", "à <heure>: fin, <heure> ABC vu"),
+        ("11:35 ABCDEFT vu", "<heure> ABCDEFT vu"),
+        ("UTC vu, xCET vu", "<heure> vu, xCET vu"),
+        ("Europe vu, Asia/ vu", "Europe vu, Asia/ vu"),
+        (
+            "heure d'été suivie, heure d'été d'Invente,centrale",
+            "<heure> suivie, <heure>,centrale",
+        ),
+        (
+            "20310203-11352, 20310203-9935, 20310203-1199",
+            "<date>-11352, <date>-9935, <date>-1199",
+        ),
+        ("xT11:35 1x11:35", "xT11:35 1x11:35"),
+        ("11:5, 11:60 et 11:75", "11:5, 11:60 et 11:75"),
+        ("11h35abc", "11h35abc"),
+        ("Feb 3x, mars 11:35", "Feb 3x, mars <heure>"),
+        (
+            "xT11-35-20, 2031-02/03, 2031-123-04",
+            "xT11-35-20, 2031-02/03, 2031-123-04",
+        ),
+    ] {
+        assert_eq!(dit(avant), apres, "{avant}");
+    }
+}
+
+/// Une heure au tout début de la description.
+#[test]
+fn une_heure_en_tete_est_masquee() {
+    let texte = rapport("11:35 le casque", &[]);
+    assert!(texte.contains("\n<heure> le casque\n"), "{texte}");
 }
 
 #[test]

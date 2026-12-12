@@ -197,7 +197,9 @@ fn le_secours_s_attend() {
     j.info("essai", "avant");
     vider(&j);
     let reprise = j.partage().reprendre(true, false, LONGTEMPS);
+    let depart = Instant::now();
     assert!(!j.vider(Duration::from_millis(20)));
+    assert!(depart.elapsed() >= Duration::from_millis(20), "vider a attendu");
     let depart = Instant::now();
     assert!(j.effacer());
     assert!(!j.vider(Duration::from_millis(100)));
@@ -207,6 +209,18 @@ fn le_secours_s_attend() {
     drop(reprise);
     vider(&j);
     assert_eq!(b.lignes(JOURNAL), [""; 0]);
+}
+
+/// Sans plantage en cours, un ordre n'attend rien.
+#[test]
+fn sans_secours_un_ordre_n_attend_pas() {
+    let b = Banc::new();
+    let j = b.ouvrir();
+    vider(&j);
+    let depart = Instant::now();
+    assert!(j.effacer());
+    vider(&j);
+    assert!(depart.elapsed() < ATTENTE, "l'ordre a attendu un secours absent");
 }
 
 /// L'arrêt aussi attend, son instant, qu'un plantage ait fini d'écrire.
@@ -333,6 +347,30 @@ fn le_fil_journal_qui_plante_ne_s_attend_pas_lui_meme() {
     let reprise = j.partage().reprendre(true, true, LONGTEMPS);
     assert!(depart.elapsed() < LONGTEMPS);
     assert_eq!(reprise.messages.len(), 1);
+    b.disque.porte.ouvrir();
+}
+
+/// La file tenue un instant par un autre fil : le secours attend son tour, sans renoncer aussitôt.
+#[test]
+fn le_secours_attend_une_file_tenue_un_instant() {
+    let b = Banc::new();
+    let j = b.ouvrir();
+    b.disque.porte.fermer();
+    j.info("essai", "celui qui bloque");
+    b.disque.porte.attendre();
+    j.info("essai", "qui attend");
+    let partage = Arc::clone(j.partage());
+    let (pris, est_pris) = std::sync::mpsc::channel();
+    let tient = spawn(move || {
+        let _file = verrou(&partage.file);
+        pris.send(()).unwrap();
+        sleep(Duration::from_millis(50));
+    });
+    est_pris.recv().unwrap();
+    let reprise = j.partage().reprendre(true, true, LONGTEMPS);
+    assert_eq!(reprise.messages.len(), 1);
+    drop(reprise);
+    tient.join().unwrap();
     b.disque.porte.ouvrir();
 }
 

@@ -126,6 +126,38 @@ fn un_journal_tenu_ailleurs_n_est_pas_un_journal_inconnu() {
     assert_eq!(b.lignes(JOURNAL), ["[INFO] essai : réveil"]);
 }
 
+/// Effacé, le journal tenu ailleurs est de nouveau à nous : il se déclare, et ne se rouvre plus.
+#[test]
+fn un_journal_tenu_ailleurs_puis_efface_est_a_nous() {
+    let b = Banc::new();
+    b.disque.poser(JOURNAL, "une ligne d'avant");
+    b.disque.tenus.lock().unwrap().insert(JOURNAL);
+    let j = b.principal();
+    vider(&j);
+    assert_eq!(b.declare(), None);
+    assert!(j.effacer());
+    vider(&j);
+    assert!(b.declare().is_some());
+    // Toujours tenu : le rouvrir le dirait illisible, et retirerait la déclaration.
+    b.bord.avancer(2);
+    j.info("essai", "réveil");
+    vider(&j);
+    assert!(b.declare().is_some());
+}
+
+/// Un sel neuf vient du hasard de Windows ; à défaut, de Rust, sur ses seize octets.
+#[test]
+fn un_sel_neuf_vient_du_hasard() {
+    let bord = BordImpose::new();
+    assert_eq!(crate::sel::neuf(&bord), *b"un sel d'essai !");
+    bord.0
+        .sans_hasard
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let (un, deux) = (crate::sel::neuf(&bord), crate::sel::neuf(&bord));
+    assert_ne!(un, deux);
+    assert!(un[..8] != [0; 8] && un[8..] != [0; 8], "{un:?}");
+}
+
 /// Le sel tenu par un antivirus n'est pas remplacé.
 #[test]
 fn un_sel_tenu_ailleurs_est_garde() {

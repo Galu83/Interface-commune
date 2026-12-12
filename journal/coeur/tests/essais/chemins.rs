@@ -41,6 +41,20 @@ fn un_identifiant_d_appareil_perd_son_exemplaire() {
         (r#""\\\\.\\DISPLAY12" vu"#, r#""\\\\.\\DISPLAY12" vu"#),
         (r"\\.\DISPLAY2\Monitor0 : vu", r"\\.\DISPLAY2\Monitor0 : vu"),
         (r"\\.\DISPLAYsecret", "#*"),
+        // `\\.\` au milieu d'un chemin cité : un dossier, pas un appareil.
+        (r"C:\\.\\Dossier\\x.txt", r"C:\…"),
+        // Après le préfixe : rien, un écran sans numéro, un appareil sans famille.
+        (r"préfixe \\?\ seul", r"préfixe \\?\ seul"),
+        (r"\\.\DISPLAY seul", "#* seul"),
+        (
+            r"\\.\COM3 ouvert, \\?\HID\VID_1B1C&PID_1B2D\7&1abc lu",
+            "#* ouvert, 1B1C:1B2D#* lu",
+        ),
+        // Une famille au bout d'un autre mot n'en est pas une ; « usb#123 » est une prise.
+        (r"chroot\usr\x", "<chemin>"),
+        ("prise usb#123 libre", "prise usb#123 libre"),
+        // Un fabricant qui n'a pas ses quatre chiffres n'est pas dit.
+        (r"HID\VID_12&PID_1B2D\7&1abc", "#*"),
         (r"\\?\Volume{1234}\Dossier privé\x : lu", "#* : lu"),
     ]);
     // Le même appareil garde son code, cité ou non ; un autre en a un autre.
@@ -52,6 +66,10 @@ fn un_identifiant_d_appareil_perd_son_exemplaire() {
     assert_ne!(
         code(r"HID\VID_1B1C&PID_1B2D\7&1abc"),
         code(r"HID\VID_1B1C&PID_1B2D\7&1abd")
+    );
+    assert_ne!(
+        code(r"HID\VID_1B1C&PID_1B2D\7&1abc"),
+        code(r"HID\VID_1B1C&PID_1B2D\8&1abc")
     );
 }
 
@@ -73,6 +91,12 @@ fn un_chemin_reseau_disparait() {
         (r"\\?\UNC\nas-inventé\partage\x : lu", "<réseau> : lu"),
         (r"\\wsl$\Ubuntu\home\exemple : lu", "<réseau> : lu"),
         (r"lu=\\nas-inventé\a puis", "lu=<réseau>"),
+        // Sans partage derrière le serveur, la phrase reste ; `//mot/` seul n'en est pas un.
+        (r"\\nas-inventé\ injoignable", r"<réseau>\ injoignable"),
+        ("voir //mot/ ici", "voir //mot/ ici"),
+        // Derrière un chiffre ou un mot collé, `:\\` n'est pas celui d'un lecteur.
+        (r"lu 1:\\nas\partage", "lu 1:<réseau>"),
+        (r"xC:\\nas\partage", "xC:<réseau>"),
     ]);
 }
 
@@ -136,6 +160,22 @@ fn un_dossier_du_profil_ne_garde_que_son_nom_commun() {
             "%USERPROFILE%\\…\r\nD:\\…\nfin",
         ),
         (r"(C:\Users\exemple\a.txt).", r"(%USERPROFILE%\…"),
+        // Rien sous le profil : sa barre reste seule.
+        (r#""C:\Users\exemple\""#, r#""%USERPROFILE%\""#),
+        // Sans barre devant, ce n'est pas un profil, mais un chemin.
+        (concat!(r"dans Users", r"\autre\x"), "dans <chemin>"),
+        // Le préfixe de Windows commence par sa barre.
+        (r"lu ??\C:\Users\exemple", r"lu ??\%USERPROFILE%"),
+        (r"lu \?\C:\Users\exemple", r"lu \?\%USERPROFILE%"),
+        (r"lu \\?C:\Users\exemple", r"lu \\?%USERPROFILE%"),
+        // Mal lu, séparateurs doublés ou non ; mais pas un séparateur de trop dans le nom.
+        (
+            r"D:\\Comptes\\H\u00e9l\u00e8ne Invent\u00e9e\\x",
+            r"%USERPROFILE%\…",
+        ),
+        (r"D:\Comptes\H\u00e9l\ène Inventée\x", r"D:\…"),
+        // Un séparateur à la place de l'espace du nom : un autre dossier.
+        (r"D:\Comptes\Hélène\Inventée\x.txt", r"D:\…"),
     ]);
     // Un nom plus long qui commence pareil n'est pas le profil, mais reste un chemin.
     rien_ne_reste(
@@ -169,6 +209,19 @@ fn tout_autre_chemin_ne_garde_que_son_lecteur() {
         (r"D:\a;E:\b|fin", r"D:\…|fin"),
         (r"D:\ dossier\x : lu", r"D:\… : lu"),
         ("file:///D:/secret/x.txt", "<adresse>"),
+        // Une racine seule ne dit rien ; un dossier qui commence comme `Users` n'est pas un profil.
+        (r#"lecteur "D:\" plein"#, r#"lecteur "D:\" plein"#),
+        (r"C:\UsersData\x", r"C:\…"),
+        // Le nom d'une variable a 64 signes au plus ; `%%` et `%ab` n'en sont pas.
+        (
+            format!(r"%{}%\x", "ABCDEFGH".repeat(8)).as_str(),
+            format!(r"%{}%\…", "ABCDEFGH".repeat(8)).as_str(),
+        ),
+        (
+            format!(r"%{}X%\x", "ABCDEFGH".repeat(8)).as_str(),
+            format!(r"%{}X%\x", "ABCDEFGH".repeat(8)).as_str(),
+        ),
+        (r"lu %%\x et %ab\x", r"lu %%\x et %ab\x"),
     ]);
     // Une marque imitée ne protège pas ce qui la suit.
     rien_ne_reste(r"C:\…\secret.txt %USERPROFILE%\…secret\x", &["secret"]);
@@ -193,6 +246,11 @@ fn un_chemin_sans_lecteur_disparait_aussi() {
         (r"lu %X%\…", r"lu %X%\…"),
         (r"lu \u00e9t\u00e9 \xe9t\xe9", r"lu \u00e9t\u00e9 \xe9t\xe9"),
         ("~ 3 s, ~3 s, a ~ b, /mnt", "~ 3 s, ~3 s, a ~ b, /mnt"),
+        ("dossier ~/ vide, /mnt/ seul", "dossier ~/ vide, /mnt/ seul"),
+        // Collé à un mot, ce n'est pas un profil (sauf `/c/…` à la façon d'Unix).
+        ("ab/home/autre/x", "ab/home/autre/x"),
+        (r"/é\Users\autre\x", r"/é\Users\autre\x"),
+        (r"lu /device/", r"lu /device/"),
     ]);
 }
 
@@ -234,6 +292,8 @@ fn une_cle_du_registre_garde_sa_ruche() {
         (r"HKCU:\Software\Privé", r"HKCU:\<chemin>"),
         (r"HKCU\nom", r"HKCU\<chemin>"),
         (r"HKCU, HKLM\ et HKCUX\a", r"HKCU, HKLM\ et HKCUX\a"),
+        // Derrière un séparateur, ce n'est pas une ruche.
+        (r"/HKCU\Software\Invente", r"/HKCU\Software\Invente"),
     ]);
 }
 
@@ -254,4 +314,15 @@ fn un_appareil_dans_un_chemin_ne_le_coupe_pas() {
     ] {
         rien_ne_reste(dit, &["secret", "lettre"]);
     }
+}
+
+/// Un dossier donné sans lecteur, écrit avec des lettres échappées, est caché aussi.
+#[test]
+fn un_dossier_sans_lecteur_mal_lu_est_cache() {
+    use journal_commun_coeur::Caches;
+    use journal_commun_coeur::nettoyage::DossierDuProfil;
+    let mut c = Caches::default();
+    c.dossier(r"\Données\Privé", DossierDuProfil::Profil);
+    let lu = journal_commun_coeur::nettoyer(r"lu \Donn\u00e9es\Priv\u00e9\a.txt", &c, &super::sel());
+    assert_eq!(lu.texte(), r"lu %USERPROFILE%\…");
 }

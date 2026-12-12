@@ -1,10 +1,14 @@
-# Les tests de mutation d'`ic-coeur`
+# Les tests de mutation
+
+Une section par paquet : `ic-coeur`, `journal-commun-coeur`, `journal-commun`.
+
+## `ic-coeur`
 
 Dernier passage : nuit du 12 décembre 2026, sur `refonte` (9fb1518), puis les essais ajoutés
 (cbb55fe et 5e41a46). Règle : 80 % au moins de mutations vues dans les modules
 critiques (méthode, note 5b).
 
-## Comment le relancer
+### Comment le relancer
 
 `cargo mutants -p ic-coeur --shard k/8 --jobs 2 --timeout 60 --no-shuffle`, la nuit, chaque
 tranche par `chacun-son-tour --fond` (environ 4 minutes chacune). **`TMP`, `TEMP` et `TMPDIR`
@@ -13,7 +17,7 @@ cargo-mutants hérite du `.cargo/config.toml` local, toutes les mutations se con
 un seul dossier et les résultats sont faux (perdu une fois, le 12 déc.). Jamais
 `CARGO_TARGET_DIR` sur cet appel.
 
-## Le résultat
+### Le résultat
 
 | | Premier passage | Après les essais |
 |---|---|---|
@@ -27,7 +31,7 @@ Avant les essais, sept fichiers étaient sous 80 % : `theme/mesures.rs` (0 %), `
 `textes/raccourcis.rs` 92 %, `theme/couleurs.rs` 98 %, `gestes/temps.rs` 60 % (voir plus bas),
 tous les autres fichiers 100 %.
 
-## Les mutations équivalentes (aucune entrée ne change le résultat)
+### Les mutations équivalentes (aucune entrée ne change le résultat)
 
 Après le retrait du code redondant (audit A12-28, ci-dessous), relancé le 12 déc. sur
 `placement.rs`, `placement/pixels.rs` et `textes/raccourcis.rs` : `placement.rs` 302 vues sur
@@ -91,3 +95,240 @@ classer comme équivalent, aucun code redondant trouvé. Les essais écrits pour
 sont ceux qui partent avec les règles (bornes exactes, destruction constatée à la limite, la
 dernière destruction qui l'emporte, la cause de la première attente, Entrée sur un bouton à
 confirmer, les erreurs du second lancement qui se disent chacune autrement).
+
+## `journal-commun-coeur` (le nettoyage des données privées)
+
+Premier passage : 12 décembre 2026 (nuit), sur `audit/a12-journal-mut` (f336c78), 1 648
+mutations. Puis les essais ajoutés, et les lignes non vues essayées de nouveau (546 mutations). Le
+nettoyage est la partie qui doit le moins laisser passer : visé plus de 80 % par fichier.
+
+### Comment le relancer
+
+Depuis une copie propre du dépôt hors du dossier du dépôt (`git archive HEAD | tar -x -C …`,
+sous `.Commun\.local\essais\…`) : elle n'hérite pas du `.cargo/config.toml` local. Puis, la nuit,
+chaque tranche par `chacun-son-tour --fond` :
+
+`cargo mutants -p journal-commun-coeur --shard k/16 --jobs 2 --timeout 60 --no-shuffle -o …`
+
+avec **`TMP`, `TEMP` et `TMPDIR` hors du dépôt** (comme pour `ic-coeur`), jamais
+`CARGO_TARGET_DIR`, et **`CARGO_PROFILE_TEST_OPT_LEVEL=1`** : sans lui, l'essai du piège de
+64 Kio (`bornes::une_ligne_piege_ne_fait_pas_trainer`) fait passer chaque mutation de 3 à 32
+secondes, et une tranche dépasse l'heure ; avec, une tranche dure 5 à 8 minutes. Aucun fichier
+n'est changé (les vérifications de dépassement restent).
+
+**Une mutation peut boucler en prenant toute la mémoire** (une boucle sans fin de `remplacer`
+qui ajoute à sa sortie : 52 Go vus). La pause de `chacun-son-tour` sur la mémoire ne la
+rattrape pas : surveiller les programmes d'essai sous le `TMP` choisi, et arrêter, par son
+numéro, celui qui dépasse 3 Go (il compte alors comme trop lent, donc vu).
+
+**Une propriété en échec se garde dans la copie de travail.** Quand `proptest` trouve un
+contre-exemple, il l'écrit à côté des essais, dans la copie de `cargo-mutants`, et le rejoue
+d'abord aux mutations suivantes de cette copie. Un contre-exemple vrai sur le code non muté (voir
+plus bas, `le_sel_ne_change_que_les_codes`) fait alors « voir » toutes les mutations suivantes.
+Avant de compter, relire les journaux : une mutation dont le seul essai en échec est une
+propriété, avec `successes: 0`, n'est pas vue.
+
+**Les lignes non vues se relancent seules** : un `--re` par fichier, de la forme
+`^journal/coeur/src/texte\.rs:(93|183):`, depuis une copie qui porte les essais ajoutés.
+
+### Le résultat
+
+| | Premier passage | Après les essais |
+|---|---|---|
+| Mutations essayées (sans les 32 qui ne compilent pas) | 1 616 | 1 616 |
+| Vues (une trop lente comptée vue) | 1 405 (86,9 %) | 1 582 (97,9 %) |
+| Non vues | 211 | 34, équivalentes ou sans effet (ci-dessous) |
+
+Par fichier (vues, avant → après) :
+
+| Fichier | Mutations | Avant | Après |
+|---|---|---|---|
+| `nettoyage/adresses.rs` | 235 | 88,9 % | 98,3 % |
+| `nettoyage/appareils.rs` | 69 | 84,1 % | 100 % |
+| `nettoyage/caches.rs` | 32 | 71,9 % | 100 % |
+| `nettoyage/chemins.rs` | 221 | 85,5 % | 96,4 % |
+| `nettoyage/marques.rs` | 62 | 69,4 % | 95,2 % |
+| `nettoyage/noms.rs` | 35 | 68,6 % | 100 % |
+| `nettoyage/numeros.rs` | 88 | 89,8 % | 98,9 % |
+| `nettoyage/plantage.rs` | 45 | 100 % | 100 % |
+| `nettoyage/reseau.rs` | 51 | 88,2 % | 96,1 % |
+| `nettoyage.rs` | 15 | 93,3 % | 100 % |
+| `texte.rs` | 100 | 96,0 % | 97,0 % |
+| `texte/mal_lu.rs` | 159 | 82,4 % | 93,7 % |
+| `rapport.rs` | 22 | 100 % | 100 % |
+| `rapport/horaires.rs` | 280 | 88,2 % | 99,3 % |
+| `forme.rs` | 66 | 92,4 % | 100 % |
+| `repetitions.rs` | 42 | 97,6 % | 97,6 % |
+| `tenue.rs` | 69 | 78,3 % | 100 % |
+| `tenue/declaration.rs` | 25 | 96,0 % | 100 % |
+
+Avant les essais, quatre fichiers étaient sous 80 % : `noms.rs`, `marques.rs`, `caches.rs` et
+`tenue.rs`. Après, tous sont au-dessus de 93 %.
+
+### Les mutations non vues (aucune entrée utile ne change le résultat)
+
+Lignes de f336c78.
+
+- **`texte.rs:93`, la garde `fin > i` de `remplacer` (2)** : aucune règle ne rend une fin à sa
+  place de départ ou avant ; la garde est défensive (sans elle, une règle fautive bouclerait).
+- **`texte.rs:183`, la garde qui appelle `mal_lu::suit` (1)** : en sa place, `true` ne change
+  que la vitesse ; sans lettre mal lue où la lecture s'arrête, `mal_lu::suit` ne trouve rien de
+  plus.
+- **`texte/mal_lu.rs:17-18`, `ici` (5)** : un nom ne commence qu'à une lettre ou à une lettre
+  mal lue ; ailleurs, `suit` ne trouve rien (même derrière `%25`, qui se lit `%`).
+- **`texte/mal_lu.rs:32`, `<` en `<=` (1)** : la borne de douze signes par lettre est une borne
+  de vitesse ; l'atteindre pile demande sept lettres écrites en quatorze signes, que la règle
+  des chemins réseau prend avant.
+- **`texte/mal_lu.rs:39`, `==` en `!=` (1)** : ne change que des cas d'école, un `�` ajouté
+  sans remplacer de lettre. Pas équivalente : `Hél�ène` passe tel quel, et la mutation le
+  cacherait ; pas d'essai qui fige ce passage (voir plus bas).
+- **`texte/mal_lu.rs:54`, `<` en `<=` (1)** : une place complète meurt à la lettre suivante, et
+  les `�` qui suivent le nom sont déjà pris avec lui.
+- **`texte/mal_lu.rs:109`, la garde `o >= 0xC2` (1)** : `en_utf8` refuse de toute façon un
+  premier octet plus petit.
+- **`texte/mal_lu.rs:139`, `+` en `*` (1)** : `hexa` refuse plus de six chiffres de toute façon.
+- **`nettoyage/adresses.rs:90`, `:113`, `:187`, `:190` (4)** : à `fin == i` dans
+  `fin_d_adresse`, la lettre d'avant est un `/` ou une lettre (même fin) ; un domaine vide ne
+  donne rien dans `courriel` ; huit ou neuf groupes ne font jamais une forme connue dans
+  `groupes` ; et un groupe n'y est jamais vide (voir plus bas).
+- **`nettoyage/chemins.rs:60` (5)** : le terme `du_lecteur` de `fin` ne change jamais l'arrêt
+  (voir plus bas).
+- **`nettoyage/chemins.rs:71`, `>` en `>=` (1)** : `fin` ne s'arrête jamais à son départ quand
+  la lettre d'avant est un blanc.
+- **`nettoyage/chemins.rs:96`, `>` en `<` (1)** : `n > 0` entraîne déjà l'autre condition (voir
+  plus bas).
+- **`nettoyage/chemins.rs:116`, `>` en `>=` (1)** : à `fin == nom`, `%NOM%` serait remplacé
+  par lui-même.
+- **`nettoyage/marques.rs:49`, la longueur de la marque d'un nom (2)** : reconnue un ou deux
+  signes trop courte, la marque laisse `c>` ou `>`, qu'aucune règle ne prend ; et la valeur
+  d'un numéro ne commence jamais à `<`.
+- **`nettoyage/marques.rs:65`, `2 + s` en `2 * s` (1)** : `s` vaut toujours 2.
+- **`nettoyage/numeros.rs:85`, `+` en `*` (1)** : le blanc devant le morceau n'a pas de chiffre.
+- **`nettoyage/reseau.rs:16` (1)** : un `\\?\UNC` sans séparateur derrière est déjà pris par
+  la règle des appareils. **`:30` (1)** : le nom du serveur ne s'arrête que sur autre chose
+  qu'une lettre.
+- **`rapport/horaires.rs:282` (2)** : partir du `/` ou de la dernière lettre de la région donne
+  la même fin.
+- **`repetitions.rs:135`, `>` en `<` (1)** : voir plus bas.
+
+### Code redondant trouvé (non corrigé, à décider à l'audit)
+
+- `repetitions.rs:135` : le `s.fois > 0 ||` du `retain` de `bilans` ne sert à rien. Une erreur
+  comptée et muette depuis 6 h a forcément passé son échéance, et vient d'être remise à zéro.
+- `nettoyage/chemins.rs:60` : le terme `du_lecteur` de `fin`. Un lecteur exige un séparateur
+  après son `:`, et ce séparateur suffit déjà à ne pas s'arrêter.
+- `nettoyage/chemins.rs:96` : dans `remplace`, `n > 0 ||` est inutile. Une suite qui ne commence
+  pas par un séparateur a forcément autre chose qu'un séparateur.
+- `nettoyage/adresses.rs:190` : dans `groupes`, la garde `j == fin` ne sert à rien. La fonction
+  n'est appelée que sur un chiffre hexadécimal, et ne continue que devant un autre.
+- `texte/mal_lu.rs:109` : la garde `o >= 0xC2` ne change pas le résultat (`en_utf8` refuse de
+  toute façon) ; elle évite seulement un appel.
+
+### Vu en écrivant les essais (non corrigé)
+
+- `série : AB12,34 vu` devient `série : #numéro-…,34 vu` : une virgule coupe la valeur, et la
+  fin d'un numéro écrit avec une virgule reste lisible.
+- `Hél�ène Inventée` (un `�` en plus, sans lettre perdue) n'est pas caché.
+- **Le sel change plus que les codes** (trouvé par la propriété
+  `le_sel_ne_change_que_les_codes`, rejoué sur le code non muté) :
+  `série#a1b2c3 \\?\vid_1b1c<adresse>` donne deux codes avec le sel des essais
+  (`série#numéro-… #numéro-…<adresse>`), et un seul avec le sel `[0, 0, 0, 0, 0, 20, 0, …]`
+  (`série#numéro-…<adresse>`). La forme du résultat dépend donc du sel ; et cette propriété, tirée
+  au hasard, peut échouer un jour sur un code inchangé.
+
+## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
+
+Premier passage : 12 décembre 2026 (nuit), sur f336c78, 490 mutations (dont 41 dans
+`programme-d-essai`, le programme qui sert aux essais, hors du logiciel livré : non compté
+ci-dessous). Puis les essais ajoutés, et les lignes non vues essayées de nouveau (121 mutations).
+
+### Comment le relancer
+
+Comme pour `journal-commun-coeur` (copie propre, `TMP` hors du dépôt,
+`CARGO_PROFILE_TEST_OPT_LEVEL=1`), en 8 tranches de 5 à 15 minutes :
+
+`cargo mutants -p journal-commun --shard k/8 --jobs 2 --timeout 60 --no-shuffle -o …`
+
+Beaucoup de mutations du fil d'écriture bouclent ou attendent sans fin : elles finissent « trop
+lentes » au bout de 60 secondes (comptées vues), d'où des tranches plus longues.
+
+**Un essai déjà là échoue parfois** (`reprise::une_fin_abimee_tenue_ailleurs_ne_retient_pas_chaque_ligne`,
+voir plus bas) : quand le code non muté échoue, `cargo-mutants` s'arrête ; relancer la tranche
+avec `--baseline skip`, puis relire les journaux : une mutation dont le seul essai en échec est
+celui-là n'est pas vue.
+
+### Le résultat
+
+| | Premier passage | Après les essais |
+|---|---|---|
+| Mutations essayées (sans les 56 qui ne compilent pas) | 393 | 393 |
+| Vues (une trop lente comptée vue) | 312 (79,4 %) | 356 (90,6 %) |
+| Non vues | 81 | 37 : 20 équivalentes ou sans effet, 17 qui dépendent du PC (ci-dessous) |
+
+Par fichier (vues, avant → après) :
+
+| Fichier | Mutations | Avant | Après |
+|---|---|---|---|
+| `bord.rs` | 16 | 100 % | 100 % |
+| `bord/appels.rs` | 53 | 60,4 % | 73,6 % |
+| `bord/ce_pc.rs` | 22 | 36,4 % | 68,2 % |
+| `disque/vrai.rs` | 75 | 81,3 % | 92,0 % |
+| `ecrivain.rs` | 48 | 83,3 % | 93,8 % |
+| `journal.rs` | 22 | 90,9 % | 100 % |
+| `partage.rs` | 76 | 84,2 % | 96,1 % |
+| `plantage.rs` | 12 | 91,7 % | 91,7 % |
+| `plume.rs` | 27 | 96,3 % | 96,3 % |
+| `reglages.rs` | 17 | 88,2 % | 100 % |
+| `relecture.rs` | 11 | 90,9 % | 90,9 % |
+| `sel.rs` | 12 | 58,3 % | 91,7 % |
+| `fil.rs`, `noms.rs` | 2 | 100 % | 100 % |
+
+Les deux fichiers sous 80 % sont ceux qui posent les questions à Windows : ce qui reste n'y
+change que des réponses que le PC des essais ne donne pas (voir plus bas).
+
+### Les mutations non vues
+
+Lignes de f336c78.
+
+Équivalentes ou sans effet (20) :
+
+- **`sel.rs:33`, `|` en `^` (1)** : `a << 64` n'a aucun bit en commun avec un nombre de 64 bits.
+- **`disque/vrai.rs:31` (2) et `:34`, `|` en `^` (1)** : les drapeaux de partage n'ont aucun bit
+  en commun.
+- **`disque/vrai.rs:281`, `n + 1` en `n * 1` (1)** : couper avant ou après le dernier saut de
+  ligne donne le même texte.
+- **`disque/vrai.rs:210` (1)** : un journal dit mal fini est jugé de nouveau par `reprendre`, qui
+  n'y change rien s'il est bien fini.
+- **`disque/vrai.rs:222` (1)** : un dossier qui ne se lit pas pour une autre raison qu'absent
+  refuse ensuite sa création ou son ouverture : même refus.
+- **`plume.rs:152` (1)** : une autre erreur à l'ouverture se retrouve à `commencer`, qui refuse
+  pour la même raison.
+- **`ecrivain.rs:177` (2) et `:266` (1)** : une tentative de plus, à la minute suivante, d'effacer
+  un journal détaillé déjà effacé.
+- **`partage.rs:220` et `:221` (2)** : sans `eteindre`, l'heure d'allumage passée suffit déjà à le
+  dire éteint (l'heure ne recule pas).
+- **`partage.rs:239`, `>` en `>=` (1)** : l'arrêt attend alors toujours ses 200 ms, ce qui tient
+  sa promesse (« 200 ms au plus »).
+- **`relecture.rs:15`, `<` en `<=` (1)** : avec exactement 1 000 lignes, la copie est lue pour
+  rien, et les mêmes 1 000 lignes restent.
+- **`bord/ce_pc.rs:97`, `vec![]` (1)** : c'est déjà ce qu'elle rend.
+- **`bord/appels.rs:64` (1)** : `RtlGetVersion` répond sans la taille de la structure.
+- **`plantage.rs:49` (1)** : le crochet n'est posé que par `Journal::ouvrir`, sur le vrai disque,
+  où aucune écriture ne peut planter exprès ; les essais du plantage passent par le disque imité,
+  sans crochet. Pas vraiment équivalente : non atteinte par les essais.
+- **`bord/appels.rs:152`, la taille du tampon (2)** : seul un nom de plus de 128 signes dans le
+  registre changerait.
+
+Qui dépendent du PC qui lance les essais (17) : ni le domaine (`appels.rs:126`, 3), ni les noms de
+l'écran de connexion (`:140`, 3), ni le compte (`:222`, `:226`, `:235`, 5), ni la version de
+Windows (`ce_pc.rs:107-108`, 6) ne sont les mêmes d'un PC à l'autre (un PC hors domaine, un
+serveur d'intégration lancé en service ou en administrateur, Windows 10 ou 11). Un essai qui les
+fige ne passerait que sur un PC.
+
+### Vu en écrivant les essais (non corrigé)
+
+- **`reprise::une_fin_abimee_tenue_ailleurs_ne_retient_pas_chaque_ligne` échoue parfois** sur le
+  code non muté, quand le PC est chargé : `[ATTENTION] journal : 1 ligne perdue` arrive avant
+  `[INFO] essai : neuf`, et non après (3 fois sur 4 au premier lancement de la vérification ;
+  jamais en 15 lancements seuls). L'ordre de ces deux lignes dépend du moment où le fil voit la
+  perte.

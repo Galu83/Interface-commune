@@ -42,6 +42,8 @@ fn un_mot_du_code_n_est_pas_une_adresse() {
             "www.example.info https://example.se/x nom@example.pl",
             "<adresse> <adresse> <adresse>",
         ),
+        // Un protocole seul ne désigne rien.
+        ("préfixe https:// attendu", "préfixe https:// attendu"),
     ]);
 }
 
@@ -51,10 +53,22 @@ fn un_courriel_disparait() {
         ("de prenom.nom+x@example.com, à toi", "de <adresse>, à toi"),
         ("mailto:nom@example.com", "mailto:<adresse>"),
         ("<nom@example.com>", "<<adresse>>"),
+        // Onze signes entre les chevrons, comme une marque de nom : ce n'en est pas une.
+        ("<a@b.cd.efg>", "<<adresse>>"),
         ("he\u{301}le\u{300}ne@example.com", "<adresse>"),
         ("nom@poste", "<adresse>"),
         ("\"nom caché\"@example.com", "\"nom caché\"<adresse>"),
         ("a@example.com;b@example.org", "<adresse>;<adresse>"),
+        // La ponctuation de la phrase reste ; un `@` sans rien derrière, ou sans point, n'en est pas.
+        ("écrire à nom@example.com.", "écrire à <adresse>."),
+        (
+            "voir www.example.com. Puis x.example.fr.",
+            "voir <adresse>. Puis <adresse>.",
+        ),
+        (
+            "nom@ puis, @serveur et @example.com",
+            "nom@ puis, @serveur et <adresse>",
+        ),
     ]);
 }
 
@@ -72,6 +86,12 @@ fn une_adresse_ip_disparait() {
         ("::ffff:192.0.2.1 vu", "<adresse> vu"),
         ("ip=2001:db8::1, ok", "ip=<adresse>, ok"),
         ("adresse 2001:db8::1: absente", "adresse <adresse>: absente"),
+        // Derrière un point, c'est la suite d'un autre nom.
+        ("objet.1.2.3.4 et 1.2.3", "objet.1.2.3.4 et 1.2.3"),
+        // Le deux-points de la phrase reste ; un chemin du code n'est pas une adresse.
+        ("clé :1:2:3:4:5:6:7:8", "clé :<adresse>"),
+        ("clé :1:2:3:4:5 vu", "clé :1:2:3:4:5 vu"),
+        ("Self::bad, face::decode", "Self::bad, face::decode"),
     ]);
 }
 
@@ -93,6 +113,18 @@ fn une_adresse_materielle_disparait() {
         ("02:00:00:aa:bb:cc:dd:ee", "<adresse>"),
         ("02:00:00:aa:bb:cc:dd:ee:ff:00:11:22:33:44 fin", "<adresse> fin"),
         ("bt-020000aabbcc", "bt-#*"),
+        // Une paire qui n'est pas hexadécimale coupe la suite : cinq paires n'en font pas une.
+        (
+            "ex:01:02:03:04:05, 02:00:00:aa:bb:g0, 02:00:00:aa:bb:cg",
+            "ex:01:02:03:04:05, 02:00:00:aa:bb:g0, 02:00:00:aa:bb:cg",
+        ),
+        // Collée à une lettre : entre `:`, l'adresse part quand même ; entre blancs ou points, ce
+        // n'en est pas une.
+        ("02:00:00:aa:bb:ccx", "<adresse>x"),
+        (
+            "02 00 00 aa bb ccx, 0200.00aa.bbccx",
+            "02 00 00 aa bb ccx, 0200.00aa.bbccx",
+        ),
     ]);
     rien_ne_reste("reçu 02:00:00:aa:bb:cc/02:00:00:aa:bb:cd", &["aa:bb", "cc", "cd"]);
 }

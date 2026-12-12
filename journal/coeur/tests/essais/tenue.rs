@@ -186,6 +186,9 @@ fn reprendre_un_fichier_mal_fini() {
         &b"une autre\nligne"[..],
         b"une ligne",
         b"Journal de Autre, format 1\nx",
+        // Sa dernière lettre compte aussi.
+        b"Journal de X",
+        b"Journal de X\0",
     ] {
         assert_eq!(juge(autre), Raccord::Finir, "{autre:?}");
     }
@@ -213,6 +216,36 @@ fn que_faire_d_une_ligne() {
     // Tourner a été refusé.
     assert_eq!(sans_tourner(TAILLE_LIMITE - 1, 1), Ecriture::Ecrire);
     assert_eq!(sans_tourner(TAILLE_LIMITE, 1), Ecriture::Perdre);
+}
+
+/// Les bornes que l'organigramme annonce, en nombres : 1 Mio avant de tourner, 2 Mio sans tourner,
+/// 30 jours pour le journal mis de côté.
+#[test]
+fn les_bornes_annoncees() {
+    assert_eq!(avant_d_ecrire(1_048_000, 576, true), Ecriture::Ecrire);
+    assert_eq!(avant_d_ecrire(1_048_000, 577, true), Ecriture::Tourner);
+    assert_eq!(sans_tourner(2_097_000, 152), Ecriture::Ecrire);
+    assert_eq!(sans_tourner(2_097_000, 153), Ecriture::Perdre);
+    let jours = |n: u64| {
+        let ancien = Some(Duration::from_secs(n * 24 * 3600));
+        abrege(&ouvrir(&noms(), Ouverture { ancien, ..A_JOUR }))
+    };
+    assert_eq!(jours(29), "-a.log-detaille");
+    assert_eq!(jours(30), "-a.log-ancien -a.log-detaille");
+    // Le mode détaillé : 24 h.
+    assert!(detaille(Some(0), 23 * 3600));
+    assert!(!detaille(Some(0), 24 * 3600));
+}
+
+#[test]
+fn les_noms_des_fichiers() {
+    let n = noms();
+    assert_eq!(n.journal(), "a.log");
+    assert_eq!(n.copies(), ["a.log.1", "a.log.2"]);
+    assert_eq!(
+        (n.ancien(), n.detaille()),
+        ("a.log-ancien".into(), "a.log-detaille".into())
+    );
 }
 
 #[test]
@@ -264,8 +297,9 @@ fn les_lignes_perdues_se_disent_une_fois() {
     assert_eq!(dit(&p).as_deref(), Some("1 ligne perdue"));
     p.perdre(36);
     assert_eq!(dit(&p).as_deref(), Some("37 lignes perdues"));
+    assert_eq!(p.reste(), 37);
     p.dites();
-    assert_eq!(dit(&p), None);
+    assert_eq!((dit(&p), p.reste()), (None, 0));
     p.perdre(u64::MAX);
     p.perdre(u64::MAX);
     assert!(dit(&p).is_some());
