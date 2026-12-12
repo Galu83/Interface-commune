@@ -61,6 +61,20 @@ impl AutresFenetres {
     /// est dans le bon contexte. Un seul réveil programmé à la fois (le plus proche) : s'il
     /// reste quelque chose à attendre, l'image qu'il provoque en reprogramme un.
     pub(crate) fn reveiller_dans(&self, d: std::time::Duration) {
+        self.reveiller_dans_par(d, |travail| {
+            crate::bords::lanceur::lancer("reveil-des-fenetres", travail).is_some()
+        });
+    }
+
+    /// [`AutresFenetres::reveiller_dans`], avec le lanceur donné, qui rend vrai si le fil est
+    /// parti (les essais le font échouer). Un fil qui n'a pas pu partir (lancement refusé, déjà
+    /// noté) ne garde pas l'heure : sinon, tout réveil plus lointain serait pris pour déjà
+    /// programmé, et perdu sans trace.
+    pub(super) fn reveiller_dans_par(
+        &self,
+        d: std::time::Duration,
+        lancer: impl FnOnce(Box<dyn FnOnce() + Send>) -> bool,
+    ) {
         let heure = std::time::Instant::now() + d;
         {
             let mut a = verrou(&self.reveil_a);
@@ -70,18 +84,23 @@ impl AutresFenetres {
             *a = Some(heure);
         }
         let moi = self.clone();
-        // Sans ce fil (lancement refusé, déjà noté), pas de réveil à cette heure.
-        crate::bords::lanceur::lancer("reveil-des-fenetres", move || {
+        let parti = lancer(Box::new(move || {
             std::thread::sleep(d);
-            {
-                let mut a = verrou(&moi.reveil_a);
-                if *a == Some(heure) {
-                    *a = None;
-                }
-            }
+            moi.oublier(heure);
             #[cfg(test)]
             moi.reveils.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
             moi.reveiller();
-        });
+        }));
+        if !parti {
+            self.oublier(heure);
+        }
+    }
+
+    /// Rend la place à un autre réveil, si `heure` est encore celle qui est programmée.
+    fn oublier(&self, heure: std::time::Instant) {
+        let mut a = verrou(&self.reveil_a);
+        if *a == Some(heure) {
+            *a = None;
+        }
     }
 }

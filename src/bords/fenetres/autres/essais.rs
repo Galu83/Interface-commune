@@ -135,6 +135,23 @@ fn creation_differee_jamais_montree_puis_reveillee() {
     assert_eq!(dessinees, vec![id_de("d")]);
 }
 
+/// Un réveil différé dont le fil n'a pas pu partir rend son heure : le réveil suivant, même
+/// plus lointain, se programme (sinon il serait pris pour déjà programmé, et perdu).
+#[test]
+fn un_reveil_sans_fil_ne_bloque_pas_le_suivant() {
+    use std::time::Duration as D;
+    let f = AutresFenetres::default();
+    f.reveiller_dans_par(D::from_millis(10), |_| false);
+    assert_eq!(*verrou(&f.reveil_a), None, "l'heure du fil perdu est rendue");
+    let mut lances = 0;
+    f.reveiller_dans_par(D::from_secs(60), |_| {
+        lances += 1;
+        true
+    });
+    assert_eq!(lances, 1, "le réveil suivant part");
+    assert!(verrou(&f.reveil_a).is_some(), "et garde son heure");
+}
+
 /// Un contenu sans rien dedans.
 struct Vide;
 impl Contenu for Vide {
