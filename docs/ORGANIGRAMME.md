@@ -236,8 +236,11 @@ complète, bloc par bloc, est au §13.
   fait (valeur changée, choix).
 - **Touche le système ?** non. Les polices aussi lui arrivent comme des données : les bords les
   lisent sur le disque (bloc L) et les posent dans egui ; le dessin les y trouve
-  (`dessin::polices`), y compris pour savoir si la police d'icônes a un glyphe.
-  `tests/etages.rs` le vérifie, imports groupés compris.
+  (`dessin::polices`), y compris pour savoir si la police d'icônes a un glyphe : `icone_posee`
+  est **la seule réponse** à cette question. `polices::icone_disponible` (bloc L, prise par les
+  logiciels hors d'une fenêtre) pose les polices lues dans un contexte d'egui à elle et la lui
+  demande ; le contrôle `verification`, qui lit le fichier octet par octet, ne sert qu'aux
+  essais. `tests/etages.rs` le vérifie, imports groupés compris.
 - **Test sans matériel** : mise en page egui sans fenêtre ; images de référence ; navigation au
   clavier simulée (Tab, flèches, Entrée, Échap) ; noms pour le lecteur d'écran.
 
@@ -546,8 +549,9 @@ tous par lui.
   structure du logiciel qui l'a créé, comme une variable de sa page.
 - **L'état global modifiable**, permis seulement dans les bords et commenté
   `// ÉTAT GLOBAL : <pourquoi>` :
-  - les polices chargées une fois, et les glyphes déjà cherchés dedans (`systeme/polices.rs` :
-    `POLICES`, `REPONSES` ; lecture de Windows coûteuse, partagée par toutes les fenêtres) ;
+  - les polices chargées une fois, et le contexte d'egui où `icone_disponible` les pose pour
+    les interroger (`systeme/polices.rs` : `POLICES`, `POSEES` ; lecture de Windows coûteuse,
+    partagée par toutes les fenêtres) ;
   - la sonde (`sonde.rs` : `FILS`, `COURANT` un par fil, `DELAIS`, `SORTIE` la fonction de
     journal ; `sonde/chien.rs` : un `UNE_FOIS` par fil de surveillance, les créations en cours
     `CREATIONS` et `PROCHAINE_CREATION`, leur seuil `SEUIL_CREATION_MS`) : lus par les chiens de
@@ -698,7 +702,7 @@ compatibilité) ; l'intérieur est réécrit.
 | `zone` (`Zone`, `FenetresCommunes`, `Aiguilleur`, `guid_stable`, `FinDeSession`, `Image`, `LigneMenu`, `Bouton`, `Evenement`, `Message`, `SuiteDuGeste`) | 1 617 | M (+ D : l'aiguilleur unique) | `src/bords/icone/` + `ic-coeur` | chemin gardé ; GUID de l'icône gardé |
 | `systeme` (`ecran_autour`, `position_souris`, `disque_local`, `choix_windows`…) | 802 | L | `src/bords/systeme/` | chemin gardé ; **`disque_local` est une parade de sécurité** (le sélecteur de dossier ne part jamais d'un partage, d'un lecteur réseau ni d'une jonction) : son comportement garde ses essais (C-111) |
 | `echelle` (`suivre_windows`) | 90 | L | `src/bords/systeme/echelle.rs` | chemin gardé |
-| `polices` (`polices`, `polices_ou_vides`, `semibold`, `icone_disponible`, `dossier`) | 151 | L | `src/bords/systeme/polices.rs` | chemin gardé |
+| `polices` (`polices`, `polices_ou_vides`, `semibold`, `icone_disponible`, `dossier`) | 151 | L (lecture), F (familles) | `src/bords/systeme/polices.rs` (`polices`, `polices_ou_vides`, `icone_disponible`, `dossier`, `lire`) + `src/dessin/polices.rs` (`semibold`, `texte`, `icones`, `icone_posee`) | chemin gardé |
 | `sonde` (`inscrire`, `battement`, `etape`, `imbriquee`, `regler`, `Delais`, `brancher_le_journal`, `Inscription`) | 1 027 | O (+ D : décision « bloqué ») | `src/bords/sonde/` + `ic-coeur` | chemin gardé ; `regler` et `Delais` gardés : les tests de KVMSoft règlent la sonde pour ne jamais attendre |
 | `verification` (`logos_absents`…) | 164 | O | `src/bords/verification.rs` | chemin gardé |
 | neufs, venus de `main` : `alerte`, `bandeau` | — | F, G (dessin), D (alerte), C (ton) | `src/dessin/alerte.rs`, `bandeau.rs` + `ic-coeur` | chemin gardé |

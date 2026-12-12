@@ -154,19 +154,37 @@ mod essais {
         assert!(!polices::icone_disponible('\u{F8FE}'));
     }
 
-    /// Le dessin ne lit rien sur le disque : il interroge la police posée dans egui par les
-    /// bords. Elle répond comme la police lue au démarrage ; seule la police d'icônes compte,
-    /// pas celle du texte qui la complète dans sa famille (« A »).
+    /// La seule réponse (la police posée dans egui, interrogée par le dessin) dit comme le
+    /// fichier de la police d'icônes lue au démarrage, lu ici octet par octet ; seule la police
+    /// d'icônes compte, pas celle du texte qui la complète dans sa famille (« A »). Sans police
+    /// d'icônes, l'essai échoue en le disant : il ne passe jamais à vide. Et au moins un des
+    /// glyphes essayés est présent : sinon les deux réponses vaudraient `false` sans rien prouver.
     #[test]
     fn la_police_posee_repond_comme_la_police_lue() {
+        let Some(fichier) = polices::polices()
+            .ok()
+            .and_then(|d| d.font_data.get(ic_coeur::theme::polices::ICONES).cloned())
+        else {
+            panic!(
+                "ni Segoe Fluent Icons ni Segoe MDL2 Assets sur ce PC : cet essai ne peut rien \
+                 vérifier (il échoue plutôt que de passer à vide)"
+            );
+        };
+        let lue = |c: char| contient(AsRef::<[u8]>::as_ref(&*fichier.font), c);
         let ctx = egui::Context::default();
         ctx.set_fonts(polices::polices_ou_vides());
         let mut sortie = ctx.run_ui(egui::RawInput::default(), |_| {});
         sortie.textures_delta.clear();
-        for c in [
+        let essayes = [
             '\u{E977}', '\u{E7F8}', '\u{E7F4}', '\u{E70A}', '\u{EC59}', '\u{E7FC}', '\u{F8FE}', 'A',
-        ] {
-            assert_eq!(icone_posee(&ctx, c), polices::icone_disponible(c), "{c:?}");
+        ];
+        assert!(
+            essayes.iter().any(|&c| lue(c)),
+            "aucun des glyphes essayés n'est dans la police d'icônes : l'essai ne prouverait rien"
+        );
+        for c in essayes {
+            assert_eq!(icone_posee(&ctx, c), lue(c), "{c:?}");
+            assert_eq!(polices::icone_disponible(c), lue(c), "{c:?}");
         }
     }
 }

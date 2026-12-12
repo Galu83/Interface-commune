@@ -6,16 +6,13 @@
 //!
 //! Elles sont lues une seule fois, au repos (au démarrage) : jamais au moment d'un clic.
 
-use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, OnceLock};
 
 use egui::epaint::text::VariationCoords;
 use egui::{FontData, FontDefinitions, FontFamily, FontTweak};
 
 use ic_coeur::theme::polices::{self as plan, Famille, Police};
-
-use crate::bords::verrou::verrou;
 
 /// Les fichiers de polices, dans le dossier des polices de Windows.
 pub use ic_coeur::theme::polices::{ICONES_FLUENT, ICONES_MDL2, SEGOE, SEGOE_SEMIBOLD, SEGOE_VARIABLE};
@@ -81,23 +78,24 @@ pub fn polices() -> Result<FontDefinitions, String> {
 }
 
 /// La police d'icônes **déjà chargée** a-t-elle ce caractère ? Rien n'est relu sur le disque :
-/// on interroge la police que `polices()` a lue au démarrage (Segoe Fluent Icons, sinon Segoe
-/// MDL2 Assets), et chaque réponse est retenue. Sans police (absente du PC) : `false`. Sert à
+/// les polices que `polices()` a lues au démarrage (Segoe Fluent Icons, sinon Segoe MDL2 Assets)
+/// sont posées une fois dans un contexte d'egui, comme dans une fenêtre, et **le dessin seul
+/// répond** ([`crate::dessin::polices::icone_posee`], qui retient la liste des caractères) : une
+/// seule réponse, ici comme dans les fenêtres. Sans police (absente du PC) : `false`. Sert à
 /// retomber sur une lettre quand un glyphe manque, jamais à dessiner un carré vide.
 pub fn icone_disponible(c: char) -> bool {
-    // ÉTAT GLOBAL : les réponses retenues pour la police déjà chargée (même raison que
-    // `POLICES`).
-    static REPONSES: OnceLock<Mutex<HashMap<char, bool>>> = OnceLock::new();
-    let table = REPONSES.get_or_init(Mutex::default);
-    if let Some(r) = verrou(table).get(&c) {
-        return *r;
-    }
-    let present = polices()
-        .ok()
-        .and_then(|d| d.font_data.get(plan::ICONES).cloned())
-        .is_some_and(|f| crate::bords::verification::contient(AsRef::<[u8]>::as_ref(&*f.font), c));
-    verrou(table).insert(c, present);
-    present
+    // ÉTAT GLOBAL : le contexte où les polices lues au démarrage sont posées (même raison que
+    // `POLICES` : une lecture et une mise en place coûteuses, partagées par tous les fils).
+    static POSEES: OnceLock<egui::Context> = OnceLock::new();
+    let ctx = POSEES.get_or_init(|| {
+        let ctx = egui::Context::default();
+        ctx.set_fonts(polices_ou_vides());
+        // Les polices posées ne servent qu'à partir d'une image.
+        let mut sortie = ctx.run_ui(egui::RawInput::default(), |_| {});
+        sortie.textures_delta.clear();
+        ctx
+    });
+    crate::dessin::polices::icone_posee(ctx, c)
 }
 
 /// Les polices de Windows ; pour les essais sur un PC qui ne les a pas, les polices d'egui ne
