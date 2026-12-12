@@ -477,7 +477,7 @@ relancées (`--re`) avec l'essai ajouté.
 
 - **`numeros.rs:200`, `!` retiré dans `valeur_annoncee`** : la suite d'un annonceur qui annonce
   toujours (« série n° … ») n'était sautée par aucun essai où la suite, seule, n'annonce rien.
-  Vu par la ligne `série n° AB` de `numeros::un_numero_de_serie_devient_son_empreinte`.
+  Vu par `numeros::la_suite_d_un_annonceur_reste_avec_lui` (`série n° AB`).
 - **`numeros.rs:402`, `>` en `>=` dans `fin_du_champ`**, équivalente : la même que celle des
   relances précédentes (le recul derrière les blancs de la fin).
 
