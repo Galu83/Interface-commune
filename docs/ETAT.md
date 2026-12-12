@@ -11,6 +11,9 @@
 
 ## Points ouverts
 
+- **Sobriété** (A12-3, 12 déc.) : méthode, budgets et chiffres côte à côte avec l'ancienne version
+  dans `docs/SOBRIETE.md` ; mesurée sur GitHub seulement (workflow `sobriete.yml`), chiffres à
+  remplir au premier passage.
 - **Le report de `main` dans la refonte : complet** (lots 0 à 8, 11 déc.) jusqu'à d59c147. Ce que
   `main` reçoit ensuite se reporte aussitôt (`docs/REPORT.md` §2). L'API de `main` est gardée nom
   par nom (`tests/compatibilite/api/`), sauf les deux méthodes retirées exprès et les noms que

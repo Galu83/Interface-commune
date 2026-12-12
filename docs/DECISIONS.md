@@ -67,3 +67,9 @@ par `verifier-branche`.
    `Rectangle::{RIEN, taille, contient, touche}`). `ic-coeur` perd un essai, celui de `texte_sur`.
    `clics::evenement` doublait `Message::de` (`bords/icone/decodage.rs`), dont l'essai reprend les
    cas.
+
+## Les corrections de l'audit du 12 décembre
+
+10. **La mesure de sobriété** (A12-3, 12 déc.) : un `#[allow]` neuf, `print_stdout` et `print_stderr`
+    dans `examples/mesure_sobriete.rs`, un neuvième exemple qui écrit ce qu'il mesure (comme les
+    huit du point 8). Ni état global, ni `// VERROU`.
