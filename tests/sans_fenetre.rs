@@ -15,6 +15,9 @@
 mod commun;
 #[path = "sans_fenetre/hauteur_bornee.rs"]
 mod hauteur_bornee;
+// Le dossier des captures, effacé même en échec.
+#[path = "commun/garde.rs"]
+mod garde;
 
 use commun::*;
 
@@ -172,15 +175,16 @@ fn captures_pour_la_documentation() {
     .expect("volet net");
     assert_eq!(net.largeur, clair.largeur * 2);
 
-    let dossier = std::env::var_os("CAPTURES_VERS")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| {
-            std::env::var_os("CARGO_MANIFEST_DIR")
-                .map_or_else(|| std::path::PathBuf::from("."), std::path::PathBuf::from)
-                .join(".local")
-                .join("essais")
-                .join(format!("captures-{}", std::process::id()))
-        });
+    // Les captures demandées (`CAPTURES_VERS`) restent ; sinon, un dossier d'essai effacé à la
+    // fin, même en échec.
+    let garde;
+    let dossier = match std::env::var_os("CAPTURES_VERS") {
+        Some(vers) => std::path::PathBuf::from(vers),
+        None => {
+            garde = garde::DossierDEssai::nouveau("captures");
+            garde.chemin().to_path_buf()
+        }
+    };
     let faites = capture::toutes(&demo, &dossier, 1.0).expect("captures");
     // Volet + petit menu + Accueil, 2 pages propres, Général, Mise à jour, À propos : 8 × 2 thèmes.
     assert_eq!(faites.len(), 2 * (2 + 6), "{faites:?}");
@@ -193,9 +197,6 @@ fn captures_pour_la_documentation() {
             .iter()
             .any(|f| f.ends_with("parametres-mise-a-jour-sombre.png"))
     );
-    if std::env::var_os("CAPTURES_VERS").is_none() {
-        drop(std::fs::remove_dir_all(&dossier));
-    }
 }
 
 /// Les raccourcis des briques s'affichent en toutes lettres, comme Windows en français :

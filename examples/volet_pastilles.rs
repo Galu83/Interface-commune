@@ -11,6 +11,10 @@
 
 #![allow(clippy::print_stdout, reason = "un exemple écrit ce qu'il a fait")]
 
+// Le dossier des essais du dépôt, dit à un seul endroit.
+#[path = "../tests/commun/dossier.rs"]
+mod dossier;
+
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
@@ -250,13 +254,10 @@ fn a_confirmer(b: &mut Brique) {
 }
 
 fn main() -> Result<(), String> {
-    let dossier = std::env::args_os().nth(1).map(PathBuf::from).unwrap_or_else(|| {
-        std::env::var_os("CARGO_MANIFEST_DIR")
-            .map_or_else(|| PathBuf::from("."), PathBuf::from)
-            .join(".local")
-            .join("essais")
-            .join("volet-pastilles")
-    });
+    let dossier = std::env::args_os()
+        .nth(1)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| dossier::dossier_des_essais("volet-pastilles"));
     let l = Partage {
         identite: Identite {
             nom: "Démo".into(),

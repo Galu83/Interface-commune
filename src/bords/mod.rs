@@ -18,6 +18,10 @@
 //! - `verification` : chaque caractère affiché existe dans les polices de Windows (bloc L) ;
 //! - `verrou` : le seul mécanisme de verrou, qui reprend un verrou empoisonné.
 
+/// Le dossier d'essai à soi, effacé même en échec : le même que celui des essais de `tests/`.
+#[cfg(test)]
+#[path = "../../tests/commun/garde.rs"]
+pub(crate) mod dossier_d_essai;
 pub(crate) mod fenetres;
 #[cfg(windows)]
 pub(crate) mod garde;

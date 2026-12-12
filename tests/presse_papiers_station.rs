@@ -50,6 +50,9 @@ use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 mod fournisseur;
 #[path = "presse_papiers_station/presse.rs"]
 mod presse;
+// Le dossier d'essai, effacé même en échec.
+#[path = "commun/garde.rs"]
+mod garde;
 
 use fournisseur::Fournisseur;
 use presse::{lire_texte, ouvert, poser_image_4k, poser_texte};
@@ -89,15 +92,11 @@ fn depuis_le_dehors() {
     let numero = unsafe { GetClipboardSequenceNumber() };
 
     let nom = format!("essai-{:016x}", RandomState::new().hash_one(std::process::id()));
-    let dossier = std::env::var_os("CARGO_MANIFEST_DIR")
-        .map_or_else(|| PathBuf::from("."), PathBuf::from)
-        .join(".local")
-        .join("essais");
-    std::fs::create_dir_all(&dossier).expect("dossier des essais");
-    let rapport = dossier.join(format!("{nom}.txt"));
+    // Le rapport de l'autre station, dans un dossier d'essai effacé même en échec.
+    let dossier = garde::DossierDEssai::nouveau("presse-papiers-station");
+    let rapport = dossier.chemin().join(format!("{nom}.txt"));
     let sortie = lancer_dans_une_station(&nom, &rapport);
     println!("{}", std::fs::read_to_string(&rapport).unwrap_or_default());
-    let _ = std::fs::remove_file(&rapport);
 
     // SAFETY: simple question.
     let apres = unsafe { GetClipboardSequenceNumber() };

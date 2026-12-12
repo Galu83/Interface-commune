@@ -7,6 +7,10 @@
 
 #![allow(clippy::print_stdout, reason = "un exemple écrit ce qu'il a fait")]
 
+// Le dossier des essais du dépôt, dit à un seul endroit.
+#[path = "../tests/commun/dossier.rs"]
+mod dossier;
+
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -77,13 +81,10 @@ impl Logiciel for Appareils {
 }
 
 fn main() -> Result<(), String> {
-    let dossier = std::env::args_os().nth(1).map(PathBuf::from).unwrap_or_else(|| {
-        std::env::var_os("CARGO_MANIFEST_DIR")
-            .map_or_else(|| PathBuf::from("."), PathBuf::from)
-            .join(".local")
-            .join("essais")
-            .join("volet-qui-grandit")
-    });
+    let dossier = std::env::args_os()
+        .nth(1)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| dossier::dossier_des_essais("volet-qui-grandit"));
     let l = Appareils {
         identite: Identite {
             nom: "Démo".into(),

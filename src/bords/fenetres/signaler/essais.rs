@@ -1,14 +1,13 @@
 //! Les essais de la fenêtre « Signaler un problème » : sans fenêtre, sans fil, sans jamais toucher
 //! au vrai presse-papiers ni à une boîte de Windows (tout passe par des imitations).
 
-use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use egui::{Event, Key, Modifiers};
 use ic_coeur::gestes::signaler::Avis;
 
 use super::*;
-use crate::bords::ignorer::ignorer;
+use crate::bords::dossier_d_essai::DossierDEssai;
 use crate::dessin::signaler::essais::{CTRL, copies_d_egui};
 use crate::dessin::signaler::{BoutonSignaler, Ecran};
 use crate::textes::FRANCAIS;
@@ -285,34 +284,10 @@ fn la_derniere_copie_gagne() {
 // ---------------------------------------------------------------------------------------
 // Enregistrer
 
-/// Un dossier d'essai à soi, dans la copie de travail (jamais le dossier temporaire du PC).
-struct DossierDEssai(PathBuf);
-
-impl DossierDEssai {
-    fn new(nom: &str) -> DossierDEssai {
-        let d = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join(".local")
-            .join("essais")
-            .join(format!("{nom}-{}", std::process::id()));
-        ignorer(std::fs::remove_dir_all(&d), "le dossier n'existe pas encore");
-        std::fs::create_dir_all(&d).expect("dossier d'essai");
-        DossierDEssai(d)
-    }
-}
-
-impl Drop for DossierDEssai {
-    fn drop(&mut self) {
-        ignorer(
-            std::fs::remove_dir_all(&self.0),
-            "un reste de dossier ne gêne pas l'essai",
-        );
-    }
-}
-
 #[test]
 fn le_fichier_enregistre_octet_par_octet() {
-    let dossier = DossierDEssai::new("signaler-fichier");
-    let fichier = dossier.0.join("Signalement Exemple.txt");
+    let dossier = DossierDEssai::nouveau("signaler-fichier");
+    let fichier = dossier.chemin().join("Signalement Exemple.txt");
     let mut b = Banc::au_rapport("Été\nC:\\Users\\exemple\r\nfin");
     *b.bord.destination.lock().unwrap() = Destination::Fichier(fichier.clone());
     b.cliquer(BoutonSignaler::Enregistrer);
@@ -334,7 +309,7 @@ fn le_fichier_enregistre_octet_par_octet() {
 
 #[test]
 fn un_refus_se_dit_et_annuler_ne_dit_rien() {
-    let dossier = DossierDEssai::new("signaler-refus");
+    let dossier = DossierDEssai::nouveau("signaler-refus");
     let mut b = Banc::au_rapport("Un rapport");
     b.cliquer(BoutonSignaler::Enregistrer);
     // Pendant que la boîte est ouverte, pas de seconde boîte.
@@ -343,7 +318,10 @@ fn un_refus_se_dit_et_annuler_ne_dit_rien() {
     b.finir();
     assert_eq!(b.avis(), None, "annuler ne dit rien");
     // Un dossier qui n'existe pas, puis un dossier à la place du fichier.
-    for ou in [dossier.0.join("absent").join("r.txt"), dossier.0.clone()] {
+    for ou in [
+        dossier.chemin().join("absent").join("r.txt"),
+        dossier.chemin().to_path_buf(),
+    ] {
         *b.bord.destination.lock().unwrap() = Destination::Fichier(ou);
         b.cliquer(BoutonSignaler::Enregistrer);
         b.finir();

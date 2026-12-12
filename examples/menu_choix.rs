@@ -25,6 +25,10 @@
     reason = "un exemple écrit ce qu'il a fait"
 )]
 
+// Le dossier des essais du dépôt, dit à un seul endroit.
+#[path = "../tests/commun/dossier.rs"]
+mod dossier;
+
 use std::path::PathBuf;
 
 use egui::{Align2, CornerRadius, Id, Rect, Stroke, StrokeKind, pos2, vec2};
@@ -128,16 +132,9 @@ fn scene(
 }
 
 fn principal() -> Result<(), String> {
-    let dossier = std::env::args_os().nth(1).map_or_else(
-        || {
-            std::env::var_os("CARGO_MANIFEST_DIR")
-                .map_or_else(|| PathBuf::from("."), PathBuf::from)
-                .join(".local")
-                .join("essais")
-                .join("menu_choix")
-        },
-        PathBuf::from,
-    );
+    let dossier = std::env::args_os()
+        .nth(1)
+        .map_or_else(|| dossier::dossier_des_essais("menu_choix"), PathBuf::from);
     for (sombre, theme) in [(false, "clair"), (true, "sombre")] {
         scene(sombre, 1.0, false, &dossier, &format!("menu-choix-{theme}"))?;
         scene(sombre, 1.5, false, &dossier, &format!("menu-choix-{theme}-150"))?;

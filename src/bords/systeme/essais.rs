@@ -208,12 +208,9 @@ fn redirection_jamais_locale() {
     use std::os::windows::process::CommandExt;
     /// `CREATE_NO_WINDOW` : aucune fenêtre ne s'ouvre.
     const SANS_FENETRE: u32 = 0x0800_0000;
-    let d = std::env::var_os("CARGO_MANIFEST_DIR")
-        .map_or_else(|| std::path::PathBuf::from("."), std::path::PathBuf::from)
-        .join(".local")
-        .join("essais")
-        .join(format!("jonction-{}", std::process::id()));
-    ignorer(std::fs::remove_dir_all(&d), "le dossier n'existe pas encore");
+    // Effacé à la fin, même en échec.
+    let garde = crate::bords::dossier_d_essai::DossierDEssai::nouveau("jonction");
+    let d = garde.chemin();
     let cible = d.join("cible");
     std::fs::create_dir_all(cible.join("dedans")).expect("dossier");
     let jonction = d.join("jonction");
@@ -244,10 +241,6 @@ fn redirection_jamais_locale() {
     // Retirer la jonction ne touche pas à sa cible.
     std::fs::remove_dir(&jonction).expect("jonction retirée");
     assert!(cible.join("dedans").is_dir());
-    ignorer(
-        std::fs::remove_dir_all(&d),
-        "un reste de dossier ne gêne pas l'essai",
-    );
 }
 
 /// Savoir si un lecteur est un disque fixe n'attend pas le réseau : toutes les lettres,

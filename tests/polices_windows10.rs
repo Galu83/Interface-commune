@@ -14,8 +14,9 @@
 #[allow(dead_code, reason = "ce fichier n'en prend qu'une partie")]
 #[path = "references/logiciel.rs"]
 mod logiciel;
-
-use std::path::PathBuf;
+// Le dossier d'essai, effacé même en échec.
+#[path = "commun/garde.rs"]
+mod garde;
 
 use interface_commune::capture::{self, Options};
 use interface_commune::polices;
@@ -37,11 +38,8 @@ fn c92_repli_des_polices_de_windows_10() {
     };
 
     // Un faux Windows 10 : son dossier Fonts n'a que les trois polices d'avant.
-    let racine: PathBuf = std::env::var_os("CARGO_MANIFEST_DIR")
-        .map_or_else(|| PathBuf::from("."), PathBuf::from)
-        .join(".local")
-        .join("essais")
-        .join(format!("polices-w10-{}", std::process::id()));
+    let garde = garde::DossierDEssai::nouveau("polices-w10");
+    let racine = garde.chemin();
     let fonts = racine.join("Fonts");
     std::fs::create_dir_all(&fonts).expect("dossier temporaire");
     for (n, o) in noms.iter().zip(&octets) {
@@ -49,8 +47,8 @@ fn c92_repli_des_polices_de_windows_10() {
     }
     // SAFETY: le seul essai de ce processus ; aucun autre fil ne lit l'environnement.
     unsafe {
-        std::env::set_var("WINDIR", &racine);
-        std::env::set_var("SystemRoot", &racine);
+        std::env::set_var("WINDIR", racine);
+        std::env::set_var("SystemRoot", racine);
     }
     assert_eq!(polices::dossier(), Some(fonts.clone()));
 
@@ -67,7 +65,7 @@ fn c92_repli_des_polices_de_windows_10() {
     assert!(polices::icone_disponible('\u{E713}'));
 
     // Lues une seule fois : le dossier effacé, la bibliothèque garde ce qu'elle a lu…
-    std::fs::remove_dir_all(&racine).expect("nettoyage");
+    std::fs::remove_dir_all(racine).expect("nettoyage");
     assert!(polices::polices().is_ok());
     // … et dessine avec le repli.
     let image = capture::volet(&logiciel::Fictif::new(), Options::default()).expect("volet");
