@@ -106,15 +106,21 @@ fn blancs(combien: std::ops::Range<usize>) -> impl Strategy<Value = String> {
     prop::collection::vec(prop::sample::select(BLANCS.to_vec()), combien).prop_map(String::from_iter)
 }
 
-/// Ce qui peut séparer deux morceaux d'un numéro : des blancs, un tiret entre des blancs (ou
-/// collé d'un côté).
-fn entre_deux_morceaux() -> impl Strategy<Value = String> {
-    let tiret = prop::sample::select(vec!["", "-", "–", "—", "/", "_", "."]);
-    (blancs(0..3), tiret, blancs(0..3))
-        .prop_filter("au moins un signe", |(a, t, b)| {
-            !(a.is_empty() && t.is_empty() && b.is_empty())
-        })
-        .prop_map(|(a, t, b)| format!("{a}{t}{b}"))
+/// Une lettre ou un chiffre d'une valeur annoncée. Sans `c`, `i`, `k`, `n`, `s` : ils
+/// écriraient un autre mot annonceur (« sn », « clé »…) ou un mot qui le prolonge (« id »), dont
+/// le champ serait à lui.
+const LETTRE_DE_VALEUR: &str = "[0-9ABD-HJLMO-RT-Zabd-hjlmo-rt-zéàüΩж]";
+
+/// Les signes d'une valeur annoncée : tous, sauf ceux qui finissent le champ (`;`, `|`, la fin de
+/// la ligne), ceux des chemins (`\`, `/`), `@` (un courriel) et `(` (une enveloppe de Rust).
+const SIGNES_DE_VALEUR: &str = "-_+*#,.:=!?)[]{}<>'%&~^°€$\"«»–—…";
+
+/// Une valeur tirée au hasard : lettres, chiffres, blancs de la ligne et signes mêlés ; une lettre
+/// ou un chiffre au début et à la fin (les blancs et les signes d'avant la valeur restent).
+fn valeur_au_hasard() -> impl Strategy<Value = String> {
+    let signe = prop::sample::select(SIGNES_DE_VALEUR.chars().collect::<Vec<_>>()).prop_map(String::from);
+    let milieu = prop::collection::vec(prop_oneof![LETTRE_DE_VALEUR, blancs(1..3), signe], 0..24);
+    (LETTRE_DE_VALEUR, milieu, LETTRE_DE_VALEUR).prop_map(|(a, m, b)| format!("{a}{}{b}", m.concat()))
 }
 
 /// Ce qui n'est ni une lettre, ni un chiffre, ni un accent.
@@ -278,25 +284,27 @@ proptest! {
     ) {
         let texte = format!("série : {numero}{signe}{fin} vu");
         let lu = propre(&texte);
-        prop_assert_eq!(sans_codes(&lu), "série : #* vu", "{:?} → {:?}", texte, lu);
+        prop_assert_eq!(sans_codes(&lu), "série : #*", "{:?} → {:?}", texte, lu);
     }
 
-    /// Un numéro de série en morceaux, séparés par des blancs de toutes sortes (un ou plusieurs,
-    /// mêlés), avec ou sans tiret : aucun morceau ne reste lisible, sous aucun blanc.
+    /// Après un mot annonceur, une valeur tirée au hasard (lettres, chiffres, blancs de la ligne,
+    /// signes) ne laisse survivre aucun de ses caractères : à sa place, une seule empreinte (ou la
+    /// marque d'une autre règle, quand elle est toute la valeur). Ce qui suit la fin du champ
+    /// reste intact.
     #[test]
-    fn un_numero_en_morceaux_ne_survit_pas(
-        premier in "[G-Z]{2}[0-9]{2,4}",
-        suite in prop::collection::vec(("[0-9]{2,4}[G-Z]{0,2}", entre_deux_morceaux()), 1..4),
-        signe in prop::sample::select(vec![": ", " : ", "=", ":\u{a0}", "\u{a0}:\u{a0}", "\t:\t", " = "]),
+    fn un_champ_annonce_ne_survit_pas(
+        annonce in prop::sample::select(vec![
+            "série : ", "S/N ", "serial=", "SN = ", "numéro de série : ", "clé : ", "key=", "série ",
+            "serial number: ", "Numéro\u{a0}: ", "série\t:\t", "série n° ", "number -> ",
+        ]),
+        valeur in valeur_au_hasard(),
+        fin in prop::sample::select(vec!["\n", "\r\n", "\u{2028}", " ;", ";", " |", "|", "\t;"]),
     ) {
-        let numero: String = suite.iter().fold(premier, |n, (morceau, entre)| format!("{n}{entre}{morceau}"));
-        let texte = format!("série{signe}{numero} vu");
+        let texte = format!("{annonce}{valeur}{fin} suite intacte");
         let lu = propre(&texte);
-        // Les morceaux n'ont que des chiffres et des majuscules ; le reste du texte, aucun.
         let reste = sans_codes(&lu);
-        let lisible = reste.chars().any(|x| x.is_ascii_digit() || x.is_ascii_uppercase());
-        let autour = reste.starts_with(&format!("série{signe}")) && reste.ends_with(" vu");
-        prop_assert!(!lisible && autour, "{:?} → {:?}", texte, lu);
+        let a_sa_place = ["#*", "<adresse>"].iter().any(|m| reste == format!("{annonce}{m}{fin} suite intacte"));
+        prop_assert!(a_sa_place, "{:?} → {:?}", texte, lu);
     }
 
     /// Un nom écrit avec plusieurs blancs ou tirets entre ses mots, de toutes sortes, ne survit

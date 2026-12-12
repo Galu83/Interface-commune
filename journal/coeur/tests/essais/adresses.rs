@@ -89,8 +89,8 @@ fn une_adresse_ip_disparait() {
         // Derrière un point, c'est la suite d'un autre nom.
         ("objet.1.2.3.4 et 1.2.3", "objet.1.2.3.4 et 1.2.3"),
         // Le deux-points de la phrase reste ; un chemin du code n'est pas une adresse.
-        ("clé :1:2:3:4:5:6:7:8", "clé :<adresse>"),
-        ("clé :1:2:3:4:5 vu", "clé :1:2:3:4:5 vu"),
+        ("lu :1:2:3:4:5:6:7:8", "lu :<adresse>"),
+        ("lu :1:2:3:4:5 vu", "lu :1:2:3:4:5 vu"),
         ("Self::bad, face::decode", "Self::bad, face::decode"),
     ]);
 }

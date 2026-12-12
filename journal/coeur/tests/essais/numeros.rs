@@ -1,4 +1,8 @@
 //! Les numéros de série, de compte et les longues suites hexadécimales.
+//!
+//! Un mot annonceur (« série », « serial », « SN », « S/N » ; « clé », « key », « numéro »,
+//! « number » suivis d'un signe) cache tout le champ qui le suit : jusqu'à la fin de la ligne, `;`,
+//! `|`, ce qui ferme la valeur si elle s'est ouverte (`"…"`, `(…)`), ou le mot annonceur suivant.
 
 use journal_commun_coeur::{Sel, nettoyer};
 
@@ -7,35 +11,29 @@ use super::{caches, propre, rien_ne_reste, sans_codes, verifier};
 #[test]
 fn un_numero_de_serie_devient_son_empreinte() {
     verifier(&[
-        ("souris serial: XYZ123456789, ok", "souris serial: #*, ok"),
+        ("souris serial: XYZ123456789, ok", "souris serial: #*"),
         ("serial_number=XYZ12", "serial_number=#*"),
         ("serialNumber=\"XYZ 12 A\" fin", "serialNumber=\"#*\" fin"),
         (r#"{"serial":"XYZ12","x":1}"#, r##"{"serial":"#*","x":1}"##),
         (r#"{\"serial\":\"XYZ12\"}"#, r##"{\"serial\":\"#*"}"##),
         ("numéro de série : XYZ12", "numéro de série : #*"),
         ("NUMÉRO DE SÉRIE: xyz12.", "NUMÉRO DE SÉRIE: #*"),
-        (
-            "numero de serie du casque : XYZ12",
-            "numero de serie du casque : #*",
-        ),
         ("S/N XYZ12", "S/N #*"),
         ("s/n: abcdef", "s/n: #*"),
         ("SN=XYZ12;", "SN=#*;"),
-        ("série XYZ12 AB34 vue", "série #* vue"),
+        ("série XYZ12 AB34 vue", "série #*"),
         ("série n° XYZ12", "série n° #*"),
         ("série number : abc", "série number : #*"),
-        // Une virgule suivie d'un blanc finit la valeur.
-        ("série : AB12, 34 vu", "série : #*, 34 vu"),
         // Ce qu'écrit Rust autour d'une valeur ; d'autres façons de l'annoncer.
         (r#"serial: Some("XYZ12"), vu"#, r##"serial: Some("#*"), vu"##),
-        ("serial=Ok(XYZ12)", "serial=Ok(#*)"),
+        ("serial=Ok(XYZ12) vu", "serial=Ok(#*) vu"),
         (r#"serial: ["XYZ12"] vu"#, r##"serial: ["#*"] vu"##),
         (r#"serial: Some(Some("XYZ12"))"#, r##"serial: Some(Some("#*"))"##),
         (r#"serial Some("XYZ12")"#, r##"serial Some("#*")"##),
         ("serial \"XYZ12\" vu", "serial \"#*\" vu"),
         ("série « XYZ12 » vue", "série « #* » vue"),
         ("serial -> XYZ12", "serial -> #*"),
-        ("serial → XYZ12, vu", "serial → #*, vu"),
+        ("serial → XYZ12, vu", "serial → #*"),
         ("serial #XYZ12", "serial #*"),
         ("S/N#XYZ12", "S/N#*"),
         ("serial #1a2b3c", "serial #*"),
@@ -47,38 +45,89 @@ fn un_numero_de_serie_devient_son_empreinte() {
     rien_ne_reste("série : #SECRET123 ; serial=#1a2b3csecret", &["secret"]);
 }
 
-/// Un signe collé entre deux lettres ou chiffres ne coupe pas le numéro : sa fin resterait lisible.
+/// Tout le champ part, quoi qu'il contienne : on ne cherche plus où finit le numéro.
+#[test]
+fn tout_le_champ_annonce_part() {
+    verifier(&[
+        // Des lettres d'abord, puis des chiffres en morceaux, sans signe.
+        ("S/N ABCD 1234 5678", "S/N #*"),
+        ("S/N ABCD 1234 5678 vu hier", "S/N #*"),
+        // Des blancs de toutes sortes, des tirets, des barres : un seul champ.
+        ("série : AB12  3456", "série : #*"),
+        ("série : AB12\t3456", "série : #*"),
+        ("série : AB12\u{a0}3456", "série : #*"),
+        ("série : AB12 - 3456", "série : #*"),
+        ("série : AB12, 34 vu", "série : #*"),
+        ("série : AB12 / 3456 _ 78 vu", "série : #*"),
+        (
+            "série : AB12\u{2007}\u{202f}\u{3000}34 56\u{2009}–\u{2009}78 vu",
+            "série : #*",
+        ),
+        // Un blanc autre que l'espace autour du signe qui annonce la valeur.
+        ("série :\u{a0}AB12345678 vu", "série :\u{a0}#*"),
+        ("série\u{a0}:\u{a0}ABCDEFGH vu", "série\u{a0}:\u{a0}#*"),
+        ("série\t= AB12\t3456", "série\t= #*"),
+        // Annoncée de loin : les mots d'entre deux partent aussi.
+        ("série du casque : XYZ12", "série #*"),
+        ("numero de serie du casque : XYZ12", "numero de serie #*"),
+        // Une empreinte, une marque, déjà là et suivies d'autre chose : le tout.
+        ("série : #numéro-1a2b3c 3456 vu", "série : #*"),
+        ("série du casque : x#numéro-1a2b3c,3456", "série #*"),
+        ("série du casque : x<nom#a1b2c3>", "série #*"),
+        (r"série : D:\… dans les dossiers", "série : #*"),
+        // Les mots qui n'annoncent que suivis d'un signe.
+        ("clé : xx-yy zz ; suite", "clé : #* ; suite"),
+        ("key=AB12 CD34 | suite", "key=#* | suite"),
+        ("Numéro : 12 34 56", "Numéro : #*"),
+        ("number -> 12 34", "number -> #*"),
+    ]);
+}
+
+/// La fin du champ : la fin de la ligne, `;`, `|`, ce qui ferme une valeur ouverte, le mot
+/// annonceur suivant. Ce qui la suit reste.
+#[test]
+fn la_fin_du_champ_arrete_la_valeur() {
+    verifier(&[
+        ("série : AB12\n3456", "série : #*\n3456"),
+        ("série : AB12\r\n3456", "série : #*\r\n3456"),
+        ("série : AB12\u{2028}3456", "série : #*\u{2028}3456"),
+        ("série : AB12 ; 3456", "série : #* ; 3456"),
+        ("série : AB12 | 3456", "série : #* | 3456"),
+        ("série : \"AB12\" 3456 vu", "série : \"#*\" 3456 vu"),
+        ("serial=(AB12) vu", "serial=(#*) vu"),
+        // Un annonceur en fin de ligne n'annonce rien ; le suivant, sur la même ligne, son champ.
+        ("série\nAB12", "série\nAB12"),
+        ("série :\nAB12", "série :\nAB12"),
+        ("série : AB12 S/N : CD34 ; fin", "série : #* S/N : #* ; fin"),
+        ("série : S/N : CD34", "série : S/N : #*"),
+        ("S/N AB12 clé = CD34", "S/N #* clé = #*"),
+    ]);
+    rien_ne_reste("série : AB12 S/N : CD34", &["ab12", "cd34"]);
+}
+
+/// Un signe collé entre deux lettres ou chiffres ne finit pas le champ : sa fin resterait lisible.
 #[test]
 fn un_signe_colle_ne_coupe_pas_un_numero() {
     verifier(&[
-        ("série : AB12,34 vu", "série : #* vu"),
-        ("série : AB12;34 vu", "série : #* vu"),
-        ("série : AB12|34 vu", "série : #* vu"),
-        ("série : AB12)34 vu", "série : #* vu"),
-        ("série : AB12]34 vu", "série : #* vu"),
-        ("série : AB12'34 vu", "série : #* vu"),
-        ("série : AB12»34 vu", "série : #* vu"),
-        ("série : AB12`34 vu", "série : #* vu"),
-        ("série : AB12,34,56 vu", "série : #* vu"),
-        ("série AB12,34 vu", "série #* vu"),
-        ("série : AB 12,34 vu", "série : #* vu"),
-        ("SN=XYZ12;", "SN=#*;"),
+        ("série : AB12,34 vu", "série : #*"),
+        ("série : AB12;34 vu", "série : #*"),
+        ("série : AB12|34 vu", "série : #*"),
+        ("série : AB12)34 vu", "série : #*"),
         ("SN=XYZ12;x=1", "SN=#*"),
+        ("serial=(AB12)34 vu", "serial=(#*"),
+        // Le guillemet qui ferme, collé à un morceau : le morceau part, et tout le champ.
+        ("série : \"AB12\"34", "série : \"#*"),
+        ("série : \"AB12\"3456 vu", "série : \"#*"),
     ]);
     rien_ne_reste("série : AB12<34 vu ; série : AB12\"34 vu", &["34"]);
-    // Entre guillemets, la valeur finit au guillemet : l'empreinte reste, et ce qui suit aussi.
-    let entre = "série\"0123456789ab\"partage";
-    let lu = propre(entre);
-    assert_eq!(sans_codes(&lu), "série\"#*\"partage");
+    let colle = "série\"0123456789ab\"partage";
+    let lu = propre(colle);
+    assert_eq!(sans_codes(&lu), "série\"#*");
     assert_eq!(propre(&lu), lu);
-    // Une empreinte imitée, suivie de la fin du numéro : le tout.
-    rien_ne_reste("série : #numéro-1a2b3c,34 vu", &["34"]);
-    // Annoncée de loin : le chiffre qui suit l'empreinte compte, et rien après elle n'est sauté.
-    rien_ne_reste("série du casque : x#numéro-1a2b3c,3456", &["3456"]);
 }
 
-/// Le nombre d'empreintes ne dépend pas du sel : une empreinte déjà posée n'est jamais lue comme
-/// un morceau du numéro, quels que soient ses chiffres.
+/// Le nombre d'empreintes ne dépend pas du sel : une empreinte déjà posée dans un champ part avec
+/// lui, quels que soient ses chiffres.
 #[test]
 fn le_sel_ne_change_pas_le_nombre_d_empreintes() {
     let texte = r"série#a1b2c3 \\?\vid_1b1c<adresse>";
@@ -86,34 +135,35 @@ fn le_sel_ne_change_pas_le_nombre_d_empreintes() {
     octets[5] = 20;
     let autre = nettoyer(texte, &caches(), &Sel::new(octets));
     assert_eq!(sans_codes(autre.texte()), sans_codes(&propre(texte)));
-    assert_eq!(sans_codes(&propre(texte)), "série#* #*<adresse>");
-    // Un morceau qui n'a de chiffre que dans une empreinte n'en a pas.
-    let morceau = "série du casque : x#numéro-a1b2c3";
-    let toutes_en_lettres = "série du casque : x#numéro-abcdef";
-    assert_eq!(propre(morceau), morceau);
-    assert_eq!(propre(toutes_en_lettres), toutes_en_lettres);
-    // De même pour l'empreinte d'un nom.
-    let nom = "série du casque : x<nom#a1b2c3>";
-    assert_eq!(propre(nom), nom);
+    assert_eq!(sans_codes(&propre(texte)), "série#*");
 }
 
-/// Ce qui ressemble à la fin d'une empreinte sans en être une ne cache pas un chiffre.
+/// Le prix du principe : une phrase ordinaire derrière un mot annonceur est cachée aussi.
 #[test]
-fn une_fausse_empreinte_ne_cache_pas_un_chiffre() {
+fn une_phrase_derriere_un_annonceur_est_cachee() {
     verifier(&[
-        ("série du casque : 1bcd2a3b4c5> vu", "série du casque : #*> vu"),
-        ("série du casque : 1bcdefghijk> vu", "série du casque : #*> vu"),
+        ("une série de 3 essais", "une série #*"),
+        ("serial channel: sent 01 02", "serial #*"),
+        ("série > AB1", "série > #*"),
+        ("série du casque : A1", "série #*"),
     ]);
 }
 
-/// Une valeur annoncée de loin, trop courte ou sans vrai signe ; une clé collée à un mot.
+/// Ce qui n'annonce rien reste : un mot collé à un autre, une ponctuation juste derrière,
+/// « clé » ou « numéro » sans signe, un annonceur sans rien derrière.
 #[test]
 fn ce_qui_n_est_pas_vraiment_annonce_reste() {
     for dit in [
-        "série du casque : A1",
-        "série > AB1",
         "aSN=XYZ12 et SNx=XYZ12",
-        "série de ce casque sans fil bien rangé dans le tiroir : AB12",
+        "S-1 et SN, n° 4 sur 12",
+        "fin de la série. Ensuite",
+        "séries : 3 essais",
+        "la clé USB 3.0 et le numéro 3 sur 12",
+        "clés : 3, numéros : 4, keyboard=k1",
+        "série",
+        "série ;",
+        "SN=;",
+        "série : ",
     ] {
         assert_eq!(propre(dit), dit);
     }
@@ -130,16 +180,16 @@ fn un_numero_de_six_signes_n_est_pas_une_empreinte() {
     ] {
         rien_ne_reste(dit, &["481516", "1a2b3c", "facade"]);
     }
-    // La nôtre reste ; pas ce qui la suit.
+    // La nôtre reste, seule dans son champ.
     for dit in [
         "série : #numéro-1a2b3c",
         "serial #numéro-1a2b3c",
         "(#numéro-1a2b3c)",
         "série : <nom#1a2b3c>",
         r"série : D:\…",
-        r"série : D:\… dans les dossiers",
         r"série : %USERPROFILE%\…",
         "S/N :  %TEMP%",
+        "série : #numéro-1a2b3c ; vu",
     ] {
         assert_eq!(propre(dit), dit);
     }
@@ -180,46 +230,4 @@ fn une_longue_suite_hexadecimale_devient_son_empreinte() {
     // Douze, pas onze ; et le même numéro garde son code.
     assert_eq!(propre("0123456789a"), "0123456789a");
     assert_eq!(propre("0123456789ab"), propre("0123456789AB"));
-}
-
-/// Un numéro écrit en morceaux, séparés par des blancs de toutes sortes ou par un tiret entouré
-/// de blancs : aucun morceau ne reste lisible. Jamais au-delà de la ligne.
-#[test]
-fn un_numero_en_morceaux_ne_laisse_rien_lisible() {
-    verifier(&[
-        ("série : AB12  3456", "série : #*"),
-        ("série : AB12\t3456", "série : #*"),
-        ("série : AB12\u{a0}3456", "série : #*"),
-        ("série : AB12 - 3456", "série : #*"),
-        ("série : AB12  3456 vu", "série : #* vu"),
-        (
-            "série : AB12\u{2007}\u{202f}\u{3000}34 56\u{2009}–\u{2009}78 vu",
-            "série : #* vu",
-        ),
-        ("série : AB12 / 3456 _ 78 vu", "série : #* vu"),
-        ("S/N : AB12 \t 3456, vu", "S/N : #*, vu"),
-        ("série AB12\t3456 vue", "série #* vue"),
-        // Un blanc autre que l'espace autour du signe qui annonce la valeur.
-        ("série :\u{a0}AB12345678 vu", "série :\u{a0}#* vu"),
-        ("série\u{a0}:\u{a0}ABCDEFGH vu", "série\u{a0}:\u{a0}#* vu"),
-        ("série\t= AB12\t3456", "série\t= #*"),
-        // Une empreinte imitée, suivie d'un morceau : le tout.
-        ("série : #numéro-1a2b3c 3456 vu", "série : #* vu"),
-        // Un morceau sans chiffre, ou sur la ligne suivante, n'en est pas un.
-        ("série : AB12  vu  ici", "série : #*  vu  ici"),
-        ("série : AB12 - fin", "série : #* - fin"),
-        ("série : AB12\n3456", "série : #*\n3456"),
-        ("série : AB12\r\n3456", "série : #*\r\n3456"),
-        ("série : AB12, 34 vu", "série : #*, 34 vu"),
-        // Un morceau dont la fin ressemble à une empreinte n'en est pas une.
-        ("série : AB12 3456 7890123456", "série : #*"),
-        // Entre guillemets, un morceau collé au guillemet qui ferme ; un morceau après un blanc
-        // n'en est pas un.
-        ("série : \"AB12\"3456 vu", "série : \"#*\" vu"),
-        ("série : \"AB12\" 3456 vu", "série : \"#*\" 3456 vu"),
-    ]);
-    rien_ne_reste(
-        "série : AB12  3456 ; série : AB12\t3456 ; série : AB12\u{a0}3456 ; série : AB12 - 3456",
-        &["3456", "ab12"],
-    );
 }

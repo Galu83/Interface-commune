@@ -68,18 +68,6 @@ pub(crate) fn longueur(c: &[char], i: usize) -> Option<usize> {
     }
 }
 
-/// La longueur de l'empreinte (`#numéro-1a2b3c`, `<nom#1a2b3c>`) qui commence à `i`, quoi qui la
-/// suive : ses six chiffres changent avec le sel, et une règle qui les lirait rendrait une autre
-/// forme selon le sel.
-pub(crate) fn empreinte(c: &[char], i: usize) -> Option<usize> {
-    let l = |t: &str| t.chars().count();
-    if ecrit(c, i, NUMERO) && chiffres(c, i + l(NUMERO)) {
-        return Some(l(NUMERO) + EMPREINTE);
-    }
-    let fin = l(NOM) + EMPREINTE;
-    (ecrit(c, i, NOM) && chiffres(c, i + l(NOM)) && a(c, i + fin) == '>').then_some(fin + 1)
-}
-
 /// `\…`, rien d'autre derrière : la fin d'un chemin déjà raccourci.
 fn suite(c: &[char], i: usize) -> Option<usize> {
     let n = SUITE.chars().count();
