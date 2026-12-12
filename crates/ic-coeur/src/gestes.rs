@@ -39,6 +39,7 @@ pub mod rouverture;
 pub mod secours;
 pub mod seuils;
 pub mod signaler;
+pub mod simple;
 pub mod sonde;
 mod temps;
 

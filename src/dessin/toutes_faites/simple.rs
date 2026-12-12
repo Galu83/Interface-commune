@@ -5,6 +5,7 @@
 
 use egui::text_edit::TextEditState;
 use egui::{Align, RichText, Sense, TextureHandle, Ui, vec2};
+use ic_coeur::gestes::simple::{self as regles, BoutonVu};
 
 use crate::dessin::couleur::couleur;
 use crate::dessin::{self, Genre};
@@ -13,8 +14,10 @@ use crate::{FaireLogo, Textes, polices};
 
 /// Hauteur au plus d'une fenêtre simple (points) : au-delà, le contenu défile.
 pub(crate) const HAUTEUR_MAX: f32 = 640.0;
-/// Largeur du contenu d'une fenêtre simple, par défaut (points).
-pub(crate) const LARGEUR_SIMPLE: f32 = 440.0;
+/// Largeur du contenu d'une fenêtre simple, par défaut (points) : la règle du cœur, sous son
+/// ancien nom pour les essais des bords.
+#[cfg(test)]
+pub(crate) use ic_coeur::gestes::simple::LARGEUR as LARGEUR_SIMPLE;
 /// Marges d'une fenêtre simple (gauche et droite, haut et bas).
 const MARGE: [i8; 2] = [24, 20];
 /// Taille du logo d'une fenêtre simple (points).
@@ -135,18 +138,15 @@ pub struct Simple {
     pub choix: Option<Choix>,
     /// De gauche à droite, alignés à droite.
     pub boutons: Vec<Bouton>,
-    /// Largeur du contenu (points) ; 0 : `LARGEUR_SIMPLE`.
+    /// Largeur du contenu (points) ; 0 : la largeur par défaut (440).
     pub largeur: f32,
 }
 
 impl Simple {
-    /// La largeur du contenu (points), sans les marges, entre 240 et 900.
+    /// La largeur du contenu (points), sans les marges, entre 240 et 900 (la règle :
+    /// `ic_coeur::gestes::simple::largeur`).
     pub fn largeur(&self) -> f32 {
-        if self.largeur > 0.0 {
-            self.largeur.clamp(240.0, 900.0)
-        } else {
-            LARGEUR_SIMPLE
-        }
+        regles::largeur(self.largeur)
     }
 
     /// La largeur de la fenêtre, marges comprises.
@@ -455,23 +455,17 @@ fn boutons(ui: &mut Ui, p: &Palette, t: &Textes, s: &Simple, e: &mut EtatSimple)
     clic
 }
 
-/// Entrée valide le bouton d'accent actif ; un bouton à confirmer demande un second clic.
-fn valider(ui: &Ui, s: &Simple, e: &mut EtatSimple, mut clic: ClicBrut) -> Option<Clic> {
-    if clic.is_none() && e.confirmer.is_none() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-        clic = s
-            .boutons
-            .iter()
-            .find(|b| b.genre == Genre::Accent && b.actif)
-            .map(|b| (b.cle.clone(), b.confirmer.clone()));
-    }
-    let (cle, question) = clic?;
-    if !question.is_empty() && e.confirmer.as_deref() != Some(cle.as_str()) {
-        e.confirmer = Some(cle);
-        None
-    } else {
-        e.confirmer = None;
-        Some(e.clic(cle))
-    }
+/// Entrée valide le bouton d'accent actif ; un bouton à confirmer demande un second clic (la
+/// règle : `ic_coeur::gestes::simple::valider`).
+fn valider(ui: &Ui, s: &Simple, e: &mut EtatSimple, clic: ClicBrut) -> Option<Clic> {
+    let entree = ui.input(|i| i.key_pressed(egui::Key::Enter));
+    let boutons = s.boutons.iter().map(|b| BoutonVu {
+        cle: &b.cle,
+        par_entree: b.genre == Genre::Accent && b.actif,
+        question: &b.confirmer,
+    });
+    let cle = regles::valider(&mut e.confirmer, clic, entree, boutons)?;
+    Some(e.clic(cle))
 }
 
 #[cfg(test)]
