@@ -10,7 +10,7 @@ use ic_coeur::gestes::attentes::attente_avant_creation;
 use ic_coeur::gestes::rouverture::Rouverture;
 use ic_coeur::gestes::secours::{Fautes, Relance};
 
-use super::delais::depuis_le_changement;
+use super::delais::dernier_changement;
 use super::fenetre::Fenetre;
 use super::garage::Gardee;
 use super::ouverture::{Contenu, Ouverture};
@@ -40,6 +40,36 @@ pub(super) struct Marques {
     fautes: Mutex<Fautes<Instant>>,
 }
 
+/// Ce que la création d'une fenêtre attend, lu une fois : la décision ([`FaitsDeCreation::attente_a`])
+/// ne lit ni l'horloge ni l'état partagé, elle reçoit l'heure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct FaitsDeCreation {
+    /// Déjà dessinée, ou fenêtre gardée reprise.
+    pub(super) creee: bool,
+    /// Pas de nouvel essai de création avant cet instant (après une création ratée).
+    pub(super) pas_avant: Option<Instant>,
+    /// L'heure du dernier changement d'affichage de Windows.
+    pub(super) affichage_change: Option<Instant>,
+    /// L'attente due aux fenêtres qui viennent d'être détruites.
+    pub(super) destruction: Option<Duration>,
+}
+
+impl FaitsDeCreation {
+    /// Combien de temps la création attend encore à `maintenant` (`None` : elle peut être
+    /// tentée). Une fenêtre déjà créée n'attend jamais ; sinon, le cœur décide
+    /// ([`attente_avant_creation`]).
+    pub(super) fn attente_a(&self, maintenant: Instant) -> Option<Duration> {
+        if self.creee {
+            return None;
+        }
+        let essai = self.pas_avant.and_then(|t| t.checked_duration_since(maintenant));
+        let depuis = self
+            .affichage_change
+            .map(|t| maintenant.saturating_duration_since(t));
+        attente_avant_creation(depuis, essai, self.destruction)
+    }
+}
+
 /// Depuis quand une fenêtre est à l'écran ; `None` : elle n'y est pas (encore). Le fil des
 /// fenêtres l'écrit, les poignées la lisent ; verrou tenu le temps d'un échange.
 type ALEcran = Arc<Mutex<Option<Instant>>>;
@@ -49,11 +79,13 @@ impl Marques {
     /// être tentée). Seule une fenêtre jamais dessinée attend : une fenêtre déjà créée est
     /// dessinée à chaque image, egui détruirait celle qui ne l'est pas.
     pub(super) fn attente(&self, maintenant: Instant, destruction: Option<Duration>) -> Option<Duration> {
-        if self.creee.load(Ordering::Acquire) {
-            return None;
-        }
-        let essai = verrou(&self.pas_avant).and_then(|t| t.checked_duration_since(maintenant));
-        attente_avant_creation(depuis_le_changement(), essai, destruction)
+        let faits = FaitsDeCreation {
+            creee: self.creee.load(Ordering::Acquire),
+            pas_avant: *verrou(&self.pas_avant),
+            affichage_change: dernier_changement(),
+            destruction,
+        };
+        faits.attente_a(maintenant)
     }
 
     /// Dans combien de temps la fenêtre principale doit faire une image pour cette fenêtre

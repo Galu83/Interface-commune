@@ -21,5 +21,11 @@ pub(crate) fn affichage_change() {
 /// Le temps écoulé depuis le dernier changement d'affichage signalé par
 /// `affichage_change` (`None` : aucun depuis le lancement).
 pub fn depuis_le_changement() -> Option<std::time::Duration> {
-    (*verrou(&AFFICHAGE_CHANGE)).map(|t| t.elapsed())
+    dernier_changement().map(|t| t.elapsed())
+}
+
+/// L'heure du dernier changement d'affichage signalé par `affichage_change` (`None` : aucun
+/// depuis le lancement) : un fait, que la décision compare à l'heure qu'elle reçoit.
+pub(super) fn dernier_changement() -> Option<std::time::Instant> {
+    *verrou(&AFFICHAGE_CHANGE)
 }
