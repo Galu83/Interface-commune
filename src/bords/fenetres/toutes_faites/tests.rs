@@ -6,6 +6,7 @@ use crate::bords::fenetres::autres::id_de;
 use crate::bords::fenetres::faux_moteur::{CROIX, ORDRES, REDUITE, TOUCHES, contexte, image};
 use crate::dessin::toutes_faites::essais::simple;
 use crate::dessin::toutes_faites::simple::HAUTEUR_MAX;
+use crate::mesures::FENETRE_MARGES;
 use crate::textes::FRANCAIS;
 use ic_coeur::gestes::simple::LARGEUR as LARGEUR_SIMPLE;
 
@@ -54,7 +55,7 @@ fn fenetres_toutes_faites_dans_la_boucle() {
     assert_eq!(d.len(), 2);
     let _ = image(&ctx, &f);
     let largeur = simple.lire(|s| s.largeur_fenetre());
-    assert_eq!(largeur, LARGEUR_SIMPLE + 48.0);
+    assert_eq!(largeur, LARGEUR_SIMPLE + 2.0 * f32::from(FENETRE_MARGES[0]));
     let tailles: Vec<egui::Vec2> = ORDRES.with(|o| {
         o.borrow()
             .iter()

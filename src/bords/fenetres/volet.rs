@@ -452,9 +452,7 @@ mod essais {
     fn fenetres_sans_synchronisation_verticale() {
         let o = options(egui::ViewportBuilder::default());
         assert!(!o.glow_options.vsync, "SwapBuffers ne doit pas attendre l'écran");
-        // Les fondus se cadencent eux-mêmes, sans tourner à vide.
-        assert!(IMAGE_DE_FONDU >= Duration::from_millis(10));
-        assert!(IMAGE_DE_FONDU <= Duration::from_millis(20));
+        // Les fondus se cadencent eux-mêmes (`theme::IMAGE_DE_FONDU`, essayé au cœur).
     }
 
     /// Préparée, cachée ou en train de se mettre en place : voilée (eframe la montre d'office
@@ -500,7 +498,6 @@ mod essais {
     fn premiere_image_montree_deja_visible() {
         let premiere = theme::ouverture(0, true);
         assert!(premiere.opacite >= 128, "{}", premiere.opacite);
-        const { assert!(theme::OUVERTURE_FONDU_MS <= 100) };
         // « Effets d'animation » coupés : opaque tout de suite.
         assert_eq!(theme::ouverture(0, false).opacite, 255);
         assert!(theme::ouverture(0, false).finie);

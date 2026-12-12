@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use ic_coeur::gestes::ouverture::{DecisionDuClic, Ouvert, decider_le_clic};
-use ic_coeur::gestes::secours::{Fin, Perte, RECREATIONS_EN_RAFALE, Reprise};
+use ic_coeur::gestes::secours::{Fin, Perte, RAFALE, RECREATIONS_EN_RAFALE, Reprise};
 
 use super::boucle::{GardeDuFil, SuiteDeLaDemande, boucle_des_fenetres, suite};
 use super::canal::canal;
@@ -17,6 +17,30 @@ use crate::theme::Surface;
 
 mod panique;
 mod reprise;
+
+/// Le nombre de pertes, dans une même [`RAFALE`], qui fait une rafale : une de plus que
+/// [`RECREATIONS_EN_RAFALE`]. Les essais en dérivent tout ce qu'ils attendent : changer la règle
+/// du cœur ne les touche pas.
+const EN_RAFALE: usize = RECREATIONS_EN_RAFALE + 1;
+
+/// Les reprises attendues de `n` pertes serrées dans une même [`RAFALE`] : tout de suite
+/// jusqu'à [`RECREATIONS_EN_RAFALE`], au clic suivant ensuite.
+fn reprises_serrees(n: usize) -> Vec<Reprise> {
+    (1..=n)
+        .map(|i| {
+            if i <= RECREATIONS_EN_RAFALE {
+                Reprise::Maintenant
+            } else {
+                Reprise::AuClicSuivant
+            }
+        })
+        .collect()
+}
+
+/// `n` paniques serrées, à la même seconde (dans une même [`RAFALE`]).
+fn paniques_serrees(n: usize, seconde: u64) -> Vec<(u64, Tour)> {
+    vec![(seconde, Tour::Panique); n]
+}
 
 /// Règle : la première ouverture aussi rapide que les suivantes. La surface (volet et
 /// petit menu) est préparée une fois au repos ; deux ouvertures (et plus) ne la
@@ -126,35 +150,24 @@ fn pertes_en_rafale_menu_de_secours_puis_recreee_au_clic_suivant() {
 /// bloquée jusqu'au prochain lancement). La cause de la panique est dans le journal.
 #[test]
 fn supervision_rafale_puis_reprise_au_clic_suivant() {
-    let mut s = Supervisee::new(&[
-        (0, Tour::Panique),
-        (1, Tour::Panique),
-        (2, Tour::Panique),
-        (3, Tour::Panique),
-        // Recréée au clic suivant : elle tient, puis le logiciel se ferme.
-        (10, Tour::Quitter),
-    ]);
+    let mut script = paniques_serrees(EN_RAFALE, 0);
+    // Recréée au clic suivant : elle tient, puis le logiciel se ferme.
+    script.push((1, Tour::Quitter));
+    let mut s = Supervisee::new(&script);
     assert_eq!(s.superviser(), Fin::Quitter);
-    assert_eq!(s.tours, 5);
-    assert_eq!(
-        s.reprises(),
-        vec![
-            Reprise::Maintenant,
-            Reprise::Maintenant,
-            Reprise::Maintenant,
-            Reprise::AuClicSuivant
-        ]
-    );
+    assert_eq!(s.tours, EN_RAFALE + 1);
+    assert_eq!(s.reprises(), reprises_serrees(EN_RAFALE));
     assert_eq!(s.attentes, 1);
-    let e = &s.evenements[3];
-    assert_eq!(e.nombre, RECREATIONS_EN_RAFALE + 1);
+    let e = &s.evenements[RECREATIONS_EN_RAFALE];
+    assert_eq!(e.nombre, EN_RAFALE);
     assert!(
         matches!(&e.perte, Perte::Panique(c) if c.contains("contexte OpenGL perdu (essai)")),
         "{e:?}"
     );
     let phrase = e.phrase();
     assert!(phrase.contains("contexte OpenGL perdu (essai)"), "{phrase}");
-    assert!(phrase.contains("4 fois en 60 s"), "{phrase}");
+    let rafale = format!("{EN_RAFALE} fois en {} s", RAFALE.as_secs());
+    assert!(phrase.contains(&rafale), "{phrase}");
     assert!(phrase.contains("recréées au clic suivant"), "{phrase}");
     assert!(s.evenements[0].phrase().ends_with(": recréées."));
 }
@@ -164,29 +177,20 @@ fn supervision_rafale_puis_reprise_au_clic_suivant() {
 /// vieilles pertes sont oubliées et la boucle est de nouveau recréée tout de suite.
 #[test]
 fn supervision_reprise_apres_rafale() {
-    let mut s = Supervisee::new(&[
-        (0, Tour::Panique),
-        (0, Tour::Panique),
-        (0, Tour::Panique),
-        (0, Tour::Panique),
-        (5, Tour::Panique),
-        (120, Tour::Panique),
-        (121, Tour::Quitter),
+    let plus_tard = 2 * RAFALE.as_secs();
+    let mut script = paniques_serrees(EN_RAFALE, 0);
+    script.extend([
+        (1, Tour::Panique),
+        (plus_tard, Tour::Panique),
+        (plus_tard + 1, Tour::Quitter),
     ]);
+    let mut s = Supervisee::new(&script);
     assert_eq!(s.superviser(), Fin::Quitter);
-    assert_eq!(
-        s.reprises(),
-        vec![
-            Reprise::Maintenant,
-            Reprise::Maintenant,
-            Reprise::Maintenant,
-            Reprise::AuClicSuivant,
-            Reprise::AuClicSuivant,
-            Reprise::Maintenant,
-        ]
-    );
+    let mut attendues = reprises_serrees(EN_RAFALE + 1);
+    attendues.push(Reprise::Maintenant);
+    assert_eq!(s.reprises(), attendues);
     assert_eq!(s.attentes, 2);
-    assert_eq!(s.evenements[5].nombre, 1);
+    assert_eq!(s.evenements[EN_RAFALE + 1].nombre, 1);
 }
 
 /// Des pertes espacées de plus d'une `RAFALE` ne font jamais de rafale : toutes recréées
@@ -196,10 +200,10 @@ fn supervision_pertes_espacees_toujours_recreees() {
     let mut script: Vec<(u64, Tour)> = (0..10)
         .map(|i| {
             let tour = if i % 2 == 0 { Tour::Panique } else { Tour::Fermee };
-            (i * 61, tour)
+            (i * (RAFALE.as_secs() + 1), tour)
         })
         .collect();
-    script.push((1_000, Tour::Quitter));
+    script.push((10 * (RAFALE.as_secs() + 1), Tour::Quitter));
     let mut s = Supervisee::new(&script);
     assert_eq!(s.superviser(), Fin::Quitter);
     assert_eq!(s.tours, 11);
@@ -235,10 +239,10 @@ fn supervision_echec_premier_tour_ou_passager() {
 /// n'est recréé.
 #[test]
 fn supervision_quitter() {
-    let mut s = Supervisee::new(&[(0, Tour::Panique); 4]);
+    let mut s = Supervisee::new(&paniques_serrees(EN_RAFALE, 0));
     s.ferme_en_pause = true;
     assert_eq!(s.superviser(), Fin::Quitter);
-    assert_eq!((s.tours, s.attentes), (4, 1));
+    assert_eq!((s.tours, s.attentes), (EN_RAFALE, 1));
 
     let mut s = Supervisee::new(&[(0, Tour::Quitter)]);
     assert_eq!(s.superviser(), Fin::Quitter);

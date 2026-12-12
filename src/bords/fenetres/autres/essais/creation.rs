@@ -42,10 +42,10 @@ fn l_attente_se_decide_a_l_heure_donnee() {
     // Le plus long des trois.
     let tous = FaitsDeCreation {
         affichage_change: Some(t0),
-        destruction: Some(D::from_millis(1500)),
+        destruction: Some(REPRISE + D::from_millis(500)),
         ..essai
     };
-    assert_eq!(tous.attente_a(t0), Some(D::from_millis(1500)));
+    assert_eq!(tous.attente_a(t0), Some(REPRISE + D::from_millis(500)));
     // Déjà créée : jamais d'attente.
     let creee = FaitsDeCreation { creee: true, ..tous };
     assert_eq!(creee.attente_a(t0), None);

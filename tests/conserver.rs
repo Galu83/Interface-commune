@@ -166,7 +166,7 @@ impl Banc {
         let entree = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(
                 egui::Pos2::ZERO,
-                egui::vec2(920.0, 680.0),
+                interface_commune::mesures::PARAMETRES_TAILLE.into(),
             )),
             events: evenements,
             ..Default::default()
@@ -358,21 +358,21 @@ fn clic_conserver_et_clic_revenir() {
     assert_eq!(l.mode(), "cloné", "Revenir rend la valeur d'avant");
 }
 
-/// Sans réponse, au bout de 15 s : retour automatique, une seule fois.
+/// Sans réponse, au bout de `DUREE_CONSERVER` : retour automatique, une seule fois.
 #[test]
 fn delai_ecoule_retour_automatique() {
     let b = Banc::new();
     let l = Ecran::new(false);
     let mut s = ouvert(&l, &b);
-    assert_eq!(DUREE_CONSERVER, Duration::from_secs(15));
     let debut = Instant::now();
-    assert!(!s.tic_a(&l, debut + Duration::from_secs(14)));
+    let seconde = Duration::from_secs(1);
+    assert!(!s.tic_a(&l, debut + DUREE_CONSERVER - seconde));
     assert_eq!(l.mode(), "cloné");
-    assert!(s.tic_a(&l, debut + DUREE_CONSERVER + Duration::from_secs(1)));
+    assert!(s.tic_a(&l, debut + DUREE_CONSERVER + seconde));
     assert_eq!(l.mode(), "étendu", "retour automatique");
-    assert!(!s.tic_a(&l, debut + Duration::from_secs(60)));
+    assert!(!s.tic_a(&l, debut + DUREE_CONSERVER * 4));
     let rendus = mode_a_rendre(&l).len();
-    s.tic_a(&l, debut + Duration::from_secs(90));
+    s.tic_a(&l, debut + DUREE_CONSERVER * 6);
     assert_eq!(mode_a_rendre(&l).len(), rendus, "rendu une seule fois");
 }
 

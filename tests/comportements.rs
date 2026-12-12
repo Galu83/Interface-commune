@@ -276,7 +276,6 @@ fn c80_la_navigation_s_elargit() {
 /// essais) le reste.
 #[test]
 fn c90_le_theme_de_windows_est_relu() {
-    assert_eq!(apparence::RELECTURE, std::time::Duration::from_secs(2));
     let ctx = egui::Context::default();
     let windows = apparence::choix_windows();
     let autre = ChoixWindows {
@@ -511,7 +510,7 @@ fn c68_la_recherche_ouvre_la_section() {
             let entree = egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(
                     egui::Pos2::ZERO,
-                    egui::vec2(920.0, 680.0),
+                    interface_commune::mesures::PARAMETRES_TAILLE.into(),
                 )),
                 ..Default::default()
             };

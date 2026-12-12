@@ -110,6 +110,17 @@ fn durees_de_windows() {
     assert_eq!(FERMETURE_FONDU_MS, 83);
 }
 
+/// Sans synchronisation verticale, les fondus se cadencent eux-mêmes : environ 60 images par
+/// seconde, sans tourner à vide (pas moins de 10 ms entre deux images) ni saccader (pas plus de
+/// 20 ms), et plusieurs images dans chaque fondu.
+#[test]
+fn la_cadence_des_fondus_se_tient_seule() {
+    assert!(IMAGE_DE_FONDU >= Duration::from_millis(10));
+    assert!(IMAGE_DE_FONDU <= Duration::from_millis(20));
+    let fondu = Duration::from_millis(u64::from(OUVERTURE_FONDU_MS.min(FERMETURE_FONDU_MS)));
+    assert!(fondu >= IMAGE_DE_FONDU * 3, "{fondu:?}");
+}
+
 /// L'ouverture est vive : la première image montrée est déjà visible (jamais
 /// transparente), lisible (80 % d'opacité) au plus tard à la deuxième image d'un écran à
 /// 60 Hz, opaque et finie en 83 ms, toujours croissante.
