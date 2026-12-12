@@ -1,0 +1,141 @@
+# Les vérifications à la main
+
+Ce que les essais automatiques ne peuvent pas voir : de vraies fenêtres à l'écran, et les vrais
+réglages de Windows. Huit lignes de `COMPORTEMENTS.md` attendent une vérification à la main
+(C-123, C-126, C-127, C-130, C-131, C-132, C-137, C-138), et l'ensemble des fenêtres n'a jamais
+été regardé en vrai depuis la refonte.
+
+**Jamais pendant les essais automatiques, jamais seul** : ces vérifications ouvrent une icône et
+des fenêtres sur le bureau. Elles se font quand le propriétaire est d'accord et présent : par
+lui, ou par une session qui pilote l'écran avec son accord. Trois d'entre elles touchent à ses
+réglages ou à ses dossiers (C-127, C-137, C-138) : **lui seul** les fait.
+
+## Préparer
+
+Dans la copie de travail de la branche à vérifier, en version optimisée (les mesures de
+mémoire n'ont de sens qu'ainsi), par la file :
+
+```
+chacun-son-tour cargo build --release --example demo
+```
+
+Puis lancer l'exemple, avec le fichier des compteurs dans les essais du dépôt :
+
+```
+<dossier de compilation>\release\examples\demo.exe --compteurs .local\essais\compteurs.txt
+```
+
+`--compteurs` ajoute au fichier, toutes les 5 s, une ligne :
+
+```
++   35 s images=12 reveils=4 gardees=0 memoire_privee=48210 Ko user=31 gdi=18 poignees=402
+```
+
+- `images` : les images de la fenêtre du volet (la fenêtre principale cachée comprise) ;
+- `reveils` : les réveils de sa logique ;
+- `gardees` : les autres fenêtres fermées, gardées cachées (C-131) ;
+- puis la mémoire privée, les objets USER et GDI, les poignées.
+
+Les notes de la bibliothèque et de la sonde y vont aussi, une par ligne, `note : …`. Lire ces
+compteurs ne réveille aucune fenêtre. Le temps de processeur se lit à côté, dans PowerShell :
+`(Get-Process -Id <pid>).CPU`, en secondes.
+
+## Les huit
+
+Chaque vérification dit ses gestes, puis ce qu'on doit voir. Un écart est un défaut, à noter
+avec ses lignes du fichier des compteurs.
+
+### C-123 : le logiciel ouvre le volet sur une alerte
+
+1. Petit menu (clic droit sur l'icône), « Revoir l'alerte ».
+2. Le volet s'ouvre **sans clic**, sur l'alerte « Écran 2 restera noir ».
+3. Volet ouvert, refaire « Revoir l'alerte » : il **reste** ouvert, sur l'alerte.
+4. Cliquer ailleurs : le volet se cache. Clic gauche sur l'icône : le volet s'ouvre **sans**
+   alerte.
+
+### C-126 : la boucle de l'icône au repos
+
+1. Tout fermé, ne rien toucher pendant 2 minutes.
+2. Dans le fichier : `images` et `reveils` **ne bougent pas** ; aucune note « ne répond plus ».
+3. Le temps de processeur gagne **moins de 0,1 s** sur ces 2 minutes.
+4. Un clic sur l'icône : le volet s'ouvre aussitôt (la boucle n'était pas perdue).
+
+### C-127 : le thème suit Windows (le propriétaire seul)
+
+1. Ouvrir le volet et les Paramètres.
+2. Dans Windows, Personnalisation, Couleurs : passer de clair à sombre. Les deux fenêtres
+   suivent **à l'instant** (pas après 2 s).
+3. Changer la couleur d'accentuation : même chose.
+4. Tout fermer. Changer de nouveau clair ou sombre : `reveils` monte de 1 ; changer un réglage
+   sans rapport avec le thème (la taille du pointeur) : `reveils` **ne bouge pas**.
+5. Remettre ses réglages comme avant.
+
+### C-130 : aucune demande d'ouverture perdue
+
+1. Vingt clics rapides sur l'icône, en alternant gauche (volet) et droit (petit menu).
+2. Chaque clic ouvre sa surface, ou referme celle qui est ouverte ; **aucun clic sans effet**.
+3. Ouvrir puis fermer les Paramètres, puis quatre clics alternés : chacun ouvre sa surface.
+4. Dans le fichier : une note « pas lue » n'est permise que si la surface s'est ouverte
+   ensuite ; aucune note « ne répond plus ».
+
+### C-131 : ouvrir et fermer sans cesse ne fait pas monter la mémoire
+
+1. Cinq fois « Ouvrir une fenêtre » puis « Fermer » (mise en route), noter la ligne.
+2. Encore cinquante fois ; puis vingt fois les Paramètres, ouverts puis fermés.
+3. `gardees` ne dépasse **jamais 4**.
+4. Entre la ligne de l'étape 1 et la dernière : la mémoire privée monte de **moins de 20 Ko par
+   ouverture** (moins de 1,4 Mo pour les 70) ; USER, GDI et poignées reviennent à leur niveau.
+5. Chaque fenêtre rouverte a sa place, sa taille et son titre ; aucune n'apparaît en icône.
+
+### C-132 : une fenêtre ouverte et immobile ne dessine rien
+
+1. Ouvrir « Fenêtre de lecture » et ne plus rien toucher pendant 10 minutes.
+2. `images` **ne bouge pas** sur ces 10 minutes ; la mémoire privée ne monte pas ; le
+   processeur gagne moins de 0,5 s.
+3. Même chose avec les Paramètres ouverts, puis avec le volet ouvert.
+
+### C-137 : la copie du rapport ne reste pas dans l'historique (le propriétaire seul)
+
+L'historique du presse-papiers est un réglage et des données du propriétaire : on ne
+l'allume pas pour l'essai. S'il est éteint, seules les étapes 1 à 3 se font, et le résultat le dit.
+
+1. Petit menu, « Signaler un problème » ; écrire une description, attendre le rapport.
+2. « Copier », puis Ctrl+C sur une sélection, puis Ctrl+X dans la description.
+3. Coller chaque fois dans le Bloc-notes : le texte arrive. Le morceau coupé a quitté la
+   description.
+4. Win+V : **aucun** de ces textes n'est dans l'historique.
+
+### C-138 : « Enregistrer… » écrit le rapport (le propriétaire seul)
+
+1. Dans la même fenêtre, « Enregistrer… ».
+2. La boîte s'ouvre dans les **Téléchargements**, sur le nom « Signalement Exemple.txt ».
+3. Enregistrer ; ouvrir le fichier : le texte de l'écran, accents justes.
+4. Rouvrir « Enregistrer… » après avoir choisi un autre dossier : la boîte **s'en souvient**.
+5. Annuler : rien n'est dit. Enregistrer dans un dossier interdit (`C:\Windows`) : le refus
+   est dit sous les boutons.
+6. Effacer le fichier enregistré.
+
+## Le tour des vraies fenêtres
+
+Les images de référence (`tests/references/images/`) disent à quoi chaque surface doit
+ressembler. Un tour en clair, puis le même en sombre :
+
+- le volet : le bandeau, le choix « Bureau » et sa confirmation ;
+- le petit menu : chaque ligne, le raccourci, la sous-ligne ;
+- la fenêtre principale (double-clic sur l'icône) : la roue des Paramètres, Ctrl+virgule,
+  l'interrupteur ;
+- chaque page des Paramètres ; un second lancement `demo.exe --parametres a_propos` ouvre la
+  page dans l'exemple déjà lancé ;
+- « Fenêtre simple » (loin de la souris), « Fenêtre de lecture », « Dire bonjour » (la
+  notification) ;
+- « Signaler un problème », avec une description qui contient « échec » (l'erreur est dite).
+
+Un défaut, c'est : un texte coupé, une fenêtre mal placée ou hors de l'écran, un scintillement,
+un focus perdu, une couleur qui ne suit pas le thème, un écart avec l'image de référence.
+
+## Finir
+
+- « Quitter » dans le petit menu.
+- Effacer `.local\essais\compteurs.txt` et la copie de compilation.
+- Pour chaque ligne vérifiée : `COMPORTEMENTS.md` passe de « pas fait » à « fait le … » avec le
+  résultat ; un défaut devient un point ouvert de `ETAT.md`.
