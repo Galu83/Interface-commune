@@ -26,8 +26,11 @@ pub const BARRE_DE_TITRE: f32 = 32.0;
 /// rapetissée pour que la fenêtre et sa barre de titre tiennent dans la zone de travail (l'écran
 /// sans la barre des tâches), jamais sous [`TAILLE_MIN`]. `zone` : la largeur et la hauteur de la
 /// zone de travail, en pixels ; `echelle` : celle de cet écran (1,5 pour 150 %). Une échelle
-/// nulle ou illisible laisse [`TAILLE`].
+/// nulle, négative ou illisible laisse [`TAILLE`].
 pub fn taille_d_ouverture(zone: [i32; 2], echelle: f32) -> [f32; 2] {
+    if echelle <= 0.0 {
+        return TAILLE;
+    }
     let place = [
         zone[0] as f32 / echelle,
         zone[1] as f32 / echelle - BARRE_DE_TITRE,

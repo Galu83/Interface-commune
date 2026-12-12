@@ -361,7 +361,10 @@ fn la_fenetre_tient_sur_les_petits_ecrans() {
     assert_eq!(taille_d_ouverture([800, 1400], 2.0), [400.0, 440.0]);
     // Plus petit que tout : la plus petite taille, la fenêtre se redimensionne de là.
     assert_eq!(taille_d_ouverture([200, 200], 1.0), TAILLE_MIN);
-    // Une échelle nulle : rien à borner.
+    // Une échelle nulle, négative ou illisible : rien à borner.
     assert_eq!(taille_d_ouverture([800, 600], 0.0), TAILLE);
+    assert_eq!(taille_d_ouverture([800, 600], -1.5), TAILLE);
+    assert_eq!(taille_d_ouverture([200, 200], -1.0), TAILLE);
+    assert_eq!(taille_d_ouverture([800, 600], f32::NAN), TAILLE);
     const { assert!(TAILLE_MIN[0] <= TAILLE[0] && TAILLE_MIN[1] <= TAILLE[1]) };
 }
