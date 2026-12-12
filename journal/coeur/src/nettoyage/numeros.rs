@@ -29,7 +29,14 @@ pub(super) fn ici(c: &[char], i: usize, sel: &Sel) -> Option<(usize, String)> {
     let (debut, fin) = serie(c, i).or_else(|| Some((i, compte(c, i).or_else(|| hexadecimal(c, i))?)))?;
     let devant: String = entre(c, i, debut).iter().collect();
     let marque = marques::numero(&sel.empreinte(entre(c, debut, fin).iter().copied()));
-    Some((fin, format!("{devant}{marque}")))
+    // Une valeur entre guillemets qui a pris un morceau collé au guillemet qui ferme (`"AB12"34`)
+    // garde ce guillemet : sans lui, le nettoyage suivant prendrait le reste de la ligne.
+    let ferme = if avant(c, debut) == '"' && entre(c, debut, fin).contains(&'"') {
+        "\""
+    } else {
+        ""
+    };
+    Some((fin, format!("{devant}{marque}{ferme}")))
 }
 
 /// Douze chiffres hexadécimaux et plus d'une traite, même collés à un mot.
@@ -81,10 +88,8 @@ fn serie(c: &[char], i: usize) -> Option<(usize, usize)> {
     if premier <= debut || !(proche || (chiffre(c, debut, premier) && premier - debut >= VALEUR_MIN)) {
         return None;
     }
-    let fin = match guillemet {
-        '"' => premier,
-        _ => morceaux(c, premier),
-    };
+    // Entre guillemets aussi : un morceau collé au guillemet qui ferme (`"AB12"34`) part avec.
+    let fin = morceaux(c, premier);
     // Une marque déjà posée, et rien d'autre : elle reste.
     (marques::longueur(c, debut) != Some(fin - debut)).then_some((debut, fin))
 }

@@ -73,6 +73,8 @@ fn un_signe_colle_ne_coupe_pas_un_numero() {
     assert_eq!(propre(&lu), lu);
     // Une empreinte imitée, suivie de la fin du numéro : le tout.
     rien_ne_reste("série : #numéro-1a2b3c,34 vu", &["34"]);
+    // Annoncée de loin : le chiffre qui suit l'empreinte compte, et rien après elle n'est sauté.
+    rien_ne_reste("série du casque : x#numéro-1a2b3c,3456", &["3456"]);
 }
 
 /// Le nombre d'empreintes ne dépend pas du sel : une empreinte déjà posée n'est jamais lue comme
@@ -90,6 +92,18 @@ fn le_sel_ne_change_pas_le_nombre_d_empreintes() {
     let toutes_en_lettres = "série du casque : x#numéro-abcdef";
     assert_eq!(propre(morceau), morceau);
     assert_eq!(propre(toutes_en_lettres), toutes_en_lettres);
+    // De même pour l'empreinte d'un nom.
+    let nom = "série du casque : x<nom#a1b2c3>";
+    assert_eq!(propre(nom), nom);
+}
+
+/// Ce qui ressemble à la fin d'une empreinte sans en être une ne cache pas un chiffre.
+#[test]
+fn une_fausse_empreinte_ne_cache_pas_un_chiffre() {
+    verifier(&[
+        ("série du casque : 1bcd2a3b4c5> vu", "série du casque : #*> vu"),
+        ("série du casque : 1bcdefghijk> vu", "série du casque : #*> vu"),
+    ]);
 }
 
 /// Une valeur annoncée de loin, trop courte ou sans vrai signe ; une clé collée à un mot.
@@ -197,6 +211,12 @@ fn un_numero_en_morceaux_ne_laisse_rien_lisible() {
         ("série : AB12\n3456", "série : #*\n3456"),
         ("série : AB12\r\n3456", "série : #*\r\n3456"),
         ("série : AB12, 34 vu", "série : #*, 34 vu"),
+        // Un morceau dont la fin ressemble à une empreinte n'en est pas une.
+        ("série : AB12 3456 7890123456", "série : #*"),
+        // Entre guillemets, un morceau collé au guillemet qui ferme ; un morceau après un blanc
+        // n'en est pas un.
+        ("série : \"AB12\"3456 vu", "série : \"#*\" vu"),
+        ("série : \"AB12\" 3456 vu", "série : \"#*\" 3456 vu"),
     ]);
     rien_ne_reste(
         "série : AB12  3456 ; série : AB12\t3456 ; série : AB12\u{a0}3456 ; série : AB12 - 3456",

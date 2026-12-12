@@ -343,6 +343,15 @@ fn un_dossier_sans_lecteur_mal_lu_est_cache() {
     assert_eq!(lu.texte(), r"lu %USERPROFILE%\…");
 }
 
+/// Un dossier du profil écrit sans ses séparateurs n'est pas ce dossier.
+#[test]
+fn un_dossier_sans_ses_separateurs_n_est_pas_le_profil() {
+    for x in [r"lu C:Usersexemple\x", "lu D:ComptesHélène Inventée"] {
+        let lu = propre(x);
+        assert!(!lu.contains("%USERPROFILE%"), "{x:?} → {lu:?}");
+    }
+}
+
 /// Un nom de dossier peut contenir tout blanc de la ligne, pas seulement l'espace : le chemin
 /// part entier.
 #[test]

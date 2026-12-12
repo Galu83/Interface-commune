@@ -148,5 +148,8 @@ fn une_adresse_materielle_aux_blancs_d_unicode_disparait() {
         ("vu 02 00 00\naa bb cc", "vu 02 00 00\naa bb cc"),
         ("vu 10\t20\t30\t40\t50\t60", "vu 10\t20\t30\t40\t50\t60"),
         ("vu 02\t00\t00\taa\tbb\tccx", "vu 02\t00\t00\taa\tbb\tccx"),
+        ("vux1A 2B 3C 4D 5E 6F", "vux1A 2B 3C 4D 5E 6F"),
+        // La lettre n'est demandée qu'entre des blancs : `_` et `.` n'en ont pas besoin.
+        ("puce 10_20_30_40_50_60 vue", "puce <adresse> vue"),
     ]);
 }
