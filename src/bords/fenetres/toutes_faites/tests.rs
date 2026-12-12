@@ -302,3 +302,21 @@ fn refusee_pendant_la_croix_elle_ne_s_ouvre_pas() {
     let _ = image(&ctx, &f);
     assert!(deux.ouverte());
 }
+
+/// La fonction du logiciel est appelée le verrou rendu : elle peut rappeler la poignée (lire,
+/// changer, fermer) sans interblocage, et son changement est gardé.
+#[test]
+fn la_fonction_du_logiciel_peut_rappeler_la_poignee() {
+    let f = AutresFenetres::default();
+    let o = Ouverture::new("Démo", [0.0, 0.0]);
+    let p = ouvrir_simple(&f, "simple", o, &FRANCAIS, simple(), |_| {}).expect("ouverte");
+    let q = p.clone();
+    p.changer(|s| {
+        s.titre = "Changé".into();
+        assert!(q.lire(|s| s.titre != "Changé"), "une copie : rien n'est encore écrit");
+        assert!(q.ouverte());
+    });
+    assert_eq!(p.lire(|s| s.titre.clone()), "Changé");
+    p.lire(|_| q.fermer());
+    assert!(!p.ouverte());
+}

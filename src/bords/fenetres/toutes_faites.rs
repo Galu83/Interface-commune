@@ -22,18 +22,20 @@ use crate::dessin::toutes_faites::{
 // ======================================================================================
 
 struct Partage<T> {
-    donnees: T,
+    /// Partagées sans copie : le dessin en prend une part à chaque image, un changement les
+    /// remplace.
+    donnees: Arc<T>,
     fermer: bool,
 }
 
 type Partagee<T> = Arc<Mutex<Partage<T>>>;
 
-/// Ce qu'il faut dessiner, copié sous le verrou, le verrou rendu aussitôt : egui ne s'appelle
-/// jamais en le tenant (`docs/ORGANIGRAMME.md`, §6 ; audit A12-14). `None` : la poignée a demandé
-/// la fermeture.
-fn a_dessiner<T: Clone>(partage: &Partagee<T>) -> Option<T> {
+/// Ce qu'il faut dessiner, pris sous le verrou (une part des données, sans les copier), le
+/// verrou rendu aussitôt : egui ne s'appelle jamais en le tenant (`docs/ORGANIGRAMME.md`, §6).
+/// `None` : la poignée a demandé la fermeture.
+fn a_dessiner<T>(partage: &Partagee<T>) -> Option<Arc<T>> {
     let g = verrou(partage);
-    (!g.fermer).then(|| g.donnees.clone())
+    (!g.fermer).then(|| Arc::clone(&g.donnees))
 }
 
 /// Ce qui reste au logiciel d'une fenêtre toute faite ouverte : la changer, la fermer. Se
@@ -58,15 +60,24 @@ impl<T> Clone for Poignee<T> {
 }
 
 impl<T> Poignee<T> {
-    /// Change ce que montre la fenêtre ; elle se redessine.
-    pub fn changer(&self, f: impl FnOnce(&mut T)) {
-        f(&mut verrou(&self.partage).donnees);
+    /// Change ce que montre la fenêtre ; elle se redessine. `f` travaille sur une copie, le
+    /// verrou rendu : elle peut rappeler la poignée sans interblocage. Deux changements faits en
+    /// même temps depuis deux fils : le dernier fini l'emporte.
+    pub fn changer(&self, f: impl FnOnce(&mut T))
+    where
+        T: Clone,
+    {
+        let mut copie = T::clone(&verrou(&self.partage).donnees);
+        f(&mut copie);
+        verrou(&self.partage).donnees = Arc::new(copie);
         self.autres.redessiner();
     }
 
-    /// Lit ce que montre la fenêtre.
+    /// Lit ce que montre la fenêtre. `f` est appelée le verrou rendu : elle peut rappeler la
+    /// poignée sans interblocage.
     pub fn lire<R>(&self, f: impl FnOnce(&T) -> R) -> R {
-        f(&verrou(&self.partage).donnees)
+        let donnees = Arc::clone(&verrou(&self.partage).donnees);
+        f(&donnees)
     }
 
     /// Ferme la fenêtre : plus ouverte dès maintenant (une ouverture de la même clé en fait une
@@ -111,7 +122,7 @@ fn ouvrir<T, C: Contenu>(
     contenu: impl FnOnce(Partagee<T>) -> C,
 ) -> Option<Poignee<T>> {
     let partage = Arc::new(Mutex::new(Partage {
-        donnees,
+        donnees: Arc::new(donnees),
         fermer: false,
     }));
     let jeton = autres.inscrire(cle, ouverture, Box::new(contenu(partage.clone())))?;
