@@ -61,31 +61,32 @@ versions passent sur le même serveur, dans le même passage ; un chiffre seul n
 
 ## Les chiffres
 
-**Pas encore mesurés** : à remplir avec le tableau final de l'étape « Mesure » du premier passage
-du workflow (refonte = `audit/a12-sobriete`, ancienne = `mesure/sobriete-main`).
+**Mesuré le 12 décembre 2026** : premier passage du workflow « Sobriété » (n° 48918312870), refonte
+= f754e62 (`audit/a12-sobriete`), ancienne = c33849c (`main` 262ae1f et le même programme de
+mesure). **Tous les budgets sont tenus** : la refonte n'est pas plus lourde que l'ancienne.
 
-Passage : (lien) ; serveur : (processeur, processeurs logiques, mémoire, système).
+Serveur : processeur de serveur à 4 processeurs logiques, 16 Go de mémoire, Windows Server 2025.
 
 | mesure | refonte | ancienne | budget |
 |---|---|---|---|
-| `preparation_ms` | | | |
-| `memoire_prete_mo` | | | |
-| `volet_froid_montre_ms` | | | |
-| `volet_froid_fini_ms` | | | |
-| `images_volet_ouvert_par_s` | | | |
-| `volet_reste_ouvert` | | | — |
-| `memoire_volet_ouvert_mo` | | | |
-| `menu_froid_montre_ms` | | | |
-| `menu_froid_fini_ms` | | | |
-| `volet_chaud_montre_ms` | | | |
-| `volet_chaud_fini_ms` | | | |
-| `menu_chaud_montre_ms` | | | |
-| `menu_chaud_fini_ms` | | | |
-| `memoire_parametres_mo` | | | |
-| `images_repos_par_s` | | | |
-| `reveils_repos_par_s` | | | |
-| `memoire_repos_mo` | | | |
-| `memoire_pointe_mo` | | | |
+| `preparation_ms` | 271.8 (252.9–348.8) | 274.7 (256.7–292.2) | tenu (≤ 310.2) |
+| `memoire_prete_mo` | 57.0 (56.4–58.5) | 56.5 (56.4–58.2) | tenu (≤ 59.4) |
+| `volet_froid_montre_ms` | 4.1 (4.0–4.3) | 4.1 (3.9–5.3) | tenu (≤ 6.1) |
+| `volet_froid_fini_ms` | 5.5 (5.4–5.7) | 5.6 (5.2–7.0) | tenu (≤ 7.6) |
+| `images_volet_ouvert_par_s` | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | tenu (≤ 0.2) |
+| `volet_reste_ouvert` | 1.0 (1.0–1.0) | 1.0 (1.0–1.0) | — |
+| `memoire_volet_ouvert_mo` | 57.0 (56.4–58.5) | 56.5 (56.4–58.2) | tenu (≤ 59.4) |
+| `menu_froid_montre_ms` | 13.6 (13.2–15.2) | 13.9 (13.1–14.5) | tenu (≤ 15.9) |
+| `menu_froid_fini_ms` | 14.4 (13.9–15.9) | 14.6 (13.8–15.3) | tenu (≤ 16.6) |
+| `volet_chaud_montre_ms` | 2.7 (2.5–3.0) | 2.7 (2.4–2.8) | tenu (≤ 4.7) |
+| `volet_chaud_fini_ms` | 3.8 (3.7–4.4) | 3.8 (3.4–4.0) | tenu (≤ 5.8) |
+| `menu_chaud_montre_ms` | 2.8 (2.6–3.2) | 2.8 (2.5–2.9) | tenu (≤ 4.8) |
+| `menu_chaud_fini_ms` | 4.0 (3.8–4.7) | 3.9 (3.6–4.2) | tenu (≤ 5.9) |
+| `memoire_parametres_mo` | 64.4 (63.8–65.8) | 64.3 (63.1–65.9) | tenu (≤ 67.5) |
+| `images_repos_par_s` | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | tenu (≤ 0.0) |
+| `reveils_repos_par_s` | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | tenu (≤ 0.0) |
+| `memoire_repos_mo` | 64.4 (63.7–65.7) | 64.3 (63.0–65.9) | tenu (≤ 67.5) |
+| `memoire_pointe_mo` | 65.0 (64.3–68.0) | 65.6 (64.1–68.1) | tenu (≤ 69.5) |
 
 Chaque case : médiane (plus petit–plus grand), sur 7 essais.
 
