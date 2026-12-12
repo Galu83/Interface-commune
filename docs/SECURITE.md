@@ -103,7 +103,7 @@ Les captures (`interface_commune::capture`) ne servent qu'à la documentation : 
 |---|---|---|
 | Le thème lu dans le registre de l'utilisateur : des valeurs quelconques ne font jamais planter ; la palette n'est prise que complète ; le tampon de lecture est borné | `crates/ic-coeur/src/theme/registre.rs:18`, `src/bords/systeme/registre.rs:30` | `crates/ic-coeur/src/theme/registre.rs:80`, au hasard `:105` |
 | Le code livré ne lance aucun programme, n'ouvre aucune adresse, ne charge aucune bibliothèque par son nom, ne demande aucune élévation | — | `tests/securite.rs:55` |
-| Aucune crate qui ouvrirait une adresse (`webbrowser`, `open`) : un lien d'egui reste sans effet | `Cargo.toml` (eframe sans ses options) | `tests/securite.rs:79` |
+| Aucune crate qui ouvrirait une adresse ou le réseau (`webbrowser`, `open`, `tokio`, `mio`…) : un lien d'egui reste sans effet ; `tokio`, tiré par winit pour le web seulement, n'est permis que sans autre dépendance que `pin-project-lite` (`CRATES_PERMISES`) | `Cargo.toml` (eframe sans ses options) | `tests/securite.rs`, `aucune_crate_n_ouvre_d_adresse_ni_de_connexion` |
 | Une police à laquelle manque un caractère dessine un carré, jamais une panique (réglage d'egui par défaut, jamais changé) | — | relu (aucun `MissingGlyphPolicy` dans le code) |
 
 ### Code sûr par défaut

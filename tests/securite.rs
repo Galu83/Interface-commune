@@ -115,8 +115,9 @@ fn un_import_groupe_ou_renomme_ne_cache_rien() {
     );
 }
 
-/// Les crates qui ouvriraient une adresse (un lien d'egui) ou une connexion au réseau.
-const CRATES_DEFENDUES: [&str; 12] = [
+/// Les crates qui ouvriraient une adresse (un lien d'egui) ou une connexion au réseau. `tokio`
+/// et `mio` portent le réseau asynchrone : `tokio` n'en a que s'il prend `mio` (et `socket2`).
+const CRATES_DEFENDUES: [&str; 14] = [
     "webbrowser",
     "open",
     "opener",
@@ -129,15 +130,82 @@ const CRATES_DEFENDUES: [&str; 12] = [
     "surf",
     "socket2",
     "tungstenite",
+    "tokio",
+    "mio",
 ];
+
+/// Une crate défendue que `Cargo.lock` peut porter quand même, pourquoi, et ce qu'elle peut
+/// prendre au plus : avec une autre dépendance, elle redevient défendue.
+struct CratePermise {
+    nom: &'static str,
+    seules_dependances: &'static [&'static str],
+    raison: &'static str,
+}
+
+const CRATES_PERMISES: [CratePermise; 1] = [CratePermise {
+    nom: "tokio",
+    seules_dependances: &["pin-project-lite"],
+    raison: "winit la tire pour le web seulement (par wasm-bindgen-futures) : jamais compilée \
+             pour Windows (`cargo tree -i tokio` n'y trouve rien) ; sans `mio` ni `socket2`, \
+             elle n'a ni réseau ni entrées-sorties",
+}];
+
+/// Les dépendances de la crate `nom` dans ce `Cargo.lock` (leur nom seul), ou `None` si elle n'y
+/// est pas.
+fn dependances(verrou: &str, nom: &str) -> Option<Vec<String>> {
+    let entete = format!("name = \"{nom}\"");
+    let mut lignes = verrou.lines().skip_while(|l| l.trim() != entete);
+    lignes.next()?;
+    let bloc = lignes.take_while(|l| !l.trim().is_empty() && l.trim() != "[[package]]");
+    let mut dans_la_liste = false;
+    let mut trouvees = Vec::new();
+    for ligne in bloc {
+        let ligne = ligne.trim();
+        if ligne.starts_with("dependencies = [") {
+            dans_la_liste = true;
+        } else if dans_la_liste && ligne.starts_with(']') {
+            dans_la_liste = false;
+        } else if dans_la_liste {
+            let nom = ligne.trim_matches(|c| c == '"' || c == ',');
+            trouvees.push(nom.split_whitespace().next().unwrap_or("").to_string());
+        }
+    }
+    Some(trouvees)
+}
 
 #[test]
 fn aucune_crate_n_ouvre_d_adresse_ni_de_connexion() {
     for nom in CRATES_DEFENDUES {
-        let entete = format!("name = \"{nom}\"");
+        let Some(prises) = dependances(VERROU, nom) else {
+            continue;
+        };
+        let permise = CRATES_PERMISES.iter().find(|p| p.nom == nom);
+        let Some(permise) = permise else {
+            panic!("{nom} dans Cargo.lock : il ouvrirait une adresse ou une connexion (docs/SECURITE.md)");
+        };
+        let de_trop: Vec<_> = prises
+            .iter()
+            .filter(|d| !permise.seules_dependances.contains(&d.as_str()))
+            .collect();
         assert!(
-            !VERROU.lines().any(|l| l.trim() == entete),
-            "{nom} dans Cargo.lock : il ouvrirait une adresse ou une connexion (docs/SECURITE.md)"
+            de_trop.is_empty(),
+            "{nom} n'est permise que sans autre dépendance que {:?} ({}) ; elle prend aussi \
+             {de_trop:?}",
+            permise.seules_dependances,
+            permise.raison
         );
     }
+}
+
+/// La lecture de `Cargo.lock` trouve les dépendances d'une crate, et seulement les siennes.
+#[test]
+fn les_dependances_se_lisent_dans_le_verrou() {
+    let verrou = "[[package]]\nname = \"tokio\"\nversion = \"1.0.0\"\ndependencies = [\n \"mio\",\n \
+                  \"pin-project-lite 0.2.1\",\n]\n\n[[package]]\nname = \"zz\"\ndependencies = [\n \
+                  \"socket2\",\n]\n";
+    assert_eq!(
+        dependances(verrou, "tokio"),
+        Some(vec!["mio".to_string(), "pin-project-lite".to_string()])
+    );
+    assert_eq!(dependances(verrou, "absente"), None);
 }
