@@ -765,6 +765,7 @@ français sans accent ; ceux imposés par Windows, egui et winit restent.
 | changement | `Changement`, `Parametres::changer` | — | un réglage modifié, rendu au logiciel aussitôt |
 | bulle « Annuler » | `Annulation` | « « … » modifié. » et « Annuler » | défaire le dernier changement, quelques secondes |
 | carte « Conserver » | `parametres::Confirmation` (homonyme d'`alerte::Confirmation`, A12-6) | « Conserver ces modifications ? » | un changement à confirmer, qui revient seul après le délai |
+| limites, emplacement | `Limites` (gauche, haut, droite, bas), `Emplacement` (gauche, haut, largeur, hauteur), `placement::pixels` ; `place::Rect` et `place::Place` à l'API | — | un rectangle de l'écran en pixels, et la place d'une fenêtre : deux types que le compilateur ne confond pas |
 | pastille | `dessin::pastilles` | le carré d'un appareil | un appareil du logiciel dans le volet |
 | perte | `Perte`, `Pertes` | — | une fenêtre du volet détruite (panique, contexte OpenGL perdu) |
 | reprise | `Reprise` de `secours` (homonyme de `garage::Reprise`, A12-25), `decider_la_reprise` | — | quand recréer la fenêtre perdue : tout de suite, ou au clic suivant |

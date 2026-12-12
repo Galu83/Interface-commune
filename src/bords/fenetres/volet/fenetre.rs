@@ -13,8 +13,8 @@ use ic_coeur::placement;
 use ic_coeur::theme::avancer;
 
 use super::{
-    DEJA_OUVERTE, DEJA_PREPAREE, Etape, IMAGE_DE_FONDU, Montrer, ParSurface, Sortie, Veilleur, centre,
-    discret, faire, noter, ouvrir_parametres,
+    DEJA_OUVERTE, DEJA_PREPAREE, Etape, IMAGE_DE_FONDU, Montrer, ParSurface, Sortie, Veilleur, discret,
+    faire, noter, ouvrir_parametres,
 };
 use crate::Logiciel;
 use crate::apparence::Apparence;
@@ -298,7 +298,7 @@ impl Volet<'_> {
         }
         let voulu = systeme::ecran_autour(m.ancre[0], m.ancre[1]);
         let ici = systeme::rect_fenetre(h)
-            .map(centre)
+            .map(crate::place::centre_de)
             .and_then(|c| systeme::ecran_autour(c[0], c[1]));
         match voulu {
             Some((e, t)) if ici.map(|i| i.0) != Some(e) => {

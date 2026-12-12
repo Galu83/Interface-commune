@@ -14,7 +14,7 @@ use crate::apparence::Apparence;
 use crate::bords::verrou::verrou;
 use crate::fenetres::{Demande, Garde, Liens, Reception};
 use crate::menu::Choix;
-use crate::place::Rect;
+use crate::place::{Rect, centre_de};
 use crate::surface::{Choisi, LARGEUR, LARGEUR_MENU};
 use crate::theme::Surface;
 
@@ -234,7 +234,7 @@ impl Montrer {
             Demande::Volet { icone, clic } => Some(Montrer {
                 surface: Surface::Volet,
                 icone,
-                ancre: centre(icone),
+                ancre: centre_de(icone),
                 clic,
                 recue,
             }),
@@ -248,10 +248,6 @@ impl Montrer {
             Demande::Parametres(_) | Demande::Quitter => None,
         }
     }
-}
-
-fn centre(r: Rect) -> [i32; 2] {
-    [r[0] / 2 + r[2] / 2, r[1] / 2 + r[3] / 2]
 }
 
 /// Le nom de l'étape, pour le journal.
