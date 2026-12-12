@@ -43,6 +43,9 @@ par `verifier-branche`.
 
 ## Le socle
 
+7. *Numéro laissé vide* : sauté le 11 décembre en numérotant ; les numéros suivants restent, d'autres
+   documents les citent.
+
 8. **Les contrôles de l'espace de travail pour `interface-commune`** (11 déc.) : la racine prend
    `[workspace.lints]` comme le journal. L'interdiction d'`unsafe`, qu'elle était seule à écrire
    dans son `Cargo.toml`, y monte et vaut pour tous les paquets. Ni état global, ni `// VERROU`.

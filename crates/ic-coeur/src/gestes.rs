@@ -12,7 +12,7 @@
 //! - [`garage`] : les fenêtres fermées gardées cachées, puis reprises (C-131) ;
 //! - [`rouverture`] : une fenêtre rouverte pendant qu'elle se ferme (C-134) ;
 //! - [`icone`] : l'info-bulle et le délai contre le clignotement ;
-//! - [`menu`] : les lignes du petit menu et ses actions (`Action`, venue du contrat) ;
+//! - [`menu`] : les lignes du petit menu et ses actions (`Action`, que le logiciel reçoit) ;
 //! - [`choix`] : le menu de choix au clavier (bloc F) ;
 //! - [`presse_papiers`] : copier, couper et coller dans les champs (C-142) ;
 //! - [`seuils`] : la barre à seuils, ses limites et ses touches (bloc F).

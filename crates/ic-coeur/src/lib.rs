@@ -22,8 +22,9 @@
 #![forbid(unsafe_code)]
 
 // Bloc A, le contrat : les types que le logiciel fournit ou reçoit et qui ne dessinent pas
-// (`Identite`, `Etat`, `Communs`, `Valeur`, `Page`, `Instantane`, `Reveil`, `Niveau`,
-// `menu::Action`, les clés communes…). Voie 1.
+// (`Identite`, `Etat`, `Communs`, `Valeur`, `Page`, `Instantane`, `Reveil`, `Niveau`, les clés
+// communes…). Voie 1. `Action`, que le logiciel reçoit aussi, vit avec le petit menu
+// (`gestes::menu`) : elle prend les textes et les icônes.
 pub mod contrat;
 
 // Bloc B, les textes : chaque mot de la bibliothèque, en français et en anglais ; les

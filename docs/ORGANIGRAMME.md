@@ -98,7 +98,9 @@ complète, bloc par bloc, est au §13.
 - **Rôle** : les types que le logiciel fournit ou reçoit et qui ne dessinent pas : `Identite`,
   `Etat`, `GenreEtat`, `EtatMiseAJour`, `Credit`, `Communs`, `FenetrePrincipale`, les clés
   communes (`cles`), `Valeur`, `Page`, `Instantane`, `Reveil` (dont `Reveil::Rien` : la seconde
-  copie s'arrête sans rien demander), `Niveau` des notifications, `menu::Action`.
+  copie s'arrête sans rien demander), `Niveau` des notifications. `menu::Action`, que le
+  logiciel reçoit aussi, vit au bloc D avec le petit menu (`gestes::menu`), parce qu'elle prend
+  les textes (bloc B) et une icône (bloc C) ; elle reste à son chemin `interface_commune::menu`.
 - **Ne fait pas** : les traits `Reglages` et `Logiciel` eux-mêmes. Ils gardent leurs méthodes qui
   dessinent (`dessiner_page`, `dessiner_general`, `dessiner_pied`, `briques_avec_contexte`…) et
   prennent donc egui : **ils restent dans la crate `interface-commune`** (bloc F), à leur chemin
@@ -262,7 +264,7 @@ complète, bloc par bloc, est au §13.
   fenêtre seule, notée avec son lieu, et les autres continuent (C-62) ; une création ratée
   n'arrête rien et un nouvel essai suit (C-60) ; une panique d'eframe dans la boucle elle-même
   est attrapée autour du tour de boucle, puis la fenêtre est recréée et le clic en cours refait,
-  **selon la décision du bloc D** (3 pertes en 60 s → secours).
+  **selon la décision du bloc D** (plus de 3 pertes en 60 s → secours).
 - **Ne fait pas** : décider quoi montrer ni quand passer au secours (cœur), dessiner le contenu
   (dessin).
 - **Entrées / sorties** : les demandes du guichet (bloc K) → des fenêtres à l'écran, les gestes
@@ -642,7 +644,7 @@ compatibilité) ; l'intérieur est réécrit.
 | `icones` | 91 | C | `ic-coeur` | chemin gardé (`INSTALLER`…) |
 | `apparence` (`Apparence`, `couleur`, `choix_windows`) | 156 | C (relire à 2 s), F (`couleur`), L (lecture) | `ic-coeur` + `src/dessin/` + `src/bords/` | chemin gardé |
 | `clics` | 201 | D | `ic-coeur` | chemin gardé |
-| `menu` (`Action`, `lignes`) | 201 | A (`Action`), D (ordre) | `ic-coeur` | chemin gardé |
+| `menu` (`Action`, `lignes`) | 201 | D (`Action` et l'ordre des lignes) | `ic-coeur` | chemin gardé |
 | `place` (`Place`, `PlacementVolet`) | 789 | D | `ic-coeur` | chemin gardé |
 | `parametres::modele` | 879 | E | `ic-coeur` | chemin gardé |
 | `parametres` (`Parametres`, `Parametres::dessiner`, `Parametres::titre_fenetre`, `Contexte`, `TAILLE`) | 1 390 | H (+ E : présentation de la mise à jour) | `src/dessin/parametres/`, un fichier par page | chemin gardé |
@@ -821,7 +823,7 @@ Rien dans les bords : la fenêtre des Paramètres ne connaît pas ses pages.
 
 ## Liste de contrôle (relecteur et Atelier)
 - [x] Le cœur est pur : aucun disque, réseau, heure ni système ; l'instant arrive en paramètre.
-- [x] Les décisions sont au cœur, y compris les secours (3 pertes en 60 s, fermeture bornée) et
+- [x] Les décisions sont au cœur, y compris les secours (plus de 3 pertes en 60 s, fermeture bornée) et
   « bloqué » de la sonde.
 - [x] L'état de l'interface vit dans le fil qui dessine ; ce qui reste à egui et au logiciel est
   dit (§7).
