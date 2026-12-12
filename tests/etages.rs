@@ -237,6 +237,102 @@ fn le_dessin_n_appelle_pas_windows() {
     );
 }
 
+/// Ce que le dessin ne fait pas non plus (audit A12-19) : lire l'heure, le disque ou
+/// l'environnement, tenir un état global, passer par les bords ou leurs façades.
+const PAS_DANS_LE_DESSIN: [&str; 21] = [
+    "Instant::now",
+    "SystemTime",
+    "fs::",
+    "std::env",
+    "static mut",
+    "thread_local",
+    "OnceLock",
+    "LazyLock",
+    "Mutex",
+    "RwLock",
+    "std::sync::atomic",
+    "crate::bords",
+    "crate::apparence",
+    "crate::sonde",
+    "crate::systeme",
+    "crate::fenetres",
+    "crate::autres_fenetres",
+    "crate::zone",
+    "crate::horloge",
+    "crate::unique",
+    "crate::presse_papiers",
+];
+
+/// Les seules exceptions, chacune avec sa raison : (fichier sous `src/dessin/`, motif).
+const EXCEPTIONS_DU_DESSIN: [(&str, &str, &str); 3] = [
+    (
+        "parametres/gestes.rs",
+        "Instant::now",
+        "`changer` et `changer_a_confirmer` : le logiciel les appelle entre deux images",
+    ),
+    (
+        "parametres.rs",
+        "Instant::now",
+        "`Parametres::heure` avant la première image (l'heure de l'image sinon)",
+    ),
+    (
+        "capture.rs",
+        "fs::",
+        "écrire l'image PNG à l'endroit que l'appelant demande (images de référence)",
+    ),
+];
+
+#[test]
+fn le_dessin_ne_lit_ni_l_heure_ni_le_disque_ni_l_etat_global() {
+    let dessin = Path::new(RACINE).join("src/dessin");
+    let mut fichiers = sources(&dessin);
+    fichiers.push(Path::new(RACINE).join("src/dessin.rs"));
+    let mut trouvees = Vec::new();
+    let mut exceptions_vues = Vec::new();
+    for chemin in &fichiers {
+        let relatif = chemin.strip_prefix(&dessin).map_or_else(
+            |_| "../dessin.rs".to_string(),
+            |r| r.to_string_lossy().replace('\\', "/"),
+        );
+        let code =
+            sans_commentaires(&fs::read_to_string(chemin).unwrap_or_else(|e| panic!("{chemin:?} : {e}")));
+        for motif in PAS_DANS_LE_DESSIN.iter().filter(|m| contient(&code, m)) {
+            if EXCEPTIONS_DU_DESSIN
+                .iter()
+                .any(|(f, m, _)| *f == relatif && m == motif)
+            {
+                exceptions_vues.push((relatif.clone(), *motif));
+            } else {
+                trouvees.push(format!("src/dessin/{relatif} : « {motif} »"));
+            }
+        }
+        let statique = code.lines().map(str::trim_start).any(|l| {
+            [
+                "static ",
+                "pub static ",
+                "pub(crate) static ",
+                "pub(super) static ",
+            ]
+            .iter()
+            .any(|d| l.starts_with(d))
+        });
+        if statique {
+            trouvees.push(format!("src/dessin/{relatif} : « static »"));
+        }
+    }
+    assert!(
+        trouvees.is_empty(),
+        "le dessin reçoit ce qu'il montre : ni heure, ni disque, ni état global, ni bords \
+         (ORGANIGRAMME.md, §10) : {trouvees:?}"
+    );
+    for (f, m, raison) in EXCEPTIONS_DU_DESSIN {
+        assert!(
+            exceptions_vues.iter().any(|(vf, vm)| vf == f && *vm == m),
+            "exception qui ne sert plus, à retirer : {f} « {m} » ({raison})"
+        );
+    }
+}
+
 /// Les modules qui appellent Windows aujourd'hui, hors de `src/bords/`. Chacun sort de cette
 /// liste quand son bloc (M, J) le range dans les bords ; la liste finit vide. `echelle` et
 /// `systeme` en sont sortis au bloc L, `horloge` et `zone` au bloc M.
