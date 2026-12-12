@@ -123,73 +123,6 @@ fn valeur_au_hasard() -> impl Strategy<Value = String> {
     (LETTRE_DE_VALEUR, milieu, LETTRE_DE_VALEUR).prop_map(|(a, m, b)| format!("{a}{}{b}", m.concat()))
 }
 
-/// Les formes d'annonce que tire `un_champ_annonce_ne_survit_pas` : ce qui annonce, ce qui en
-/// reste, et s'il faut un numéro devant la valeur (un mot qui n'annonce qu'avec un signe, sans
-/// signe : son premier morceau doit ressembler à un numéro).
-const ANNONCES: [(&str, &str, bool); 43] = [
-    ("série : ", "série : ", false),
-    ("S/N ", "S/N ", false),
-    ("serial=", "serial=", false),
-    ("SN = ", "SN = ", false),
-    ("numéro de série : ", "numéro de série : ", false),
-    ("clé : ", "clé : ", false),
-    ("key=", "key=", false),
-    ("série ", "série ", false),
-    ("serial number: ", "serial number: ", false),
-    ("Numéro\u{a0}: ", "Numéro\u{a0}: ", false),
-    ("série\t:\t", "série\t:\t", false),
-    ("série n° ", "série n° ", false),
-    ("number -> ", "number -> ", false),
-    // Sans signe : des morceaux qui ressemblent à un numéro.
-    ("clé ", "clé ", true),
-    ("CLÉ ", "CLÉ ", true),
-    ("Numéro\t", "Numéro\t", true),
-    ("key ", "key ", true),
-    ("number\u{a0}", "number\u{a0}", true),
-    ("numéro  ", "numéro  ", true),
-    ("N° ", "N° ", true),
-    ("product key is ", "product key ", true),
-    // Collés derrière un mot, suivis d'un signe.
-    ("ProductKey=", "ProductKey=", false),
-    ("licenseKey: ", "licenseKey: ", false),
-    ("phoneNumber: ", "phoneNumber: ", false),
-    ("deviceNumber=", "deviceNumber=", false),
-    // Des mots entre l'annonceur et son signe.
-    ("clé de produit : ", "clé ", false),
-    ("numéro de téléphone : ", "numéro ", false),
-    // Seuls au bout de leur ligne : la ligne suivante.
-    ("SerialNumber\r\n", "SerialNumber\r\n", false),
-    ("série :\n", "série :\n", false),
-    ("S/N  \r\n \r\n", "S/N  \r\n \r\n", false),
-    ("numéro\n", "numéro\n", true),
-    // D'autres annonceurs.
-    ("Service Tag: ", "Service Tag: ", false),
-    ("Asset Tag: ", "Asset Tag: ", false),
-    ("Product ID: ", "Product ID: ", false),
-    ("S.N.: ", "S.N.: ", false),
-    ("SN. ", "SN. ", false),
-    ("Ser. No. ", "Ser. No. ", false),
-    ("Seriennummer: ", "Seriennummer: ", false),
-    // Échappés ou mal lus.
-    ("SÃ©rie : ", "SÃ©rie : ", false),
-    ("s%C3%A9rie=", "s%C3%A9rie=", false),
-    (r"s\u00e9rie : ", r"s\u00e9rie : ", false),
-    ("num?ro : ", "num?ro : ", false),
-    ("cl\u{FFFD} : ", "cl\u{FFFD} : ", false),
-];
-
-/// Des phrases où « clé », « numéro »… sont des mots ordinaires : elles restent lisibles.
-const LISIBLES: [&str; 8] = [
-    "la clé USB 3.0",
-    "le numéro 3 sur 12",
-    "numéro 2",
-    "clé de voûte",
-    "la clé de la porte du fond : 3",
-    "product key is missing",
-    "le tag : v1.2.3",
-    "la clé\nUSB 3.0",
-];
-
 /// Ce qui n'est ni une lettre, ni un chiffre, ni un accent.
 const PAS_UNE_LETTRE: &str = "[^\\p{L}\\p{N}\\p{M}]{0,6}";
 
@@ -502,3 +435,70 @@ proptest! {
         let _ = rapport.texte(&caches(), &sel());
     }
 }
+
+/// Les formes d'annonce que tire `un_champ_annonce_ne_survit_pas` : ce qui annonce, ce qui en
+/// reste, et s'il faut un numéro devant la valeur (un mot qui n'annonce qu'avec un signe, sans
+/// signe : son premier morceau doit ressembler à un numéro).
+const ANNONCES: [(&str, &str, bool); 43] = [
+    ("série : ", "série : ", false),
+    ("S/N ", "S/N ", false),
+    ("serial=", "serial=", false),
+    ("SN = ", "SN = ", false),
+    ("numéro de série : ", "numéro de série : ", false),
+    ("clé : ", "clé : ", false),
+    ("key=", "key=", false),
+    ("série ", "série ", false),
+    ("serial number: ", "serial number: ", false),
+    ("Numéro\u{a0}: ", "Numéro\u{a0}: ", false),
+    ("série\t:\t", "série\t:\t", false),
+    ("série n° ", "série n° ", false),
+    ("number -> ", "number -> ", false),
+    // Sans signe : des morceaux qui ressemblent à un numéro.
+    ("clé ", "clé ", true),
+    ("CLÉ ", "CLÉ ", true),
+    ("Numéro\t", "Numéro\t", true),
+    ("key ", "key ", true),
+    ("number\u{a0}", "number\u{a0}", true),
+    ("numéro  ", "numéro  ", true),
+    ("N° ", "N° ", true),
+    ("product key is ", "product key ", true),
+    // Collés derrière un mot, suivis d'un signe.
+    ("ProductKey=", "ProductKey=", false),
+    ("licenseKey: ", "licenseKey: ", false),
+    ("phoneNumber: ", "phoneNumber: ", false),
+    ("deviceNumber=", "deviceNumber=", false),
+    // Des mots entre l'annonceur et son signe.
+    ("clé de produit : ", "clé ", false),
+    ("numéro de téléphone : ", "numéro ", false),
+    // Seuls au bout de leur ligne : la ligne suivante.
+    ("SerialNumber\r\n", "SerialNumber\r\n", false),
+    ("série :\n", "série :\n", false),
+    ("S/N  \r\n \r\n", "S/N  \r\n \r\n", false),
+    ("numéro\n", "numéro\n", true),
+    // D'autres annonceurs.
+    ("Service Tag: ", "Service Tag: ", false),
+    ("Asset Tag: ", "Asset Tag: ", false),
+    ("Product ID: ", "Product ID: ", false),
+    ("S.N.: ", "S.N.: ", false),
+    ("SN. ", "SN. ", false),
+    ("Ser. No. ", "Ser. No. ", false),
+    ("Seriennummer: ", "Seriennummer: ", false),
+    // Échappés ou mal lus.
+    ("SÃ©rie : ", "SÃ©rie : ", false),
+    ("s%C3%A9rie=", "s%C3%A9rie=", false),
+    (r"s\u00e9rie : ", r"s\u00e9rie : ", false),
+    ("num?ro : ", "num?ro : ", false),
+    ("cl\u{FFFD} : ", "cl\u{FFFD} : ", false),
+];
+
+/// Des phrases où « clé », « numéro »… sont des mots ordinaires : elles restent lisibles.
+const LISIBLES: [&str; 8] = [
+    "la clé USB 3.0",
+    "le numéro 3 sur 12",
+    "numéro 2",
+    "clé de voûte",
+    "la clé de la porte du fond : 3",
+    "product key is missing",
+    "le tag : v1.2.3",
+    "la clé\nUSB 3.0",
+];
