@@ -168,9 +168,11 @@ fn un_retard_ne_fait_pas_sauter_l_animation() {
     let ms = u32::try_from(retard.as_millis()).unwrap_or(u32::MAX);
     assert!(!ouverture(ms, true).finie);
     // Des images régulières à 60 Hz : finie en 5 ou 6 images, comme prévu.
+    // Bornée : une ouverture qui ne finirait jamais fait échouer l'essai, sans le bloquer.
     let mut anime = Duration::ZERO;
     let mut images = 0;
     while !ouverture(u32::try_from(anime.as_millis()).unwrap_or(u32::MAX), true).finie {
+        assert!(images < 60, "l'ouverture ne finit pas");
         anime = avancer(anime, Duration::from_micros(16_667));
         images += 1;
     }
@@ -309,6 +311,15 @@ fn couverture_selon_la_hauteur() {
 #[test]
 fn largeur_de_l_illustration() {
     assert_eq!(mesures::ILLUSTRE_LARGEUR, 105.0);
+}
+
+/// La place d'un petit glyphe dans une ligne (la prise devant « En charge », par exemple) : le
+/// glyphe à la taille du texte secondaire, puis le petit écart avant le texte, ni plus ni moins :
+/// 12 + 4 points.
+#[test]
+fn place_d_un_petit_glyphe() {
+    assert_eq!(mesures::PLACE_PETIT_GLYPHE, 16.0);
+    assert_eq!(mesures::PLACE_PETIT_GLYPHE - TAILLE_PETIT, mesures::ECART_PETIT);
 }
 
 /// La luminance de WCAG : 0 pour le noir, 1 pour le blanc ; une couleur très sombre est sur
