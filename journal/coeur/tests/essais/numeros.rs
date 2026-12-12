@@ -571,7 +571,14 @@ fn une_lettre_collee_derriere_une_abreviation_a_signe_se_pese() {
         ("S.N.ABC123", "S.N.#*"),
         ("Nºabc12345", "Nº#*"),
     ]);
-    for reste in ["N°ABC", "S/NABC", "SNABC123", "SerialABC123", "numéroABC123", "SNMP 3"] {
+    for reste in [
+        "N°ABC",
+        "S/NABC",
+        "SNABC123",
+        "SerialABC123",
+        "numéroABC123",
+        "SNMP 3",
+    ] {
         assert_eq!(propre(reste), reste);
     }
 }
