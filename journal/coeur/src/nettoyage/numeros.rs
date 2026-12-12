@@ -3,9 +3,9 @@
 //!
 //! Un numéro annoncé (« série », « S/N », « clé : »…) est caché avec **tout le champ** qui suit
 //! le mot annonceur, quoi qu'il contienne : on ne cherche plus où finit le numéro, on cache trop
-//! plutôt que pas assez. Les mots annonceurs et leur forme sont tous dans [`ANNONCEURS`]. Les
-//! numéros que rien n'annonce (un compte, une longue suite hexadécimale) se reconnaissent à leur
-//! forme.
+//! plutôt que pas assez. Les mots annonceurs et leur forme sont tous dans [`ANNONCEURS`], que les
+//! essais lisent pour en tirer leurs formes. Les numéros que rien n'annonce (un compte, une
+//! longue suite hexadécimale) se reconnaissent à leur forme.
 
 use super::{Sel, marques};
 use crate::texte::{JOINTURE, a, avant, blanc_de_ligne, entre, lettre, plier, suit, suit_mot, tant_que};
@@ -14,8 +14,8 @@ use crate::texte::{JOINTURE, a, avant, blanc_de_ligne, entre, lettre, plier, sui
 const HEXA_MIN: usize = 12;
 
 /// Comment un mot annonceur peut être collé derrière un autre mot.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Colle {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Colle {
     /// Jamais : une lettre juste devant, ce n'est pas lui (« aSN », « clés »).
     Jamais,
     /// Seulement quand un signe le suit (`ProductKey=…`, `phoneNumber: …`).
@@ -25,27 +25,27 @@ enum Colle {
 }
 
 /// Un mot annonceur, et sa forme.
-#[derive(Clone, Copy)]
-struct Annonceur {
+#[derive(Debug, Clone, Copy)]
+pub struct Annonceur {
     /// Le mot, plié (minuscules, sans accent). Un blanc y vaut un ou plusieurs blancs, tirets,
     /// points ou soulignés, ou rien du tout : « Service Tag », « serviceTag », « S.N. », « SN. ».
-    mot: &'static str,
+    pub mot: &'static str,
     /// Peut-il être collé derrière un autre mot ?
-    colle: Colle,
+    pub colle: Colle,
     /// N'annonce-t-il une valeur que suivi d'un signe (`clé : …`), de [`MOTS_MAX`] mots au plus
     /// puis d'un signe (`clé de produit : …`), ou d'un blanc et de morceaux qui ressemblent à un
     /// numéro (`clé USB 4C4C-4544`, voir [`ressemble_a_un_numero`]) ? Sans cela, c'est un mot
     /// ordinaire (« la clé USB », « le numéro 3 sur 12 »). Sinon, il annonce toujours tout ce qui
     /// le suit, et s'il est suivi d'une de ses [`SUITES`] (« serialNumber », « série n° »), ce
     /// qui suit celle-ci.
-    signe: bool,
+    pub signe: bool,
     /// Un chiffre collé juste derrière lui l'annonce-t-il (`n°12345678`, `SN7XYZ1234`) ? Alors
     /// le morceau collé (jusqu'au blanc suivant) doit ressembler à lui seul à un numéro : un
     /// chiffre et au moins [`MORCEAU_MIN`] signes ; « n°2 », « page n°3 sur 12 » restent
     /// lisibles. Seulement pour un mot qu'un chiffre ne peut pas prolonger en un autre nom : une
     /// abréviation (« SN », « S/N »), un mot qui finit par un signe (« n° », « Ser. No. »). Un
     /// mot entier suivi d'un chiffre est le plus souvent un nom du code (`serial0`, `key1`).
-    chiffre: bool,
+    pub chiffre: bool,
 }
 
 const fn annonceur(mot: &'static str, colle: Colle, signe: bool, chiffre: bool) -> Annonceur {
@@ -60,8 +60,10 @@ const fn annonceur(mot: &'static str, colle: Colle, signe: bool, chiffre: bool) 
 /// Tous les mots qui annoncent un numéro, avec leur forme : un annonceur de plus s'ajoute ici, et
 /// nulle part ailleurs. Écrits échappés ou mal lus (`SÃ©rie`, `s%C3%A9rie`, `num?ro`), ils se
 /// reconnaissent comme les noms (`texte::suit`). Le premier qui convient l'emporte :
-/// « seriennummer » avant « serie », « s n. » avant « sn ».
-const ANNONCEURS: [Annonceur; 16] = [
+/// « seriennummer » avant « serie », « s n. » avant « sn ». Les essais en tirent leurs formes
+/// (seul, collé, suivi de mots, d'un signe, d'un chiffre collé) : un annonceur ajouté ici y est
+/// tiré sans rien de plus.
+pub const ANNONCEURS: [Annonceur; 16] = [
     annonceur("seriennummer", Colle::Toujours, false, false),
     annonceur("serie", Colle::Toujours, false, false),
     annonceur("serial", Colle::Toujours, false, false),

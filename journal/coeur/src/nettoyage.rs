@@ -18,6 +18,7 @@ mod plantage;
 mod reseau;
 
 pub use caches::{Caches, DossierDuProfil, NOMS_MAX, NomRefuse, Sel};
+pub use numeros::{ANNONCEURS, Annonceur, Colle};
 pub use plantage::{plantage, sans_citations};
 
 use crate::texte::{couper, remplacer, visibles};

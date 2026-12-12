@@ -1,7 +1,7 @@
 //! Des messages tirés au hasard : rien de ce qui devait disparaître ne survit, nettoyer deux
 //! fois ne change plus rien, aucun message ne fait planter.
 
-use journal_commun_coeur::nettoyage::{MESSAGE_MAX, plantage, sans_citations};
+use journal_commun_coeur::nettoyage::{ANNONCEURS, Annonceur, Colle, MESSAGE_MAX, plantage, sans_citations};
 use journal_commun_coeur::rapport::Windows;
 use journal_commun_coeur::{Rapport, Sel, borner, nettoyer};
 use proptest::prelude::*;
@@ -293,10 +293,10 @@ proptest! {
     /// signes) ne laisse survivre aucun de ses caractères : à sa place, une seule empreinte (ou la
     /// marque d'une autre règle, quand elle est toute la valeur). Ce qui suit la fin du champ
     /// reste intact ; une valeur sur la ligne suivante part jusqu'au bout de sa ligne. Les formes
-    /// tirées : `ANNONCES`.
+    /// tirées : `annonces()`, faites d'après `ANNONCEURS`.
     #[test]
     fn un_champ_annonce_ne_survit_pas(
-        (annonce, garde, ordinaire) in prop::sample::select(ANNONCES.to_vec()),
+        (annonce, garde, ordinaire) in prop::sample::select(annonces()),
         numero in "[0-9][0-9ABD-HJLMO-RT-Z-]{3,8}",
         entre in blancs(1..3),
         valeur in valeur_au_hasard(),
@@ -318,13 +318,14 @@ proptest! {
     /// « clé », « key », « numéro », « number » et les autres mots qui n'annoncent qu'avec un
     /// signe, suivis d'un blanc et de morceaux qui ne ressemblent pas à un numéro (sans chiffre,
     /// ou moins de `MORCEAU_MIN` signes, et moins de `CHIFFRES_MIN` chiffres en tout), sans signe
-    /// derrière eux, n'annoncent rien : la phrase reste telle quelle. De même pour les phrases de
-    /// `LISIBLES`.
+    /// derrière eux, n'annoncent rien : la phrase reste telle quelle (les mots viennent
+    /// d'`ANNONCEURS`). Une abréviation suivie d'un morceau collé de moins de `MORCEAU_MIN` signes
+    /// (« n°2 ») n'annonce rien non plus. De même pour les phrases de `LISIBLES`.
     #[test]
     fn un_mot_ordinaire_laisse_la_phrase(
-        mot in prop::sample::select(vec![
-            "clé", "CLÉ", "Clé", "numéro", "Numéro", "key", "KEY", "number", "N°", "Service Tag", "product id",
-        ]),
+        mot in prop::sample::select(mots_ordinaires()),
+        abreviation in prop::sample::select(abreviations()),
+        court in "[0-9][A-B-]{0,2}",
         entre in blancs(1..3),
         morceau in prop_oneof!["[a-hj-mo-rt-zA-HJ-MO-RT-Z-]{1,10}", "[0-9][A-B-]{0,2}", "[A-B-]{0,2}[0-9]"],
         apres in prop::sample::select(vec![
@@ -335,6 +336,8 @@ proptest! {
     ) {
         let texte = format!("la {mot}{entre}{morceau}{apres}");
         prop_assert_eq!(propre(&texte), texte.clone());
+        let colle = format!("la {abreviation}{court}{apres}");
+        prop_assert_eq!(propre(&colle), colle.clone());
         let phrase = format!("{lisible}{suite}");
         prop_assert_eq!(propre(&phrase), phrase);
     }
@@ -438,71 +441,156 @@ proptest! {
     }
 }
 
-/// Les formes d'annonce que tire `un_champ_annonce_ne_survit_pas` : ce qui annonce, ce qui en
-/// reste, et s'il faut un numéro devant la valeur (un mot qui n'annonce qu'avec un signe, sans
-/// signe : son premier morceau doit ressembler à un numéro).
-const ANNONCES: [(&str, &str, bool); 52] = [
+/// Une forme d'annonce : ce qui annonce, ce qui en reste, et s'il faut un numéro devant la valeur
+/// (un mot qui n'annonce qu'avec un signe, sans signe : son premier morceau doit ressembler à un
+/// numéro ; un chiffre collé : le morceau collé doit ressembler à un numéro).
+type Annonce = (String, String, bool);
+
+/// Les signes qui annoncent une valeur, avec les blancs autour.
+const SIGNES_D_ANNONCE: [&str; 7] = [": ", " : ", "=", " -> ", "\u{a0}: ", "\t:\t", " → "];
+
+/// Ce qui ferme un mot annonceur, avec ce qui l'ouvre : guillemets et parenthèses.
+const ENTOURES: [(&str, &str); 5] = [
+    ("«", "» : "),
+    ("“", "”: "),
+    ("\"", "\": "),
+    ("(", ") "),
+    ("[", "] "),
+];
+
+/// Le mot, chaque mot avec sa capitale (« Service Tag », « S/N »).
+fn capitales(mot: &str) -> String {
+    let mut avant = ' ';
+    mot.chars()
+        .map(|x| {
+            let neuf = if avant.is_alphanumeric() {
+                x.to_string()
+            } else {
+                x.to_uppercase().to_string()
+            };
+            avant = x;
+            neuf
+        })
+        .collect()
+}
+
+/// Les écritures d'un mot de la table : en minuscules, en majuscules, chaque mot avec sa
+/// capitale ; un blanc du mot écrit d'une espace, d'un souligné, d'un tiret, d'un point, ou de
+/// rien (« service tag », « SERVICE_TAG », « Service-Tag », « ServiceTag »).
+fn ecritures(mot: &str) -> Vec<String> {
+    let mut toutes: Vec<String> = Vec::new();
+    for jointure in [" ", "_", "-", ".", ""] {
+        let joint = mot.replace(' ', jointure);
+        for ecrit in [joint.to_uppercase(), capitales(&joint), joint] {
+            if !toutes.contains(&ecrit) {
+                toutes.push(ecrit);
+            }
+        }
+    }
+    toutes
+}
+
+/// Les formes d'annonce d'un annonceur de la table, d'après sa forme : seul et suivi d'un signe ou
+/// d'un blanc ; suivi de mots puis d'un signe ; entre guillemets ou parenthèses ; seul au bout de
+/// sa ligne ; suivi d'un chiffre collé s'il le permet ; collé derrière un mot s'il le permet.
+fn formes(annonceur: &Annonceur) -> Vec<Annonce> {
+    let mut formes: Vec<Annonce> = Vec::new();
+    let mut ajouter = |annonce: String, garde: Option<String>, numero: bool| {
+        let garde = garde.unwrap_or_else(|| annonce.clone());
+        formes.push((annonce, garde, numero));
+    };
+    for e in ecritures(annonceur.mot) {
+        for signe in SIGNES_D_ANNONCE {
+            ajouter(format!("{e}{signe}"), None, false);
+        }
+        for blanc in [" ", "\u{a0}", "  \t"] {
+            ajouter(format!("{e}{blanc}"), None, annonceur.signe);
+        }
+        ajouter(format!("{e} de la carte : "), Some(format!("{e} ")), false);
+        for (ouvre, ferme) in ENTOURES {
+            let sans_signe = !ferme.contains(':');
+            ajouter(format!("{ouvre}{e}{ferme}"), None, annonceur.signe && sans_signe);
+        }
+        ajouter(format!("{e}\r\n"), None, annonceur.signe);
+        ajouter(format!("{e} :\n"), None, false);
+        if annonceur.chiffre {
+            ajouter(e.clone(), None, true);
+        }
+    }
+    let colle = capitales(annonceur.mot).replace(' ', "");
+    match annonceur.colle {
+        Colle::Toujours => {
+            ajouter(format!("device{colle} "), None, false);
+            ajouter(format!("device{colle}Number: "), None, false);
+        }
+        Colle::AvecUnSigne => ajouter(format!("device{colle}="), None, false),
+        Colle::Jamais => {}
+    }
+    formes
+}
+
+/// Des écritures que la table ne donne pas d'elle-même : des accents, des mots échappés ou mal
+/// lus, des annonceurs à la suite, « is », une valeur après plusieurs lignes vides. Les mots
+/// annonceurs, eux, viennent tous d'`ANNONCEURS`.
+const AUTRES_ECRITURES: [(&str, &str, bool); 14] = [
     ("série : ", "série : ", false),
-    ("S/N ", "S/N ", false),
-    ("serial=", "serial=", false),
-    ("SN = ", "SN = ", false),
-    ("numéro de série : ", "numéro de série : ", false),
-    ("clé : ", "clé : ", false),
-    ("key=", "key=", false),
-    ("série ", "série ", false),
-    ("serial number: ", "serial number: ", false),
     ("Numéro\u{a0}: ", "Numéro\u{a0}: ", false),
-    ("série\t:\t", "série\t:\t", false),
-    ("série n° ", "série n° ", false),
-    ("number -> ", "number -> ", false),
-    // Sans signe : des morceaux qui ressemblent à un numéro.
-    ("clé ", "clé ", true),
     ("CLÉ ", "CLÉ ", true),
-    ("Numéro\t", "Numéro\t", true),
-    ("key ", "key ", true),
-    ("number\u{a0}", "number\u{a0}", true),
-    ("numéro  ", "numéro  ", true),
-    ("N° ", "N° ", true),
-    ("product key is ", "product key ", true),
-    // Collés derrière un mot, suivis d'un signe.
-    ("ProductKey=", "ProductKey=", false),
-    ("licenseKey: ", "licenseKey: ", false),
-    ("phoneNumber: ", "phoneNumber: ", false),
-    ("deviceNumber=", "deviceNumber=", false),
-    // Des mots entre l'annonceur et son signe.
+    ("numéro de série : ", "numéro de série : ", false),
+    ("série n° ", "série n° ", false),
+    ("serial number: ", "serial number: ", false),
     ("clé de produit : ", "clé ", false),
-    ("numéro de téléphone : ", "numéro ", false),
-    // Seuls au bout de leur ligne : la ligne suivante.
-    ("SerialNumber\r\n", "SerialNumber\r\n", false),
-    ("série :\n", "série :\n", false),
+    ("product key is ", "product key ", true),
     ("S/N  \r\n \r\n", "S/N  \r\n \r\n", false),
-    ("numéro\n", "numéro\n", true),
-    // D'autres annonceurs.
-    ("Service Tag: ", "Service Tag: ", false),
-    ("Asset Tag: ", "Asset Tag: ", false),
-    ("Product ID: ", "Product ID: ", false),
-    ("S.N.: ", "S.N.: ", false),
-    ("SN. ", "SN. ", false),
-    ("Ser. No. ", "Ser. No. ", false),
-    ("Seriennummer: ", "Seriennummer: ", false),
-    // Échappés ou mal lus.
     ("SÃ©rie : ", "SÃ©rie : ", false),
     ("s%C3%A9rie=", "s%C3%A9rie=", false),
     (r"s\u00e9rie : ", r"s\u00e9rie : ", false),
     ("num?ro : ", "num?ro : ", false),
     ("cl\u{FFFD} : ", "cl\u{FFFD} : ", false),
-    // Un chiffre collé derrière une abréviation.
-    ("n°", "n°", true),
-    ("Nº", "Nº", true),
-    ("SN", "SN", true),
-    ("S/N", "S/N", true),
-    // Fermés par un guillemet ou une parenthèse.
-    ("“serial”: ", "“serial”: ", false),
-    ("«série» : ", "«série» : ", false),
-    ("(série) ", "(série) ", false),
-    ("[SerialNumber] ", "[SerialNumber] ", false),
-    ("(numéro) ", "(numéro) ", true),
 ];
+
+/// Les formes d'annonce que tire `un_champ_annonce_ne_survit_pas` : celles de chaque annonceur
+/// d'`ANNONCEURS` (un annonceur ajouté à la table est tiré sans rien de plus), puis les
+/// `AUTRES_ECRITURES`.
+fn annonces() -> Vec<Annonce> {
+    let autres = AUTRES_ECRITURES.map(|(a, g, n)| (a.to_string(), g.to_string(), n));
+    ANNONCEURS.iter().flat_map(formes).chain(autres).collect()
+}
+
+/// Les mots de la table qui sont aussi des mots ordinaires, sous toutes leurs écritures, et
+/// quelques-uns avec leurs accents.
+fn mots_ordinaires() -> Vec<String> {
+    let table = ANNONCEURS
+        .iter()
+        .filter(|a| a.signe)
+        .flat_map(|a| ecritures(a.mot));
+    table
+        .chain(["clé", "CLÉ", "numéro", "Numéro"].map(String::from))
+        .collect()
+}
+
+/// Les mots de la table qu'un chiffre collé peut annoncer, sous toutes leurs écritures.
+fn abreviations() -> Vec<String> {
+    ANNONCEURS
+        .iter()
+        .filter(|a| a.chiffre)
+        .flat_map(|a| ecritures(a.mot))
+        .collect()
+}
+
+/// Chaque annonceur de la table a ses formes, et chacune annonce : une valeur derrière elle part,
+/// ce qui la précède reste. Un annonceur ajouté à la table y est sans rien de plus.
+#[test]
+fn chaque_annonceur_a_ses_formes() {
+    for annonceur in &ANNONCEURS {
+        let formes = formes(annonceur);
+        assert!(formes.len() >= SIGNES_D_ANNONCE.len(), "{annonceur:?}");
+        for (annonce, garde, _) in formes {
+            let texte = format!("{annonce}7ABD-1234 fin");
+            assert_eq!(sans_codes(&propre(&texte)), format!("{garde}#*"), "{texte:?}");
+        }
+    }
+}
 
 /// Des phrases où « clé », « numéro »… sont des mots ordinaires : elles restent lisibles.
 const LISIBLES: [&str; 10] = [
