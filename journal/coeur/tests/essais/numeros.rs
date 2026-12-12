@@ -1,7 +1,8 @@
 //! Les numéros de série, de compte et les longues suites hexadécimales.
 //!
 //! Un mot annonceur (« série », « serial », « SN », « S/N » ; « clé », « key », « numéro »,
-//! « number » suivis d'un signe) cache tout le champ qui le suit : jusqu'à la fin de la ligne, `;`,
+//! « number » suivis d'un signe, ou d'un blanc et d'un morceau qui ressemble à un numéro) cache
+//! tout le champ qui le suit : jusqu'à la fin de la ligne, `;`,
 //! `|`, ce qui ferme la valeur si elle s'est ouverte (`"…"`, `(…)`), ou le mot annonceur suivant.
 
 use journal_commun_coeur::{Sel, nettoyer};
@@ -81,6 +82,42 @@ fn tout_le_champ_annonce_part() {
         ("Numéro : 12 34 56", "Numéro : #*"),
         ("number -> 12 34", "number -> #*"),
     ]);
+}
+
+/// « clé », « key », « numéro », « number » suivis d'un blanc annoncent quand le premier morceau
+/// qui suit (jusqu'au blanc suivant) a un chiffre et au moins `MORCEAU_MIN` signes (lettres,
+/// chiffres, `-`) : alors, tout le champ part.
+#[test]
+fn un_mot_ordinaire_suivi_d_un_numero_l_annonce() {
+    verifier(&[
+        ("clé WXYZ-1234-ABCD", "clé #*"),
+        ("numéro 4C4C-4544", "numéro #*"),
+        ("vu la clé WXYZ-1234-ABCD hier ; fin", "vu la clé #* ; fin"),
+        ("key 1234 et la suite", "key #*"),
+        ("Number\u{a0}AB-1 lu", "Number\u{a0}#*"),
+        // Quatre signes, pas moins ; les majuscules comptent comme les minuscules.
+        ("clé A1B2", "clé #*"),
+        ("clé A-12", "clé #*"),
+        ("CLÉ AB12 vue", "CLÉ #*"),
+        ("Numéro\t4C4C-4544 lu", "Numéro\t#*"),
+        ("NUMÉRO  1234", "NUMÉRO  #*"),
+    ]);
+    for reste in [
+        "la clé USB",
+        "le numéro 3 sur 12",
+        "la CLÉ USB 3.0",
+        // Trois signes ; pas de chiffre ; des signes qui ne comptent pas.
+        "clé A12 vue",
+        "Numéro 123 sur 456",
+        "clé ABCD-EFGH",
+        "numéro 1.2.3",
+        "clé 12,3",
+        // Pas un blanc juste derrière, ou un blanc qui finit la ligne.
+        "clé-1234",
+        "numéro\n4C4C-4544",
+    ] {
+        assert_eq!(propre(reste), reste);
+    }
 }
 
 /// La fin du champ : la fin de la ligne, `;`, `|`, ce qui ferme une valeur ouverte, le mot

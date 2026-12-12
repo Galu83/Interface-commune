@@ -15,9 +15,15 @@ const HEXA_MIN: usize = 12;
 /// Ce qui peut suivre « série » sans éloigner son numéro.
 const SUITES: [&str; 8] = ["number", "numero", "num", "no", "n", "id", "key", "nr"];
 
-/// Des mots qui n'annoncent une valeur que suivis d'un signe (`clé : …`, `key=…`) : seuls, ce sont
-/// des mots ordinaires (« la clé USB », « le numéro 3 »).
+/// Des mots qui n'annoncent une valeur que suivis d'un signe (`clé : …`, `key=…`), ou d'un blanc et
+/// d'un morceau qui ressemble à un numéro (`clé WXYZ-1234-ABCD`, voir [`MORCEAU_MIN`]) : sans
+/// cela, ce sont des mots ordinaires (« la clé USB », « le numéro 3 sur 12 »).
 const AVEC_SIGNE: [&str; 4] = ["cle", "key", "numero", "number"];
+
+/// Le premier morceau qui suit un mot d'[`AVEC_SIGNE`] et un blanc (jusqu'au blanc suivant)
+/// ressemble à un numéro s'il a un chiffre et au moins ce nombre de signes (lettres, chiffres,
+/// `-`) : « numéro 4C4C-4544 » est caché, « le numéro 3 sur 12 » reste lisible.
+const MORCEAU_MIN: usize = 4;
 
 /// Ce que Rust écrit autour d'une valeur.
 const ENVELOPPES: [&str; 3] = ["some(", "ok(", "err("];
@@ -92,7 +98,8 @@ fn valeur_annoncee(c: &[char], i: usize) -> Option<(usize, Option<char>)> {
     let mut debut = entre_deux(cle);
     if avec_signe {
         let fleche = a(c, debut) == '>' && avant(c, debut) == '-';
-        if !fleche && !matches!(a(c, debut), ':' | '=' | '#' | '→') {
+        let signe = fleche || matches!(a(c, debut), ':' | '=' | '#' | '→');
+        if !signe && !(blanc_de_ligne(a(c, cle)) && ressemble_a_un_numero(c, debut)) {
             return None;
         }
     } else if let Some(fin) = SUITES
@@ -104,6 +111,14 @@ fn valeur_annoncee(c: &[char], i: usize) -> Option<(usize, Option<char>)> {
         debut = entre_deux(fin);
     }
     Some(valeur(c, debut))
+}
+
+/// Le morceau qui commence à `debut`, jusqu'au blanc suivant, ressemble-t-il à un numéro ? Un
+/// chiffre, et au moins [`MORCEAU_MIN`] signes (lettres, chiffres, `-`).
+fn ressemble_a_un_numero(c: &[char], debut: usize) -> bool {
+    let morceau = entre(c, debut, tant_que(c, debut, |x| !x.is_whitespace()));
+    morceau.iter().any(char::is_ascii_digit)
+        && morceau.iter().filter(|x| lettre(**x) || **x == '-').count() >= MORCEAU_MIN
 }
 
 /// Où commence vraiment la valeur : derrière ses blancs, ses signes, ses guillemets et ses
@@ -149,7 +164,8 @@ fn fin_du_champ(c: &[char], debut: usize, ferme: Option<char>) -> usize {
 }
 
 /// Juste après le mot annonceur écrit à `i` : « série », « serial », « SN », « S/N » ; ou un mot
-/// d'[`AVEC_SIGNE`], et alors `true` : il n'annonce que suivi d'un signe.
+/// d'[`AVEC_SIGNE`], et alors `true` : il n'annonce que suivi d'un signe, ou d'un morceau qui
+/// ressemble à un numéro.
 fn apres_la_cle(c: &[char], i: usize) -> Option<(usize, bool)> {
     let mot = |cle: &str| suit_mot(c, i, cle);
     if let Some(fin) = mot("serie").or_else(|| mot("serial")) {

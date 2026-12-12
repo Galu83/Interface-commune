@@ -290,21 +290,43 @@ proptest! {
     /// Après un mot annonceur, une valeur tirée au hasard (lettres, chiffres, blancs de la ligne,
     /// signes) ne laisse survivre aucun de ses caractères : à sa place, une seule empreinte (ou la
     /// marque d'une autre règle, quand elle est toute la valeur). Ce qui suit la fin du champ
-    /// reste intact.
+    /// reste intact. « clé », « key », « numéro », « number » suivis d'un blanc : la valeur
+    /// commence par un morceau qui ressemble à un numéro (un chiffre, `MORCEAU_MIN` signes).
     #[test]
     fn un_champ_annonce_ne_survit_pas(
-        annonce in prop::sample::select(vec![
-            "série : ", "S/N ", "serial=", "SN = ", "numéro de série : ", "clé : ", "key=", "série ",
-            "serial number: ", "Numéro\u{a0}: ", "série\t:\t", "série n° ", "number -> ",
+        (annonce, ordinaire) in prop::sample::select(vec![
+            ("série : ", false), ("S/N ", false), ("serial=", false), ("SN = ", false),
+            ("numéro de série : ", false), ("clé : ", false), ("key=", false), ("série ", false),
+            ("serial number: ", false), ("Numéro\u{a0}: ", false), ("série\t:\t", false),
+            ("série n° ", false), ("number -> ", false),
+            ("clé ", true), ("CLÉ ", true), ("Numéro\t", true), ("key ", true), ("number\u{a0}", true),
+            ("numéro  ", true),
         ]),
+        numero in "[0-9][0-9ABD-HJLMO-RT-Z-]{3,8}",
+        entre in blancs(1..3),
         valeur in valeur_au_hasard(),
         fin in prop::sample::select(vec!["\n", "\r\n", "\u{2028}", " ;", ";", " |", "|", "\t;"]),
     ) {
+        let valeur = if ordinaire { format!("{numero}{entre}{valeur}") } else { valeur };
         let texte = format!("{annonce}{valeur}{fin} suite intacte");
         let lu = propre(&texte);
         let reste = sans_codes(&lu);
         let a_sa_place = ["#*", "<adresse>"].iter().any(|m| reste == format!("{annonce}{m}{fin} suite intacte"));
         prop_assert!(a_sa_place, "{:?} → {:?}", texte, lu);
+    }
+
+    /// « clé », « key », « numéro », « number » suivis d'un blanc et d'un morceau qui ne ressemble
+    /// pas à un numéro (sans chiffre, ou moins de `MORCEAU_MIN` signes) n'annoncent rien : la
+    /// phrase reste telle quelle.
+    #[test]
+    fn un_mot_ordinaire_laisse_la_phrase(
+        mot in prop::sample::select(vec!["clé", "CLÉ", "Clé", "numéro", "Numéro", "key", "KEY", "number"]),
+        entre in blancs(1..3),
+        morceau in prop_oneof!["[a-hj-mo-rt-zA-HJ-MO-RT-Z-]{1,10}", "[0-9A-B-]{1,3}"],
+        apres in prop::sample::select(vec!["", " reste là", " ; fin", ", 12 sur 34"]),
+    ) {
+        let texte = format!("la {mot}{entre}{morceau}{apres}");
+        prop_assert_eq!(propre(&texte), texte);
     }
 
     /// Un nom écrit avec plusieurs blancs ou tirets entre ses mots, de toutes sortes, ne survit
