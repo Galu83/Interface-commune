@@ -481,6 +481,27 @@ relancées (`--re`) avec l'essai ajouté.
 - **`numeros.rs`, `>` en `>=` dans `fin_du_champ`**, équivalente : la même que celle des
   relances précédentes (le recul derrière les blancs de la fin).
 
+### Relance du 12 décembre 2026 : le chiffre collé pesé partout, le point et le tiret (quatrième audit de suivi)
+
+Après le chiffre collé pesé derrière tout annonceur (`cle_valable`, `apres_la_cle`, `suite`),
+le point, le tiret et le souligné qui valent un blanc (`SEPARE_LA_VALEUR`, `valeur_annoncee`),
+`annonce_toujours` qui ne pèse plus rien, et la marque passée en entier (`fin_du_champ`,
+`marques::mot_d_une_marque`) : tout `nettoyage/numeros.rs` repassé, de la même façon, en quatre
+tranches de 4 à 6 minutes (`--file`, `--shard k/4`). Puis les fonctions non vues relancées
+(`--re`) avec l'essai ajouté, et `mot_d_une_marque` avec elles.
+
+| | Passage | Relance (`annonce_toujours`, `mot_d_une_marque`) |
+|---|---|---|
+| Mutations essayées (sans les 8 qui ne compilent pas) | 186 | 12 |
+| Vues (trop lentes comptées vues : 8) | 184 (98,9 %) | 12 (100 %) |
+| Non vues | 2 | 0 |
+
+- **`numeros.rs`, `&&` en `||` dans `annonce_toujours`** : aucun essai n'avait, parmi les
+  morceaux pesés, un mot ordinaire de la table ou un annonceur suivi d'un chiffre collé. Vu par
+  `numeros::trois_morceaux_sont_regardes` (`clé 12 numéro 34`, `clé 12 SN3 4`).
+- **`numeros.rs`, `>` en `>=` dans `fin_du_champ`**, équivalente : la même que celle des
+  relances précédentes (le recul derrière les blancs de la fin).
+
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 
 Premier passage : 12 décembre 2026 (nuit), sur f336c78, 490 mutations (dont 41 dans
