@@ -14,7 +14,7 @@ use crate::place::Place;
 use crate::theme::Palette;
 
 use crate::dessin::toutes_faites::{
-    Clic, EtatLecture, EtatSimple, Lecture, Simple, dessiner_lecture, dessiner_simple,
+    ClicSimple, EtatLecture, EtatSimple, Lecture, Simple, dessiner_lecture, dessiner_simple,
 };
 
 // ======================================================================================
@@ -131,7 +131,7 @@ fn ouvrir<T, C: Contenu>(
 #[derive(Debug, Clone, PartialEq)]
 pub enum Reponse {
     /// Un bouton est validé, sa confirmation comprise s'il en demande une.
-    Clic(Clic),
+    Clic(ClicSimple),
     /// La fenêtre s'est fermée (croix, Échap, ou la poignée).
     Fermee,
 }

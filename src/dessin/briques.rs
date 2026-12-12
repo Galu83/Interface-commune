@@ -6,7 +6,7 @@
 use egui::{Align2, CornerRadius, FontId, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
 use crate::Valeur;
-pub use crate::alerte::Confirmation;
+pub use crate::dessin::alerte::Alerte;
 use crate::dessin::couleur::couleur;
 use crate::dessin::{self, icone, interrupteur, ligne};
 use crate::icones;
@@ -127,7 +127,7 @@ pub enum Brique {
         ton_sous_ligne: Option<Ton>,
         /// Un clic ne ferme pas le volet : il montre cette alerte, et seul son bouton
         /// « confirmer » rend `cle`. `None` : le clic rend `cle` tout de suite.
-        confirmer: Option<Confirmation>,
+        confirmer: Option<Alerte>,
     },
 }
 

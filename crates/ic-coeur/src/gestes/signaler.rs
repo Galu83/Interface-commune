@@ -109,7 +109,7 @@ struct Coupe {
 
 /// Où en est la fenêtre. Les deux textes (la description, le rapport) restent à qui la dessine.
 #[derive(Debug)]
-pub struct Suivi {
+pub struct SuiviSignaler {
     ecran: Ecran,
     /// Ce qui est dit sous les boutons.
     pub avis: Option<Avis>,
@@ -119,9 +119,9 @@ pub struct Suivi {
     champ_actif: bool,
 }
 
-impl Default for Suivi {
+impl Default for SuiviSignaler {
     fn default() -> Self {
-        Suivi {
+        SuiviSignaler {
             ecran: Ecran::Description,
             avis: None,
             attente: None,
@@ -131,7 +131,7 @@ impl Default for Suivi {
     }
 }
 
-impl Suivi {
+impl SuiviSignaler {
     /// L'écran montré.
     pub fn ecran(&self) -> Ecran {
         self.ecran
@@ -157,9 +157,9 @@ impl Suivi {
 
     /// Le rapport est prêt : le second écran le montre.
     pub fn rapport_pret(&mut self) {
-        *self = Suivi {
+        *self = SuiviSignaler {
             ecran: Ecran::Rapport,
-            ..Suivi::default()
+            ..SuiviSignaler::default()
         };
     }
 

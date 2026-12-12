@@ -160,15 +160,15 @@ pub fn rang_de_cle(pages: &[Page], cle: &str) -> Option<usize> {
 /// Avec quoi la navigation a été faite : l'Accueil et les clés des pages propres. Des pages
 /// qui changent (envoyées après l'ouverture) la font refaire ; seules les clés comptent.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Suivi {
+pub struct SuiviNavigation {
     accueil: bool,
     cles: Vec<String>,
 }
 
-impl Suivi {
+impl SuiviNavigation {
     /// La navigation vient d'être faite avec ces pages.
-    pub fn de(accueil: bool, propres: &[Page]) -> Suivi {
-        Suivi {
+    pub fn de(accueil: bool, propres: &[Page]) -> SuiviNavigation {
+        SuiviNavigation {
             accueil,
             cles: propres.iter().map(|p| p.cle.clone()).collect(),
         }

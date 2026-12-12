@@ -1,7 +1,7 @@
 //! La fenêtre « `<Logiciel>` x.y.z est prête », toute faite avec la fenêtre simple : le logo,
 //! le titre, les nouveautés, « Plus tard » et « Installer maintenant ».
 
-use super::simple::{Bouton, Simple};
+use super::simple::{BoutonSimple, Simple};
 use crate::Textes;
 
 /// La clé du bouton « Plus tard » de [`Simple::version_prete`] (« Installer maintenant » rend
@@ -27,10 +27,10 @@ impl Simple {
                 .collect::<Vec<_>>()
                 .join("\n"),
             boutons: vec![
-                Bouton::new(PLUS_TARD, t.plus_tard),
-                Bouton {
+                BoutonSimple::new(PLUS_TARD, t.plus_tard),
+                BoutonSimple {
                     glyphe: Some(crate::icones::INSTALLER),
-                    ..Bouton::new(crate::cles::INSTALLER, t.installer_maintenant).accent()
+                    ..BoutonSimple::new(crate::cles::INSTALLER, t.installer_maintenant).accent()
                 },
             ],
             ..Default::default()

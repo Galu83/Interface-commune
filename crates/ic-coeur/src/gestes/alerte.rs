@@ -35,7 +35,7 @@ pub struct Gestes {
 
 /// La réponse de l'utilisateur à l'alerte.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Reponse {
+pub enum ReponseAlerte {
     /// Le bouton qui confirme.
     Confirmer,
     /// Annuler, Entrée ou Échap.
@@ -44,11 +44,11 @@ pub enum Reponse {
 
 /// Ce que valent ces gestes : Entrée et Échap annulent toujours ; les boutons, seulement
 /// réveillés ; « Annuler » l'emporte sur « confirmer ».
-pub fn reponse(g: Gestes) -> Option<Reponse> {
+pub fn reponse(g: Gestes) -> Option<ReponseAlerte> {
     if g.clavier || (g.actifs && g.annuler) {
-        Some(Reponse::Annuler)
+        Some(ReponseAlerte::Annuler)
     } else if g.actifs && g.confirmer {
-        Some(Reponse::Confirmer)
+        Some(ReponseAlerte::Confirmer)
     } else {
         None
     }
@@ -154,10 +154,10 @@ mod essais {
         assert_eq!(reponse(actifs), None);
         assert_eq!(reponse(confirmer(rien)), None, "endormi");
         assert_eq!(reponse(annuler(rien)), None, "endormi");
-        assert_eq!(reponse(confirmer(actifs)), Some(Reponse::Confirmer));
-        assert_eq!(reponse(annuler(actifs)), Some(Reponse::Annuler));
-        assert_eq!(reponse(annuler(confirmer(actifs))), Some(Reponse::Annuler));
-        assert_eq!(reponse(clavier(rien)), Some(Reponse::Annuler));
-        assert_eq!(reponse(clavier(confirmer(actifs))), Some(Reponse::Annuler));
+        assert_eq!(reponse(confirmer(actifs)), Some(ReponseAlerte::Confirmer));
+        assert_eq!(reponse(annuler(actifs)), Some(ReponseAlerte::Annuler));
+        assert_eq!(reponse(annuler(confirmer(actifs))), Some(ReponseAlerte::Annuler));
+        assert_eq!(reponse(clavier(rien)), Some(ReponseAlerte::Annuler));
+        assert_eq!(reponse(clavier(confirmer(actifs))), Some(ReponseAlerte::Annuler));
     }
 }

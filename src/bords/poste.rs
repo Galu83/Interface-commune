@@ -248,7 +248,7 @@ impl Poste {
     }
 
     /// Ouvre le volet près de l'horloge sans clic sur l'icône (un raccourci clavier), et y
-    /// montre tout de suite l'alerte du choix illustré `cle` (sa `Confirmation`) ; `None` : le
+    /// montre tout de suite l'alerte du choix illustré `cle` (sa `Alerte`) ; `None` : le
     /// volet seul. Déjà ouvert, il reste ouvert (jamais refermé ainsi).
     pub fn ouvrir_volet(&self, cle: Option<&str>) {
         self.envoyer(Commande::OuvrirVolet(cle.map(str::to_string)));

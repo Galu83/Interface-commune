@@ -3,7 +3,7 @@
 
 use egui::{Ui, vec2};
 
-use super::{Bouton, Champ, Choix, Simple, Ton};
+use super::{BoutonSimple, Champ, ChoixSimple, Simple, Ton};
 use crate::theme::Palette;
 
 pub(crate) fn palette() -> Palette {
@@ -59,17 +59,17 @@ pub(crate) fn simple() -> Simple {
             libelle: "Nom".into(),
             valeur: "Lecture du matin".into(),
         }),
-        choix: Some(Choix {
+        choix: Some(ChoixSimple {
             cle: "ou".into(),
             libelle: String::new(),
             valeur: "b".into(),
             options: vec![("a".into(), "Ici".into()), ("b".into(), "Là".into())],
         }),
         boutons: vec![
-            Bouton::new("effacer", "Effacer")
+            BoutonSimple::new("effacer", "Effacer")
                 .danger()
                 .confirmer("Effacer pour de bon ?"),
-            Bouton::new("garder", "Garder").accent(),
+            BoutonSimple::new("garder", "Garder").accent(),
         ],
         ..Default::default()
     }

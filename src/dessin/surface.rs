@@ -50,7 +50,7 @@ pub(crate) fn version(l: &dyn Logiciel) -> String {
     l.identite().version.clone()
 }
 
-fn lignes_du_menu(l: &dyn Logiciel) -> Vec<Option<menu::Ligne>> {
+fn lignes_du_menu(l: &dyn Logiciel) -> Vec<Option<menu::LignePetitMenu>> {
     // « Ouvrir <logiciel> » en tête, seulement s'il a une fenêtre principale.
     let nom = l.fenetre_principale().map(|_| l.identite().nom.as_str());
     menu::lignes_avec(l.textes(), nom, &l.actions_menu(), &l.lignes_en_plus())

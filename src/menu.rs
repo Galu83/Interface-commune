@@ -4,4 +4,7 @@
 //! Le calcul vit dans le cœur (`ic_coeur::gestes::menu`, bloc D), avec `Action` ; ce module
 //! le reprend à ses chemins.
 
-pub use ic_coeur::gestes::menu::{Action, Choix, Ligne, lignes, lignes_avec};
+pub use ic_coeur::gestes::menu::{Action, Choix, LignePetitMenu, lignes, lignes_avec};
+
+// L'ancien nom, gardé pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
+pub use ic_coeur::gestes::menu::LignePetitMenu as Ligne;

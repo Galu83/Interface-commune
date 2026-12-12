@@ -15,7 +15,7 @@ use crate::theme::icones;
 
 /// Une ligne du petit menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Ligne {
+pub struct LignePetitMenu {
     /// Son icône : un caractère de Segoe Fluent Icons.
     pub icone: char,
     /// Ce qui est écrit, dans la langue de l'utilisateur.
@@ -26,7 +26,7 @@ pub struct Ligne {
 
 // Une fonction libre : une méthode se verrait dans l'API de la bibliothèque, à travers sa façade.
 /// La ligne s'écrit en gras : seulement « Ouvrir `<logiciel>` » (bloc G).
-pub fn en_gras(ligne: &Ligne) -> bool {
+pub fn en_gras(ligne: &LignePetitMenu) -> bool {
     ligne.quoi == Choix::Ouvrir
 }
 
@@ -85,7 +85,7 @@ pub(crate) const LIGNES_EN_PLUS_MAX: usize = 2;
 /// Les lignes du petit menu, dans l'ordre des règles ; `None` : un trait de séparation
 /// (seulement entre les actions propres et les lignes communes). Au-delà de deux, les
 /// actions propres et les lignes de plus sont ignorées.
-pub fn lignes(t: &Textes, propres: &[Action], en_plus: &[Action]) -> Vec<Option<Ligne>> {
+pub fn lignes(t: &Textes, propres: &[Action], en_plus: &[Action]) -> Vec<Option<LignePetitMenu>> {
     lignes_avec(t, None, propres, en_plus)
 }
 
@@ -97,16 +97,16 @@ pub fn lignes_avec(
     ouvrir: Option<&str>,
     propres: &[Action],
     en_plus: &[Action],
-) -> Vec<Option<Ligne>> {
+) -> Vec<Option<LignePetitMenu>> {
     let ligne = |a: &Action| {
-        Some(Ligne {
+        Some(LignePetitMenu {
             icone: a.icone,
             texte: a.texte.clone(),
             quoi: Choix::Action(a.cle.clone()),
         })
     };
-    let mut l: Vec<Option<Ligne>> = ouvrir
-        .map(|nom| Ligne {
+    let mut l: Vec<Option<LignePetitMenu>> = ouvrir
+        .map(|nom| LignePetitMenu {
             icone: icones::OUVRIR,
             texte: crate::textes::remplir(t.ouvrir_le_logiciel, &[nom]),
             quoi: Choix::Ouvrir,
@@ -118,18 +118,18 @@ pub fn lignes_avec(
     if !l.is_empty() {
         l.push(None);
     }
-    l.push(Some(Ligne {
+    l.push(Some(LignePetitMenu {
         icone: icones::REGLAGES,
         texte: t.parametres.into(),
         quoi: Choix::Parametres,
     }));
-    l.push(Some(Ligne {
+    l.push(Some(LignePetitMenu {
         icone: icones::MISE_A_JOUR,
         texte: t.rechercher_mise_a_jour.into(),
         quoi: Choix::RechercherMiseAJour,
     }));
     l.extend(en_plus.iter().take(LIGNES_EN_PLUS_MAX).map(ligne));
-    l.push(Some(Ligne {
+    l.push(Some(LignePetitMenu {
         icone: icones::QUITTER,
         texte: t.quitter.into(),
         quoi: Choix::Quitter,
@@ -141,7 +141,7 @@ pub fn lignes_avec(
 mod essais {
     use super::*;
 
-    fn textes(l: &[Option<Ligne>]) -> Vec<&str> {
+    fn textes(l: &[Option<LignePetitMenu>]) -> Vec<&str> {
         l.iter()
             .map(|l| l.as_ref().map_or("—", |l| l.texte.as_str()))
             .collect()

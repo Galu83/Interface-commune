@@ -12,13 +12,13 @@ mod entete;
 
 use egui::RichText;
 use ic_coeur::contrat::icone_et_couleur;
-use ic_coeur::gestes::alerte::Reponse;
+use ic_coeur::gestes::alerte::ReponseAlerte;
 use ic_coeur::placement::surface as mise_en_page;
 
 use crate::Logiciel;
 use crate::briques::{self, Brique, GesteBrique};
 use crate::dessin::couleur::couleur;
-use crate::dessin::{self, alerte, alerte::Confirmation, bandeau, surface::Choisi};
+use crate::dessin::{self, alerte, alerte::Alerte, bandeau, surface::Choisi};
 use crate::mesures::{VOLET_ENTETE_DROITE, VOLET_MARGE_ETAT};
 use crate::theme::{Palette, TAILLE_PETIT};
 
@@ -86,7 +86,7 @@ fn haut_du_volet(ui: &mut egui::Ui, p: &Palette, l: &dyn Logiciel) -> bool {
 }
 
 /// La confirmation que demande le choix `cle`, qu'il soit au milieu du volet ou dans son pied.
-fn confirmation_de<'a>((briques, pied): (&'a [Brique], &'a [Brique]), cle: &str) -> Option<&'a Confirmation> {
+fn confirmation_de<'a>((briques, pied): (&'a [Brique], &'a [Brique]), cle: &str) -> Option<&'a Alerte> {
     alerte::confirmation_de(briques, cle).or_else(|| alerte::confirmation_de(pied, cle))
 }
 
@@ -134,12 +134,12 @@ pub(crate) fn milieu_du_volet(
 
 /// Ce que fait la réponse à l'alerte du choix `cle` : elle se retire ; confirmée, la clé est
 /// rendue.
-fn reponse_a_l_alerte(ctx: &egui::Context, r: Option<Reponse>, cle: String) -> Option<Choisi> {
+fn reponse_a_l_alerte(ctx: &egui::Context, r: Option<ReponseAlerte>, cle: String) -> Option<Choisi> {
     let r = r?;
     alerte::retirer(ctx);
     match r {
-        Reponse::Confirmer => Some(Choisi::Rapide(cle)),
-        Reponse::Annuler => {
+        ReponseAlerte::Confirmer => Some(Choisi::Rapide(cle)),
+        ReponseAlerte::Annuler => {
             ctx.request_repaint();
             None
         }

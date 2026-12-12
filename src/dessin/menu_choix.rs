@@ -53,7 +53,7 @@ const ARRONDI_MENU: u8 = 8;
 
 /// Une ligne du menu.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Ligne {
+pub struct LigneMenuChoix {
     /// Ce que le logiciel reçoit quand la ligne est choisie.
     pub cle: String,
     /// Un glyphe de Segoe Fluent Icons dans le carré coloré, à la place de la lettre. Absent
@@ -73,10 +73,10 @@ pub struct Ligne {
     pub grise: bool,
 }
 
-impl Ligne {
+impl LigneMenuChoix {
     /// Une ligne simple : une clé et un texte, sans carré, sans coche.
-    pub fn new(cle: impl Into<String>, texte: impl Into<String>) -> Ligne {
-        Ligne {
+    pub fn new(cle: impl Into<String>, texte: impl Into<String>) -> LigneMenuChoix {
+        LigneMenuChoix {
             cle: cle.into(),
             logo: None,
             lettre: None,
@@ -104,7 +104,7 @@ impl Ligne {
 /// Le nom d'une ligne pour le lecteur d'écran : le texte, le sous-texte, puis `mot_coche`
 /// (« coché ») si elle est choisie. La couleur n'y est pour rien. Calcul pur, dans le cœur
 /// ([`ic_coeur::gestes::choix::nom_accessible`], bloc F).
-pub fn nom_accessible(l: &Ligne, mot_coche: &str) -> String {
+pub fn nom_accessible(l: &LigneMenuChoix, mot_coche: &str) -> String {
     ic_coeur::gestes::choix::nom_accessible(&l.texte, l.sous_texte.as_deref(), l.coche, mot_coche)
 }
 
@@ -116,7 +116,7 @@ pub use ic_coeur::gestes::choix::{Effet, Touche, suivre};
 
 /// La ligne active à l'ouverture : la ligne cochée si elle est libre, sinon la première
 /// ligne libre, sinon aucune ([`ic_coeur::gestes::choix::initiale`]).
-pub fn ligne_initiale(lignes: &[Ligne]) -> Option<usize> {
+pub fn ligne_initiale(lignes: &[LigneMenuChoix]) -> Option<usize> {
     let cochees: Vec<bool> = lignes.iter().map(|l| l.coche).collect();
     let grisees: Vec<bool> = lignes.iter().map(|l| l.grise).collect();
     ic_coeur::gestes::choix::initiale(&cochees, &grisees)
@@ -136,8 +136,8 @@ pub fn placer(ancre: Rect, taille: Vec2, fenetre: Rect) -> Rect {
 }
 
 /// La hauteur du menu : ses lignes, leurs écarts et ses marges.
-pub fn hauteur_totale(lignes: &[Ligne]) -> f32 {
-    let somme: f32 = lignes.iter().map(Ligne::hauteur).sum();
+pub fn hauteur_totale(lignes: &[LigneMenuChoix]) -> f32 {
+    let somme: f32 = lignes.iter().map(LigneMenuChoix::hauteur).sum();
     let ecarts = MENU_ECART * lignes.len().saturating_sub(1) as f32;
     somme + ecarts + 2.0 * MENU_MARGE
 }
@@ -177,7 +177,7 @@ impl MenuChoix {
     }
 
     /// Ouvre le menu : la ligne cochée est active.
-    pub fn ouvrir(&mut self, lignes: &[Ligne]) {
+    pub fn ouvrir(&mut self, lignes: &[LigneMenuChoix]) {
         *self = MenuChoix {
             ouvert: true,
             active: ligne_initiale(lignes),
@@ -192,7 +192,7 @@ impl MenuChoix {
     }
 
     /// Ouvre s'il est fermé, ferme s'il est ouvert : le clic sur la case.
-    pub fn basculer(&mut self, lignes: &[Ligne]) {
+    pub fn basculer(&mut self, lignes: &[LigneMenuChoix]) {
         if self.ouvert {
             self.fermer();
         } else {
@@ -215,8 +215,8 @@ fn largeur_texte(ui: &Ui, t: &str, taille: f32, gras: bool) -> f32 {
 
 /// La largeur du menu : la plus large ligne (carré, texte, sous-texte, coche), entre
 /// [`MENU_LARGEUR`] et [`LARGEUR_MAX`].
-pub fn largeur_menu(ui: &Ui, lignes: &[Ligne]) -> f32 {
-    let carre = lignes.iter().any(Ligne::a_un_carre);
+pub fn largeur_menu(ui: &Ui, lignes: &[LigneMenuChoix]) -> f32 {
+    let carre = lignes.iter().any(LigneMenuChoix::a_un_carre);
     let coche = lignes.iter().any(|l| l.coche);
     let gauche = MARGE_GAUCHE
         + if carre {
@@ -288,7 +288,7 @@ pub fn afficher(
     menu: &mut MenuChoix,
     id: Id,
     ancre: Rect,
-    lignes: &[Ligne],
+    lignes: &[LigneMenuChoix],
     mot_coche: &str,
 ) -> Option<Resultat> {
     if !menu.ouvert {
@@ -312,7 +312,7 @@ pub fn afficher(
     let place = placer(ancre, complet, fenetre);
     let defile = place.height() < complet.y - 0.5;
     let forme = Forme {
-        carre: lignes.iter().any(Ligne::a_un_carre),
+        carre: lignes.iter().any(LigneMenuChoix::a_un_carre),
         choix_unique: lignes.iter().any(|l| l.coche),
         mot_coche,
     };
@@ -340,7 +340,7 @@ pub fn afficher(
 }
 
 /// Les touches de l'image ; rend la fin du menu (choisi ou fermé) si l'une d'elles le ferme.
-fn suivre_le_clavier(ui: &Ui, menu: &mut MenuChoix, lignes: &[Ligne]) -> Option<Resultat> {
+fn suivre_le_clavier(ui: &Ui, menu: &mut MenuChoix, lignes: &[LigneMenuChoix]) -> Option<Resultat> {
     let grisees: Vec<bool> = lignes.iter().map(|l| l.grise).collect();
     for t in touches_de_l_image(ui) {
         menu.clavier = true;
@@ -386,7 +386,7 @@ fn cadre(
     menu: &mut MenuChoix,
     place: Rect,
     defile: bool,
-    lignes: &[Ligne],
+    lignes: &[LigneMenuChoix],
     forme: &Forme<'_>,
 ) -> Option<usize> {
     egui::Frame::new()
@@ -420,7 +420,7 @@ fn lignes_du_menu(
     ui: &mut Ui,
     p: &Palette,
     menu: &mut MenuChoix,
-    lignes: &[Ligne],
+    lignes: &[LigneMenuChoix],
     forme: &Forme<'_>,
 ) -> Option<usize> {
     let mut clic = None;

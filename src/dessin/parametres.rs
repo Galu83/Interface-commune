@@ -23,7 +23,7 @@ use crate::dessin::couleur::couleur;
 use crate::mesures::NAVIGATION_MARGES as MARGE_NAVIGATION;
 use crate::textes::{Textes, remplir};
 use crate::theme::Palette;
-use ic_coeur::parametres::{self as coeur, PageSuivie, Suivi};
+use ic_coeur::parametres::{self as coeur, PageSuivie, SuiviNavigation};
 
 use crate::parametres::modele;
 pub use contexte::Contexte;
@@ -67,7 +67,7 @@ pub struct Parametres {
     textes: Textes,
     /// L'Accueil et les clés des pages propres avec lesquels la navigation a été faite :
     /// des pages qui changent (arrivées après l'ouverture) la refont.
-    faite_avec: Suivi,
+    faite_avec: SuiviNavigation,
     logo: Option<Logo>,
     /// Le numéro de cette ouverture (les sections repliables repartent repliées).
     session: u64,
@@ -102,7 +102,7 @@ impl Parametres {
         let textes = l.textes().clone();
         let accueil = l.accueil();
         let propres = l.pages();
-        let faite_avec = Suivi::de(accueil, &propres);
+        let faite_avec = SuiviNavigation::de(accueil, &propres);
         let pages = navigation_de(l, &textes, accueil, &propres);
         let page = modele::rang_de_page(&pages, page);
         Parametres {
@@ -172,7 +172,7 @@ impl Parametres {
             self.textes = l.textes().clone();
         }
         if !memes_pages {
-            self.faite_avec = Suivi::de(accueil, &propres);
+            self.faite_avec = SuiviNavigation::de(accueil, &propres);
         }
         self.pages = navigation_de(l, &self.textes, accueil, &propres);
         match coeur::page_suivie(&self.pages, &cle) {

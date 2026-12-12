@@ -28,7 +28,7 @@ pub use crate::theme::Ton;
 
 /// Un bouton du bas d'une fenêtre simple.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Bouton {
+pub struct BoutonSimple {
     /// Ce que le rappel reçoit quand on le clique.
     pub cle: String,
     /// Ce qui s'affiche sur le bouton.
@@ -44,10 +44,10 @@ pub struct Bouton {
     pub confirmer: String,
 }
 
-impl Bouton {
+impl BoutonSimple {
     /// Un bouton ordinaire, sans icône ni confirmation.
-    pub fn new(cle: &str, texte: &str) -> Bouton {
-        Bouton {
+    pub fn new(cle: &str, texte: &str) -> BoutonSimple {
+        BoutonSimple {
             cle: cle.into(),
             texte: texte.into(),
             glyphe: None,
@@ -58,31 +58,31 @@ impl Bouton {
     }
 
     /// Le bouton d'accent : celui qu'Entrée valide.
-    pub fn accent(mut self) -> Bouton {
+    pub fn accent(mut self) -> BoutonSimple {
         self.genre = Genre::Accent;
         self
     }
 
     /// Une action qui détruit (texte rouge).
-    pub fn danger(mut self) -> Bouton {
+    pub fn danger(mut self) -> BoutonSimple {
         self.genre = Genre::Danger;
         self
     }
 
     /// Cette icône devant le texte.
-    pub fn glyphe(mut self, g: char) -> Bouton {
+    pub fn glyphe(mut self, g: char) -> BoutonSimple {
         self.glyphe = Some(g);
         self
     }
 
     /// Grisé : il ne se clique pas.
-    pub fn inactif(mut self) -> Bouton {
+    pub fn inactif(mut self) -> BoutonSimple {
         self.actif = false;
         self
     }
 
     /// Ne valide qu'au second clic, après cette question.
-    pub fn confirmer(mut self, question: &str) -> Bouton {
+    pub fn confirmer(mut self, question: &str) -> BoutonSimple {
         self.confirmer = question.into();
         self
     }
@@ -101,7 +101,7 @@ pub struct Champ {
 
 /// Un choix parmi quelques options (boutons ronds).
 #[derive(Debug, Clone, PartialEq, Default)]
-pub struct Choix {
+pub struct ChoixSimple {
     /// Changer de clé remet le choix à `valeur` ; sinon celui de l'utilisateur reste.
     pub cle: String,
     /// Le texte au-dessus des options ; vide : aucun.
@@ -134,9 +134,9 @@ pub struct Simple {
     /// Un champ à remplir ; il prend le clavier à l'ouverture.
     pub champ: Option<Champ>,
     /// Un choix à faire.
-    pub choix: Option<Choix>,
+    pub choix: Option<ChoixSimple>,
     /// De gauche à droite, alignés à droite.
-    pub boutons: Vec<Bouton>,
+    pub boutons: Vec<BoutonSimple>,
     /// Largeur du contenu (points) ; 0 : la largeur par défaut (440).
     pub largeur: f32,
 }
@@ -156,7 +156,7 @@ impl Simple {
 
 /// Un bouton cliqué, avec ce que contiennent le champ et le choix.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Clic {
+pub struct ClicSimple {
     /// La clé du bouton.
     pub cle: String,
     /// Ce qui est écrit dans le champ ; `None` : la fenêtre n'en a pas.
@@ -232,8 +232,8 @@ impl EtatSimple {
         self.confirmer.take().is_some()
     }
 
-    fn clic(&self, cle: String) -> Clic {
-        Clic {
+    fn clic(&self, cle: String) -> ClicSimple {
+        ClicSimple {
             cle,
             champ: self.champ().map(Into::into),
             choix: self.choix().map(Into::into),
@@ -270,7 +270,13 @@ type ClicBrut = Option<(String, String)>;
 
 /// Dessine une fenêtre simple dans ce `Ui` ; rend le bouton cliqué (au plus un par image).
 /// Entrée valide le bouton d'accent actif.
-pub fn dessiner_simple(ui: &mut Ui, p: &Palette, t: &Textes, s: &Simple, e: &mut EtatSimple) -> Option<Clic> {
+pub fn dessiner_simple(
+    ui: &mut Ui,
+    p: &Palette,
+    t: &Textes,
+    s: &Simple,
+    e: &mut EtatSimple,
+) -> Option<ClicSimple> {
     e.synchroniser(s);
     e.boutons_dessines.clear();
     let mut clic: ClicBrut = None;
@@ -456,7 +462,7 @@ fn boutons(ui: &mut Ui, p: &Palette, t: &Textes, s: &Simple, e: &mut EtatSimple)
 
 /// Entrée valide le bouton d'accent actif ; un bouton à confirmer demande un second clic (la
 /// règle : `ic_coeur::gestes::simple::valider`).
-fn valider(ui: &Ui, s: &Simple, e: &mut EtatSimple, clic: ClicBrut) -> Option<Clic> {
+fn valider(ui: &Ui, s: &Simple, e: &mut EtatSimple, clic: ClicBrut) -> Option<ClicSimple> {
     let entree = ui.input(|i| i.key_pressed(egui::Key::Enter));
     let boutons = s.boutons.iter().map(|b| BoutonVu {
         cle: &b.cle,
@@ -516,7 +522,7 @@ mod tests {
         cliquer(&ctx, effacer, &mut f);
         une_image(&ctx, vec![entree()], &mut f);
         drop(f);
-        let attendu = |cle: &str| Clic {
+        let attendu = |cle: &str| ClicSimple {
             cle: cle.into(),
             champ: Some("Lecture du matin".into()),
             choix: Some("b".into()),

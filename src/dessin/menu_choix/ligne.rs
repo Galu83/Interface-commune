@@ -3,7 +3,7 @@
 
 use egui::{Align2, CornerRadius, Rect, Role, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 
-use super::{ESPACE_CARRE, Forme, Ligne, MARGE_GAUCHE, MenuChoix, nom_accessible};
+use super::{ESPACE_CARRE, Forme, LigneMenuChoix, MARGE_GAUCHE, MenuChoix, nom_accessible};
 use crate::dessin::couleur::couleur;
 use crate::dessin::icone;
 use crate::icones;
@@ -21,7 +21,7 @@ pub(super) fn une_ligne(
     p: &Palette,
     menu: &mut MenuChoix,
     i: usize,
-    l: &Ligne,
+    l: &LigneMenuChoix,
     forme: &Forme<'_>,
 ) -> bool {
     let (rect, r) = ui.allocate_exact_size(
@@ -90,7 +90,7 @@ pub(super) fn une_ligne(
 }
 
 /// Le carré coloré d'une ligne (même dessin que la pastille d'un appareil).
-fn dessiner_carre(ui: &Ui, p: &Palette, rect: Rect, l: &Ligne, grise: bool) {
+fn dessiner_carre(ui: &Ui, p: &Palette, rect: Rect, l: &LigneMenuChoix, grise: bool) {
     let arrondi = CornerRadius::same(4);
     if let Some(fond) = l.couleur.filter(|_| !grise) {
         ui.painter().rect_filled(rect, arrondi, couleur(fond));
@@ -127,7 +127,7 @@ fn dessiner_carre(ui: &Ui, p: &Palette, rect: Rect, l: &Ligne, grise: bool) {
 
 /// Le texte de la ligne (et son sous-texte dessous), à partir de `debut` (gauche, milieu de la
 /// ligne), coupés (« … ») avant `droite`.
-fn dessiner_textes(ui: &Ui, p: &Palette, l: &Ligne, debut: egui::Pos2, droite: f32) {
+fn dessiner_textes(ui: &Ui, p: &Palette, l: &LigneMenuChoix, debut: egui::Pos2, droite: f32) {
     let (texte, second) = if l.grise {
         (p.texte_desactive, p.texte_desactive)
     } else {

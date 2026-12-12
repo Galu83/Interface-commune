@@ -2,7 +2,7 @@
 //! ([`Aiguilleur`]) : le volet, le petit menu, les Paramètres, la fenêtre principale, le menu de
 //! secours. Sans aucune fenêtre.
 
-use super::super::decodage::Bouton;
+use super::super::decodage::BoutonSouris;
 use super::*;
 use crate::theme::Surface;
 
@@ -51,7 +51,11 @@ fn gestes_par_les_mecanismes_communs() {
     ));
     // Le survol et le clic du milieu ne comptent pas.
     assert_eq!(
-        a.recevoir(&geste("souris", Message::Appui(Bouton::Milieu)), t(2_100), double),
+        a.recevoir(
+            &geste("souris", Message::Appui(BoutonSouris::Milieu)),
+            t(2_100),
+            double
+        ),
         SuiteDuGeste::Rien
     );
     assert_eq!(reception.prendre(), Ok(None));
@@ -62,12 +66,12 @@ fn gestes_par_les_mecanismes_communs() {
     );
     // Double-clic : les Paramètres ; le NIN_SELECT qui suit ne rouvre pas le volet.
     a.recevoir(
-        &geste("souris", Message::DoubleClic(Bouton::Gauche)),
+        &geste("souris", Message::DoubleClic(BoutonSouris::Gauche)),
         t(3_000),
         double,
     );
     a.recevoir(
-        &geste("souris", Message::Relache(Bouton::Gauche)),
+        &geste("souris", Message::Relache(BoutonSouris::Gauche)),
         t(3_050),
         double,
     );
@@ -190,8 +194,16 @@ fn double_clic_la_fenetre_principale() {
         rect: [1490, 1040, 1514, 1072],
     };
     let double_clic = |a: &mut Aiguilleur, debut: u64| {
-        a.recevoir(&geste(Message::DoubleClic(Bouton::Gauche)), t(debut), double);
-        a.recevoir(&geste(Message::Relache(Bouton::Gauche)), t(debut + 50), double);
+        a.recevoir(
+            &geste(Message::DoubleClic(BoutonSouris::Gauche)),
+            t(debut),
+            double,
+        );
+        a.recevoir(
+            &geste(Message::Relache(BoutonSouris::Gauche)),
+            t(debut + 50),
+            double,
+        );
         a.recevoir(&geste(Message::Selection), t(debut + 60), double);
     };
 

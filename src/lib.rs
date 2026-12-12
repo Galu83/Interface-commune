@@ -30,6 +30,9 @@ pub mod alerte {
     //! à la place des briques (écrite dans `src/dessin/alerte.rs` ; la place des boutons, leur
     //! délai et la réponse dans le cœur).
     pub use crate::dessin::alerte::*;
+
+    // L'ancien nom, gardé pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
+    pub use crate::dessin::alerte::Alerte as Confirmation;
 }
 pub mod apparence;
 pub mod autres_fenetres;
@@ -43,8 +46,8 @@ pub mod briques {
     //! dessine (écrites dans `src/dessin/briques.rs`, bloc F).
     pub use crate::dessin::briques::*;
 
-    // L'ancien nom, gardé pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
-    pub use crate::dessin::briques::GesteBrique as Geste;
+    // Les anciens noms, gardés pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
+    pub use crate::dessin::briques::{Alerte as Confirmation, GesteBrique as Geste};
 }
 pub mod capture;
 pub mod clics;
@@ -61,6 +64,9 @@ pub mod menu_choix {
     //! Le menu flottant de choix, au style des menus de Windows 11 (écrit dans
     //! `src/dessin/menu_choix.rs`, bloc F ; ses touches et sa place se décident dans le cœur).
     pub use crate::dessin::menu_choix::*;
+
+    // L'ancien nom, gardé pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
+    pub use crate::dessin::menu_choix::LigneMenuChoix as Ligne;
 }
 pub mod mesures;
 pub mod nuancier {

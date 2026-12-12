@@ -108,7 +108,7 @@ pub(crate) fn alimentation(pbt: u32, ecran: Option<u32>) -> Option<Alimentation>
 
 /// Un bouton de la souris.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Bouton {
+pub enum BoutonSouris {
     /// Le bouton principal.
     Gauche,
     /// Le bouton secondaire, celui des menus.
@@ -121,11 +121,11 @@ pub enum Bouton {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Message {
     /// Un bouton appuyé.
-    Appui(Bouton),
+    Appui(BoutonSouris),
     /// Un bouton relâché.
-    Relache(Bouton),
+    Relache(BoutonSouris),
     /// Le second appui d'un double-clic (il remplace son `Appui`).
-    DoubleClic(Bouton),
+    DoubleClic(BoutonSouris),
     /// `NIN_SELECT` : après chaque clic gauche, et Entrée sur une icône choisie à la souris.
     Selection,
     /// `NIN_KEYSELECT` : Entrée ou Espace sur l'icône choisie au clavier.
@@ -153,7 +153,7 @@ impl Message {
         const NIN_SELECT: u32 = 0x0400;
         const NIN_KEYSELECT: u32 = 0x0401;
         const NIN_BALLOONUSERCLICK: u32 = 0x0405;
-        use Bouton::*;
+        use BoutonSouris::*;
         Some(match mot_bas {
             WM_LBUTTONDOWN => Message::Appui(Gauche),
             WM_RBUTTONDOWN => Message::Appui(Droit),
@@ -178,10 +178,10 @@ impl Message {
             Message::Selection => Some(clics::EvenementIcone::Selection),
             Message::Clavier => Some(clics::EvenementIcone::Clavier),
             Message::MenuContextuel => Some(clics::EvenementIcone::MenuContextuel),
-            Message::DoubleClic(Bouton::Gauche) => Some(clics::EvenementIcone::DoubleClic),
-            Message::Relache(Bouton::Gauche) => Some(clics::EvenementIcone::Relache),
-            Message::DoubleClic(Bouton::Droit | Bouton::Milieu)
-            | Message::Relache(Bouton::Droit | Bouton::Milieu)
+            Message::DoubleClic(BoutonSouris::Gauche) => Some(clics::EvenementIcone::DoubleClic),
+            Message::Relache(BoutonSouris::Gauche) => Some(clics::EvenementIcone::Relache),
+            Message::DoubleClic(BoutonSouris::Droit | BoutonSouris::Milieu)
+            | Message::Relache(BoutonSouris::Droit | BoutonSouris::Milieu)
             | Message::Appui(_)
             | Message::Notification => None,
         }

@@ -54,8 +54,8 @@ fn partage() -> Partage {
     }
 }
 
-fn confirmation() -> Confirmation {
-    Confirmation {
+fn confirmation() -> Alerte {
+    Alerte {
         titre: "Écran 1 et Écran 2 resteront noirs".into(),
         phrase: "Le Portable ne les voit pas. Vérifie qu'ils sont bien branchés à lui, puis réessaie.".into(),
         confirmer: "Afficher quand même".into(),
@@ -63,7 +63,7 @@ fn confirmation() -> Confirmation {
     }
 }
 
-fn choix(cle: &str, confirmer: Option<Confirmation>) -> Brique {
+fn choix(cle: &str, confirmer: Option<Alerte>) -> Brique {
     Brique::ChoixIllustre {
         cle: cle.into(),
         texte: cle.into(),

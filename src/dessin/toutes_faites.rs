@@ -13,4 +13,4 @@ pub(crate) mod essais;
 
 pub use lecture::{EtatLecture, Lecture, dessiner_lecture};
 pub use prete::PLUS_TARD;
-pub use simple::{Bouton, Champ, Choix, Clic, EtatSimple, Simple, Ton, dessiner_simple};
+pub use simple::{BoutonSimple, Champ, ChoixSimple, ClicSimple, EtatSimple, Simple, Ton, dessiner_simple};

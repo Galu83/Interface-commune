@@ -197,7 +197,7 @@ fn largeur_de_la_colonne() {
 #[test]
 fn page_gardee_quand_les_pages_changent() {
     let avant = propres();
-    let suivi = Suivi::de(true, &avant);
+    let suivi = SuiviNavigation::de(true, &avant);
     assert!(suivi.memes_pages(true, &avant));
     assert!(!suivi.memes_pages(false, &avant));
     // Un titre change, pas une clé : la même navigation.
@@ -208,7 +208,7 @@ fn page_gardee_quand_les_pages_changent() {
     let mut inverse = avant.clone();
     inverse.swap(0, 2);
     assert!(!suivi.memes_pages(true, &inverse));
-    assert!(Suivi::default().memes_pages(false, &[]));
+    assert!(SuiviNavigation::default().memes_pages(false, &[]));
     // « Écrans » disparaît : Général ; « Dispositions » passe au rang 1.
     let apres = navigation(&FRANCAIS, true, &avant[2..]);
     assert_eq!(page_suivie(&apres, "ecrans"), PageSuivie::Perdue(2));

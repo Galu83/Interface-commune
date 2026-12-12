@@ -1,4 +1,4 @@
-//! L'alerte du volet : un choix illustré marqué « à confirmer » ([`Confirmation`]) ne ferme pas
+//! L'alerte du volet : un choix illustré marqué « à confirmer » ([`Alerte`]) ne ferme pas
 //! le volet à son clic. Le volet montre l'alerte **à la place de ses briques** : un titre, une
 //! phrase et deux boutons, « confirmer » puis « annuler » (le principal, en accent).
 //!
@@ -23,7 +23,7 @@
 use std::time::Duration;
 
 use egui::{Key, Modifiers, Rect, RichText, Sense, Ui, vec2};
-use ic_coeur::gestes::alerte::{Gestes, Reponse, attente_des_boutons, reponse};
+use ic_coeur::gestes::alerte::{Gestes, ReponseAlerte, attente_des_boutons, reponse};
 use ic_coeur::theme::{couleur_du_ton, glyphe_du_ton};
 
 use crate::briques::Brique;
@@ -36,7 +36,7 @@ use ic_coeur::gestes::alerte::haut_des_boutons;
 
 /// La demande de confirmation d'un choix illustré : ce que dit l'alerte et ses deux boutons.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Confirmation {
+pub struct Alerte {
     /// En gras, après le triangle « attention » (« Écran 1 et Écran 2 resteront noirs »).
     pub titre: String,
     /// La phrase dessous, qui passe à la ligne.
@@ -105,7 +105,7 @@ pub(crate) fn ouvrir(ctx: &egui::Context, cle: &str, souris_y: Option<f32>) {
 
 /// Montre l'alerte du choix `cle` dans le volet de ce contexte, comme si le logiciel l'avait
 /// demandée (`Poste::ouvrir_volet(Some(cle))`) : sans point de souris à éviter. Sans effet
-/// visible si aucun choix du volet n'a cette clé et une [`Confirmation`].
+/// visible si aucun choix du volet n'a cette clé et une [`Alerte`].
 pub(crate) fn montrer(ctx: &egui::Context, cle: &str) {
     ouvrir(ctx, cle, None);
 }
@@ -131,7 +131,7 @@ pub(crate) fn boutons(ctx: &egui::Context) -> Option<[Rect; 2]> {
 }
 
 /// La confirmation que demande le choix illustré `cle` parmi ces briques, s'il en demande une.
-pub(crate) fn confirmation_de<'a>(briques: &'a [Brique], cle: &str) -> Option<&'a Confirmation> {
+pub(crate) fn confirmation_de<'a>(briques: &'a [Brique], cle: &str) -> Option<&'a Alerte> {
     briques.iter().find_map(|b| match b {
         Brique::ChoixIllustre {
             cle: k,
@@ -152,7 +152,7 @@ pub(crate) fn confirmation_de<'a>(briques: &'a [Brique], cle: &str) -> Option<&'
 
 /// Dessine l'alerte `m` de la confirmation `c`, à la place des briques ; rend la réponse de
 /// l'utilisateur à cette image. Entrée et Échap sont pris ici (le volet ne les voit pas).
-pub(crate) fn dessiner(ui: &mut Ui, p: &Palette, c: &Confirmation, m: &Montree) -> Option<Reponse> {
+pub(crate) fn dessiner(ui: &mut Ui, p: &Palette, c: &Alerte, m: &Montree) -> Option<ReponseAlerte> {
     let entree = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter));
     let echap = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
     let attente = attente_des_boutons(m.depuis, maintenant(ui.ctx()));
@@ -190,7 +190,7 @@ pub(crate) fn dessiner(ui: &mut Ui, p: &Palette, c: &Confirmation, m: &Montree) 
 }
 
 /// Le haut de l'alerte : le triangle « attention » et le titre en gras, puis la phrase.
-fn titre_et_phrase(ui: &mut Ui, p: &Palette, c: &Confirmation) {
+fn titre_et_phrase(ui: &mut Ui, p: &Palette, c: &Alerte) {
     let attention = Ton::Attention;
     ui.horizontal_top(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(dessin::ETAT_ICONE, 20.0), Sense::hover());
@@ -217,7 +217,7 @@ fn titre_et_phrase(ui: &mut Ui, p: &Palette, c: &Confirmation) {
 
 /// Les deux boutons de l'alerte à la hauteur `y`, « annuler » tout à droite ; rend
 /// `[confirmer cliqué, annuler cliqué]`.
-fn deux_boutons(ui: &mut Ui, p: &Palette, c: &Confirmation, y: f32) -> [bool; 2] {
+fn deux_boutons(ui: &mut Ui, p: &Palette, c: &Alerte, y: f32) -> [bool; 2] {
     let rangee = Rect::from_min_size(
         egui::pos2(ui.cursor().left(), y),
         vec2(ui.available_width(), HAUTEUR_BOUTONS),

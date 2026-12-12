@@ -12,7 +12,11 @@ use ic_coeur::theme::contraste;
 // (`ic_coeur::gestes::choix`) ; ici, la reprise sur des lignes.
 #[test]
 fn ligne_initiale_est_la_cochee_sinon_la_premiere_libre() {
-    let mut l = vec![Ligne::new("a", "A"), Ligne::new("b", "B"), Ligne::new("c", "C")];
+    let mut l = vec![
+        LigneMenuChoix::new("a", "A"),
+        LigneMenuChoix::new("b", "B"),
+        LigneMenuChoix::new("c", "C"),
+    ];
     assert_eq!(ligne_initiale(&l), Some(0));
     l[1].coche = true;
     assert_eq!(ligne_initiale(&l), Some(1));
@@ -27,7 +31,7 @@ fn ligne_initiale_est_la_cochee_sinon_la_premiere_libre() {
 
 #[test]
 fn nom_pour_le_lecteur_d_ecran() {
-    let mut l = Ligne::new("fixe", "Fixe");
+    let mut l = LigneMenuChoix::new("fixe", "Fixe");
     assert_eq!(nom_accessible(&l, "coché"), "Fixe");
     l.sous_texte = Some("Ce PC".into());
     assert_eq!(nom_accessible(&l, "coché"), "Fixe, Ce PC");
@@ -38,15 +42,15 @@ fn nom_pour_le_lecteur_d_ecran() {
     assert_eq!(nom_accessible(&l, "coché"), "Fixe, Ce PC, coché");
 }
 
-fn lignes() -> Vec<Ligne> {
-    let mut a = Ligne::new("fixe", "Fixe");
+fn lignes() -> Vec<LigneMenuChoix> {
+    let mut a = LigneMenuChoix::new("fixe", "Fixe");
     a.lettre = Some('F');
     a.couleur = Some(crate::pastilles::couleurs_pastilles()[0]);
     a.coche = true;
-    let mut b = Ligne::new("portable", "Portable");
+    let mut b = LigneMenuChoix::new("portable", "Portable");
     b.sous_texte = Some("Hors ligne".into());
     b.grise = true;
-    let mut c = Ligne::new("tour", "Tour");
+    let mut c = LigneMenuChoix::new("tour", "Tour");
     c.lettre = Some('T');
     vec![a, b, c]
 }
@@ -167,7 +171,7 @@ fn la_largeur_reste_entre_les_bornes() {
         let l = lignes();
         let w = largeur_menu(ui, &l);
         assert!((MENU_LARGEUR..=LARGEUR_MAX).contains(&w), "{w}");
-        let mut long = Ligne::new("x", "x".repeat(400));
+        let mut long = LigneMenuChoix::new("x", "x".repeat(400));
         long.coche = true;
         assert_eq!(largeur_menu(ui, &[long]), LARGEUR_MAX);
     });

@@ -4,7 +4,7 @@
 //!
 //! - [`pages`] : la liste des pages (Accueil facultatif, pages du logiciel, puis Général, Mise
 //!   à jour, À propos), la page demandée (`--parametres <page>`, une notification), les pages
-//!   arrivées après l'ouverture ([`Suivi`], [`page_suivie`]) ;
+//!   arrivées après l'ouverture ([`SuiviNavigation`], [`page_suivie`]) ;
 //! - [`recherche`] : « Rechercher un paramètre », accents et majuscules sans importance, les
 //!   sections repliables trouvées ;
 //! - [`colonne`] : la colonne de navigation, ses lignes montrées (recherche, espace avant les pages
@@ -44,7 +44,7 @@ pub use mise_a_jour::{
     ligne_grise_mise_a_jour, presentation_mise_a_jour, texte_mise_a_jour,
 };
 pub use pages::{
-    A_PROPOS, ACCUEIL, GENERAL, MISE_A_JOUR, PageCommune, PageSuivie, Suivi, ajouter_mots_communs,
+    A_PROPOS, ACCUEIL, GENERAL, MISE_A_JOUR, PageCommune, PageSuivie, SuiviNavigation, ajouter_mots_communs,
     navigation, page_accueil, page_demandee, page_suivie, pages_communes, rang_de_cle, rang_de_page,
 };
 pub use recherche::{chercher, section_trouvee};

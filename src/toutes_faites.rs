@@ -21,6 +21,9 @@
 
 pub use crate::bords::fenetres::toutes_faites::*;
 pub use crate::dessin::toutes_faites::{
-    Bouton, Champ, Choix, Clic, EtatLecture, EtatSimple, Lecture, PLUS_TARD, Simple, Ton, dessiner_lecture,
-    dessiner_simple,
+    BoutonSimple, Champ, ChoixSimple, ClicSimple, EtatLecture, EtatSimple, Lecture, PLUS_TARD, Simple, Ton,
+    dessiner_lecture, dessiner_simple,
 };
+
+// Les anciens noms, gardés pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
+pub use crate::dessin::toutes_faites::{BoutonSimple as Bouton, ChoixSimple as Choix, ClicSimple as Clic};

@@ -6,9 +6,12 @@ use super::*;
 /// Chaque message de Windows qui compte, et lui seul.
 #[test]
 fn messages_de_l_icone() {
-    assert_eq!(Message::de(0x0201), Some(Message::Appui(Bouton::Gauche)));
-    assert_eq!(Message::de(0x0205), Some(Message::Relache(Bouton::Droit)));
-    assert_eq!(Message::de(0x0203), Some(Message::DoubleClic(Bouton::Gauche)));
+    assert_eq!(Message::de(0x0201), Some(Message::Appui(BoutonSouris::Gauche)));
+    assert_eq!(Message::de(0x0205), Some(Message::Relache(BoutonSouris::Droit)));
+    assert_eq!(
+        Message::de(0x0203),
+        Some(Message::DoubleClic(BoutonSouris::Gauche))
+    );
     assert_eq!(Message::de(0x0400), Some(Message::Selection));
     assert_eq!(Message::de(0x0401), Some(Message::Clavier));
     assert_eq!(Message::de(0x007B), Some(Message::MenuContextuel));
@@ -23,11 +26,11 @@ fn messages_de_l_icone() {
 fn gestes_pour_les_clics_communs() {
     assert_eq!(Message::Selection.geste(), Some(clics::EvenementIcone::Selection));
     assert_eq!(
-        Message::Relache(Bouton::Gauche).geste(),
+        Message::Relache(BoutonSouris::Gauche).geste(),
         Some(clics::EvenementIcone::Relache)
     );
     assert_eq!(
-        Message::DoubleClic(Bouton::Gauche).geste(),
+        Message::DoubleClic(BoutonSouris::Gauche).geste(),
         Some(clics::EvenementIcone::DoubleClic)
     );
     assert_eq!(Message::Clavier.geste(), Some(clics::EvenementIcone::Clavier));
@@ -35,10 +38,10 @@ fn gestes_pour_les_clics_communs() {
         Message::MenuContextuel.geste(),
         Some(clics::EvenementIcone::MenuContextuel)
     );
-    assert_eq!(Message::Relache(Bouton::Droit).geste(), None);
+    assert_eq!(Message::Relache(BoutonSouris::Droit).geste(), None);
     // Le clic du milieu ne fait rien.
-    assert_eq!(Message::Relache(Bouton::Milieu).geste(), None);
-    assert_eq!(Message::DoubleClic(Bouton::Milieu).geste(), None);
+    assert_eq!(Message::Relache(BoutonSouris::Milieu).geste(), None);
+    assert_eq!(Message::DoubleClic(BoutonSouris::Milieu).geste(), None);
     assert_eq!(Message::Notification.geste(), None);
 }
 

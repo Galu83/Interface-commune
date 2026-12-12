@@ -10,7 +10,7 @@ pub(crate) mod essais;
 use egui::text_edit::TextEditState;
 use egui::{Event, Id, Label, OutputCommand, Rect, RichText, ScrollArea, Stroke, StrokeKind, Ui, vec2};
 
-use ic_coeur::gestes::signaler::{Suivi, geste, sortie};
+use ic_coeur::gestes::signaler::{SuiviSignaler, geste, sortie};
 
 pub use ic_coeur::gestes::signaler::{BoutonSignaler, DESCRIPTION_MAX, Ecran, GesteSignaler};
 
@@ -30,7 +30,7 @@ const ECART_BOUTONS: f32 = 8.0;
 #[derive(Debug)]
 pub struct EtatSignaler {
     /// Où elle en est (dans le cœur).
-    pub(crate) suivi: Suivi,
+    pub(crate) suivi: SuiviSignaler,
     /// Ce que l'utilisateur décrit.
     pub description: String,
     /// Le rapport, tel que l'utilisateur l'a laissé.
@@ -49,7 +49,7 @@ pub struct EtatSignaler {
 impl Default for EtatSignaler {
     fn default() -> Self {
         EtatSignaler {
-            suivi: Suivi::default(),
+            suivi: SuiviSignaler::default(),
             description: String::new(),
             rapport: String::new(),
             focus_pris: false,

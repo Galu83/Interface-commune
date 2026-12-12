@@ -56,11 +56,11 @@
 
 pub use crate::bords::icone::communes::{Aiguilleur, FenetresCommunes, SuiteDuGeste};
 pub use crate::bords::icone::decodage::{
-    Bouton, EvenementZone, FinDeSession, LigneMenu, Message, guid_stable,
+    BoutonSouris, EvenementZone, FinDeSession, LigneMenu, Message, guid_stable,
 };
 pub use crate::bords::icone::image::ImageIcone;
 pub use crate::bords::icone::zone::Zone;
 
 // Les anciens noms, gardés pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
-pub use crate::bords::icone::decodage::EvenementZone as Evenement;
+pub use crate::bords::icone::decodage::{BoutonSouris as Bouton, EvenementZone as Evenement};
 pub use crate::bords::icone::image::ImageIcone as Image;

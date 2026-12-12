@@ -11,7 +11,7 @@ use crate::textes::{ANGLAIS, FRANCAIS};
 /// Un travail à la fois ; sa fin, quelle qu'elle soit, rend la main.
 #[test]
 fn un_travail_a_la_fois() {
-    let mut s = Suivi::default();
+    let mut s = SuiviSignaler::default();
     assert!(s.commencer(Attente::Preparation));
     assert_eq!(s.avis, Some(Avis::Preparation));
     assert_eq!(s.attente(), Some(Attente::Preparation));
@@ -45,7 +45,7 @@ fn un_travail_a_la_fois() {
 /// Sous les boutons : l'avis, sinon le champ plein, sinon rien.
 #[test]
 fn ce_que_dit_la_fenetre() {
-    let mut s = Suivi::default();
+    let mut s = SuiviSignaler::default();
     let plein = "é".repeat(DESCRIPTION_MAX);
     assert_eq!(s.ligne_d_avis(&FRANCAIS, "é"), None);
     assert_eq!(
@@ -84,7 +84,7 @@ fn ce_que_dit_la_fenetre() {
 #[test]
 fn un_morceau_coupe_revient_s_il_n_est_pas_copie() {
     let coupe = || {
-        let mut s = Suivi::default();
+        let mut s = SuiviSignaler::default();
         s.copie_du_champ(Some("un morceau".into()), "un");
         s
     };
@@ -108,7 +108,7 @@ fn un_morceau_coupe_revient_s_il_n_est_pas_copie() {
 /// Dans le rapport, Échap quitte d'abord le texte ; ailleurs, il ne sert pas ici.
 #[test]
 fn echap_quitte_d_abord_le_texte() {
-    let mut s = Suivi::default();
+    let mut s = SuiviSignaler::default();
     s.champ_actif(true);
     assert!(!s.echap(), "le premier écran se ferme");
     s.rapport_pret();
@@ -122,7 +122,7 @@ fn echap_quitte_d_abord_le_texte() {
 #[test]
 fn chaque_bouton_a_son_geste() {
     use BoutonSignaler as B;
-    let mut s = Suivi::default();
+    let mut s = SuiviSignaler::default();
     assert_eq!(s.boutons(), [B::Continuer, B::Annuler]);
     s.rapport_pret();
     assert_eq!(s.boutons(), [B::Copier, B::Enregistrer, B::Fermer]);
