@@ -82,3 +82,17 @@ par `verifier-branche`.
     cœur (`gestes::attentes`, `gestes::lancement`, `gestes::simple`, `secours`,
     `theme::marque`), réécrits à des heures inventées, avec d'autres ; l'ensemble passe de 969
     à 988. Aucune dérogation neuve.
+
+12. **Le journal** (12 déc., A12-31 et A12-33) : aucune dérogation neuve ; deux exceptions, déjà
+    là, écrites au plan :
+    - les deux états globaux du crochet de plantage (`journal/src/plantage.rs`) : `UN_A_LA_FOIS`
+      (déjà compté au 1) et `CE_FIL`, le rôle de chaque fil, un par fil, qui n'était ni commenté ni
+      compté. Rust n'a qu'un crochet pour tout le programme et l'appelle sans paramètre : sans eux,
+      deux journaux ouverts ensemble se feraient perdre l'un l'autre, et le crochet ne saurait pas
+      si c'est le fil « journal » ou celui d'un plantage qui plante. `docs/ORGANIGRAMME-JOURNAL.md`
+      §5 et §6 le disent ;
+    - l'attente des noms lents (`noms.rs`, `Savoir::Rapides`, `Bord::noms_lents`), qui ne sert plus
+      qu'aux essais depuis qu'aucun nom n'est demandé au réseau : gardée et marquée
+      `JAMAIS EN PRODUCTION`, car `Bord` est public (les essais de KVMSoft et de PowerPeek
+      l'implémentent : retirer `noms_lents` les casserait), et un nom lent, s'il revenait, ne
+      doit pas retenir le journal. Ses deux essais restent.

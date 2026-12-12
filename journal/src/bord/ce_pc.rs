@@ -93,7 +93,11 @@ impl Bord for BordWindows {
     }
 
     fn noms_lents(&self) -> Vec<String> {
-        // Aucun ne se fait attendre : tout se lit sur ce PC.
+        // JAMAIS EN PRODUCTION : aucun nom ne se fait attendre, tout se lit sur ce PC (plus rien
+        // n'est demandé au réseau). L'attente des noms lents (`noms.rs`, `Savoir::Rapides`) ne
+        // sert donc qu'aux essais. Elle reste : `Bord` est public, les essais des projets
+        // l'implémentent ; et un nom lent, s'il revenait, ne doit pas retenir le journal
+        // (`docs/DECISIONS.md`).
         Vec::new()
     }
 

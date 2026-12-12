@@ -88,7 +88,8 @@ pub(crate) enum Savoir {
     /// Rien encore.
     #[default]
     Rien,
-    /// Tous, sauf ceux qui peuvent se faire attendre.
+    /// Tous, sauf ceux qui peuvent se faire attendre. En production, un instant seulement : aucun
+    /// ne se fait attendre (`BordWindows::noms_lents`).
     Rapides,
     /// Tous.
     Tout,

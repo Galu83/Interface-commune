@@ -9,7 +9,8 @@ use crate::bord::ACacher;
 use crate::fil;
 use crate::partage::{Partage, Savoir};
 
-/// Ce qu'on attend les noms lents (celui d'un domaine qui ne répond pas), au plus.
+/// Ce qu'on attend les noms lents (celui d'un domaine qui ne répond pas), au plus. Jamais en
+/// production : aucun nom ne s'y fait attendre (`BordWindows::noms_lents`).
 pub(crate) const LENTS: Duration = Duration::from_secs(2);
 /// Ce qu'on les attend encore quand l'arrêt est demandé : il n'attend lui-même que 200 ms.
 pub(crate) const GRACE: Duration = Duration::from_millis(100);
