@@ -6,11 +6,11 @@
 //! ce module le reprend à ses chemins, avec l'instant de la bibliothèque
 //! (`std::time::Instant`).
 
+pub(crate) use ic_coeur::placement::{Emplacement, Limites, Retenue, garder_visible, placer_au_point};
 pub use ic_coeur::placement::{
     MARGE_LOIN, Place, PlacementVolet, Rect, centre_de, centrer, ecran_de, loin_de,
     place_au_changement_d_echelle, place_valable,
 };
-pub(crate) use ic_coeur::placement::{Retenue, garder_visible, placer_au_point};
 
 /// Le suivi de la place d'une fenêtre ouverte ([`ic_coeur::placement::SuiviDePlace`]),
 /// compté en `Instant`.

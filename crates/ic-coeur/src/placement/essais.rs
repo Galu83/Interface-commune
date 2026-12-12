@@ -3,28 +3,38 @@
 use super::*;
 use proptest::prelude::*;
 
+/// Des limites écrites en tableau (gauche, haut, droite, bas).
+const fn lim(r: Rect) -> Limites {
+    Limites::du_rect(r)
+}
+
+/// Une place écrite en tableau (gauche, haut, largeur, hauteur).
+const fn place(p: Place) -> Emplacement {
+    Emplacement::de_la_place(p)
+}
+
 /// Une place retenue sur un écran débranché revient en entier sur l'écran qui reste ;
 /// une fenêtre réduite n'est pas retenue.
 #[test]
 fn place_des_parametres() {
-    let travail = [0, 0, 1920, 1040];
+    let travail = lim([0, 0, 1920, 1040]);
     assert_eq!(
-        garder_visible([2600, 300, 940, 660], travail, [760, 480]),
-        [980, 300, 940, 660]
+        garder_visible(place([2600, 300, 940, 660]), travail, [760, 480]),
+        place([980, 300, 940, 660])
     );
     assert_eq!(
-        garder_visible([-500, -80, 940, 660], travail, [760, 480]),
-        [0, 0, 940, 660]
+        garder_visible(place([-500, -80, 940, 660]), travail, [760, 480]),
+        place([0, 0, 940, 660])
     );
     // Plus grande que l'écran : rapetissée.
     assert_eq!(
-        garder_visible([10, 10, 4000, 3000], travail, [760, 480]),
-        [0, 0, 1920, 1040]
+        garder_visible(place([10, 10, 4000, 3000]), travail, [760, 480]),
+        place([0, 0, 1920, 1040])
     );
     // Plus petite que le minimum : agrandie.
     assert_eq!(
-        garder_visible([10, 10, 300, 200], travail, [760, 480]),
-        [10, 10, 760, 480]
+        garder_visible(place([10, 10, 300, 200]), travail, [760, 480]),
+        place([10, 10, 760, 480])
     );
     assert_eq!(place_valable([-32_000, -32_000, 160, 28]), None);
     assert_eq!(place_valable([100, 80, 940, 660]), Some([100, 80, 940, 660]));
@@ -34,73 +44,86 @@ fn place_des_parametres() {
 /// retourné vers la gauche contre le bord de l'écran.
 #[test]
 fn petit_menu_au_point() {
-    let travail = [0, 0, 2560, 1380];
-    let icone = [2200, 1392, 2232, 1428];
+    let travail = lim([0, 0, 2560, 1380]);
+    let icone = lim([2200, 1392, 2232, 1428]);
     let r = placer_au_point([2210, 1410], icone, [240, 200], ECRAN, travail, 8);
-    assert_eq!(r, [2210, 1380 - 8 - 200, 240, 200]);
+    assert_eq!(r, place([2210, 1380 - 8 - 200, 240, 200]));
     let r = placer_au_point([2500, 1410], icone, [240, 200], ECRAN, travail, 8);
-    assert_eq!(r[0] + r[2], 2500);
+    assert_eq!(r.gauche + r.largeur, 2500);
     // Barre en haut : sous le clic.
-    let haut = [0, 60, 2560, 1440];
-    let r = placer_au_point([2210, 30], [2200, 10, 2232, 50], [240, 200], ECRAN, haut, 8);
-    assert_eq!(r[1], 68);
+    let haut = lim([0, 60, 2560, 1440]);
+    let r = placer_au_point([2210, 30], lim([2200, 10, 2232, 50]), [240, 200], ECRAN, haut, 8);
+    assert_eq!(r.haut, 68);
 }
 
 /// Un écran de 2560 × 1440 avec une barre de 60 px.
-const ECRAN: Rect = [0, 0, 2560, 1440];
+const ECRAN: Limites = lim([0, 0, 2560, 1440]);
 
-fn dedans(r: Rect, t: Rect) -> bool {
-    r[0] >= t[0] && r[1] >= t[1] && r[0] + r[2] <= t[2] && r[1] + r[3] <= t[3]
+fn dedans(r: Emplacement, t: Limites) -> bool {
+    r.gauche >= t.gauche
+        && r.haut >= t.haut
+        && r.gauche + r.largeur <= t.droite
+        && r.haut + r.hauteur <= t.bas
 }
 
 #[test]
 fn barre_en_bas() {
-    let travail = [0, 0, 2560, 1380];
-    let r = placer([2200, 1392, 2232, 1428], [360, 420], ECRAN, travail, 10);
-    assert_eq!(r, [2216 - 180, 1380 - 10 - 420, 360, 420]);
+    let travail = lim([0, 0, 2560, 1380]);
+    let r = placer(lim([2200, 1392, 2232, 1428]), [360, 420], ECRAN, travail, 10);
+    assert_eq!(r, place([2216 - 180, 1380 - 10 - 420, 360, 420]));
     // Icône tout à droite : la fenêtre reste entière.
-    let r = placer([2530, 1392, 2556, 1428], [360, 420], ECRAN, travail, 10);
-    assert_eq!(r[0] + r[2], 2560 - 10);
+    let r = placer(lim([2530, 1392, 2556, 1428]), [360, 420], ECRAN, travail, 10);
+    assert_eq!(r.gauche + r.largeur, 2560 - 10);
 }
 
 #[test]
 fn les_autres_cotes() {
-    let haut = [0, 60, 2560, 1440];
-    assert_eq!(cote_de_la_barre([2200, 10, 2232, 50], ECRAN, haut), Cote::Haut);
-    assert_eq!(placer([2200, 10, 2232, 50], [360, 420], ECRAN, haut, 10)[1], 70);
-    let gauche = [70, 0, 2560, 1440];
-    let r = placer([20, 1300, 50, 1330], [360, 420], ECRAN, gauche, 10);
-    assert_eq!((r[0], r[1] + r[3]), (80, 1330));
-    let droite = [0, 0, 2490, 1440];
-    let r = placer([2510, 1300, 2540, 1330], [360, 420], ECRAN, droite, 10);
-    assert_eq!(r[0] + r[2], 2480);
+    let haut = lim([0, 60, 2560, 1440]);
+    let icone = lim([2200, 10, 2232, 50]);
+    assert_eq!(cote_de_la_barre(icone, ECRAN, haut), Cote::Haut);
+    assert_eq!(placer(icone, [360, 420], ECRAN, haut, 10).haut, 70);
+    let gauche = lim([70, 0, 2560, 1440]);
+    let r = placer(lim([20, 1300, 50, 1330]), [360, 420], ECRAN, gauche, 10);
+    assert_eq!((r.gauche, r.haut + r.hauteur), (80, 1330));
+    let droite = lim([0, 0, 2490, 1440]);
+    let r = placer(lim([2510, 1300, 2540, 1330]), [360, 420], ECRAN, droite, 10);
+    assert_eq!(r.gauche + r.largeur, 2480);
 }
 
 /// Barre masquée : le côté vient de la place de l'icône.
 #[test]
 fn barre_masquee() {
     assert_eq!(
-        cote_de_la_barre([1200, 1420, 1230, 1440], ECRAN, ECRAN),
+        cote_de_la_barre(lim([1200, 1420, 1230, 1440]), ECRAN, ECRAN),
         Cote::Bas
     );
-    assert_eq!(cote_de_la_barre([0, 700, 20, 730], ECRAN, ECRAN), Cote::Gauche);
+    assert_eq!(
+        cote_de_la_barre(lim([0, 700, 20, 730]), ECRAN, ECRAN),
+        Cote::Gauche
+    );
 }
 
 /// Un écran à gauche de l'écran principal (coordonnées négatives), en 4K.
 #[test]
 fn ecran_a_gauche_en_4k() {
-    let ecran = [-3840, -200, 0, 1960];
-    let travail = [-3840, -200, 0, 1880];
-    let r = placer([-400, 1890, -360, 1950], [720, 840], ecran, travail, 20);
+    let ecran = lim([-3840, -200, 0, 1960]);
+    let travail = lim([-3840, -200, 0, 1880]);
+    let r = placer(lim([-400, 1890, -360, 1950]), [720, 840], ecran, travail, 20);
     assert!(dedans(r, travail));
-    assert_eq!(r[1] + r[3], 1860);
+    assert_eq!(r.haut + r.hauteur, 1860);
 }
 
 #[test]
 fn trop_grand_rapetisse() {
-    let travail = [0, 0, 1024, 728];
-    let r = placer([900, 735, 930, 765], [360, 5000], [0, 0, 1024, 768], travail, 10);
-    assert_eq!(r[3], 708);
+    let travail = lim([0, 0, 1024, 728]);
+    let r = placer(
+        lim([900, 735, 930, 765]),
+        [360, 5000],
+        lim([0, 0, 1024, 768]),
+        travail,
+        10,
+    );
+    assert_eq!(r.hauteur, 708);
     assert!(dedans(r, travail));
 }
 
@@ -109,10 +132,10 @@ proptest! {
     fn toujours_dans_la_zone(icone in any::<[i32; 4]>(), taille in any::<[i32; 2]>(),
                              g in -50_000..50_000i32, h in -50_000..50_000i32,
                              l in 300..8_000i32, ht in 300..8_000i32, barre in 0..80i32, marge in any::<i32>()) {
-        let ecran = [g, h, g + l, h + ht];
-        let travail = [g, h, g + l, h + ht - barre];
-        let r = placer(icone, taille, ecran, travail, marge);
-        prop_assert!(r[2] >= 1 && r[3] >= 1);
+        let ecran = lim([g, h, g + l, h + ht]);
+        let travail = lim([g, h, g + l, h + ht - barre]);
+        let r = placer(lim(icone), taille, ecran, travail, marge);
+        prop_assert!(r.largeur >= 1 && r.hauteur >= 1);
         prop_assert!(dedans(r, travail));
     }
 
@@ -121,28 +144,28 @@ proptest! {
                                         taille in any::<[i32; 2]>(),
                                         g in -50_000..50_000i32, h in -50_000..50_000i32,
                                         l in 300..8_000i32, ht in 300..8_000i32, barre in 0..80i32, marge in any::<i32>()) {
-        let ecran = [g, h, g + l, h + ht];
-        let travail = [g, h, g + l, h + ht - barre];
-        let r = placer_au_point(point, icone, taille, ecran, travail, marge);
-        prop_assert!(r[2] >= 1 && r[3] >= 1);
+        let ecran = lim([g, h, g + l, h + ht]);
+        let travail = lim([g, h, g + l, h + ht - barre]);
+        let r = placer_au_point(point, lim(icone), taille, ecran, travail, marge);
+        prop_assert!(r.largeur >= 1 && r.hauteur >= 1);
         prop_assert!(dedans(r, travail));
     }
 
     #[test]
     fn valeurs_absurdes(icone in any::<[i32; 4]>(), taille in any::<[i32; 2]>(),
                         e in any::<[i32; 4]>(), t in any::<[i32; 4]>(), marge in any::<i32>()) {
-        let _ = placer(icone, taille, e, t, marge);
+        let _ = placer(lim(icone), taille, lim(e), lim(t), marge);
     }
 }
 
 proptest! {
     #[test]
-    fn place_retenue_toujours_visible(place in any::<[i32; 4]>(), minimum in any::<[i32; 2]>(),
+    fn place_retenue_toujours_visible(p in any::<[i32; 4]>(), minimum in any::<[i32; 2]>(),
                                       g in -50_000..50_000i32, h in -50_000..50_000i32,
                                       l in 300..8_000i32, ht in 300..8_000i32) {
-        let travail = [g, h, g + l, h + ht];
-        let r = garder_visible(place, travail, minimum);
-        prop_assert!(r[2] >= 1 && r[3] >= 1);
+        let travail = lim([g, h, g + l, h + ht]);
+        let r = garder_visible(place(p), travail, minimum);
+        prop_assert!(r.largeur >= 1 && r.hauteur >= 1);
         prop_assert!(dedans(r, travail));
     }
 }
@@ -156,7 +179,7 @@ const ECRANS: [Rect; 2] = [BAS, HAUT];
 const TRAVAIL_HAUT: Rect = [-320, -1440, 2240, -48];
 
 fn rect_de(p: Place) -> Rect {
-    [p[0], p[1], p[0] + p[2], p[1] + p[3]]
+    place(p).limites().en_rect()
 }
 
 #[test]
@@ -246,10 +269,13 @@ fn place_retenue_sur_l_ecran_du_haut() {
     let centre = centre_de(rect_de(p));
     assert!(centre[1] < 0, "le centre est sur l'écran du haut");
     assert_eq!(ecran_de(rect_de(p), &ECRANS), Some(1));
-    assert_eq!(garder_visible(p, TRAVAIL_HAUT, [760, 480]), fermee);
+    assert_eq!(
+        garder_visible(place(p), lim(TRAVAIL_HAUT), [760, 480]),
+        place(fermee)
+    );
     // Collée en haut de l'écran du haut : rien ne bouge non plus.
-    let collee = [-320, -1440, 950, 670];
-    assert_eq!(garder_visible(collee, TRAVAIL_HAUT, [760, 480]), collee);
+    let collee = place([-320, -1440, 950, 670]);
+    assert_eq!(garder_visible(collee, lim(TRAVAIL_HAUT), [760, 480]), collee);
 }
 
 proptest! {
@@ -288,46 +314,46 @@ fn centrer_dans_la_zone() {
 #[test]
 fn contre_l_icone() {
     // Barre en bas (zone de travail jusqu'à 1032), icône à droite.
-    let travail = [0, 0, 1920, 1032];
-    let icone = [1700, 1040, 1724, 1072];
+    let travail = lim([0, 0, 1920, 1032]);
+    let icone = lim([1700, 1040, 1724, 1072]);
     assert_eq!(
         placer_contre_l_icone(icone, [360, 400], travail, 8),
-        [1712 - 180, 1032 - 8 - 400, 360, 400]
+        place([1712 - 180, 1032 - 8 - 400, 360, 400])
     );
     // Contre le bord droit : ramené dans la zone.
-    let r = placer_contre_l_icone([1900, 1040, 1916, 1072], [360, 400], travail, 8);
-    assert_eq!(r[0], 1920 - 8 - 360);
+    let r = placer_contre_l_icone(lim([1900, 1040, 1916, 1072]), [360, 400], travail, 8);
+    assert_eq!(r.gauche, 1920 - 8 - 360);
     // Barre à gauche (zone de travail à partir de 48) : à droite de l'icône, bas aligné.
-    let gauche = [48, 0, 1920, 1080];
+    let gauche = lim([48, 0, 1920, 1080]);
     assert_eq!(
-        placer_contre_l_icone([8, 900, 40, 932], [360, 400], gauche, 8),
-        [48 + 8, 932 - 400, 360, 400]
+        placer_contre_l_icone(lim([8, 900, 40, 932]), [360, 400], gauche, 8),
+        place([48 + 8, 932 - 400, 360, 400])
     );
     // Barre à droite : à gauche de l'icône.
-    let droite = [0, 0, 1872, 1080];
+    let droite = lim([0, 0, 1872, 1080]);
     assert_eq!(
-        placer_contre_l_icone([1880, 900, 1912, 932], [360, 400], droite, 8),
-        [1872 - 8 - 360, 932 - 400, 360, 400]
+        placer_contre_l_icone(lim([1880, 900, 1912, 932]), [360, 400], droite, 8),
+        place([1872 - 8 - 360, 932 - 400, 360, 400])
     );
     // Barre en haut : dessous.
-    let haut = [0, 48, 1920, 1080];
+    let haut = lim([0, 48, 1920, 1080]);
     assert_eq!(
-        placer_contre_l_icone([1700, 8, 1724, 40], [360, 400], haut, 8)[1],
+        placer_contre_l_icone(lim([1700, 8, 1724, 40]), [360, 400], haut, 8).haut,
         48 + 8
     );
     // Icône dans la zone de travail (sous la flèche) : au-dessus s'il y a la place…
     assert_eq!(
-        placer_contre_l_icone([1500, 900, 1524, 924], [360, 400], travail, 8)[1],
+        placer_contre_l_icone(lim([1500, 900, 1524, 924]), [360, 400], travail, 8).haut,
         900 - 8 - 400
     );
     // … sinon dessous.
     assert_eq!(
-        placer_contre_l_icone([1500, 100, 1524, 124], [360, 400], travail, 8)[1],
+        placer_contre_l_icone(lim([1500, 100, 1524, 124]), [360, 400], travail, 8).haut,
         132
     );
     // Plus haut que la zone : rapetissé.
     assert_eq!(
-        placer_contre_l_icone(icone, [360, 5000], travail, 8)[3],
+        placer_contre_l_icone(icone, [360, 5000], travail, 8).hauteur,
         1032 - 16
     );
 }
@@ -336,8 +362,8 @@ fn contre_l_icone() {
 /// l'écart choisi est en points, converti à l'échelle de l'écran.
 #[test]
 fn placement_du_volet() {
-    let travail = [0, 0, 2560, 1380];
-    let icone = [2200, 1392, 2232, 1428];
+    let travail = lim([0, 0, 2560, 1380]);
+    let icone = lim([2200, 1392, 2232, 1428]);
     let defaut = PlacementVolet::default();
     assert_eq!(ecart_px(&defaut, 1.5), ECART_VOLET);
     assert_eq!(
@@ -359,7 +385,7 @@ fn placement_du_volet() {
     // 600 points tiennent sur un écran de 1380 pixels à l'échelle 1,5 (≈ 900 points)…
     assert_eq!(hauteur_max_points(&pp, travail, 1.5), Some(600.0));
     // … pas sur un petit écran : bornés à la zone moins les écarts.
-    let petit = [0, 0, 1366, 728];
+    let petit = lim([0, 0, 1366, 728]);
     assert_eq!(hauteur_max_points(&pp, petit, 1.5), Some((728.0 - 24.0) / 1.5));
     // Valeurs absurdes : rien ne casse.
     let absurde = PlacementVolet {
@@ -412,16 +438,16 @@ proptest! {
     #[test]
     fn contre_l_icone_toujours_dans_la_zone(ig in -5_000..5_000i32, ih in -5_000..5_000i32,
                                             l in 1..3_000i32, h in 1..3_000i32, m in 0..48i32) {
-        let travail = [0, 0, 1920, 1032];
-        let r = placer_contre_l_icone([ig, ih, ig + 24, ih + 24], [l, h], travail, m);
-        prop_assert!(r[0] >= m && r[1] >= m);
-        prop_assert!(r[0] + r[2] <= 1920 - m && r[1] + r[3] <= 1032 - m);
+        let travail = lim([0, 0, 1920, 1032]);
+        let r = placer_contre_l_icone(lim([ig, ih, ig + 24, ih + 24]), [l, h], travail, m);
+        prop_assert!(r.gauche >= m && r.haut >= m);
+        prop_assert!(r.gauche + r.largeur <= 1920 - m && r.haut + r.hauteur <= 1032 - m);
     }
 
     #[test]
     fn contre_l_icone_valeurs_absurdes(icone in any::<[i32; 4]>(), taille in any::<[i32; 2]>(),
                                        travail in any::<[i32; 4]>(), m in any::<i32>()) {
-        let _ = placer_contre_l_icone(icone, taille, travail, m);
+        let _ = placer_contre_l_icone(lim(icone), taille, lim(travail), m);
     }
 }
 

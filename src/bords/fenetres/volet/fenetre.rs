@@ -22,7 +22,7 @@ use crate::bords::verrou::verrou;
 use crate::fenetres::{
     Demande, GARDE, GARDE_MAX, Garde, LENTE, Liens, Mesure, Ouvert, Reception, phrase_ouverture_annulee,
 };
-use crate::place::placer_au_point;
+use crate::place::{Limites, placer_au_point};
 use crate::surface::Choisi;
 use crate::systeme;
 use crate::theme::{self, Surface};
@@ -212,13 +212,18 @@ impl Volet<'_> {
     /// écran (pixels par point), pour l'écart choisi par le logiciel.
     fn place(&self, m: &Montrer, taille: [i32; 2], ppp: f32) -> Option<[i32; 2]> {
         let (e, t) = systeme::ecran_autour(m.ancre[0], m.ancre[1])?;
-        let r = match m.surface {
+        let (icone, e, t) = (
+            Limites::du_rect(m.icone),
+            Limites::du_rect(e),
+            Limites::du_rect(t),
+        );
+        let place = match m.surface {
             Surface::Volet => {
-                placement::placer_le_volet(&self.logiciel.placement_volet(), m.icone, taille, e, t, ppp)
+                placement::placer_le_volet(&self.logiciel.placement_volet(), icone, taille, e, t, ppp)
             }
-            Surface::Menu => placer_au_point(m.ancre, m.icone, taille, e, t, 8),
+            Surface::Menu => placer_au_point(m.ancre, icone, taille, e, t, 8),
         };
-        Some([r[0], r[1]])
+        Some(place.coin())
     }
 
     /// La hauteur que le volet ne dépasse pas à cette image (points) : la hauteur maximale du
@@ -228,7 +233,9 @@ impl Volet<'_> {
         self.borne = match &self.etape {
             Etape::MiseEnPlace { m, .. } | Etape::Montree { m, .. } => {
                 match systeme::ecran_autour(m.ancre[0], m.ancre[1]) {
-                    Some((_, t)) => placement::hauteur_max_points(&placement, t, ctx.pixels_per_point()),
+                    Some((_, t)) => {
+                        placement::hauteur_max_points(&placement, Limites::du_rect(t), ctx.pixels_per_point())
+                    }
                     None => placement.hauteur_max,
                 }
             }

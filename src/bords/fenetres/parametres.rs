@@ -11,7 +11,7 @@ use crate::bords::verrou::verrou;
 use crate::fenetres::Liens;
 use crate::mesures::{PARAMETRES_TAILLE as TAILLE, PARAMETRES_TAILLE_MIN as TAILLE_MIN};
 use crate::parametres::{CLE_FENETRE, Parametres};
-use crate::place::{Place, Retenue, SuiviDePlace, garder_visible, place_valable};
+use crate::place::{Emplacement, Limites, Place, Retenue, SuiviDePlace, garder_visible, place_valable};
 use crate::systeme::{self, hwnd_de};
 use crate::{Logiciel, Reglages};
 
@@ -38,12 +38,10 @@ pub fn icone_fenetre(l: &dyn Reglages, sombre: bool) -> egui::IconData {
 /// La place retenue, ramenée sur l'écran le plus proche (il a pu changer).
 fn place_retenue(l: &dyn Reglages) -> Option<Place> {
     l.place_parametres().and_then(place_valable).and_then(|p| {
-        let travail = systeme::zone_de_travail_pres_de([p[0], p[1], p[0] + p[2], p[1] + p[3]])?;
-        Some(garder_visible(
-            p,
-            travail,
-            [TAILLE_MIN[0] as i32, TAILLE_MIN[1] as i32],
-        ))
+        let p = Emplacement::de_la_place(p);
+        let travail = systeme::zone_de_travail_pres_de(p.limites().en_rect())?;
+        let minimum = [TAILLE_MIN[0] as i32, TAILLE_MIN[1] as i32];
+        Some(garder_visible(p, Limites::du_rect(travail), minimum).en_place())
     })
 }
 
