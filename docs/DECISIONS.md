@@ -224,7 +224,16 @@ par `verifier-branche`.
     `FIGE` dans ceux des verrous), jamais la durée qu'il faudrait à un PC rapide ; un essai qui passe n'attend que l'événement. Restent à délais réels, écrits :
     les essais qui ouvrent de vraies fenêtres (`tests/`, cachées ou hors de l'écran), ceux qui
     mesurent une propriété de vitesse (`disque_local_repond_vite`,
-    `fenetre_bloquee_ne_retient_pas_la_fermeture`) et ceux qui vérifient qu'une chose *ne*
+    `fenetre_bloquee_ne_retient_pas_la_fermeture`), dont trois bornes dites ici :
+    `un_programme_lent_ne_fige_rien` (`b.pire` sous 500 ms : le fil de l'interface ne doit jamais
+    attendre le programme lent, qui met plus de 2 s à répondre ; la borne est quatre fois plus
+    courte que cette lenteur inventée) et `fermer_n_attend_pas` (la fermeture sous 500 ms, pour
+    une lecture qui traîne 1,5 s), tous deux dans `src/bords/presse_papiers/essais.rs`, et la
+    surveillance des fils de la sonde (`src/bords/sonde/essais.rs`, sous 5 s : les tours
+    s'enchaînent sans dormir, avec des instants inventés). Leur raison : la propriété vérifiée
+    est justement de ne pas attendre, donc une durée mesurée est la seule preuve ; un PC lent
+    les fait échouer à tort seulement s'il perd plusieurs secondes sur un geste sans attente, ce
+    qui est lui-même le défaut cherché ; et ceux qui vérifient qu'une chose *ne*
     vient *pas* en laissant passer un peu de temps (`Banc::laisser`) : un PC lent les fait
     passer à tort, jamais échouer. La création différée après une destruction
     (`autres/essais.rs`, `autres/essais/relance.rs`) dort au moins `APRES_DESTRUCTION` : une
