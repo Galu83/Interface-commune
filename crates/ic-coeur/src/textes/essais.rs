@@ -424,3 +424,38 @@ proptest::proptest! {
         proptest::prop_assert_eq!(lisible(&une), une, "{}", raccourci);
     }
 }
+
+/// Les touches rares ont leur nom français, quelle que soit leur écriture (anglaise ou
+/// française, en majuscules ou non), et jamais le mot tel qu'il est tapé.
+#[test]
+fn les_touches_rares_en_francais() {
+    let cas: [(&[&str], &str); 9] = [
+        (&["Insert", "INS", "inser"], "Inser"),
+        (&["PLUS", "plus"], "Plus"),
+        (&["AltGr", "alt gr", "ALTGR"], "Alt Gr"),
+        (
+            &[
+                "PrintScreen",
+                "print screen",
+                "impr écran",
+                "IMPR. ÉCRAN",
+                "impr ecran",
+            ],
+            "Impr. écran",
+        ),
+        (
+            &["ScrollLock", "scroll lock", "arrêt défil", "ARRET DEFIL"],
+            "Arrêt défil",
+        ),
+        (&["PAUSE", "pause"], "Pause"),
+        (&["CapsLock", "caps lock", "verr. maj", "VERR MAJ"], "Verr. Maj"),
+        (&["NumLock", "num lock", "verr. num", "VERR NUM"], "Verr. num"),
+        (&["MENU", "ContextMenu", "context menu"], "Menu"),
+    ];
+    for (ecritures, nom) in cas {
+        for e in ecritures {
+            assert_eq!(lisible(e), nom, "{e}");
+            assert_eq!(lisible(&format!("ctrl+{e}")), format!("Ctrl+{nom}"), "{e}");
+        }
+    }
+}

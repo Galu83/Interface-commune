@@ -225,6 +225,23 @@ mod tests {
         assert_eq!(suite(Geste::Menu, g), Suite::Menu);
     }
 
+    /// Les temps sont comptés au plus juste : un second `NIN_KEYSELECT` à 300 ms pile, ou un
+    /// clic gauche au temps du double-clic pile après lui, est un nouveau geste.
+    #[test]
+    fn les_temps_au_plus_juste() {
+        let mut c = Faux::default();
+        let t = Duration::from_secs(1_000);
+        let d = Duration::from_millis(500);
+        assert_eq!(c.recevoir(Evenement::Clavier, t, d), Geste::Volet);
+        let pile = t + MEME_TOUCHE;
+        assert_eq!(c.recevoir(Evenement::Clavier, pile, d), Geste::Volet);
+        assert_eq!(c.recevoir(Evenement::DoubleClic, t, d), Geste::Rien);
+        assert_eq!(c.recevoir(Evenement::Relache, t, d), Geste::Ouvrir);
+        let juste_avant = t + d - Duration::from_millis(1);
+        assert_eq!(c.recevoir(Evenement::Selection, juste_avant, d), Geste::Rien);
+        assert_eq!(c.recevoir(Evenement::Selection, t + d, d), Geste::Volet);
+    }
+
     /// Le temps du double-clic de Windows est pris tel quel entre 100 ms et 5 s, ramené
     /// aux bornes au-delà.
     #[test]

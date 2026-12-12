@@ -271,6 +271,18 @@ mod tests {
             ..rapide
         };
         assert!(lente.a_noter(false));
+        // 150 ms pile n'est pas lent ; une de plus, si.
+        let pile = Mesure {
+            attente: Duration::from_millis(50),
+            mise_en_place: Duration::from_millis(100),
+            images: 1,
+        };
+        assert!(!pile.a_noter(false));
+        let une_de_plus = Mesure {
+            mise_en_place: Duration::from_millis(101),
+            ..pile
+        };
+        assert!(une_de_plus.a_noter(false));
         let phrase = lente.phrase(Surface::Volet, false);
         assert!(phrase.contains("203 ms"), "{phrase}");
         assert!(phrase.contains("200 ms de mise en place"), "{phrase}");

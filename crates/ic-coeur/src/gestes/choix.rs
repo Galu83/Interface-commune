@@ -150,6 +150,16 @@ mod essais {
         assert_eq!(suivre(&g, Some(9), Touche::Entree), Effet::Rien, "hors liste");
     }
 
+    /// Une ligne active juste après la dernière (une ligne retirée) compte pour aucune : Bas
+    /// va à la première ligne libre.
+    #[test]
+    fn la_ligne_juste_apres_la_derniere_compte_pour_aucune() {
+        let g = libres(3);
+        assert_eq!(suivre(&g, Some(3), Touche::Bas), Effet::Active(0));
+        assert_eq!(suivre(&g, Some(3), Touche::Haut), Effet::Active(2));
+        assert_eq!(suivre(&g, Some(3), Touche::Entree), Effet::Rien);
+    }
+
     #[test]
     fn echap_ferme_toujours() {
         assert_eq!(suivre(&[], None, Touche::Echap), Effet::Fermer);

@@ -272,6 +272,8 @@ mod essais {
         assert_eq!(e.roue.largeur(), VOLET_ROUE);
         assert_eq!(e.titre.gauche(), 10.0);
         assert!(e.titre.droite() + VOLET_ENTETE_ECART <= e.roue.gauche());
+        // Il prend toute la place jusqu'à l'écart de la roue.
+        assert_eq!(e.titre.largeur(), 300.0 - VOLET_ROUE - VOLET_ENTETE_ECART);
         // Centré sur la hauteur de la roue.
         assert_eq!(e.titre.haut(), 20.0 + (VOLET_ROUE - 26.0) / 2.0);
         // Un titre plus haut que la roue part du haut de la ligne.

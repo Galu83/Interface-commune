@@ -93,6 +93,26 @@ mod essais {
         assert_eq!(haut_des_boutons(60.0, 10.0, h, None), 60.0);
     }
 
+    /// Les bords de la marge : la souris juste à `MARGE_SOURIS` du haut ou du bas de la rangée
+    /// la gêne encore ; entre les deux places, elle ne gêne pas la place du bas. Aux deux
+    /// places, la rangée descend juste sous la marge de la souris (1 point plus bas).
+    #[test]
+    fn la_marge_de_la_souris_au_point_pres() {
+        let h = 32.0;
+        // La place du bas va de 200 à 232 : gênée de 192 à 240, bornes comprises.
+        assert_eq!(haut_des_boutons(60.0, 200.0, h, Some(192.0)), 60.0);
+        assert_eq!(haut_des_boutons(60.0, 200.0, h, Some(240.0)), 60.0);
+        assert_eq!(haut_des_boutons(60.0, 200.0, h, Some(191.0)), 200.0);
+        assert_eq!(haut_des_boutons(60.0, 200.0, h, Some(241.0)), 200.0);
+        // Entre le texte et la place du bas : la place du bas reste libre.
+        assert_eq!(haut_des_boutons(60.0, 200.0, h, Some(150.0)), 200.0);
+        // Les deux places gênées : sous la souris, à la marge et un point près.
+        assert_eq!(
+            haut_des_boutons(60.0, 70.0, h, Some(80.0)),
+            80.0 + MARGE_SOURIS + 1.0
+        );
+    }
+
     proptest! {
         /// Où que soit la souris, la rangée des boutons ne passe pas sous elle (à la marge près),
         /// et ne remonte jamais au-dessus du texte.

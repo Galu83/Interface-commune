@@ -129,6 +129,18 @@ mod essais {
         assert!(!g.contient("b") && g.nombre() == 0);
     }
 
+    /// C-131 : une fenêtre gardée l'est sous sa clé, et sous elle seule.
+    #[test]
+    fn contient_sa_cle_seulement() {
+        let mut g = Garage::default();
+        assert!(!g.contient("a"));
+        assert!(g.garder("a", 1).is_empty());
+        assert!(g.contient("a"));
+        assert!(!g.contient("b"));
+        assert_eq!(g.oter("a"), Some(1));
+        assert!(!g.contient("a"));
+    }
+
     /// C-131 : ni réduite, ni agrandie, ni déjà détruite.
     #[test]
     fn gardable_ni_reduite_ni_agrandie() {

@@ -274,6 +274,11 @@ mod essais {
         assert!(plan_des_cases(&[[0, 0, 100, 100], [100, 0, 100, -5]], zone()).is_empty());
         let rien = Rectangle::de_min_max([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]);
         assert!(plan_des_cases(&[[0, 0, 100, 100]], rien).is_empty());
+        // Une zone plate (sans hauteur) ou étroite (sans largeur) : rien non plus.
+        let plate = Rectangle::de_min_max([0.0, 10.0], [100.0, 10.0]);
+        assert!(plan_des_cases(&[[0, 0, 100, 100]], plate).is_empty());
+        let etroite = Rectangle::de_min_max([10.0, 0.0], [10.0, 100.0]);
+        assert!(plan_des_cases(&[[0, 0, 100, 100]], etroite).is_empty());
     }
 
     // ---- La place d'un menu de choix (venus de `interface_commune::menu_choix`) ----
@@ -308,6 +313,9 @@ mod essais {
             (-30.0, 150.0),
             (200.0, 0.0),
             (0.0, 295.0),
+            // Une case hors de la fenêtre, en bas ou en haut (liste défilée).
+            (100.0, 320.0),
+            (100.0, -60.0),
         ] {
             let ancre = Rectangle::de_min_taille([x, y], [60.0, 24.0]);
             for taille in [[120.0, 60.0], [260.0, 200.0], [500.0, 900.0]] {
@@ -315,6 +323,21 @@ mod essais {
                 assert!(contient(zone, r), "{ancre:?} {taille:?} -> {r:?}");
             }
         }
+    }
+
+    /// Sous la case, le menu va jusqu'à la marge de la fenêtre, pas au-delà : un point de plus
+    /// et il passe au-dessus.
+    #[test]
+    fn le_menu_sous_la_case_au_point_pres() {
+        // Sous la case : de 200 + ECART_ANCRE à la marge du bas (300 - MARGE_FENETRE).
+        let ancre = Rectangle::de_min_taille([20.0, 170.0], [100.0, 30.0]);
+        let place = 300.0 - MARGE_FENETRE - 200.0 - ECART_ANCRE;
+        let r = placer_le_menu(ancre, [200.0, place], fenetre());
+        assert_eq!(r.min, [20.0, 200.0 + ECART_ANCRE]);
+        assert_eq!(r.bas(), 300.0 - MARGE_FENETRE);
+        let r = placer_le_menu(ancre, [200.0, place + 1.0], fenetre());
+        assert_eq!(r.bas(), 170.0 - ECART_ANCRE, "au-dessus : {r:?}");
+        assert_eq!(r.hauteur(), place + 1.0);
     }
 
     #[test]

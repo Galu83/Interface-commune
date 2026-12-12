@@ -14,6 +14,7 @@ fn un_travail_a_la_fois() {
     let mut s = Suivi::default();
     assert!(s.commencer(Attente::Preparation));
     assert_eq!(s.avis, Some(Avis::Preparation));
+    assert_eq!(s.attente(), Some(Attente::Preparation));
     assert!(!s.champ_modifiable());
     assert!(!s.commencer(Attente::Preparation));
     assert!(!s.bouton_actif(BoutonSignaler::Continuer));

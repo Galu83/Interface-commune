@@ -255,6 +255,23 @@ fn brouillon_a_confirmer() {
     assert!(c.revenir().est_vide());
 }
 
+/// Rien à remettre seulement sans valeur ni brouillon : une valeur seule, ou un brouillon
+/// seul, est à remettre.
+#[test]
+fn rien_a_remettre_sans_valeur_ni_brouillon() {
+    assert!(Retour::default().est_vide());
+    let valeur_seule = Retour {
+        valeurs: vec![("mode".to_string(), b(true))],
+        brouillon: None,
+    };
+    assert!(!valeur_seule.est_vide());
+    let brouillon_seul = Retour {
+        valeurs: Vec::new(),
+        brouillon: Some(Instantane::new(vec![1, 2])),
+    };
+    assert!(!brouillon_seul.est_vide());
+}
+
 /// Un changement est rendu au logiciel tout de suite, même s'il ne change rien (comme
 /// avant) ; un groupe ne rend que ce qui change ; « Annuler » rend les valeurs d'avant.
 #[test]

@@ -279,3 +279,89 @@ fn couverture_d_une_forme() {
     assert_eq!(couverture(1, 0, 1.0, gauche), 0);
     assert_eq!(couverture(0, 0, 2.0, |x: f32, _y: f32| x < 0.25), 127);
 }
+
+/// La couverture compte aussi la hauteur : une forme coupée en haut ou en bas se dessine comme
+/// une forme coupée à gauche ou à droite.
+#[test]
+fn couverture_selon_la_hauteur() {
+    let haut = |_x: f32, y: f32| y < 1.0;
+    assert_eq!(couverture(0, 0, 1.0, haut), 255);
+    assert_eq!(couverture(0, 1, 1.0, haut), 0);
+    assert_eq!(couverture(0, 0, 2.0, |_x: f32, y: f32| y < 0.25), 127);
+    // Deux pixels par unité : le pixel du bas couvre la seconde moitié de l'unité.
+    assert_eq!(couverture(0, 1, 2.0, |_x: f32, y: f32| y >= 0.5), 255);
+    assert_eq!(couverture(0, 1, 2.0, |_x: f32, y: f32| y < 0.75), 127);
+}
+
+/// L'illustration d'un choix illustré a la place de ses quatre cases d'écran et des trois
+/// écarts entre elles, ni plus ni moins : 4 × 24 + 3 × 3 points.
+#[test]
+fn largeur_de_l_illustration() {
+    assert_eq!(mesures::ILLUSTRE_LARGEUR, 105.0);
+}
+
+/// La luminance de WCAG : 0 pour le noir, 1 pour le blanc ; une couleur très sombre est sur
+/// la partie droite de la courbe (valeur / 12,92), un gris moyen sur la courbe en puissance
+/// 2,4 (valeurs de référence de WCAG).
+#[test]
+fn luminance_de_wcag() {
+    let proche = |a: f32, b: f32| (a - b).abs() < 1e-5;
+    assert!(proche(NOIR.luminance(), 0.0));
+    assert!(proche(BLANC.luminance(), 1.0));
+    let sombre = Rgb(10, 10, 10).luminance();
+    assert!(proche(sombre, 10.0 / 255.0 / 12.92), "{sombre}");
+    let gris = Rgb(128, 128, 128).luminance();
+    assert!(proche(gris, 0.215_861), "{gris}");
+    // Le contraste du blanc sur ce gris : 3,95 (WCAG).
+    assert!((contraste(BLANC, Rgb(128, 128, 128)) - 3.95).abs() < 0.01);
+}
+
+/// Le mélange de deux couleurs : à un quart du chemin, un quart de l'écart sur chaque
+/// composante, dans les deux sens ; borné entre les deux couleurs.
+#[test]
+fn melange_de_deux_couleurs() {
+    let a = Rgb(0, 100, 200);
+    let b = Rgb(200, 100, 0);
+    assert_eq!(a.vers(b, 0.25), Rgb(50, 100, 150));
+    assert_eq!(b.vers(a, 0.25), Rgb(150, 100, 50));
+    assert_eq!(a.vers(b, 0.0), a);
+    assert_eq!(a.vers(b, 1.0), b);
+    assert_eq!(a.vers(b, 3.0), b, "au-delà de 1 : l'autre couleur");
+    assert_eq!(a.vers(b, -1.0), a, "en deçà de 0 : cette couleur");
+}
+
+/// L'ouverture suit la courbe de Windows de l'opacité de départ (128) à l'opacité entière
+/// (255), image par image : ni d'un coup, ni au-delà.
+#[test]
+fn l_ouverture_suit_la_courbe_de_windows() {
+    let depart = f32::from(OUVERTURE_OPACITE_DE_DEPART);
+    for ms in 0..OUVERTURE_FONDU_MS {
+        let part = ralenti_a_l_arrivee(ms as f32 / OUVERTURE_FONDU_MS as f32);
+        let attendue = depart + (255.0 - depart) * part;
+        let vue = f32::from(ouverture(ms, true).opacite);
+        assert!(
+            (vue - attendue).abs() <= 0.5,
+            "{ms} ms : {vue} au lieu de {attendue}"
+        );
+    }
+    // À 1 ms, l'ouverture vient à peine de commencer.
+    assert!(ouverture(1, true).opacite < 150, "{}", ouverture(1, true).opacite);
+}
+
+/// La fermeture est un fondu régulier : l'opacité baisse d'autant à chaque milliseconde, de
+/// 255 à 0 en 83 ms ; à mi-chemin, environ la moitié.
+#[test]
+fn la_fermeture_est_un_fondu_regulier() {
+    for ms in 0..FERMETURE_FONDU_MS {
+        let attendue = 255.0 * (FERMETURE_FONDU_MS - ms) as f32 / FERMETURE_FONDU_MS as f32;
+        let vue = f32::from(fermeture(ms, true).opacite);
+        assert!(
+            (vue - attendue).abs() <= 0.5,
+            "{ms} ms : {vue} au lieu de {attendue}"
+        );
+        assert!(!fermeture(ms, true).finie);
+    }
+    assert_eq!(fermeture(1, true).opacite, 252);
+    assert_eq!(fermeture(40, true).opacite, 132);
+    assert_eq!(fermeture(82, true).opacite, 3);
+}
