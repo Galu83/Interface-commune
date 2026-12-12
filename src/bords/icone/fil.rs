@@ -125,10 +125,10 @@ pub fn lancer_le_fil_des_fenetres(
     reception: Reception,
     secours: Secours,
 ) -> Result<std::thread::JoinHandle<()>, String> {
-    std::thread::Builder::new()
-        .name("fenêtres".into())
-        .spawn(move || fil_des_fenetres(logiciel, liens, reception, secours))
-        .map_err(|e| e.to_string())
+    crate::bords::lanceur::lancer("fenêtres", move || {
+        fil_des_fenetres(logiciel, liens, reception, secours)
+    })
+    .ok_or_else(|| "le fil des fenêtres n'a pas pu être lancé (voir le journal)".to_string())
 }
 
 fn fil_des_fenetres(logiciel: Arc<dyn Logiciel>, liens: Arc<Liens>, reception: Reception, secours: Secours) {

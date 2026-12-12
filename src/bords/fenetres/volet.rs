@@ -11,7 +11,6 @@ use eframe::egui::{self, FontDefinitions};
 
 use crate::Logiciel;
 use crate::apparence::Apparence;
-use crate::bords::ignorer::ignorer;
 use crate::bords::verrou::verrou;
 use crate::fenetres::{Demande, Garde, Liens, Reception};
 use crate::menu::Choix;
@@ -103,15 +102,11 @@ pub(crate) fn faire(choisi: Option<Choisi>, logiciel: &Arc<dyn Logiciel>) -> Opt
 }
 
 /// Écrit au journal sur un fil à part : le fil des fenêtres ne touche jamais au disque
-/// pendant une ouverture.
+/// pendant une ouverture. Sans ce fil (lancement refusé, noté à sa place), la ligne est perdue,
+/// l'ouverture se fait.
 fn noter(logiciel: &Arc<dyn Logiciel>, texte: String) {
     let l = logiciel.clone();
-    ignorer(
-        std::thread::Builder::new()
-            .name("journal du volet".into())
-            .spawn(move || l.noter(texte)),
-        "sans ce fil, la ligne du journal est perdue, l'ouverture se fait",
-    );
+    crate::bords::lanceur::lancer("journal du volet", move || l.noter(texte));
 }
 
 /// Une image du volet ou du petit menu pendant son ouverture, pour les mesures

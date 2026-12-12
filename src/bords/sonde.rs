@@ -19,6 +19,7 @@ use std::time::Instant;
 
 use ic_coeur::gestes::sonde as coeur;
 
+use crate::bords::lanceur::lancer;
 use crate::bords::verrou::{ecriture, lecture, verrou};
 
 mod chien;
@@ -111,15 +112,13 @@ impl Fil {
         // Le petit fil du réveil s'arrête quand le fil est lâché (le canal se ferme).
         let reveil = reveil.and_then(|r| {
             let (tx, rx) = sync_channel::<()>(1);
-            std::thread::Builder::new()
-                .name(format!("sonde : réveil {nom}"))
-                .spawn(move || {
-                    while rx.recv().is_ok() {
-                        r();
-                    }
-                })
-                .ok()
-                .map(|_| tx)
+            // Sans ce petit fil (lancement refusé, déjà noté), le fil n'est pas réveillé.
+            lancer(&format!("sonde : réveil {nom}"), move || {
+                while rx.recv().is_ok() {
+                    r();
+                }
+            })
+            .map(|_| tx)
         });
         Arc::new(Fil {
             nom,

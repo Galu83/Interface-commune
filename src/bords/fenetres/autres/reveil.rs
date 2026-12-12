@@ -5,7 +5,6 @@ use egui::ViewportId;
 
 use super::AutresFenetres;
 use crate::bords::fenetres::surveillance::FIL_DES_FENETRES;
-use crate::bords::ignorer::ignorer;
 use crate::bords::sonde::attendre_le_fil;
 use crate::bords::verrou::verrou;
 
@@ -71,22 +70,18 @@ impl AutresFenetres {
             *a = Some(heure);
         }
         let moi = self.clone();
-        ignorer(
-            std::thread::Builder::new()
-                .name("reveil-des-fenetres".into())
-                .spawn(move || {
-                    std::thread::sleep(d);
-                    {
-                        let mut a = verrou(&moi.reveil_a);
-                        if *a == Some(heure) {
-                            *a = None;
-                        }
-                    }
-                    #[cfg(test)]
-                    moi.reveils.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
-                    moi.reveiller();
-                }),
-            "sans ce fil, pas de réveil à cette heure",
-        );
+        // Sans ce fil (lancement refusé, déjà noté), pas de réveil à cette heure.
+        crate::bords::lanceur::lancer("reveil-des-fenetres", move || {
+            std::thread::sleep(d);
+            {
+                let mut a = verrou(&moi.reveil_a);
+                if *a == Some(heure) {
+                    *a = None;
+                }
+            }
+            #[cfg(test)]
+            moi.reveils.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+            moi.reveiller();
+        });
     }
 }

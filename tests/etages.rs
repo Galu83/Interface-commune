@@ -291,6 +291,83 @@ fn l_ecoute_de_la_fenetre_cachee_se_pose_une_seule_fois() {
     }
 }
 
+/// Le seul lanceur de fils (A12-11), relatif à `src/` : chaque fil y prend son nom et un
+/// lancement refusé y est noté au journal.
+const LANCEUR: &str = "bords/lanceur.rs";
+
+/// Un fichier d'essais (relatif à `src/`, en `/`) : dans un dossier `essais`, ou nommé
+/// `essais…` ou `tests.rs`.
+fn est_un_essai(relatif: &str) -> bool {
+    let mut parties = relatif.split('/').rev();
+    let fichier = parties.next().unwrap_or("");
+    fichier.starts_with("essais") || fichier == "tests.rs" || parties.any(|d| d == "essais")
+}
+
+/// Le code sans ses essais écrits dans le fichier même : tout ce qui suit le premier
+/// `#[cfg(test)]` posé sur un module (`mod … {`, toujours à la fin du fichier).
+fn sans_essais(code: &str) -> &str {
+    code.match_indices("#[cfg(test)]")
+        .find(|(i, m)| {
+            let suite = code.get(i + m.len()..).unwrap_or("").trim_start();
+            suite.starts_with("mod ") && suite.lines().next().is_some_and(|l| l.contains('{'))
+        })
+        .map_or(code, |(i, _)| code.get(..i).unwrap_or(code))
+}
+
+/// A12-11 : aucun fil n'est lancé dans `src/` hors du lanceur commun (les essais exceptés) :
+/// ni `thread::spawn`, ni `Builder::new`, ni `thread::scope`.
+#[test]
+fn les_fils_passent_par_le_lanceur() {
+    let src = Path::new(RACINE).join("src");
+    assert!(
+        src.join(LANCEUR).is_file(),
+        "{LANCEUR} absent : l'essai ne verrait rien"
+    );
+    let mut trouvees = Vec::new();
+    for chemin in sources(&src) {
+        let relatif = chemin
+            .strip_prefix(&src)
+            .unwrap_or(&chemin)
+            .to_string_lossy()
+            .replace('\\', "/");
+        if relatif == LANCEUR || est_un_essai(&relatif) {
+            continue;
+        }
+        let texte = fs::read_to_string(&chemin).unwrap_or_else(|e| panic!("{chemin:?} : {e}"));
+        let code = sans_commentaires(&texte);
+        let code = sans_essais(&code);
+        for motif in ["thread::spawn", "Builder::new", "thread::scope"] {
+            if contient(code, motif) {
+                trouvees.push(format!("src/{relatif} : « {motif} »"));
+            }
+        }
+    }
+    assert!(
+        trouvees.is_empty(),
+        "un fil se lance par `crate::bords::lanceur::lancer` (src/{LANCEUR}), qui le nomme et note \
+         l'échec au journal : {trouvees:?}"
+    );
+}
+
+#[test]
+fn les_essais_sont_reconnus() {
+    assert!(est_un_essai("bords/sonde/essais.rs"));
+    assert!(est_un_essai("bords/sonde/essais/repos.rs"));
+    assert!(est_un_essai("bords/icone/essais_horloge.rs"));
+    assert!(est_un_essai("bords/fenetres/toutes_faites/tests.rs"));
+    assert!(!est_un_essai("bords/sonde.rs"));
+    let code = "fn f() {}\n#[cfg(test)]\nmod essais {\n    fn g() { std::thread::spawn(|| ()); }\n}\n";
+    assert_eq!(sans_essais(code), "fn f() {}\n");
+    let garde = "#[cfg(test)]\nfn seulement_aux_essais() {}\nfn h() {}\n";
+    assert_eq!(
+        sans_essais(garde),
+        garde,
+        "un `#[cfg(test)]` hors d'un module ne coupe rien"
+    );
+    assert!(!contient("egui::UiBuilder::new()", "Builder::new"));
+    assert!(contient("std::thread::Builder::new()", "Builder::new"));
+}
+
 #[test]
 fn le_motif_est_un_mot() {
     assert!(contient("unsafe { f() }", "unsafe"));

@@ -62,10 +62,9 @@ impl Veilleur {
     pub fn new(fermer: impl Fn() + Send + 'static) -> Veilleur {
         let veille = Arc::new(Veille::default());
         let v2 = veille.clone();
-        let fil = std::thread::Builder::new()
-            .name("clic-en-dehors".into())
-            .spawn(move || veiller_la_souris(&v2, &fermer))
-            .ok();
+        // Lancement refusé (déjà noté) : un clic en dehors ne ferme rien, la fenêtre se ferme
+        // autrement.
+        let fil = crate::bords::lanceur::lancer("clic-en-dehors", move || veiller_la_souris(&v2, &fermer));
         Veilleur { veille, fil }
     }
 

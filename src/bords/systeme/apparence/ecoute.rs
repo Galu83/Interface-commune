@@ -7,7 +7,6 @@ use std::sync::Mutex;
 
 use ic_coeur::theme::est_un_message_du_theme;
 
-use crate::bords::ignorer::ignorer;
 use crate::bords::verrou::verrou;
 use crate::theme::ChoixWindows;
 
@@ -99,16 +98,13 @@ fn signaler(lu: ChoixWindows) -> bool {
             .collect()
     };
     if !a_reveiller.is_empty() {
-        ignorer(
-            std::thread::Builder::new()
-                .name("thème : réveil".into())
-                .spawn(move || {
-                    for (contexte, fenetre) in a_reveiller {
-                        contexte.request_repaint_of(fenetre);
-                    }
-                }),
-            "sans ce fil, les fenêtres prennent le thème à leur prochaine image",
-        );
+        // Sans ce fil (lancement refusé, déjà noté), les fenêtres prennent le thème à leur
+        // prochaine image.
+        crate::bords::lanceur::lancer("thème : réveil", move || {
+            for (contexte, fenetre) in a_reveiller {
+                contexte.request_repaint_of(fenetre);
+            }
+        });
     }
     true
 }

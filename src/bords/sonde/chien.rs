@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use ic_coeur::gestes::sonde as coeur;
 
 use crate::bords::ignorer::ignorer;
+use crate::bords::lanceur::lancer;
 use crate::bords::verrou::verrou;
 
 use super::{FILS, Fil, delais, noter};
@@ -80,25 +81,24 @@ pub(super) fn demarrer_la_surveillance() {
     static UNE_FOIS: OnceLock<()> = OnceLock::new();
     UNE_FOIS.get_or_init(|| {
         let d = delais();
-        ignorer(
-            std::thread::Builder::new().name("sonde".into()).spawn(move || {
-                let mut s = Surveillance::avec_pas(d.blocage, d.pas);
-                let mut avant = Instant::now();
-                loop {
-                    std::thread::sleep(d.pas);
-                    let maintenant = Instant::now();
-                    if coeur::est_une_veille(maintenant.saturating_duration_since(avant), d.pas) {
-                        // Une reprise que Windows n'aurait pas signalée (WM_POWERBROADCAST) : le
-                        // dessin des fenêtres attend aussi la fin du réveil.
-                        crate::bords::reprise::reveil();
-                    }
-                    avant = maintenant;
-                    let fils: Vec<Arc<Fil>> = verrou(&FILS).clone();
-                    let _ = s.tour_et_reveils(maintenant, &fils, &mut noter);
+        // Sans ce fil (lancement refusé, déjà noté), rien n'est surveillé, le logiciel marche.
+        lancer("sonde", move || {
+            let mut s = Surveillance::avec_pas(d.blocage, d.pas);
+            let mut avant = Instant::now();
+            loop {
+                std::thread::sleep(d.pas);
+                let maintenant = Instant::now();
+                if coeur::est_une_veille(maintenant.saturating_duration_since(avant), d.pas) {
+                    // Une reprise que Windows n'aurait pas signalée (WM_POWERBROADCAST) : le
+                    // dessin des fenêtres attend aussi la fin du réveil.
+                    crate::bords::reprise::reveil();
                 }
-            }),
-            "sans ce fil, rien n'est surveillé, le logiciel marche",
-        );
+                avant = maintenant;
+                let fils: Vec<Arc<Fil>> = verrou(&FILS).clone();
+                // Le nombre de signaux ne sert qu'aux essais.
+                s.tour_et_reveils(maintenant, &fils, &mut noter);
+            }
+        });
     });
 }
 
@@ -169,25 +169,21 @@ fn demarrer_le_chien_des_creations() {
     // ÉTAT GLOBAL : un seul chien des créations pour tout le programme.
     static UNE_FOIS: OnceLock<()> = OnceLock::new();
     UNE_FOIS.get_or_init(|| {
-        ignorer(
-            std::thread::Builder::new()
-                .name("chien-des-creations".into())
-                .spawn(|| {
-                    let mut dernier = Instant::now();
-                    loop {
-                        let seuil = seuil_de_creation();
-                        let pas = coeur::pas_des_creations(seuil);
-                        std::thread::sleep(pas);
-                        let lignes = {
-                            let mut l = verrou(&CREATIONS);
-                            coeur::tour_des_creations(&mut l, Instant::now(), &mut dernier, pas, seuil)
-                        };
-                        for ligne in lignes {
-                            noter(ligne);
-                        }
-                    }
-                }),
-            "sans ce fil, rien n'est surveillé, le logiciel marche",
-        );
+        // Sans ce fil (lancement refusé, déjà noté), rien n'est surveillé, le logiciel marche.
+        lancer("chien-des-creations", || {
+            let mut dernier = Instant::now();
+            loop {
+                let seuil = seuil_de_creation();
+                let pas = coeur::pas_des_creations(seuil);
+                std::thread::sleep(pas);
+                let lignes = {
+                    let mut l = verrou(&CREATIONS);
+                    coeur::tour_des_creations(&mut l, Instant::now(), &mut dernier, pas, seuil)
+                };
+                for ligne in lignes {
+                    noter(ligne);
+                }
+            }
+        });
     });
 }

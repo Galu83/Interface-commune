@@ -467,6 +467,11 @@ tout le schéma ; le tableau fait foi.
 | **Journal commun** (`journal`, et `journal-noms`, `journal-plantage` d'un instant) | dans les crates du journal seulement, sans lien avec la bibliothèque : `docs/ORGANIGRAMME-JOURNAL.md` | une file bornée |
 | **Fils du logiciel** | ce qu'il veut | par le guichet (`Poste`) pour la boucle de la bibliothèque ; la sonde (`inscrire`, `battement`, `etape`) de tout fil |
 
+Tous les fils de la bibliothèque se lancent par **un seul lanceur**, `src/bords/lanceur.rs`
+(`lancer(nom, travail)`) : il nomme le fil et note au journal un lancement refusé, de la même
+façon partout ; l'appelant ne garde que sa réaction (un repli, une valeur rendue).
+`tests/etages.rs` refuse tout autre lancement dans `src/`, hors des essais.
+
 Un programme a **une seule** boucle eframe (winit) : celle de la bibliothèque **ou** celle du
 logiciel, jamais les deux. Les Paramètres seuls (trait `Reglages`, sans icône ni volet, C-82)
 s'ouvrent dans l'une ou l'autre.

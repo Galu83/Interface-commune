@@ -20,7 +20,8 @@ pub(super) enum Destination {
 }
 
 pub(super) trait Bord: Send + Sync {
-    /// Fait ce travail sur un fil à part ; `false` : le fil n'a pas pu être lancé.
+    /// Fait ce travail sur un fil à part ; `false` : le fil n'a pas pu être lancé (déjà noté
+    /// au journal).
     fn lancer(&self, nom: &str, travail: Travail) -> bool;
     /// Copie ce texte, marqué « ni historique ni en ligne ».
     fn copier(&self, texte: &str) -> bool;
@@ -38,10 +39,7 @@ pub(super) struct BordWindows {
 
 impl Bord for BordWindows {
     fn lancer(&self, nom: &str, travail: Travail) -> bool {
-        std::thread::Builder::new()
-            .name(nom.into())
-            .spawn(travail)
-            .is_ok()
+        crate::bords::lanceur::lancer(nom, travail).is_some()
     }
 
     fn copier(&self, texte: &str) -> bool {

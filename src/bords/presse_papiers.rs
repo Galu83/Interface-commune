@@ -176,10 +176,8 @@ impl Greffon {
         };
         let (envoi, ordres) = mpsc::channel();
         let acces = self.acces.clone();
-        let lance = std::thread::Builder::new()
-            .name("presse-papiers".into())
-            .spawn(move || fil(&*acces, &ordres))
-            .is_ok();
+        // Lancement refusé (déjà noté) : pas de fil, l'ordre est perdu ; le geste suivant réessaie.
+        let lance = crate::bords::lanceur::lancer("presse-papiers", move || fil(&*acces, &ordres)).is_some();
         self.fil = (lance && envoi.send(ordre).is_ok()).then_some(envoi);
     }
 

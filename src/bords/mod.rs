@@ -6,6 +6,7 @@
 //!   (bloc J) ;
 //! - `icone` : les icônes près de l'horloge, `horloge::Horloge` et `zone::Zone` (bloc M) ;
 //! - `ignorer` : un résultat lâché exprès, avec la raison ;
+//! - `lanceur` : le seul lanceur de fils, qui note au journal un lancement refusé ;
 //! - `poste` : le guichet des messages de Windows (`horloge::Poste`, bloc K) ;
 //! - `presse_papiers` : le copier-coller des champs (C-142) ;
 //! - `reprise` : le dessin des fenêtres attend la fin d'un réveil de Windows ;
@@ -20,6 +21,7 @@ pub(crate) mod fenetres;
 #[cfg(windows)]
 pub(crate) mod icone;
 pub(crate) mod ignorer;
+pub(crate) mod lanceur;
 #[cfg(windows)]
 pub(crate) mod poste;
 #[cfg(windows)]
