@@ -10,6 +10,8 @@ use crate::gestes::Horodatage;
 
 #[cfg(test)]
 mod essais;
+#[cfg(test)]
+mod essais_bords;
 pub mod plan;
 pub mod surface;
 
