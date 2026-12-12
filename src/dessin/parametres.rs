@@ -16,6 +16,8 @@ mod gestes;
 mod mise_a_jour;
 mod navigation;
 
+use std::time::Instant;
+
 use crate::Reglages;
 use crate::apparence::couleur;
 use crate::mesures::NAVIGATION_MARGES as MARGE_NAVIGATION;
@@ -74,6 +76,9 @@ pub struct Parametres {
     /// Les « effets d'animation » de Windows, tels qu'ils étaient au début de l'image
     /// (donnés par [`crate::parametres`] : le dessin ne lit pas Windows).
     animations: bool,
+    /// L'heure de l'image en cours, lue une fois par [`crate::parametres`] (le dessin ne lit
+    /// pas l'horloge : audit A12-16) ; `None` avant la première image.
+    maintenant: Option<Instant>,
 }
 
 /// Un numéro propre à chaque ouverture des Paramètres, pour que chacune reparte avec des
@@ -118,6 +123,7 @@ impl Parametres {
             session: numero_d_ouverture(),
             recherche_page: String::new(),
             animations: true,
+            maintenant: None,
         }
     }
 
@@ -180,17 +186,19 @@ impl Parametres {
     }
 
     /// Toute la fenêtre : navigation et page. `animations` : les « effets d'animation » de
-    /// Windows (la rotation des chevrons) ; [`Parametres::dessiner`] les lit et appelle ceci.
+    /// Windows (la rotation des chevrons) ; `maintenant` : l'heure de l'image.
+    /// [`Parametres::dessiner`] les lit et appelle ceci.
     pub(crate) fn dessiner_avec(
         &mut self,
         ui: &mut egui::Ui,
         p: &Palette,
         l: &dyn Reglages,
-        animations: bool,
+        (animations, maintenant): (bool, Instant),
     ) {
         self.animations = animations;
+        self.maintenant = Some(maintenant);
         self.suivre(l);
-        self.tic(l);
+        self.tic_a(l, maintenant);
         let largeur = self.largeur_navigation(ui, l);
         let [g, d, h, b] = MARGE_NAVIGATION;
         egui::Panel::left("navigation")
@@ -238,6 +246,12 @@ impl Parametres {
             });
         // « Conserver ces modifications ? », devant tout le reste.
         self.carte_conserver(ui, p, l);
+    }
+
+    /// L'heure de l'image en cours, donnée par [`Parametres::dessiner`]. Avant la première
+    /// image seulement (cela n'arrive pas : `dessiner_avec` la donne d'abord), l'horloge.
+    pub(super) fn heure(&self) -> Instant {
+        self.maintenant.unwrap_or_else(Instant::now)
     }
 
     fn page_montree(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages) {

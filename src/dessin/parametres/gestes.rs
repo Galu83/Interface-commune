@@ -3,10 +3,10 @@
 //! et la fermeture. Le cœur décide (`ic_coeur::parametres::envois`) ; ici, on passe au
 //! logiciel ce qu'il a décidé, dans l'ordre.
 //!
-//! L'heure arrive en paramètre (`maintenant`, A12-16) : seules les portes d'entrée la lisent
-//! (`changer` et `changer_a_confirmer`, appelées aussi par le logiciel, et `tic`, appelée au
-//! début de l'image). Quand le haut de l'image la donnera (`dessiner_avec`, dans
-//! `dessin/parametres.rs`), elles ne serviront plus qu'au logiciel.
+//! L'heure arrive en paramètre (`maintenant`, A12-16) : celle de l'image, lue une fois par
+//! [`crate::parametres`] (`Parametres::heure`). Seules les deux portes que le logiciel appelle
+//! entre deux images (`changer` et `changer_a_confirmer`) lisent l'horloge : l'image d'avant
+//! peut être loin, le volet ne se redessine pas au repos.
 
 use std::time::Instant;
 
@@ -126,13 +126,9 @@ impl Parametres {
         Self::envoyer(l, e);
     }
 
-    /// À appeler à chaque image (la bibliothèque le fait) : le délai de « Conserver » est-il
-    /// écoulé ? Alors tout revient comme avant. Rend `true` si cela vient d'arriver.
-    pub(crate) fn tic(&mut self, l: &dyn Reglages) -> bool {
-        self.tic_a(l, Instant::now())
-    }
-
-    /// Comme `Parametres::tic`, à une heure donnée (pour les essais : pas d'attente de 15 s).
+    /// À chaque image (la bibliothèque le fait, à l'heure de l'image) : le délai de
+    /// « Conserver » est-il écoulé à `maintenant` ? Alors tout revient comme avant. Rend `true`
+    /// si cela vient d'arriver. Les essais donnent une heure inventée (pas d'attente de 15 s).
     pub fn tic_a(&mut self, l: &dyn Reglages, maintenant: Instant) -> bool {
         match envois::echu(&mut self.annulation, &mut self.confirmation, maintenant) {
             Some(e) => {

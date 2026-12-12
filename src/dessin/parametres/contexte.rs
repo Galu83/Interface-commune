@@ -1,8 +1,6 @@
 //! Ce qu'une page du logiciel reçoit pour se dessiner ([`Contexte`]), et ce que les
 //! Paramètres font ensuite de ce qu'elle a demandé ([`Parametres::avec_contexte`]).
 
-use std::time::Instant;
-
 use super::Parametres;
 use crate::Reglages;
 use crate::dessin;
@@ -213,8 +211,8 @@ impl Parametres {
             animations: self.animations,
         };
         dessin(l, ui, &mut c);
-        // L'heure, lue une fois pour tous les gestes de ce dessin (A12-16).
-        let maintenant = Instant::now();
+        // L'heure de l'image, pour tous les gestes de ce dessin (A12-16).
+        let maintenant = self.heure();
         for (cle, titre, avant, apres) in c.changements {
             self.changer_a(l, &cle, &titre, avant, apres, maintenant);
         }

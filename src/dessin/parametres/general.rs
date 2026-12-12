@@ -44,12 +44,13 @@ impl Parametres {
             },
         );
         if v != actif {
-            self.changer(
+            self.changer_a(
                 l,
                 cles::DEMARRAGE,
                 t.demarrer_avec_windows,
                 Valeur::Booleen(actif),
                 Valeur::Booleen(v),
+                self.heure(),
             );
         }
     }
@@ -72,12 +73,13 @@ impl Parametres {
                 });
         });
         if choix != *langue {
-            self.changer(
+            self.changer_a(
                 l,
                 cles::LANGUE,
                 t.langue,
                 Valeur::Texte(langue.clone()),
                 Valeur::Texte(choix),
+                self.heure(),
             );
         }
     }
@@ -103,12 +105,13 @@ impl Parametres {
             },
         );
         if v != actif {
-            self.changer(
+            self.changer_a(
                 l,
                 cles::NOTIFICATIONS,
                 t.notifications,
                 Valeur::Booleen(actif),
                 Valeur::Booleen(v),
+                self.heure(),
             );
         }
     }
@@ -181,12 +184,13 @@ impl Parametres {
             },
         );
         if v != actif {
-            self.changer(
+            self.changer_a(
                 l,
                 cles::JOURNAL_DETAILLE,
                 t.journal_detaille,
                 Valeur::Booleen(actif),
                 Valeur::Booleen(v),
+                self.heure(),
             );
         }
     }

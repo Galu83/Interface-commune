@@ -50,9 +50,10 @@ pub use ic_coeur::parametres::{
 
 impl Parametres {
     /// Toute la fenêtre : navigation et page. Lit les « effets d'animation » de Windows (la
-    /// rotation des chevrons des sections repliables en dépend), puis dessine.
+    /// rotation des chevrons des sections repliables en dépend) et l'heure de l'image, puis
+    /// dessine.
     pub fn dessiner(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages) {
-        self.dessiner_avec(ui, p, l, effets_d_animation());
+        self.dessiner_avec(ui, p, l, (effets_d_animation(), std::time::Instant::now()));
     }
 }
 

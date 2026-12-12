@@ -26,7 +26,7 @@ impl Parametres {
         nouveautes(ui, p, &t, c);
         titre_section(ui, t.reglages);
         if let Some((cle, titre, avant, apres)) = recherches(ui, p, &t, c) {
-            self.changer(l, cle, titre, avant, apres);
+            self.changer_a(l, cle, titre, avant, apres, self.heure());
         }
         dossier(ui, p, &t, l, c);
         self.avec_contexte(ui, p, l, |l, ui, c| l.dessiner_mise_a_jour(ui, c));

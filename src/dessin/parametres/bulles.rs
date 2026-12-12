@@ -3,8 +3,6 @@
 //! modifications ? », devant tout le reste, avec son compte à rebours. Chacune lit l'heure une
 //! fois, à son début, et s'en sert jusqu'au bout (A12-16 : le haut de l'image la donnera).
 
-use std::time::Instant;
-
 use egui::{CornerRadius, RichText, Sense, vec2};
 
 use super::Parametres;
@@ -38,7 +36,7 @@ impl Parametres {
 
     /// La bulle « Annuler », quelques secondes après un changement.
     pub(super) fn bulle_annuler(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages) {
-        let maintenant = Instant::now();
+        let maintenant = self.heure();
         let Some(a) = self.annulation.a_annuler(maintenant).cloned() else {
             return;
         };
@@ -70,7 +68,7 @@ impl Parametres {
     /// plus tant qu'elle est là), avec le compte à rebours. « Revenir » est le bouton par
     /// défaut (Entrée) ; Échap = « Revenir ».
     pub(super) fn carte_conserver(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages) {
-        let maintenant = Instant::now();
+        let maintenant = self.heure();
         let Some(titre) = self.confirmation.en_attente(maintenant).map(|a| a.titre.clone()) else {
             self.focus_conserver = false;
             return;
