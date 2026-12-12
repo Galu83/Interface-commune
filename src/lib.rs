@@ -80,6 +80,9 @@ pub mod seuils {
     //! La barre à seuils : des zones colorées dont on fait glisser les limites (écrite dans
     //! `src/dessin/seuils.rs`, bloc F ; le déplacement d'une limite dans le cœur).
     pub use crate::dessin::seuils::*;
+
+    // Les anciens noms, gardés pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
+    pub use crate::dessin::seuils::{OptionsSeuils as Options, ZoneSeuils as Zone};
 }
 #[cfg(windows)]
 pub mod presse_papiers;

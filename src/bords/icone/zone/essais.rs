@@ -9,14 +9,14 @@ use std::rc::Rc;
 use windows::Win32::UI::Shell::{NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION};
 use windows::Win32::UI::WindowsAndMessaging::{HICON, PostMessageW, SendMessageW, WM_APP, WM_ENDSESSION};
 
-use super::super::image::Image;
+use super::super::image::ImageIcone;
 use super::icones::{APPELS, PREMIER_MESSAGE};
 use super::*;
 use crate::bords::ignorer::ignorer;
 
 #[test]
 fn image_depuis_rvba() {
-    let i = Image::depuis_rvba(1, vec![1, 2, 3, 4]);
+    let i = ImageIcone::depuis_rvba(1, vec![1, 2, 3, 4]);
     assert_eq!(i.bgra, [3, 2, 1, 4]);
 }
 
@@ -164,7 +164,7 @@ fn remise_apres_le_redemarrage_de_l_explorateur() {
             (NIM_SETVERSION.0, 1, 0, WM_APP + 1)
         ]
     );
-    let image = Image {
+    let image = ImageIcone {
         taille: 16,
         bgra: vec![255; 16 * 16 * 4],
     };

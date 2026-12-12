@@ -1,4 +1,4 @@
-//! Les images des icônes (bloc M) : l'[`Image`] donnée par le logiciel, l'icône de Windows
+//! Les images des icônes (bloc M) : l'[`ImageIcone`] donnée par le logiciel, l'icône de Windows
 //! qu'on en fait, et l'icône du logiciel à la taille des petites icônes (l'icône seule).
 
 use windows::Win32::Graphics::Gdi::{
@@ -14,20 +14,20 @@ use crate::bords::ignorer::ignorer;
 /// Une image d'icône : `taille` × `taille` pixels en BGRA (alpha non prémultiplié), lignes
 /// de haut en bas.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Image {
+pub struct ImageIcone {
     /// Le côté, en pixels.
     pub taille: u32,
     /// Les pixels : `taille` × `taille` × 4 octets.
     pub bgra: Vec<u8>,
 }
 
-impl Image {
+impl ImageIcone {
     /// Depuis des pixels RVBA (l'ordre de la plupart des bibliothèques d'images).
-    pub fn depuis_rvba(taille: u32, mut rvba: Vec<u8>) -> Image {
+    pub fn depuis_rvba(taille: u32, mut rvba: Vec<u8>) -> ImageIcone {
         for p in rvba.as_chunks_mut::<4>().0 {
             p.swap(0, 2);
         }
-        Image { taille, bgra: rvba }
+        ImageIcone { taille, bgra: rvba }
     }
 }
 

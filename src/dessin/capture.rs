@@ -30,16 +30,16 @@ pub type Erreur = String;
 
 /// Comment faire une capture.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Options {
+pub struct OptionsCapture {
     /// Thème sombre ou clair.
     pub sombre: bool,
     /// Pixels par point (1 : taille normale ; 2 : deux fois plus de pixels, plus net).
     pub echelle: f32,
 }
 
-impl Default for Options {
+impl Default for OptionsCapture {
     fn default() -> Self {
-        Options {
+        OptionsCapture {
             sombre: false,
             echelle: 1.0,
         }
@@ -48,7 +48,7 @@ impl Default for Options {
 
 /// Une image : pixels RVBA, opaques, lignes de haut en bas.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Image {
+pub struct ImageCapture {
     /// En pixels.
     pub largeur: u32,
     /// En pixels.
@@ -57,7 +57,7 @@ pub struct Image {
     pub rvba: Vec<u8>,
 }
 
-impl Image {
+impl ImageCapture {
     /// L'image en PNG.
     pub fn png(&self) -> Result<Vec<u8>, Erreur> {
         use image::{ExtendedColorType, ImageEncoder, codecs::png::PngEncoder};
@@ -92,21 +92,21 @@ impl Image {
 /// tailles), l'image est celle de la dernière : garder l'état à l'extérieur du rappel.
 pub fn dessin(
     taille: egui::Vec2,
-    o: Options,
+    o: OptionsCapture,
     dessin: impl FnMut(&mut egui::Ui, &Palette),
-) -> Result<Image, Erreur> {
+) -> Result<ImageCapture, Erreur> {
     capturer(taille, o, false, dessin)
 }
 
 /// Le volet du logiciel, tel qu'il s'ouvre.
-pub fn volet(l: &dyn Logiciel, o: Options) -> Result<Image, Erreur> {
+pub fn volet(l: &dyn Logiciel, o: OptionsCapture) -> Result<ImageCapture, Erreur> {
     surface_du_logiciel(l, Surface::Volet, o)
 }
 
 /// Le volet du logiciel avec une hauteur maximale (`PlacementVolet::hauteur_max`, en points,
 /// marges comprises) : aussi haut que son contenu, sans dépasser `hauteur_max` ; au-delà, les
 /// briques défilent sous le titre et l'état.
-pub fn volet_borne(l: &dyn Logiciel, hauteur_max: f32, o: Options) -> Result<Image, Erreur> {
+pub fn volet_borne(l: &dyn Logiciel, hauteur_max: f32, o: OptionsCapture) -> Result<ImageCapture, Erreur> {
     let mut taille = egui::Vec2::ZERO;
     // Mesuré dans une fenêtre bien plus petite que le contenu : la taille voulue ne dépend pas
     // de la fenêtre du moment.
@@ -124,7 +124,7 @@ pub fn volet_borne(l: &dyn Logiciel, hauteur_max: f32, o: Options) -> Result<Ima
 /// Le volet du logiciel ouvert sur l'alerte du choix illustré `cle` (comme
 /// `Poste::ouvrir_volet(Some(cle))`) : les briques sont d'abord dessinées (l'alerte garde leur
 /// hauteur), puis l'alerte prend leur place. Sans choix `cle` à confirmer : le volet seul.
-pub fn volet_alerte(l: &dyn Logiciel, cle: &str, o: Options) -> Result<Image, Erreur> {
+pub fn volet_alerte(l: &dyn Logiciel, cle: &str, o: OptionsCapture) -> Result<ImageCapture, Erreur> {
     let dessin = |passe: &mut u8, ui: &mut egui::Ui, p: &Palette| {
         if *passe == 1 {
             crate::alerte::montrer(ui.ctx(), cle);
@@ -147,19 +147,23 @@ pub fn volet_alerte(l: &dyn Logiciel, cle: &str, o: Options) -> Result<Image, Er
 }
 
 /// Le petit menu du logiciel, tel qu'il s'ouvre.
-pub fn petit_menu(l: &dyn Logiciel, o: Options) -> Result<Image, Erreur> {
+pub fn petit_menu(l: &dyn Logiciel, o: OptionsCapture) -> Result<ImageCapture, Erreur> {
     surface_du_logiciel(l, Surface::Menu, o)
 }
 
 /// Les Paramètres à cette page (sa clé ; `None` : la première), à leur taille d'ouverture.
-pub fn parametres(l: &dyn Reglages, page: Option<&str>, o: Options) -> Result<Image, Erreur> {
+pub fn parametres(l: &dyn Reglages, page: Option<&str>, o: OptionsCapture) -> Result<ImageCapture, Erreur> {
     let mut s = Parametres::new(l, page);
     parametres_de(&mut s, l, o)
 }
 
 /// Des Paramètres déjà en route, tels qu'ils sont : par exemple avec la carte « Conserver
 /// ces modifications ? » ouverte ([`Parametres::changer_a_confirmer`]), pour la documentation.
-pub fn parametres_de(s: &mut Parametres, l: &dyn Reglages, o: Options) -> Result<Image, Erreur> {
+pub fn parametres_de(
+    s: &mut Parametres,
+    l: &dyn Reglages,
+    o: OptionsCapture,
+) -> Result<ImageCapture, Erreur> {
     capturer(PARAMETRES_TAILLE.into(), o, false, |ui, p| s.dessiner(ui, p, l))
 }
 
@@ -171,8 +175,8 @@ pub fn toutes(l: &dyn Logiciel, dossier: &Path, echelle: f32) -> Result<Vec<Path
     let pages = modele::navigation(reglages.textes(), reglages.accueil(), &reglages.pages());
     let mut faites = Vec::new();
     for (sombre, theme) in [(false, "clair"), (true, "sombre")] {
-        let o = Options { sombre, echelle };
-        let mut a_faire: Vec<(String, Image)> = vec![
+        let o = OptionsCapture { sombre, echelle };
+        let mut a_faire: Vec<(String, ImageCapture)> = vec![
             (format!("volet-{theme}"), volet(l, o)?),
             (format!("petit-menu-{theme}"), petit_menu(l, o)?),
         ];
@@ -193,7 +197,7 @@ pub fn toutes(l: &dyn Logiciel, dossier: &Path, echelle: f32) -> Result<Vec<Path
 
 /// Le volet ou le petit menu : la taille voulue vient du contenu (une première passe la
 /// mesure), puis l'image est faite exactement à cette taille.
-fn surface_du_logiciel(l: &dyn Logiciel, s: Surface, o: Options) -> Result<Image, Erreur> {
+fn surface_du_logiciel(l: &dyn Logiciel, s: Surface, o: OptionsCapture) -> Result<ImageCapture, Erreur> {
     let mut taille = egui::Vec2::ZERO;
     let _ = capturer(egui::vec2(900.0, 1400.0), o, true, |ui, p| {
         taille = surface::dessiner(ui, p, s, l).1;
@@ -211,10 +215,10 @@ fn surface_du_logiciel(l: &dyn Logiciel, s: Surface, o: Options) -> Result<Image
 /// menus, sinon celui des fenêtres.
 fn capturer(
     taille: egui::Vec2,
-    o: Options,
+    o: OptionsCapture,
     menu: bool,
     mut dessin: impl FnMut(&mut egui::Ui, &Palette),
-) -> Result<Image, Erreur> {
+) -> Result<ImageCapture, Erreur> {
     let polices = polices::polices()?;
     let ctx = egui::Context::default();
     ctx.set_fonts(polices);
@@ -272,7 +276,7 @@ mod tests {
     /// Le PNG fait l'aller-retour : mêmes dimensions, mêmes pixels.
     #[test]
     fn png_aller_retour() {
-        let image = Image {
+        let image = ImageCapture {
             largeur: 3,
             hauteur: 2,
             rvba: [10, 20, 30, 255].repeat(6),

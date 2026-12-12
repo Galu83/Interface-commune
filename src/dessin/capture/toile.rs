@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use egui::epaint::Vertex;
 use egui::{Color32, TextureId};
 
-use super::Image;
+use super::ImageCapture;
 
 /// Une texture d'egui (l'atlas des polices, une image) : pixels prémultipliés.
 pub(super) struct Texture {
@@ -159,14 +159,14 @@ impl Toile {
         }
     }
 
-    pub(super) fn image(self) -> Image {
+    pub(super) fn image(self) -> ImageCapture {
         let mut rvba = Vec::with_capacity(self.px.len() * 4);
         for [r, g, b, _] in self.px {
             // Le fond est opaque : la couleur prémultipliée est la couleur.
             rvba.extend([r, g, b].map(|c| c.round().clamp(0.0, 255.0) as u8));
             rvba.push(255);
         }
-        Image {
+        ImageCapture {
             largeur: self.largeur,
             hauteur: self.hauteur,
             rvba,

@@ -201,7 +201,7 @@ impl Volet<'_> {
 
     /// L'opacité de la fenêtre pour cette image de l'animation (elle ne bouge pas : posée
     /// une fois à sa place).
-    fn opacite(&mut self, h: isize, image: theme::Image) {
+    fn opacite(&mut self, h: isize, image: theme::ImageAnimation) {
         self.vue = image.opacite;
         if self.transparente {
             systeme::transparente(h, image.opacite);

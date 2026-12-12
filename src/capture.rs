@@ -11,11 +11,11 @@
 //!
 //! ```no_run
 //! # fn exemple(logiciel: &dyn interface_commune::Logiciel) -> Result<(), String> {
-//! use interface_commune::capture::{self, Options};
+//! use interface_commune::capture::{self, OptionsCapture};
 //! // Tout : le volet, le petit menu et chaque page des Paramètres, en clair et en sombre.
 //! let faites = capture::toutes(logiciel, std::path::Path::new("docs/captures"), 1.0)?;
 //! // Ou une seule image :
-//! let page = capture::parametres(logiciel, Some("general"), Options::default())?;
+//! let page = capture::parametres(logiciel, Some("general"), OptionsCapture::default())?;
 //! std::fs::write("general.png", page.png()?).map_err(|e| e.to_string())?;
 //! # let _ = faites;
 //! # Ok(())
@@ -33,3 +33,6 @@
 //! le petit menu (`surface`), les Paramètres, les fenêtres toutes faites et tout dessin.
 
 pub use crate::dessin::capture::*;
+
+// Les anciens noms, gardés pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
+pub use crate::dessin::capture::{ImageCapture as Image, OptionsCapture as Options};

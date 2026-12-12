@@ -19,7 +19,7 @@ use windows::core::GUID;
 use super::super::decodage::{
     ICONES_MAX, INFOBULLE_MAX, ajouter_avec_repli, copier, guid_stable, raccourcir,
 };
-use super::super::image::{Image, icone_windows};
+use super::super::image::{ImageIcone, icone_windows};
 use super::Zone;
 use crate::bords::ignorer::ignorer;
 use crate::place::Rect;
@@ -72,7 +72,7 @@ impl Zone {
 
     /// Ajoute l'icône `id`, ou change son image et son info-bulle. Rend faux si Windows l'a
     /// refusée (l'Explorateur redémarre…) : la redemander plus tard.
-    pub fn poser(&mut self, id: &str, image: &Image, infobulle: &str) -> bool {
+    pub fn poser(&mut self, id: &str, image: &ImageIcone, infobulle: &str) -> bool {
         self.remettre_si_besoin();
         let Some(hicon) = icone_windows(image.taille as i32, &image.bgra) else {
             return false;

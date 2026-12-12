@@ -45,7 +45,7 @@ pub enum Surface {
 
 /// Une image de l'animation : l'opacité (0 à 255).
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Image {
+pub struct ImageAnimation {
     /// 0 : invisible ; 255 : opaque.
     pub opacite: u8,
     /// L'animation est finie.
@@ -54,31 +54,31 @@ pub struct Image {
 
 /// L'image de l'ouverture `ms` millisecondes après son début. `effets` : « Effets
 /// d'animation » de Windows ; coupés, tout est opaque tout de suite.
-pub fn ouverture(ms: u32, effets: bool) -> Image {
+pub fn ouverture(ms: u32, effets: bool) -> ImageAnimation {
     if !effets || ms >= OUVERTURE_FONDU_MS {
-        return Image {
+        return ImageAnimation {
             opacite: 255,
             finie: true,
         };
     }
     let depart = f32::from(OUVERTURE_OPACITE_DE_DEPART);
     let part = ralenti_a_l_arrivee(ms as f32 / OUVERTURE_FONDU_MS as f32);
-    Image {
+    ImageAnimation {
         opacite: (depart + (255.0 - depart) * part).round() as u8,
         finie: false,
     }
 }
 
 /// L'image de la fermeture `ms` millisecondes après son début (un fondu, sur place).
-pub fn fermeture(ms: u32, effets: bool) -> Image {
+pub fn fermeture(ms: u32, effets: bool) -> ImageAnimation {
     if !effets || ms >= FERMETURE_FONDU_MS {
-        return Image {
+        return ImageAnimation {
             opacite: 0,
             finie: true,
         };
     }
     let reste = 1.0 - ms as f32 / FERMETURE_FONDU_MS as f32;
-    Image {
+    ImageAnimation {
         opacite: (255.0 * reste).round() as u8,
         finie: false,
     }

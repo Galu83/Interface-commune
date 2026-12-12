@@ -10,4 +10,6 @@ pub use ic_coeur::theme::{
     ARRONDI_CARTE, ARRONDI_CONTROLE, ChoixWindows, Palette, Rgb, Surface, TAILLE_EXPLICATION, TAILLE_PETIT,
     TAILLE_SECTION, TAILLE_TEXTE, TAILLE_TITRE, TAILLE_TITRE_VOLET, Ton, couverture,
 };
-pub(crate) use ic_coeur::theme::{FERMETURE_FONDU_MS, Image, fermeture, ouverture, ralenti_a_l_arrivee};
+pub(crate) use ic_coeur::theme::{
+    FERMETURE_FONDU_MS, ImageAnimation, fermeture, ouverture, ralenti_a_l_arrivee,
+};

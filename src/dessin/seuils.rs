@@ -33,7 +33,7 @@ const REPERES: f32 = 20.0;
 
 /// Une zone de la barre : son nom (dit par un lecteur d'écran) et sa couleur.
 #[derive(Debug, Clone, Copy)]
-pub struct Zone<'a> {
+pub struct ZoneSeuils<'a> {
     /// Dit par un lecteur d'écran, avec celui de la zone voisine.
     pub nom: &'a str,
     /// La couleur de cette partie de la barre.
@@ -42,7 +42,7 @@ pub struct Zone<'a> {
 
 /// Les réglages de la barre.
 #[derive(Debug, Clone, Copy)]
-pub struct Options<'a> {
+pub struct OptionsSeuils<'a> {
     /// La valeur la plus haute (la barre va de 0 à `max`).
     pub max: u8,
     /// Écart minimal entre deux limites quand on en déplace une (0 : elles peuvent se toucher).
@@ -51,9 +51,9 @@ pub struct Options<'a> {
     pub unite: &'a str,
 }
 
-impl Default for Options<'_> {
+impl Default for OptionsSeuils<'_> {
     fn default() -> Self {
-        Options {
+        OptionsSeuils {
             max: 100,
             ecart_min: 1,
             unite: "%",
@@ -126,9 +126,9 @@ pub fn barre_seuils(
     ui: &mut Ui,
     p: &Palette,
     id: &str,
-    zones: &[Zone<'_>],
+    zones: &[ZoneSeuils<'_>],
     seuils: &mut [u8],
-    options: &Options<'_>,
+    options: &OptionsSeuils<'_>,
 ) -> ReponseSeuils {
     let mut reponse = ReponseSeuils::default();
     if seuils.len() + 1 != zones.len() {
@@ -209,7 +209,7 @@ impl Gabarit {
 }
 
 /// Les zones colorées (arrondies aux deux bouts seulement), le cadre et les repères des bouts.
-fn dessiner_zones(ui: &Ui, p: &Palette, g: &Gabarit, zones: &[Zone<'_>], seuils: &[u8], unite: &str) {
+fn dessiner_zones(ui: &Ui, p: &Palette, g: &Gabarit, zones: &[ZoneSeuils<'_>], seuils: &[u8], unite: &str) {
     let limites: Vec<f32> = std::iter::once(g.x0)
         .chain(seuils.iter().map(|&s| g.x_de(s)))
         .chain(std::iter::once(g.x1))
@@ -252,7 +252,7 @@ fn suivre_poignee(
     r: &egui::Response,
     i: usize,
     seuils: &mut [u8],
-    options: &Options<'_>,
+    options: &OptionsSeuils<'_>,
 ) -> bool {
     let mut voulu = i32::from(seuil(seuils, i));
     if r.dragged()
@@ -352,7 +352,7 @@ mod tests {
     fn des_seuils_qui_ne_vont_pas_ne_dessinent_rien() {
         let ctx = Context::default();
         let p = palette();
-        let zones = [Zone {
+        let zones = [ZoneSeuils {
             nom: "Seule",
             couleur: Rgb(0, 160, 0),
         }];
@@ -363,7 +363,7 @@ mod tests {
             let mut sortie = None;
             let mut rendu = ctx.run_ui(RawInput::default(), |ui| {
                 let avant = ui.cursor().min;
-                let r = barre_seuils(ui, &p, "faux", zones, &mut seuils, &Options::default());
+                let r = barre_seuils(ui, &p, "faux", zones, &mut seuils, &OptionsSeuils::default());
                 sortie = Some((r, ui.cursor().min == avant));
             });
             rendu.textures_delta.clear();
@@ -380,15 +380,15 @@ mod tests {
     fn image(ctx: &Context, events: Vec<Event>, seuils: &mut [u8; 2]) -> ReponseSeuils {
         let p = palette();
         let zones = [
-            Zone {
+            ZoneSeuils {
                 nom: "Critique",
                 couleur: Rgb(200, 0, 0),
             },
-            Zone {
+            ZoneSeuils {
                 nom: "Bas",
                 couleur: Rgb(220, 200, 0),
             },
-            Zone {
+            ZoneSeuils {
                 nom: "Bon",
                 couleur: Rgb(0, 160, 0),
             },
@@ -403,7 +403,7 @@ mod tests {
             |ui| {
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
                 ui.set_width(LARGEUR);
-                sortie = barre_seuils(ui, &p, "essai", &zones, seuils, &Options::default());
+                sortie = barre_seuils(ui, &p, "essai", &zones, seuils, &OptionsSeuils::default());
             },
         );
         rendu.textures_delta.clear();

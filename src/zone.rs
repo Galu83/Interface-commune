@@ -38,9 +38,9 @@
 //! Paramètres ; un second clic referme ; rien ne se rouvre juste après une fermeture.
 //!
 //! ```no_run
-//! use interface_commune::zone::{Image, Zone};
+//! use interface_commune::zone::{ImageIcone, Zone};
 //! let mut zone = Zone::creer("MonLogiciel", "MonLogiciel").map_err(|e| e.to_string())?;
-//! let image = Image { taille: 16, bgra: vec![0; 16 * 16 * 4] };
+//! let image = ImageIcone { taille: 16, bgra: vec![0; 16 * 16 * 4] };
 //! zone.poser("souris", &image, "Souris — 80 %");
 //! // Dans la boucle de messages du logiciel, après DispatchMessageW :
 //! for e in zone.evenements() {
@@ -58,8 +58,9 @@ pub use crate::bords::icone::communes::{Aiguilleur, FenetresCommunes, SuiteDuGes
 pub use crate::bords::icone::decodage::{
     Bouton, EvenementZone, FinDeSession, LigneMenu, Message, guid_stable,
 };
-pub use crate::bords::icone::image::Image;
+pub use crate::bords::icone::image::ImageIcone;
 pub use crate::bords::icone::zone::Zone;
 
-// L'ancien nom, gardé pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
+// Les anciens noms, gardés pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
 pub use crate::bords::icone::decodage::EvenementZone as Evenement;
+pub use crate::bords::icone::image::ImageIcone as Image;
