@@ -304,6 +304,49 @@ Corrigé à l'audit de suivi (A12b-27, A12b-28), avec un essai exact et une prop
   prise pour un morceau du numéro : la forme ne dépend plus du sel
   (`le_sel_ne_change_pas_le_nombre_d_empreintes` ; la propriété passe 20 000 tirages).
 
+### Relance du 12 décembre 2026 (deuxième audit de suivi)
+
+Sur la correction des blancs (`8d57f8d`), avec la même façon de faire (copie propre, `TMP` hors du
+dépôt, `CARGO_PROFILE_TEST_OPT_LEVEL=1`), en deux tranches de 9 et 11 minutes. Les fonctions
+demandées par l'audit (`numeros::fin_du_numero`, `chiffre`, `serie`, `marques::empreinte`,
+`texte::invisible`, `accent_a_part`), et tout ce que la correction a touché : `numeros::morceaux`,
+`morceau_suivant`, `valeur`, `signe` ; `texte::blanc_de_ligne`, `tel_quel`, `modele_de_dossier`,
+`modele_de_nom` ; `mal_lu::avancer` ; `adresses::paires` ; `chemins::dans_la_phrase`,
+`separateurs`.
+
+| | Premier passage | Après les essais (`1d641de`) |
+|---|---|---|
+| Mutations essayées | 204 | 204, et 7 de plus dans `numeros::ici` |
+| Vues (une trop lente comptée vue) | 187 (91,7 %) | 209 (99,0 %) |
+| Non vues | 17 | 2, équivalentes (ci-dessous) |
+
+Les 15 autres sont vues par un essai neuf : une empreinte de nom imitée dans une valeur annoncée
+de loin reste telle quelle, et ce qui ressemble à la fin d'une empreinte sans en être une ne
+cache pas un chiffre (`marques.rs:76-80`, 11 ; `numeros::le_sel_ne_change_pas_le_nombre_d_empreintes`,
+`une_fausse_empreinte_ne_cache_pas_un_chiffre`, `un_numero_en_morceaux_ne_laisse_rien_lisible`) ;
+le chiffre qui suit une empreinte est vu (`numeros.rs`, `chiffre`, `+=` en `*=`) ; un dossier du
+profil écrit sans ses séparateurs n'est pas lui (`texte.rs`, la garde `separe` de `tel_quel` ;
+`chemins::un_dossier_sans_ses_separateurs_n_est_pas_le_profil`) ; la lettre n'est demandée
+qu'entre des blancs (`adresses.rs`, la garde `blanc` de `paires` ;
+`adresses::une_adresse_materielle_aux_blancs_d_unicode_disparait`) ; le bras `'"'` de `serie`
+est retiré (voir plus bas).
+
+Équivalentes (lignes de `1d641de`) :
+
+- **`marques.rs:80`, `fin + 1` en `fin * 1` (1)** : l'empreinte d'un nom passe pour un signe plus
+  courte ; `chiffre` reprend alors sur son `>`, qui n'est jamais un chiffre, et `morceaux` ne
+  regarde que si elle est là.
+- **`numeros.rs:135`, `<` en `<=` dans `chiffre` (1)** : la lettre à `fin` n'est jamais un
+  chiffre. `fin` est toujours la fin d'une valeur (`fin_du_numero`) : un blanc, un signe qui
+  arrête (`"` `'` `` ` `` `)` `]` `,` `;` `<` `>` `|` `»` `«`), une fin de ligne ou la fin du
+  texte.
+
+Vu en écrivant les essais, corrigé dans `1d641de` : **entre guillemets, un morceau collé au
+guillemet qui ferme restait lisible** (`série : "AB12"34`). Le bras `'"'` de `serie` (la valeur
+entre guillemets ne prend pas de morceau) n'était vu par aucun essai ; le retirer cachait le
+morceau, mais avalait le guillemet, et le nettoyage suivant prenait le reste de la ligne. Il est
+retiré, et `numeros::ici` remet le guillemet après l'empreinte : `série : "#numéro-…" vu`.
+
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 
 Premier passage : 12 décembre 2026 (nuit), sur f336c78, 490 mutations (dont 41 dans
@@ -396,11 +439,15 @@ fige ne passerait que sur un PC.
 
 - **Corrigé le 12 déc. (`8388ddd`)** : le temps du PC imité est arrêté, et l'essai attend que
   la perte soit écrite avant le message suivant.
-- **Vu à la relance du 12 déc., non corrigé** : `plantage.rs:85`, `==` en `!=` (le crochet croit
-  que le fil qui plante est le fil « journal », et inversement) n'est vue par aucun essai, ni
-  avant ni après l'audit de suivi (relancée aussi sur le code d'avant). Seuls les essais du
-  programme d'essai posent le vrai crochet ; aucun ne fait planter un fil pendant que le fil
-  « journal » écrit.
+- **Vu à la relance du 12 déc., corrigé au deuxième audit de suivi (`9a09b58`)** :
+  `plantage.rs:85`, `==` en `!=` (le crochet croit que le fil qui plante est le fil « journal »,
+  et inversement) n'était vue par aucun essai : seuls les essais du programme d'essai posent le
+  vrai crochet, et aucun ne fait planter un fil pendant que le fil « journal » écrit. Le choix
+  passe dans `plantage::a_noter`, un `match` sur les trois fils, figé par
+  `plantage::le_crochet_sait_qui_plante`. Relancé le 12 déc. sur `45b5cfd` (`a_noter`, et ce que
+  la correction du sel a touché : `Ecrivain::sel`, `sel_lu`, `VraiDisque::creer_sel`) : 10
+  mutations, 7 vues, 2 qui ne compilent pas, une non vue hors de ces fonctions, prise par le
+  filtre (`bord/appels.rs:64`, déjà dite plus haut).
 - Avant la correction : **`reprise::une_fin_abimee_tenue_ailleurs_ne_retient_pas_chaque_ligne` échouait parfois** sur le
   code non muté, quand le PC est chargé : `[ATTENTION] journal : 1 ligne perdue` arrive avant
   `[INFO] essai : neuf`, et non après (3 fois sur 4 au premier lancement de la vérification ;

@@ -230,3 +230,25 @@ par `verifier-branche`.
     (`autres/essais.rs`, `autres/essais/relance.rs`) dort au moins `APRES_DESTRUCTION` : une
     attente minorée, qui ne peut pas échouer par lenteur, sauf le premier tour sans création,
     qui suppose moins de `APRES_DESTRUCTION` entre trois images.
+
+21. **Le journal après le deuxième audit de suivi** (12 déc.) :
+    - **Un `#[allow(deprecated)]` de moins** : l'essai de SipHash de `nettoyage/caches.rs`
+      n'appelle plus `SipHasher` lui-même, il compare `Sel::empreinte` à des valeurs écrites en
+      dur. Le relevé du n° 17 en compte un de moins : deux `deprecated` dans `caches.rs`, au
+      lieu de trois.
+    - **`Disque::creer_sel`** : une méthode de plus au trait du disque (crée le sel s'il n'existe
+      pas, jamais ne le remplace). Deux lancements qui démarrent ensemble ne gardent qu'un sel
+      (`docs/SECURITE.md`, les parades du journal).
+    - **`plantage::a_noter`** devient visible dans le paquet (`pub(crate)`), pour l'essai qui
+      fige le choix du crochet de plantage selon le fil (`essais/plantage.rs`).
+    - **Les essais ne comptent plus les lectures de l'horloge** : « au moins » tant de lectures,
+      puis la conséquence ; pour attendre une fin, `BordImpose::avancer_jusqu_a` avance le temps
+      arrêté d'une lecture de l'heure à l'autre, au plus mille fois (une borne, jamais un délai).
+    - **Restent liés au vrai temps, voulus** : l'attente de 30 ms de `vrai_disque.rs` (n° 14) ;
+      la borne de `essais/plantage.rs` (le secours a fini bien avant `LONGTEMPS`, deux minutes :
+      une borne large contre un blocage, pas une mesure) ; les bornes de vitesse du cœur
+      (`tests/essais/bornes.rs`, `tests/essais/noms.rs`), dont la vitesse est l'objet même ; la
+      boucle du vrai PC qui attend que le temps écoulé change (`bord/ce_pc.rs`), bornée en
+      nombre de lectures.
+    - Ni état global neuf, ni essai retiré : le nombre d'essais monte (treize de plus dans le
+      journal et son cœur).

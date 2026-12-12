@@ -151,7 +151,7 @@ PowerPeek relus) :
 | Ancien chemin | Seul nom qui reste (même chemin) | Homonyme qu'il cachait |
 |---|---|---|
 | `toutes_faites::Choix` | `toutes_faites::ChoixSimple` | `menu::Choix` (le choix du petit menu) |
-| `menu::Ligne` | `menu::LignePetitMenu` | `journal_commun::Ligne` (une ligne du journal) |
+| `menu::Ligne` | `menu::LignePetitMenu` | `journal_commun::Ligne` (une ligne du journal, devenue `LigneDuJournal`, plus bas) |
 
 `menu_choix::Ligne` reste : KVMSoft l'emploie.
 
@@ -174,7 +174,8 @@ emploie (KVMSoft, Vocalis et PowerPeek relus) ; seul le code de la bibliothèque
 | `journal_commun_coeur::tenue::Pertes` | `PertesDuJournal` |
 
 Deux autres noms du journal changent aussi, **sans ancien nom gardé** (décision de l'Atelier, 12
-déc.) : ils portaient le nom d'un type de la racine (le trait `Reglages`, l'alias `menu::Ligne`).
+déc.) : ils portaient le nom d'un type de la racine (le trait `Reglages` ; l'alias
+`menu_choix::Ligne`, que KVMSoft emploie).
 
 | Ancien nom | Nouveau nom |
 |---|---|
