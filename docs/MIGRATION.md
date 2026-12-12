@@ -606,6 +606,11 @@ Maintenant, sans rien à changer dans un projet :
   suivant (jamais de boucle folle) ; un échec de recréation après une première préparation
   est passager (secours pour ce clic, nouvel essai au suivant), plus jamais définitif ;
 - une fermeture de la fenêtre par Windows est notée aussi ;
+- les lignes du journal de ces pertes ont une seule forme pour toutes les fenêtres
+  (`EvenementPerte::phrase_de`, 12 déc.) : « menu de secours pour ce clic » partout, et un échec
+  se dit « Fenêtre du volet et du petit menu impossible à recréer (…) : menu de secours pour ce
+  clic, nouvel essai au clic suivant. » Un logiciel qui cherchait l'ancien texte dans son journal
+  cherche celui-ci ;
 - `GardeDuFil` : si le fil s'arrête quand même, l'icône passe au menu de secours et le journal
   le dit ; un clic dont la demande ne peut plus partir ouvre aussi le menu de secours ;
 - `sonde::retenir_les_paniques()` (posé par le fil des fenêtres) garde le lieu de la panique

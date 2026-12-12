@@ -15,8 +15,36 @@ pub const RECREATIONS_EN_RAFALE: usize = 3;
 /// La fenêtre de temps des pertes en rafale.
 pub const RAFALE: Duration = Duration::from_secs(60);
 /// Le temps qu'une fenêtre qui ne répond plus peut retenir la fermeture du logiciel (C-12) :
-/// au-delà, il se ferme sans l'attendre.
+/// au-delà, il se ferme sans l'attendre ([`attente_de_la_fin`]).
 pub const ATTENTE_FERMETURE: Duration = Duration::from_secs(5);
+/// Pendant cette attente, le temps entre deux regards sur le fil des fenêtres.
+pub const REGARD_SUR_LA_FIN: Duration = Duration::from_millis(10);
+
+/// Où en est la fermeture du logiciel, qui attend la fin du fil des fenêtres.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AttenteDeLaFin {
+    /// Le fil a fini : le reprendre.
+    Finie,
+    /// Il n'a pas fini : regarder de nouveau dans ce temps.
+    Attendre(Duration),
+    /// L'attente bornée est passée : le logiciel se ferme sans lui (C-12).
+    PartirSansLui,
+}
+
+/// La décision de la fermeture, `ecoule` après lui avoir demandé de finir, selon que le fil des
+/// fenêtres est `fini` ; `borne` : l'attente la plus longue ([`ATTENTE_FERMETURE`]). Un fil fini
+/// est repris ; sinon on regarde de nouveau ([`REGARD_SUR_LA_FIN`], sans dépasser la borne) ;
+/// la borne atteinte, on part sans lui : une fenêtre qui ne répond plus ne retient jamais la
+/// fermeture.
+pub fn attente_de_la_fin(fini: bool, ecoule: Duration, borne: Duration) -> AttenteDeLaFin {
+    if fini {
+        return AttenteDeLaFin::Finie;
+    }
+    match borne.checked_sub(ecoule).filter(|reste| !reste.is_zero()) {
+        Some(reste) => AttenteDeLaFin::Attendre(reste.min(REGARD_SUR_LA_FIN)),
+        None => AttenteDeLaFin::PartirSansLui,
+    }
+}
 
 /// Les pertes récentes des fenêtres (la fenêtre du volet, ou toute la boucle des fenêtres).
 /// `T` : l'instant ([`Horodatage`]).
@@ -82,11 +110,11 @@ pub enum Reprise {
 /// Sinon la perte est comptée (`maintenant` n'est appelé qu'alors) : au-delà de
 /// [`RECREATIONS_EN_RAFALE`], au clic suivant ; sinon tout de suite.
 ///
-/// **La seule copie de la règle de reprise** (A12-4) : la boucle de la bibliothèque
+/// **La seule copie de la règle de reprise** : la boucle de la bibliothèque
 /// (`boucle_des_fenetres`) et la supervision d'une boucle du logiciel
 /// (`superviser_les_fenetres`) l'appellent toutes deux, et n'en font que ce qu'elle rend.
-/// Changer la règle, c'est changer cette fonction (et, si les mots changent, les phrases
-/// d'[`EvenementPerte`]) ; l'essai `bords::fenetres::essais::reprise` le vérifie pour les deux.
+/// Changer la règle, c'est changer cette fonction (et, si les mots changent, la phrase
+/// d'[`EvenementPerte::phrase_de`]) ; l'essai `bords::fenetres::essais::reprise` le vérifie pour les deux.
 pub fn decider_la_reprise<T: Horodatage>(
     perte: &Perte,
     pertes: &mut Pertes<T>,
@@ -115,58 +143,77 @@ pub struct EvenementPerte {
     pub reprise: Reprise,
 }
 
+/// Ce qui a été perdu, pour la ligne du journal ([`EvenementPerte::phrase_de`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Perdues {
+    /// Les fenêtres d'un logiciel qui tient sa propre boucle (`superviser_les_fenetres`).
+    Fenetres,
+    /// La fenêtre du volet et du petit menu, seule perdue dans la boucle de la bibliothèque
+    /// (`boucle_des_fenetres`).
+    FenetreDuVolet,
+}
+
 impl EvenementPerte {
-    /// La ligne du journal (avec la cause, pour une panique).
+    /// La ligne du journal d'un logiciel qui tient sa propre boucle (avec la cause, pour une
+    /// panique) : [`EvenementPerte::phrase_de`] pour [`Perdues::Fenetres`].
     pub fn phrase(&self) -> String {
-        let quoi = match &self.perte {
-            Perte::Panique(cause) => format!("Fenêtres perdues ({cause})"),
-            Perte::Fermee => "Fenêtres fermées par Windows".into(),
-            Perte::Echec(e) => format!("Fenêtres impossibles à recréer ({e})"),
+        self.phrase_de(Perdues::Fenetres, None)
+    }
+
+    /// La ligne du journal de la boucle de la bibliothèque, qui ne perd que sa fenêtre du
+    /// volet et du petit menu : [`EvenementPerte::phrase_de`] pour [`Perdues::FenetreDuVolet`].
+    pub fn phrase_du_volet(&self, refait: Option<&str>) -> String {
+        self.phrase_de(Perdues::FenetreDuVolet, refait)
+    }
+
+    /// **La seule phrase** d'une perte, accordée à ce qui est perdu : ce qui s'est passé (avec
+    /// la cause), puis la suite. `refait` : le clic refait par la fenêtre recréée tout de suite
+    /// (« le volet », « le petit menu »…), s'il y en a un. Un échec passager est toujours repris
+    /// au clic suivant ([`decider_la_reprise`]) : sa phrase ne dépend pas de la reprise.
+    pub fn phrase_de(&self, quoi: Perdues, refait: Option<&str>) -> String {
+        // Le sujet, et l'accord des participes (perdue, perdues…) et d'« impossible ».
+        let (sujet, accord, pluriel) = match quoi {
+            Perdues::Fenetres => ("Fenêtres", "es", "s"),
+            Perdues::FenetreDuVolet => ("Fenêtre du volet et du petit menu", "e", ""),
         };
-        match (&self.perte, self.reprise) {
-            (_, Reprise::Maintenant) => format!("{quoi} : recréées."),
-            (Perte::Echec(_), Reprise::AuClicSuivant) => {
-                format!("{quoi} : menu de Windows pour ce clic, nouvel essai au clic suivant.")
+        let (ce_qui_arrive, suite) = match &self.perte {
+            Perte::Echec(e) => (
+                format!("impossible{pluriel} à recréer ({e})"),
+                format!("{MENU_POUR_CE_CLIC}, nouvel essai au clic suivant"),
+            ),
+            Perte::Panique(cause) => (
+                format!("perdu{accord} ({cause})"),
+                self.recreation(accord, refait),
+            ),
+            Perte::Fermee => (
+                format!("fermé{accord} par Windows"),
+                self.recreation(accord, refait),
+            ),
+        };
+        format!("{sujet} {ce_qui_arrive} : {suite}.")
+    }
+
+    /// La suite d'une panique ou d'une fermeture : recréée tout de suite (avec le clic refait),
+    /// ou, en rafale, le menu de secours et recréée au clic suivant.
+    fn recreation(&self, accord: &str, refait: Option<&str>) -> String {
+        match self.reprise {
+            Reprise::Maintenant => {
+                let refait = refait
+                    .map(|clic| format!(" ; {clic} demandé est rouvert"))
+                    .unwrap_or_default();
+                format!("recréé{accord}{refait}")
             }
-            (_, Reprise::AuClicSuivant) => format!(
-                "{quoi} : {} fois en {} s ; menu de Windows pour ce clic, recréées au clic suivant.",
+            Reprise::AuClicSuivant => format!(
+                "{} fois en {} s ; {MENU_POUR_CE_CLIC}, recréé{accord} au clic suivant",
                 self.nombre,
                 RAFALE.as_secs()
             ),
         }
     }
-
-    /// La ligne du journal de la boucle de la bibliothèque, qui ne perd que sa fenêtre du
-    /// volet et du petit menu. `refait` : le clic refait par la fenêtre recréée (« le volet »,
-    /// « le petit menu »…), s'il y en a un.
-    pub fn phrase_du_volet(&self, refait: Option<&str>) -> String {
-        const FENETRE: &str = "Fenêtre du volet et du petit menu";
-        let refait = refait
-            .map(|clic| format!(" ; {clic} demandé est rouvert"))
-            .unwrap_or_default();
-        let rafale = format!("{} fois en {} s", self.nombre, RAFALE.as_secs());
-        match (&self.perte, self.reprise) {
-            (Perte::Panique(cause), Reprise::Maintenant) => {
-                format!("{FENETRE} perdue ({cause}) : recréée{refait}.")
-            }
-            (Perte::Panique(cause), Reprise::AuClicSuivant) => format!(
-                "{FENETRE} perdue ({cause}) : {rafale} ; menu de secours pour ce clic, recréée au clic suivant."
-            ),
-            (Perte::Fermee, Reprise::Maintenant) => {
-                format!("{FENETRE} fermée par Windows : recréée{refait}.")
-            }
-            (Perte::Fermee, Reprise::AuClicSuivant) => {
-                format!("{FENETRE} fermée par Windows : {rafale} ; recréée au clic suivant.")
-            }
-            (Perte::Echec(e), Reprise::Maintenant) => {
-                format!("Volet impossible à recréer ({e}) ; nouvel essai tout de suite{refait}.")
-            }
-            (Perte::Echec(e), Reprise::AuClicSuivant) => format!(
-                "Volet impossible à recréer ({e}) ; menu de secours pour ce clic, nouvel essai au clic suivant."
-            ),
-        }
-    }
 }
+
+/// Ce que reçoit le clic en cours quand les fenêtres ne sont pas recréées tout de suite.
+const MENU_POUR_CE_CLIC: &str = "menu de secours pour ce clic";
 
 /// Ce que devient une fenêtre quand la boucle, perdue, est relancée (C-135, C-143).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -238,10 +285,65 @@ mod essais {
         Duration::from_secs(1_000 + n)
     }
 
-    /// Une fenêtre qui ne répond plus ne retient pas la fermeture plus de 5 s (C-12).
+    /// La fermeture d'un logiciel dont le fil des fenêtres ne finit jamais, à l'horloge
+    /// imitée : elle attend, en regards courts, puis part sans lui une fois l'attente bornée
+    /// atteinte, jamais plus tard que 5 s (C-12).
     #[test]
     fn la_fermeture_n_attend_pas_plus_de_5_s() {
-        assert_eq!(ATTENTE_FERMETURE, Duration::from_secs(5));
+        let mut ecoule = Duration::ZERO;
+        let mut regards = 0;
+        loop {
+            match attente_de_la_fin(false, ecoule, ATTENTE_FERMETURE) {
+                AttenteDeLaFin::Attendre(d) => {
+                    assert!(!d.is_zero() && d <= REGARD_SUR_LA_FIN, "{d:?}");
+                    ecoule += d;
+                    regards += 1;
+                }
+                AttenteDeLaFin::PartirSansLui => break,
+                AttenteDeLaFin::Finie => unreachable!("le fil ne finit jamais"),
+            }
+            assert!(
+                ecoule <= ATTENTE_FERMETURE,
+                "attente au-delà de la borne : {ecoule:?}"
+            );
+        }
+        assert_eq!(ecoule, ATTENTE_FERMETURE, "il a attendu jusqu'à la borne");
+        assert!(ecoule <= Duration::from_secs(5), "C-12 : au plus 5 s");
+        assert!(regards > 1, "regardé plusieurs fois avant de partir");
+        // Au-delà de la borne (un regard tardif), il part aussi.
+        let tard = ATTENTE_FERMETURE + Duration::from_secs(1);
+        assert_eq!(
+            attente_de_la_fin(false, tard, ATTENTE_FERMETURE),
+            AttenteDeLaFin::PartirSansLui
+        );
+    }
+
+    /// Un fil qui finit avant la borne est repris, même au dernier moment ; sans attente
+    /// permise (une borne nulle), on part tout de suite ; le dernier regard ne dépasse pas la
+    /// borne.
+    #[test]
+    fn la_fermeture_reprend_un_fil_fini() {
+        let presque = ATTENTE_FERMETURE - Duration::from_millis(1);
+        assert_eq!(
+            attente_de_la_fin(true, presque, ATTENTE_FERMETURE),
+            AttenteDeLaFin::Finie
+        );
+        assert_eq!(
+            attente_de_la_fin(true, Duration::ZERO, Duration::ZERO),
+            AttenteDeLaFin::Finie
+        );
+        assert_eq!(
+            attente_de_la_fin(false, Duration::ZERO, Duration::ZERO),
+            AttenteDeLaFin::PartirSansLui
+        );
+        assert_eq!(
+            attente_de_la_fin(false, presque, ATTENTE_FERMETURE),
+            AttenteDeLaFin::Attendre(Duration::from_millis(1))
+        );
+        assert_eq!(
+            attente_de_la_fin(false, Duration::ZERO, ATTENTE_FERMETURE),
+            AttenteDeLaFin::Attendre(REGARD_SUR_LA_FIN)
+        );
     }
 
     /// Les pertes se comptent sur la dernière minute ; plus de trois font une rafale.
@@ -311,11 +413,16 @@ mod essais {
         );
         assert_eq!(
             e(Perte::Fermee, 4, Reprise::AuClicSuivant).phrase(),
-            "Fenêtres fermées par Windows : 4 fois en 60 s ; menu de Windows pour ce clic, recréées au clic suivant."
+            "Fenêtres fermées par Windows : 4 fois en 60 s ; menu de secours pour ce clic, recréées au clic suivant."
         );
         assert_eq!(
             e(Perte::Echec("x".into()), 0, Reprise::AuClicSuivant).phrase(),
-            "Fenêtres impossibles à recréer (x) : menu de Windows pour ce clic, nouvel essai au clic suivant."
+            "Fenêtres impossibles à recréer (x) : menu de secours pour ce clic, nouvel essai au clic suivant."
+        );
+        // Un échec est toujours repris au clic suivant : sa phrase ne dépend pas de la reprise.
+        assert_eq!(
+            e(Perte::Echec("x".into()), 0, Reprise::Maintenant).phrase(),
+            e(Perte::Echec("x".into()), 0, Reprise::AuClicSuivant).phrase()
         );
     }
 
@@ -346,15 +453,18 @@ mod essais {
         );
         assert_eq!(
             e(Perte::Fermee, 5, Reprise::AuClicSuivant).phrase_du_volet(None),
-            "Fenêtre du volet et du petit menu fermée par Windows : 5 fois en 60 s ; recréée au clic suivant."
+            "Fenêtre du volet et du petit menu fermée par Windows : 5 fois en 60 s ; menu de secours pour ce clic, recréée au clic suivant."
         );
         assert_eq!(
-            e(Perte::Echec("x".into()), 0, Reprise::Maintenant).phrase_du_volet(Some("le volet")),
-            "Volet impossible à recréer (x) ; nouvel essai tout de suite ; le volet demandé est rouvert."
+            e(Perte::Echec("x".into()), 0, Reprise::AuClicSuivant).phrase_du_volet(Some("le volet")),
+            "Fenêtre du volet et du petit menu impossible à recréer (x) : menu de secours pour ce clic, nouvel essai au clic suivant."
         );
+        // Les deux lignes sont la même phrase, accordée à ce qui est perdu.
+        let fermee = e(Perte::Fermee, 1, Reprise::Maintenant);
+        assert_eq!(fermee.phrase(), fermee.phrase_de(Perdues::Fenetres, None));
         assert_eq!(
-            e(Perte::Echec("x".into()), 0, Reprise::AuClicSuivant).phrase_du_volet(None),
-            "Volet impossible à recréer (x) ; menu de secours pour ce clic, nouvel essai au clic suivant."
+            fermee.phrase_du_volet(Some("le volet")),
+            fermee.phrase_de(Perdues::FenetreDuVolet, Some("le volet"))
         );
     }
 

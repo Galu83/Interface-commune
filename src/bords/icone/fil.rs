@@ -14,19 +14,23 @@ use crate::Logiciel;
 use crate::bords::ignorer::ignorer;
 use crate::fenetres::{self, Demande, Liens, Ouvreur, Reception};
 use crate::systeme::hwnd;
+use ic_coeur::gestes::secours::{AttenteDeLaFin, attente_de_la_fin};
 
 /// Attend la fin d'un fil au plus `delai` ; rend faux (et le laisse partir seul) s'il n'a pas
-/// fini : le programme se ferme quand même, rien ne le retient.
+/// fini : le programme se ferme quand même, rien ne le retient. La décision, à chaque regard,
+/// est celle du cœur ([`attente_de_la_fin`], C-12).
 pub(crate) fn attendre_la_fin(fil: std::thread::JoinHandle<()>, delai: Duration) -> bool {
-    let fin = Instant::now() + delai;
-    while !fil.is_finished() {
-        if Instant::now() >= fin {
-            return false;
+    let debut = Instant::now();
+    loop {
+        match attente_de_la_fin(fil.is_finished(), debut.elapsed(), delai) {
+            AttenteDeLaFin::Finie => {
+                ignorer(fil.join(), "fini ou planté, le fil ne retient plus la fermeture");
+                return true;
+            }
+            AttenteDeLaFin::Attendre(d) => std::thread::sleep(d),
+            AttenteDeLaFin::PartirSansLui => return false,
         }
-        std::thread::sleep(Duration::from_millis(10));
     }
-    ignorer(fil.join(), "fini ou planté, le fil ne retient plus la fermeture");
-    true
 }
 
 // ---------------------------------------------------------------------------------------

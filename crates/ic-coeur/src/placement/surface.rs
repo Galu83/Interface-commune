@@ -190,9 +190,22 @@ mod essais {
         assert_eq!(largeur(Surface::Volet, 0.0), VOLET_LARGEUR);
         assert_eq!(largeur(Surface::Menu, 0.0), MENU_LARGEUR);
         assert_eq!(largeur(Surface::Volet, 10_000.0), LARGEUR_MAX);
-        // Marges comprises, arrondie au point au-dessus.
-        let l = largeur(Surface::Volet, 340.2);
-        assert_eq!(l, (340.2_f32 + 2.0 * VOLET_MARGE).ceil());
+        // Entre les deux : le besoin et ses deux marges tiennent, à moins d'un point près, et la
+        // largeur est un nombre entier de points.
+        for s in [Surface::Volet, Surface::Menu] {
+            let milieu = (largeur_min(s) + LARGEUR_MAX) / 2.0 - 2.0 * marge(s);
+            for besoin in [milieu, milieu + 0.2, milieu + 0.9] {
+                let l = largeur(s, besoin);
+                assert!(largeur_min(s) < l && l < LARGEUR_MAX, "{s:?} {besoin} -> {l}");
+                let reste = l - besoin - 2.0 * marge(s);
+                assert!((0.0..1.0).contains(&reste), "{s:?} {besoin} -> {l}");
+                assert_eq!(l, l.trunc(), "{s:?} {besoin} -> {l}");
+            }
+        }
+        // Les marges comptent : un point de plus de marge que de place, et la largeur monte.
+        let juste = VOLET_LARGEUR - 2.0 * VOLET_MARGE;
+        assert_eq!(largeur(Surface::Volet, juste), VOLET_LARGEUR);
+        assert_eq!(largeur(Surface::Volet, juste + 0.5), VOLET_LARGEUR + 1.0);
     }
 
     #[test]
