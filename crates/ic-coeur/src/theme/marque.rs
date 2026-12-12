@@ -4,6 +4,7 @@
 //! `interface_commune::pastilles` et `interface_commune::seuils`.
 
 use super::couleurs::{Palette, Rgb};
+use super::mesures::PLAN_CASE_H_MIN;
 
 /// Ce qu'un carré montre : le logo (glyphe), ou la lettre.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -92,10 +93,76 @@ pub fn couleurs_pas_vue(p: &Palette) -> [Rgb; 4] {
     }
 }
 
+/// Comment dessiner les cases d'écran d'un choix illustré : la rangée d'écrans égaux (lettre,
+/// lune, pied), ou le vrai plan des écrans (sans pied, qui toucherait l'écran du dessous ;
+/// seulement la couleur si une case est trop petite pour porter une lettre).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GenreCase {
+    /// La rangée d'écrans égaux.
+    Rangee,
+    /// Une case du plan, avec sa lettre ou sa lune.
+    Plan,
+    /// Une case du plan, sa couleur seule.
+    PlanCouleur,
+}
+
+/// Les places des écrans (`[x, y, largeur, hauteur]`, pixels du bureau), si **toutes** sont
+/// valides (largeur et hauteur > 0) : l'illustration est alors le vrai plan des écrans ; sinon
+/// (une place manque ou ne vaut rien, ou aucune case), `None` : la rangée.
+pub fn places_du_plan(places: impl IntoIterator<Item = Option<[i32; 4]>>) -> Option<Vec<[i32; 4]>> {
+    let places: Vec<[i32; 4]> = places
+        .into_iter()
+        .map(|p| p.filter(|&[_, _, l, h]| l > 0 && h > 0))
+        .collect::<Option<_>>()?;
+    (!places.is_empty()).then_some(places)
+}
+
+/// Le genre des cases d'un plan, selon leurs hauteurs dessinées (points) : la couleur seule si
+/// la plus petite fait moins de [`PLAN_CASE_H_MIN`] (une lettre y serait écrasée, et il ne
+/// faut pas fausser les proportions en agrandissant la case).
+pub fn genre_du_plan(hauteurs: impl IntoIterator<Item = f32>) -> GenreCase {
+    let plus_petite = hauteurs.into_iter().fold(f32::MAX, f32::min);
+    if plus_petite < PLAN_CASE_H_MIN {
+        GenreCase::PlanCouleur
+    } else {
+        GenreCase::Plan
+    }
+}
+
 #[cfg(test)]
 mod essais {
     use super::super::couleurs::{ChoixWindows, contraste};
     use super::*;
+
+    /// Le plan ne sert que si TOUTES les cases ont une place valide.
+    #[test]
+    fn plan_ou_rangee() {
+        let ok = [Some([0, 0, 100, 100]), Some([100, 0, 100, 100])];
+        assert_eq!(
+            places_du_plan(ok),
+            Some(vec![[0, 0, 100, 100], [100, 0, 100, 100]])
+        );
+        assert_eq!(places_du_plan([Some([-5, -9, 1, 1])]), Some(vec![[-5, -9, 1, 1]]));
+        for faux in [
+            None,
+            Some([0, 0, 0, 100]),
+            Some([0, 0, 100, 0]),
+            Some([0, 0, -1, 5]),
+            Some([0, 0, 5, -1]),
+        ] {
+            assert_eq!(places_du_plan([ok[0], faux]), None, "{faux:?}");
+        }
+        assert_eq!(places_du_plan([]), None);
+    }
+
+    /// La plus petite case fait-elle moins de 12 points ? Alors seulement la couleur.
+    #[test]
+    fn petite_case_en_couleur_seule() {
+        assert_eq!(genre_du_plan([30.0, 20.0, 12.0]), GenreCase::Plan);
+        assert_eq!(genre_du_plan([30.0, 11.9, 40.0]), GenreCase::PlanCouleur);
+        assert_eq!(genre_du_plan([]), GenreCase::Plan);
+        assert_eq!(PLAN_CASE_H_MIN, 12.0);
+    }
 
     #[test]
     fn le_logo_si_la_police_l_a_sinon_la_lettre() {

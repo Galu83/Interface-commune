@@ -49,7 +49,8 @@ pub use animation::{
 pub use couleurs::{ChoixWindows, Palette, Rgb, contraste, couleur_lettre, couleurs_pastilles};
 pub use formes::couverture;
 pub use marque::{
-    EtatCase, Marque, OPACITE_DEBRANCHE, VueCase, couleurs_pas_vue, etat_montre, marque, vue_case,
+    EtatCase, GenreCase, Marque, OPACITE_DEBRANCHE, VueCase, couleurs_pas_vue, etat_montre, genre_du_plan,
+    marque, places_du_plan, vue_case,
 };
 pub use registre::choix_du_registre;
 pub use relecture::{RELECTURE, SuiteDUneImage, est_un_message_du_theme, impose, relu, suite_d_une_image};

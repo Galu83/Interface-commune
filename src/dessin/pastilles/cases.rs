@@ -4,7 +4,9 @@
 //! (`ic_coeur::theme::{etat_montre, vue_case}`).
 
 use egui::{Align2, CornerRadius, Rect, Stroke, StrokeKind, Ui, pos2, vec2};
-use ic_coeur::theme::{OPACITE_DEBRANCHE, VueCase, couleurs_pas_vue, vue_case};
+use ic_coeur::theme::{
+    GenreCase as Genre, OPACITE_DEBRANCHE, VueCase, couleurs_pas_vue, genre_du_plan, places_du_plan, vue_case,
+};
 
 use super::{ILLUSTRE_MARGE, Marque, carre, couleur_lettre, marque, marque_au_centre};
 use crate::dessin::couleur::couleur;
@@ -62,9 +64,6 @@ impl Case {
     }
 }
 
-/// La plus petite hauteur (en points) d'une case du plan qui porte encore sa lettre ou sa
-/// lune ; en dessous, la case n'est que sa couleur.
-const PLAN_CASE_H_MIN: f32 = 12.0;
 /// Le vide entre le bord de la zone et le plan, en haut et en bas.
 const PLAN_MARGE_V: f32 = 4.0;
 
@@ -77,39 +76,6 @@ pub fn plan_des_cases(places: &[[i32; 4]], zone: Rect) -> Vec<Rect> {
         .into_iter()
         .map(vers_egui)
         .collect()
-}
-
-/// Les places de toutes les cases, si TOUTES sont valides (largeur et hauteur > 0) ; sinon rien.
-fn places_valides(cases: &[Case]) -> Option<Vec<[i32; 4]>> {
-    if cases.is_empty() {
-        return None;
-    }
-    cases
-        .iter()
-        .map(|c| c.place.filter(|p| p[2] > 0 && p[3] > 0))
-        .collect()
-}
-
-/// Comment dessiner une case : la rangée d'écrans égaux (lettre, lune, pied), ou une case du
-/// plan (sans pied, qui toucherait l'écran du dessous ; seulement la couleur si elle est trop
-/// petite pour porter une lettre).
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Genre {
-    Rangee,
-    Plan,
-    PlanCouleur,
-}
-
-/// Le genre des cases d'un plan : la couleur seule si la plus petite fait moins de
-/// [`PLAN_CASE_H_MIN`] de haut (une lettre y serait écrasée, et il ne faut pas fausser les
-/// proportions en agrandissant la case).
-fn genre_du_plan(rects: &[Rect]) -> Genre {
-    let plus_petite = rects.iter().map(|r| r.height()).fold(f32::MAX, f32::min);
-    if plus_petite < PLAN_CASE_H_MIN {
-        Genre::PlanCouleur
-    } else {
-        Genre::Plan
-    }
 }
 
 /// Le bord en tirets de 1 point d'une case (écran en veille ou débranché).
@@ -268,7 +234,7 @@ fn case(ui: &Ui, p: &Palette, rect: Rect, c: &Case, genre: Genre) {
 pub(super) fn illustration(ui: &Ui, p: &Palette, rect: Rect, illustration: &[Case]) {
     // Au plus ce nombre ; s'il y en a moins, toutes.
     let cases = illustration.get(..ILLUSTRE_CASES_MAX).unwrap_or(illustration);
-    if let Some(places) = places_valides(cases) {
+    if let Some(places) = places_du_plan(cases.iter().map(|c| c.place)) {
         // Le vrai plan des écrans : la largeur d'aujourd'hui, toute la hauteur utile.
         let zone = Rect::from_min_max(
             pos2(rect.left() + ILLUSTRE_MARGE, rect.top() + PLAN_MARGE_V),
@@ -278,7 +244,7 @@ pub(super) fn illustration(ui: &Ui, p: &Palette, rect: Rect, illustration: &[Cas
             ),
         );
         let rects = plan_des_cases(&places, zone);
-        let genre = genre_du_plan(&rects);
+        let genre = genre_du_plan(rects.iter().map(Rect::height));
         for (c, r) in cases.iter().zip(&rects) {
             case(ui, p, *r, c, genre);
         }

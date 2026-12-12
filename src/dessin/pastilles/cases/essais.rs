@@ -39,22 +39,18 @@ fn proche(a: f32, b: f32) -> bool {
     (a - b).abs() < 0.01
 }
 
-/// Le plan ne sert que si TOUTES les cases ont une place valide.
+/// Le plan ne sert que si TOUTES les cases ont une place valide (la règle : le cœur,
+/// `places_du_plan`) : ici, la place lue de chaque case.
 #[test]
 fn plan_ou_rangee() {
     let ok = [Some([0, 0, 100, 100]), Some([100, 0, 100, 100])];
     let c: Vec<Case> = ok.iter().map(|p| avec_place(*p)).collect();
-    assert_eq!(places_valides(&c).map(|v| v.len()), Some(2));
-    for faux in [
-        None,
-        Some([0, 0, 0, 100]),
-        Some([0, 0, 100, 0]),
-        Some([0, 0, -1, 5]),
-    ] {
-        let c = vec![avec_place(ok[0]), avec_place(faux)];
-        assert_eq!(places_valides(&c), None, "{faux:?}");
-    }
-    assert_eq!(places_valides(&[]), None);
+    assert_eq!(
+        places_du_plan(c.iter().map(|c| c.place)).map(|v| v.len()),
+        Some(2)
+    );
+    let c = [avec_place(ok[0]), avec_place(None)];
+    assert_eq!(places_du_plan(c.iter().map(|c| c.place)), None);
 }
 
 /// La plus petite case fait-elle moins de 12 points ? Alors seulement la couleur.
@@ -62,14 +58,14 @@ fn plan_ou_rangee() {
 fn plan_petite_case_en_couleur_seule() {
     let r = plan_des_cases(&cas_proprietaire(), zone());
     assert_eq!(
-        genre_du_plan(&r),
+        genre_du_plan(r.iter().map(Rect::height)),
         Genre::Plan,
         "le cas du propriétaire garde ses lettres"
     );
     // Un petit écran à côté d'un très grand : sa case tombe sous 12 points.
     let r = plan_des_cases(&[[0, 0, 3840, 2160], [3840, 0, 800, 480]], zone());
-    assert!(r[1].height() < PLAN_CASE_H_MIN);
-    assert_eq!(genre_du_plan(&r), Genre::PlanCouleur);
+    assert!(r[1].height() < ic_coeur::theme::mesures::PLAN_CASE_H_MIN);
+    assert_eq!(genre_du_plan(r.iter().map(Rect::height)), Genre::PlanCouleur);
     // Les proportions ne sont pas faussées : la case garde son rapport 5/3.
     assert!(proche(
         (r[1].width() + 2.0) / (r[1].height() + 2.0),

@@ -78,6 +78,9 @@ pub const ILLUSTRE_LARGEUR: f32 =
     ILLUSTRE_CASES_MAX as f32 * ILLUSTRE_CASE_L + (ILLUSTRE_CASES_MAX - 1) as f32 * ILLUSTRE_CASE_ECART;
 /// La barre d'accent à gauche d'un choix illustré actif : largeur et hauteur.
 pub const ILLUSTRE_BARRE: [f32; 2] = [3.0, 18.0];
+/// La plus petite hauteur d'une case du plan des écrans qui porte encore sa lettre ou sa lune ;
+/// en dessous, la case n'est que sa couleur ([`super::genre_du_plan`]).
+pub const PLAN_CASE_H_MIN: f32 = 12.0;
 
 /// Côté du bouton carré de la roue dentée des Paramètres, en haut à droite du volet, sur la
 /// ligne du titre.
