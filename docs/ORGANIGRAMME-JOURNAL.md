@@ -13,6 +13,7 @@
 | Journal commun (dans l'interface commune) | 2026-12-11 | 9 : la marque d'un numéro (§2 : `#numéro-…`) | à relire avec le code |
 | Journal commun (dans l'interface commune) | 2026-12-11 | 10 : un message de plantage composé pendant la marche n'est plus écrit (§2, signalé par un projet) | à relire avec le code |
 | Journal commun (dans l'interface commune) | 2026-12-11 | 11 : aucun nom n'est plus demandé au réseau (§2, « Bord Windows », signalé par un projet) | à relire avec le code |
+| Journal commun (dans l'interface commune) | 2026-12-12 | 12 : l'audit du 12 déc. (§2 : Tenue dit aussi ce qui suit l'ouverture et l'effacement ; toute attente se mesure à l'horloge du bord ; les noms lents ne servent qu'aux essais ; §5, §6 : le verrou et le rôle des fils du crochet de plantage ; §9 : quatre crates ; §11 : une donnée privée de plus) | à relire avec le code |
 
 ## 1. L'idée en trois phrases
 
@@ -89,7 +90,9 @@ n'est pas caché. Ce qu'il ne voit pas, et qui reste à la discipline de chaque 
   `{"version":1,"journal":"<chemin complet>"}`).
 - **Ne fait pas** : toucher au disque ; changer le contrat.
 - **Entrées / sorties** : tailles, lignes reconnues ou non, détaillé ou non, installé ou non,
-  déclaration déjà là → ce qu'il faut faire. Elle ne retire jamais la déclaration d'un autre
+  déclaration déjà là → ce qu'il faut faire. Après l'ouverture (ou « Effacer »), ce que l'écrivain
+  en retient : le journal est-il à nous (on peut le déclarer), à rouvrir (pas lu : il ne tourne
+  pas d'ici là), l'adoption à noter, le détaillé à effacer encore. Elle ne retire jamais la déclaration d'un autre
   dossier ; elle la retire quand le détaillé est allumé, comme le contrat le dit. Un fichier mis de
   côté emporte ses copies (effacées) : elles n'ont pas été nettoyées non plus.
 - **Touche le système ?** : non.
