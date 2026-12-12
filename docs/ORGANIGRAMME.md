@@ -2,7 +2,7 @@
 
 | Projet | Date | Version de l'organigramme | Relu par |
 |---|---|---|---|
-| Interface commune | 2026-11-25 | 2 (l'idéal corrigé après sa relecture, et confronté au code) | version 1 relue par un sous-agent neuf (`RELECTURE-IDEAL.md`) ; version 2 à relire par l'Atelier Master |
+| Interface commune | 2026-12-12 | 3 (le vocabulaire et les changements types ajoutés, §14 et §15, après l'audit du 12 décembre) | version 1 relue par un sous-agent neuf (`RELECTURE-IDEAL.md`) ; version 2 relue par l'Atelier Master et par l'audit du 12 décembre (`docs/audits/2026-12-12.md`) ; version 3 à relire par l'audit de suivi |
 
 **D'où vient ce document.** C'est `IDEAL.md` (version 1, écrite sans lire le code), corrigé
 point par point d'après `RELECTURE-IDEAL.md` (3 points bloquants, 12 à améliorer) et confronté au
@@ -746,6 +746,75 @@ trouvés sans bloc sont en gras.
 Le tableau complet, comportement par comportement, reste `COMPORTEMENTS.md` (sa colonne « essai »
 dit quel fichier le vérifie) : à la fin de chaque bloc, sa session vérifie que les comportements
 de son bloc passent sur la refonte.
+
+## 14. Le vocabulaire
+
+Un mot = une chose, du cœur jusqu'à l'écran (méthode, principe 15). Les noms du code sont en
+français sans accent ; ceux imposés par Windows, egui et winit restent.
+
+| Mot | Dans le code | À l'écran | Ce que c'est |
+|---|---|---|---|
+| icône | `Horloge` (une icône), `Zone` des bords (plusieurs) | l'icône près de l'horloge | le point d'entrée du logiciel |
+| volet | `Surface::Volet`, `dessin::volet` et `dessin::surface` | (pas de titre) | la fenêtre qui s'ouvre au clic gauche sur l'icône |
+| petit menu | `Surface::Menu`, `dessin::surface` | (pas de titre) | le menu du clic droit, dessiné par la bibliothèque |
+| menu de secours | `bords::icone::zone::menu` | (pas de titre) | le menu gris de Windows, quand les fenêtres ne peuvent plus s'ouvrir |
+| brique | `Brique` | une ligne ou un bouton du volet | ce que le logiciel met dans le volet et son pied |
+| alerte | `dessin::alerte::Confirmation`, `gestes::alerte` | les deux boutons d'un choix à confirmer | un choix du volet confirmé sur place (C-122) |
+| Paramètres | `Parametres` | « Paramètres » | la fenêtre des réglages |
+| page | `Page`, `PageCommune` | une entrée de la navigation | une page des Paramètres : commune (Accueil, Général, Mise à jour, À propos) ou propre au logiciel |
+| changement | `Changement`, `Parametres::changer` | — | un réglage modifié, rendu au logiciel aussitôt |
+| bulle « Annuler » | `Annulation` | « « … » modifié. » et « Annuler » | défaire le dernier changement, quelques secondes |
+| carte « Conserver » | `parametres::Confirmation` (homonyme d'`alerte::Confirmation`, A12-6) | « Conserver ces modifications ? » | un changement à confirmer, qui revient seul après le délai |
+| pastille | `dessin::pastilles` | le carré d'un appareil | un appareil du logiciel dans le volet |
+| perte | `Perte`, `Pertes` | — | une fenêtre du volet détruite (panique, contexte OpenGL perdu) |
+| reprise | `Reprise` de `secours` (homonyme de `garage::Reprise`, A12-25), `decider_la_reprise` | — | quand recréer la fenêtre perdue : tout de suite, ou au clic suivant |
+| sonde | `sonde`, `bords::sonde` | — | qui surveille les fils et note au journal un fil bloqué |
+| journal | `journal_commun` | « Journal » (page Général) | le fichier des événements du logiciel |
+| lancer un fil | `bords::lanceur::lancer` | — | le seul lanceur de fils des bords ; il note l'échec au journal |
+| signe de vie | `demander_un_signe` | — | la question de la sonde au fil des fenêtres au repos |
+
+## 15. Les changements types
+
+Trois évolutions probables, et les fichiers à toucher pour chacune (méthode : peu de fichiers,
+tous dans le même bloc). L'audit de suivi les donne à un nouveau venu, qui doit trouver les mêmes.
+
+**1. Une page commune de plus** (par exemple « Confidentialité », pour les trois logiciels).
+
+- `crates/ic-coeur/src/parametres/pages.rs` : la clé (`pub const`), la variante de
+  `PageCommune`, sa place dans `PageCommune::TOUTES` et dans `cle()` ; son entrée dans la
+  navigation et ses mots de recherche. L'essai `chaque_page_commune_a_sa_cle` la vérifie seul.
+- `crates/ic-coeur/src/textes.rs` et `textes/catalogue.rs` : son titre, en français et en
+  anglais ; `crates/ic-coeur/src/theme/icones.rs` : son icône.
+- `src/dessin/parametres.rs` : la branche du `match` de `page_montree` (**le compilateur la
+  demande** : le `match` est complet) ; un fichier `src/dessin/parametres/<page>.rs` pour son
+  dessin, déclaré dans `src/dessin/parametres.rs`.
+- Si le logiciel peut y ajouter ses lignes : une fonction `dessiner_<page>` à corps vide dans
+  `Reglages` (`src/dessin/traits.rs`), ajoutée à `tests/compatibilite/` ; et une ligne dans
+  `docs/MIGRATION.md`.
+- `docs/COMPORTEMENTS.md` : son comportement et son essai ; une image de référence
+  (`tests/references.rs`).
+
+Rien dans les bords : la fenêtre des Paramètres ne connaît pas ses pages.
+
+**2. Une brique à confirmer dans le pied du volet** (par exemple « Quitter ? »).
+
+- Chez le logiciel seulement : dans `Reglages::briques_du_pied`, le bouton porte
+  `confirmer: Some(Confirmation { … })` (le texte de la question et des deux boutons).
+- Dans la bibliothèque, rien : le milieu et le pied du volet passent par la même fonction
+  (`confirmation_de` et `geste_ou_alerte`, `src/dessin/volet.rs`), et l'alerte se décide dans
+  `crates/ic-coeur/src/gestes/alerte.rs`. L'essai `le_pied_demande_aussi_la_confirmation`
+  (`src/dessin/alerte/essais.rs`) le garde.
+
+**3. Une règle de reprise changée** (par exemple : « 5 pertes en 2 minutes » au lieu de « plus de
+3 en 60 s », ou une reprise toujours différée après une perte au réveil).
+
+- `crates/ic-coeur/src/gestes/secours.rs` seulement : `RECREATIONS_EN_RAFALE`, `RAFALE`, et
+  `decider_la_reprise` (la seule fonction qui décide ; `Pertes::en_rafale` est privée), avec ses
+  essais.
+- `docs/COMPORTEMENTS.md` : la ligne C-50.
+- Les deux boucles (`src/bords/fenetres/boucle.rs`, la nôtre ; `supervision.rs`, celle du
+  logiciel) suivent sans changer : l'essai `les_deux_boucles_suivent_la_decision_du_coeur`
+  (`src/bords/fenetres/essais/reprise.rs`) le vérifie.
 
 ---
 
