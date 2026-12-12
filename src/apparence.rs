@@ -22,6 +22,8 @@
 //! (les couleurs données à egui), bloc L de la refonte ; repris ici à son chemin d'aujourd'hui.
 
 pub use crate::bords::systeme::apparence::{
-    Apparence, EcouteDeWindows, RELECTURE, choix_windows, couleur, couleurs_pastilles, ecouter_windows,
+    Apparence, EcouteDeWindows, RELECTURE, choix_windows, couleurs_pastilles, ecouter_windows,
     message_de_windows, windows_ecoute,
 };
+/// La conversion d'une couleur du cœur vers egui : elle vit avec le dessin.
+pub use crate::dessin::couleur::couleur;

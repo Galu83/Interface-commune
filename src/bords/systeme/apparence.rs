@@ -14,10 +14,6 @@ mod ecoute;
 
 pub use ecoute::{EcouteDeWindows, ecouter_windows, message_de_windows, windows_ecoute};
 
-// La conversion d'une couleur du cœur vers egui vit avec le dessin (bloc F), reprise ici à
-// son chemin d'aujourd'hui.
-pub use crate::dessin::couleur::couleur;
-
 /// Les 10 couleurs des pastilles d'appareils du volet (voir [`crate::pastilles`]).
 pub use ic_coeur::theme::couleurs_pastilles;
 

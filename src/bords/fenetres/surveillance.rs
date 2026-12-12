@@ -29,10 +29,10 @@ pub fn inscrire_le_fil_des_fenetres(liens: &Arc<Liens>) -> crate::sonde::Inscrip
             if pour_reveiller.demander_un_signe() && !crate::bords::sonde::fil_attendu(FIL_DES_FENETRES) {
                 return;
             }
-            // Jamais attendu : la fenêtre qui tient ce verrou est en train de travailler.
-            if let Ok(c) = pour_reveiller.contexte.try_lock()
-                && let Some(c) = c.as_ref()
-            {
+            // Jamais attendu : la fenêtre qui tient ce verrou est en train de travailler. Copié,
+            // le verrou rendu : egui ne s'appelle jamais en le tenant (A12-14).
+            let contexte = pour_reveiller.contexte.try_lock().ok().and_then(|c| c.clone());
+            if let Some(c) = contexte {
                 c.request_repaint();
             }
         })),

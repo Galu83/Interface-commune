@@ -6,8 +6,8 @@
 use egui::RichText;
 use ic_coeur::placement::surface as mise_en_page;
 
-use crate::apparence::couleur;
 use crate::dessin::bouton_icone;
+use crate::dessin::couleur::couleur;
 use crate::icones;
 use crate::mesures::VOLET_ROUE;
 use crate::place::{vers_egui, vers_le_coeur};

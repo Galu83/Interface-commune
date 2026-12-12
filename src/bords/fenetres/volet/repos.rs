@@ -9,6 +9,7 @@ use ic_coeur::gestes::sonde::{cause_au_repos, fois_a_noter};
 
 use super::fenetre::Volet;
 use super::{AU_REPOS, Etape, nom_etape, noter};
+use crate::bords::ignorer::ignorer;
 use crate::fenetres::Ouvert;
 use crate::systeme;
 
@@ -54,7 +55,10 @@ impl Volet<'_> {
         if let Some(h) = self.hwnd {
             systeme::cacher(h);
         }
-        let _ = self.sans_dessin_au_repos();
+        ignorer(
+            self.sans_dessin_au_repos(),
+            "cachée : au repos ou non, rien de plus à faire",
+        );
     }
 
     /// Une image complète alors que rien n'est ouvert : comptée par cause

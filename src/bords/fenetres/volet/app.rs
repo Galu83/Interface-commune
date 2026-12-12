@@ -10,9 +10,10 @@ use super::memoire::{mesure_due, mesurer_egui};
 use super::{
     Etape, IMAGES_DESSINEES, ImageVue, OBSERVATEUR, REVEILS_DE_LA_LOGIQUE, discret, fleches_en_tab, voilee,
 };
-use crate::apparence::couleur;
 use crate::bords::fenetres::surveillance::FIL_DES_FENETRES;
+use crate::bords::ignorer::ignorer;
 use crate::bords::verrou::verrou;
+use crate::dessin::couleur::couleur;
 use crate::surface;
 use crate::systeme::{self, hwnd_de};
 
@@ -136,7 +137,10 @@ impl eframe::App for Volet<'_> {
                 if let Some(h) = self.hwnd {
                     systeme::cacher(h);
                 }
-                let _ = self.sans_dessin_au_repos();
+                ignorer(
+                    self.sans_dessin_au_repos(),
+                    "cachée : au repos ou non, rien de plus à faire",
+                );
             }
             Etape::MiseEnPlace { m, images } => self.mettre_en_place(&ctx, m, images),
             Etape::Montree { .. } => self.montree_image(ui, action),

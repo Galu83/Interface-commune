@@ -8,18 +8,18 @@
 //!   des lignes égales ([`colonnes`]) ;
 //! - [`carte_couleur`] : une carte avec cette rangée, et la bulle « Annuler » en option.
 //!
-//! Les couleurs viennent d'un seul endroit : [`crate::apparence::couleurs_pastilles`]
+//! Les couleurs viennent d'un seul endroit : [`ic_coeur::theme::couleurs_pastilles`]
 //! ([`palette`]). Rien de nouveau n'est écrit ailleurs.
 
 use egui::{EventFilter, Key, Modifiers, Rect, Response, Sense, Ui, pos2, vec2};
 
-use crate::apparence::couleurs_pastilles;
 use crate::dessin::carte_large;
 use crate::mesures::{PASTILLE_HAUTEUR, PASTILLE_LARGEUR};
 use crate::nuancier::{ZONE, dessiner_pastille};
 use crate::parametres::{Contexte, modele::Valeur};
 use crate::pastilles::{Pastille, carre};
 use crate::theme::{Palette, Rgb};
+use ic_coeur::theme::couleurs_pastilles;
 
 /// Les couleurs proposées : celles des pastilles du volet (une seule liste pour tous).
 pub fn palette() -> [Rgb; 10] {

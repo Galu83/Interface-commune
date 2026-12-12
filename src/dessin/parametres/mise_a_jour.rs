@@ -6,7 +6,7 @@
 use egui::RichText;
 
 use super::Parametres;
-use crate::apparence::couleur;
+use crate::dessin::couleur::couleur;
 use crate::dessin::{self, Genre, bouton, carte, carte_large, interrupteur_ecrit, titre_section};
 use crate::parametres::modele::Valeur;
 use crate::polices::semibold;

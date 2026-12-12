@@ -6,7 +6,7 @@
 use egui::{CornerRadius, RichText, Sense, vec2};
 
 use super::Parametres;
-use crate::apparence::couleur;
+use crate::dessin::couleur::couleur;
 use crate::dessin::{self, Genre, bouton};
 use crate::parametres::modele;
 use crate::polices::semibold;

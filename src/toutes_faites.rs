@@ -14,12 +14,10 @@
 //! poignée ([`Poignee::changer`], [`Poignee::fermer`]) et ouvrir ou fermer d'autres
 //! fenêtres, la sienne aussi.
 //!
-//! Refonte, bloc H : le dessin de ces fenêtres vit dans `crate::dessin::toutes_faites`
-//! (`simple`, `prete`, `lecture`) et il est repris ici, aux mêmes chemins. Ce module garde ce
-//! qui touche à la boucle : la poignée, l'ouverture, le rappel, la hauteur demandée à Windows.
-//!
-//! Refonte, bloc J : le code vit dans `crate::bords::fenetres::toutes_faites`, avec les bords
-//! Windows des fenêtres ; il est repris ici, aux mêmes chemins.
+//! Ce module ne garde aucun code : il reprend, aux mêmes chemins qu'avant la refonte, le dessin de
+//! ces fenêtres (`crate::dessin::toutes_faites` : `simple`, `prete`, `lecture`) et ce qui touche à
+//! la boucle (`crate::bords::fenetres::toutes_faites` : la poignée, l'ouverture, le rappel, la
+//! hauteur demandée à Windows).
 
 pub use crate::bords::fenetres::toutes_faites::*;
 pub use crate::dessin::toutes_faites::{

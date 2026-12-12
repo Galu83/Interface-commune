@@ -9,7 +9,7 @@ use egui::epaint::text::{LayoutJob, TextFormat, TextWrapping};
 use egui::text_selection::LabelSelectionState;
 use egui::{Align, Color32, FontId, Galley, Sense, Stroke, Ui, vec2};
 
-use crate::apparence::couleur;
+use crate::dessin::couleur::couleur;
 use crate::theme::{Palette, Rgb};
 
 /// Ce que montre la fenêtre de lecture.

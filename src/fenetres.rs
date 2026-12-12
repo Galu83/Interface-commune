@@ -1,5 +1,7 @@
-//! Le fil des fenêtres, sans Windows (tout est testé) : les demandes que l'icône lui envoie,
-//! ce que partagent les fils, et sa boucle.
+//! Le fil des fenêtres : les demandes que l'icône lui envoie, ce que partagent les fils, et sa
+//! boucle. Ce module ne garde aucun code : les décisions viennent du cœur (`ic_coeur::gestes`),
+//! la boucle et ses appels à Windows des bords (`crate::bords::fenetres`), repris ici aux chemins
+//! d'avant la refonte.
 //!
 //! Un fil à part tient **la seule boucle de fenêtres du programme** (winit n'en accepte
 //! qu'une). Sa fenêtre principale est celle du volet et du petit menu, préparée une fois, au
@@ -22,11 +24,8 @@
 //!
 //! Un logiciel qui tient sa propre boucle eframe (au lieu de `boucle_des_fenetres`) suit
 //! les mêmes règles avec [`superviser_les_fenetres`] : il dit comment lancer sa boucle et quoi
-//! faire de ses fenêtres perdues ([`Supervise`]), la supervision compte les pertes
-//! (`Pertes`) et décide quand les recréer ([`Reprise`]).
-//!
-//! Refonte, bloc J : le code vit dans `crate::bords::fenetres`, avec les bords
-//! Windows des fenêtres ; il est repris ici, aux mêmes chemins.
+//! faire de ses fenêtres perdues ([`Supervise`]) ; la supervision compte les pertes et suit la
+//! même décision de reprise que la boucle, prise par le cœur ([`Reprise`]).
 
 // La décision d'un clic, la garde, les demandes pas lues, les pertes et leur reprise : calcul pur,
 // dans le cœur (bloc D), repris ici à leurs chemins d'avant.

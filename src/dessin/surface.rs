@@ -22,8 +22,8 @@ use ic_coeur::gestes::menu::en_gras;
 use ic_coeur::placement::surface as mise_en_page;
 
 use crate::Logiciel;
-use crate::apparence::couleur;
 use crate::briques::{self, Brique};
+use crate::dessin::couleur::couleur;
 use crate::dessin::{self, ligne_menu};
 use crate::menu::{self, Choix};
 use crate::mesures::{MENU_ECART, SEPARATEUR};

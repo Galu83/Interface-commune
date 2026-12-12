@@ -19,7 +19,7 @@ mod navigation;
 use std::time::Instant;
 
 use crate::Reglages;
-use crate::apparence::couleur;
+use crate::dessin::couleur::couleur;
 use crate::mesures::NAVIGATION_MARGES as MARGE_NAVIGATION;
 use crate::textes::{Textes, remplir};
 use crate::theme::Palette;

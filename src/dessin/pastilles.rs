@@ -223,7 +223,7 @@ fn triangle_du_badge(carre: Rect) -> [egui::Pos2; 3] {
 fn badge(peintre: &egui::Painter, p: &Palette, carre: Rect, fond: Rgb) {
     let t = triangle_du_badge(carre);
     let centre = (t[0].to_vec2() + t[1].to_vec2() + t[2].to_vec2()) / 3.0;
-    // Le liseré : le même triangle, agrandi de 1,5 point autour de son centre.
+    // Le liseré : le même triangle, agrandi de 35 % autour de son centre.
     let lisere = t.map(|s| centre.to_pos2() + (s.to_vec2() - centre) * 1.35);
     peintre.add(egui::Shape::convex_polygon(
         lisere.to_vec(),

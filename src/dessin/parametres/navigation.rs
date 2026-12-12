@@ -5,7 +5,7 @@
 use egui::{Align2, CornerRadius, FontId, RichText, Sense, pos2, vec2};
 
 use super::{Logo, Parametres};
-use crate::apparence::couleur;
+use crate::dessin::couleur::couleur;
 use crate::dessin::{self, titre_page};
 use crate::mesures::{
     ESPACE_COMMUNES, NAVIGATION_LIGNE as LIGNE_NAVIGATION, NAVIGATION_TEXTE_X, RAYON_ALERTE, TAILLE_LOGO,

@@ -8,8 +8,8 @@ use eframe::egui::{self, Ui, ViewportCommand, vec2};
 
 use super::autres::{AutresFenetres, Cadre, Contenu, Jeton, Ouverture};
 use crate::Textes;
-use crate::apparence::couleur;
 use crate::bords::verrou::verrou;
+use crate::dessin::couleur::couleur;
 use crate::place::Place;
 use crate::theme::Palette;
 
@@ -27,6 +27,14 @@ struct Partage<T> {
 }
 
 type Partagee<T> = Arc<Mutex<Partage<T>>>;
+
+/// Ce qu'il faut dessiner, copié sous le verrou, le verrou rendu aussitôt : egui ne s'appelle
+/// jamais en le tenant (`docs/ORGANIGRAMME.md`, §6 ; audit A12-14). `None` : la poignée a demandé
+/// la fermeture.
+fn a_dessiner<T: Clone>(partage: &Partagee<T>) -> Option<T> {
+    let g = verrou(partage);
+    (!g.fermer).then(|| g.donnees.clone())
+}
 
 /// Ce qui reste au logiciel d'une fenêtre toute faite ouverte : la changer, la fermer. Se
 /// clone et s'utilise depuis n'importe quel fil.
@@ -149,19 +157,15 @@ impl Contenu for ContenuSimple {
             self.etat.fenetre_neuve();
         }
         let echap = ui.input(|i| i.key_pressed(egui::Key::Escape));
-        let (clic, largeur) = {
-            let g = verrou(&self.partage);
-            if g.fermer {
-                cadre.fermer();
-                return;
-            }
-            let largeur = g.donnees.largeur_fenetre();
-            let mut clic = None;
-            egui::Frame::new().fill(couleur(p.fond)).show(ui, |ui| {
-                clic = dessiner_simple(ui, p, &self.textes, &g.donnees, &mut self.etat);
-            });
-            (clic, largeur)
+        let Some(donnees) = a_dessiner(&self.partage) else {
+            cadre.fermer();
+            return;
         };
+        let largeur = donnees.largeur_fenetre();
+        let mut clic = None;
+        egui::Frame::new().fill(couleur(p.fond)).show(ui, |ui| {
+            clic = dessiner_simple(ui, p, &self.textes, &donnees, &mut self.etat);
+        });
         if echap && !self.etat.abandonner() {
             cadre.fermer();
         }
@@ -252,12 +256,11 @@ impl Contenu for ContenuLecture {
                     });
                 ui.separator();
             }
-            let g = verrou(&self.partage);
-            if g.fermer {
+            let Some(donnees) = a_dessiner(&self.partage) else {
                 cadre.fermer();
                 return;
-            }
-            clic = dessiner_lecture(ui, p, &g.donnees, &mut self.etat);
+            };
+            clic = dessiner_lecture(ui, p, &donnees, &mut self.etat);
         });
         if let Some(m) = clic {
             (self.rappel)(ReponseLecture::Mot(m));

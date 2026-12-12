@@ -6,7 +6,7 @@
 use egui::text_edit::TextEditState;
 use egui::{Align, RichText, Sense, TextureHandle, Ui, vec2};
 
-use crate::apparence::couleur;
+use crate::dessin::couleur::couleur;
 use crate::dessin::{self, Genre};
 use crate::theme::Palette;
 use crate::{FaireLogo, Textes, polices};

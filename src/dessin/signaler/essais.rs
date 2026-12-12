@@ -5,7 +5,6 @@
 use egui::{Key, Modifiers, Pos2, RawInput, Vec2};
 
 use super::*;
-use crate::apparence::Apparence;
 use crate::signaler::{TAILLE, TAILLE_MIN};
 use crate::textes::{ANGLAIS, FRANCAIS};
 use ic_coeur::gestes::signaler::Avis;
@@ -47,9 +46,9 @@ pub(crate) fn clic(pos: Pos2) -> [Event; 3] {
 pub(crate) fn contexte() -> (egui::Context, Palette) {
     let ctx = egui::Context::default();
     ctx.set_fonts(crate::polices::polices_ou_vides());
-    let apparence = Apparence::de(Default::default(), Some(false));
-    apparence.appliquer(&ctx);
-    (ctx, apparence.palette.clone())
+    let p = Palette::de(&ic_coeur::theme::impose(Default::default(), Some(false)));
+    crate::dessin::apparence::appliquer(&ctx, &p);
+    (ctx, p)
 }
 
 /// L'entrée de l'image de ce rang, dans une fenêtre de cette taille ; l'heure inventée avance d'un

@@ -4,7 +4,7 @@
 use egui::RichText;
 
 use super::Parametres;
-use crate::apparence::couleur;
+use crate::dessin::couleur::couleur;
 use crate::dessin::{self, Genre, bouton, carte, carte_info, titre_section};
 use crate::polices::semibold;
 use crate::textes::remplir;

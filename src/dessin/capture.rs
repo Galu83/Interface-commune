@@ -14,9 +14,10 @@ use std::path::{Path, PathBuf};
 use egui::TextureId;
 use egui::epaint::Primitive;
 
+use super::apparence::appliquer;
+use super::couleur::couleur;
 use super::parametres::Parametres;
 use super::surface;
-use crate::apparence::{Apparence, couleur};
 use crate::mesures::PARAMETRES_TAILLE;
 use crate::parametres::modele;
 use crate::theme::Palette;
@@ -217,9 +218,9 @@ fn capturer(
     let polices = polices::polices()?;
     let ctx = egui::Context::default();
     ctx.set_fonts(polices);
-    let a = Apparence::de(Default::default(), Some(o.sombre));
-    a.appliquer(&ctx);
-    let p = a.palette.clone();
+    // Le thème imposé (clair ou sombre), sans lire Windows : la palette vient du cœur.
+    let p = Palette::de(&ic_coeur::theme::impose(Default::default(), Some(o.sombre)));
+    appliquer(&ctx, &p);
     let fond = couleur(if menu { p.fond_menu } else { p.fond });
     let echelle = o.echelle.clamp(0.5, 4.0);
     let mut textures: HashMap<TextureId, Texture> = HashMap::new();

@@ -96,7 +96,7 @@ pub enum Brique {
     },
     /// Une rangée d'appareils (ordinateurs, claviers…) en pastilles colorées, sur 2 colonnes
     /// (retour à la ligne à partir de 3), sous un titre facultatif. Une pastille avec `cle` :
-    /// un clic ferme le volet et rend la clé. Couleurs : [`crate::apparence::couleurs_pastilles`].
+    /// un clic ferme le volet et rend la clé. Couleurs : [`ic_coeur::theme::couleurs_pastilles`].
     Pastilles {
         /// Le titre au-dessus de la rangée.
         titre: Option<String>,

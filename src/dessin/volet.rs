@@ -16,8 +16,8 @@ use ic_coeur::gestes::alerte::Reponse;
 use ic_coeur::placement::surface as mise_en_page;
 
 use crate::Logiciel;
-use crate::apparence::couleur;
 use crate::briques::{self, Brique, Geste};
+use crate::dessin::couleur::couleur;
 use crate::dessin::{self, alerte, alerte::Confirmation, bandeau, surface::Choisi};
 use crate::mesures::{VOLET_ENTETE_DROITE, VOLET_MARGE_ETAT};
 use crate::theme::{Palette, TAILLE_PETIT};

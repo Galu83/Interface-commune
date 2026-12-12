@@ -77,7 +77,9 @@ impl Demandes {
             verrou(&self.non_lues).refusee();
         }
         self.reveil.sonner();
-        if let Some(c) = verrou(&self.lecteur).as_ref() {
+        // Copié, le verrou rendu : egui ne s'appelle jamais en le tenant (A12-14).
+        let lecteur = verrou(&self.lecteur).clone();
+        if let Some(c) = lecteur {
             c.request_repaint();
         }
         // Un message à la fenêtre principale cachée : l'image qui lit la demande se fait dans le
