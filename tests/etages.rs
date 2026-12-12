@@ -237,13 +237,17 @@ fn le_dessin_n_appelle_pas_windows() {
     );
 }
 
-/// Ce que le dessin ne fait pas non plus (audit A12-19) : lire l'heure, le disque ou
-/// l'environnement, tenir un état global, passer par les bords ou leurs façades.
-const PAS_DANS_LE_DESSIN: [&str; 21] = [
+/// Ce que le dessin ne fait pas non plus : lire l'heure, le disque ou l'environnement, lancer un
+/// fil ou un programme, ouvrir le réseau, tenir un état global, passer par les bords ou leurs
+/// façades (les polices : les bords les lisent et les posent dans egui, le dessin les y trouve).
+const PAS_DANS_LE_DESSIN: [&str; 25] = [
     "Instant::now",
     "SystemTime",
     "fs::",
     "std::env",
+    "std::thread",
+    "std::net",
+    "std::process",
     "static mut",
     "thread_local",
     "OnceLock",
@@ -253,6 +257,7 @@ const PAS_DANS_LE_DESSIN: [&str; 21] = [
     "std::sync::atomic",
     "crate::bords",
     "crate::apparence",
+    "crate::polices",
     "crate::sonde",
     "crate::systeme",
     "crate::fenetres",
@@ -263,24 +268,121 @@ const PAS_DANS_LE_DESSIN: [&str; 21] = [
     "crate::presse_papiers",
 ];
 
-/// Les seules exceptions, chacune avec sa raison : (fichier sous `src/dessin/`, motif).
-const EXCEPTIONS_DU_DESSIN: [(&str, &str, &str); 3] = [
-    (
-        "parametres/gestes.rs",
-        "Instant::now",
-        "`changer` et `changer_a_confirmer` : le logiciel les appelle entre deux images",
-    ),
-    (
-        "parametres.rs",
-        "Instant::now",
-        "`Parametres::heure` avant la première image (l'heure de l'image sinon)",
-    ),
-    (
-        "capture.rs",
-        "fs::",
-        "écrire l'image PNG à l'endroit que l'appelant demande (images de référence)",
-    ),
+/// Une exception, qui vaut pour les seules lignes qui la portent : le fichier sous
+/// `src/dessin/`, un extrait de la ligne, le motif permis sur cette ligne, la raison.
+struct Exception {
+    fichier: &'static str,
+    ligne: &'static str,
+    motif: &'static str,
+    raison: &'static str,
+}
+
+/// Les seules exceptions, chacune pour une ligne précise.
+const EXCEPTIONS_DU_DESSIN: [Exception; 6] = [
+    Exception {
+        fichier: "parametres/gestes.rs",
+        ligne: "self.changer_a(l, cle, titre, avant, apres, Instant::now())",
+        motif: "Instant::now",
+        raison: "`changer` : le logiciel l'appelle entre deux images, hors du dessin",
+    },
+    Exception {
+        fichier: "parametres/gestes.rs",
+        ligne: "self.changer_a_confirmer_a(l, cle, titre, avant, apres, Instant::now())",
+        motif: "Instant::now",
+        raison: "`changer_a_confirmer` : le logiciel l'appelle entre deux images, hors du dessin",
+    },
+    Exception {
+        fichier: "capture.rs",
+        ligne: "std::fs::create_dir_all(d)",
+        motif: "fs::",
+        raison: "le dossier de l'image PNG que l'appelant demande (bloc I)",
+    },
+    Exception {
+        fichier: "capture.rs",
+        ligne: "std::fs::write(chemin, self.png()?)",
+        motif: "fs::",
+        raison: "écrire l'image PNG à l'endroit que l'appelant demande (bloc I)",
+    },
+    Exception {
+        fichier: "capture.rs",
+        ligne: "crate::bords::systeme::polices::polices()?",
+        motif: "crate::bords",
+        raison: "une capture se fait sans fenêtre : elle lit elle-même les polices (bloc I)",
+    },
+    Exception {
+        fichier: "essais.rs",
+        ligne: "crate::bords::systeme::polices::",
+        motif: "crate::bords",
+        raison: "les essais du dessin posent les polices du PC, comme le font les fenêtres",
+    },
 ];
+
+/// Les chemins d'un `use`, dépliés : `crate::{a, b::{c, d as e}}` donne `crate::a`, `crate::b::c`
+/// et `crate::b::d as e`. Un motif caché dans un import groupé se voit ainsi.
+fn deplier(chemin: &str) -> Vec<String> {
+    let chemin = chemin.split_whitespace().collect::<Vec<_>>().join(" ");
+    let (Some(ouverte), Some(fermee)) = (chemin.find('{'), chemin.rfind('}')) else {
+        return vec![chemin];
+    };
+    let prefixe = chemin.get(..ouverte).unwrap_or("");
+    let interieur = chemin.get(ouverte + 1..fermee).unwrap_or("");
+    let mut parties = Vec::new();
+    let (mut profondeur, mut debut) = (0_usize, 0);
+    for (i, c) in interieur.char_indices() {
+        match c {
+            '{' => profondeur += 1,
+            '}' => profondeur = profondeur.saturating_sub(1),
+            ',' if profondeur == 0 => {
+                parties.push(interieur.get(debut..i).unwrap_or(""));
+                debut = i + 1;
+            }
+            _ => {}
+        }
+    }
+    parties.push(interieur.get(debut..).unwrap_or(""));
+    parties
+        .into_iter()
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .flat_map(|p| deplier(&format!("{prefixe}{p}")))
+        .collect()
+}
+
+/// Les chemins dépliés de chaque `use` du code (sans commentaires).
+fn imports(code: &str) -> Vec<String> {
+    let mut chemins = Vec::new();
+    for (i, _) in code.match_indices("use ") {
+        let (avant, suite) = code.split_at(i);
+        if avant.chars().last().is_some_and(est_identifiant) {
+            continue;
+        }
+        let instruction = suite.strip_prefix("use ").unwrap_or(suite);
+        let instruction = instruction.split_once(';').map_or(instruction, |(u, _)| u);
+        chemins.extend(deplier(instruction));
+    }
+    chemins
+}
+
+/// Ce que le dessin écrit de défendu dans `code` (le fichier `relatif`, sous `src/dessin/`) :
+/// (le motif, la ligne ou le chemin importé qui le porte), exceptions écartées et notées dans
+/// `vues` (leur rang dans [`EXCEPTIONS_DU_DESSIN`]).
+fn defendus(relatif: &str, code: &str, vues: &mut Vec<usize>) -> Vec<(&'static str, String)> {
+    let lignes = code.lines().map(str::trim).map(str::to_string);
+    let mut trouves = Vec::new();
+    for ligne in lignes.chain(imports(code)) {
+        for motif in PAS_DANS_LE_DESSIN.iter().filter(|m| contient(&ligne, m)) {
+            let permise = EXCEPTIONS_DU_DESSIN
+                .iter()
+                .position(|e| e.fichier == relatif && e.motif == *motif && ligne.contains(e.ligne));
+            match permise {
+                Some(rang) => vues.push(rang),
+                None if trouves.iter().any(|(m, _)| m == motif) => {}
+                None => trouves.push((*motif, ligne.clone())),
+            }
+        }
+    }
+    trouves
+}
 
 #[test]
 fn le_dessin_ne_lit_ni_l_heure_ni_le_disque_ni_l_etat_global() {
@@ -288,7 +390,7 @@ fn le_dessin_ne_lit_ni_l_heure_ni_le_disque_ni_l_etat_global() {
     let mut fichiers = sources(&dessin);
     fichiers.push(Path::new(RACINE).join("src/dessin.rs"));
     let mut trouvees = Vec::new();
-    let mut exceptions_vues = Vec::new();
+    let mut vues = Vec::new();
     for chemin in &fichiers {
         let relatif = chemin.strip_prefix(&dessin).map_or_else(
             |_| "../dessin.rs".to_string(),
@@ -296,15 +398,8 @@ fn le_dessin_ne_lit_ni_l_heure_ni_le_disque_ni_l_etat_global() {
         );
         let code =
             sans_commentaires(&fs::read_to_string(chemin).unwrap_or_else(|e| panic!("{chemin:?} : {e}")));
-        for motif in PAS_DANS_LE_DESSIN.iter().filter(|m| contient(&code, m)) {
-            if EXCEPTIONS_DU_DESSIN
-                .iter()
-                .any(|(f, m, _)| *f == relatif && m == motif)
-            {
-                exceptions_vues.push((relatif.clone(), *motif));
-            } else {
-                trouvees.push(format!("src/dessin/{relatif} : « {motif} »"));
-            }
+        for (motif, ligne) in defendus(&relatif, &code, &mut vues) {
+            trouvees.push(format!("src/dessin/{relatif} : « {motif} » dans « {ligne} »"));
         }
         let statique = code.lines().map(str::trim_start).any(|l| {
             [
@@ -322,15 +417,44 @@ fn le_dessin_ne_lit_ni_l_heure_ni_le_disque_ni_l_etat_global() {
     }
     assert!(
         trouvees.is_empty(),
-        "le dessin reçoit ce qu'il montre : ni heure, ni disque, ni état global, ni bords \
-         (ORGANIGRAMME.md, §10) : {trouvees:?}"
+        "le dessin reçoit ce qu'il montre : ni heure, ni disque, ni fil, ni réseau, ni état \
+         global, ni bords (ORGANIGRAMME.md, §10) : {trouvees:?}"
     );
-    for (f, m, raison) in EXCEPTIONS_DU_DESSIN {
+    for (rang, e) in EXCEPTIONS_DU_DESSIN.iter().enumerate() {
         assert!(
-            exceptions_vues.iter().any(|(vf, vm)| vf == f && *vm == m),
-            "exception qui ne sert plus, à retirer : {f} « {m} » ({raison})"
+            vues.contains(&rang),
+            "exception qui ne sert plus, à retirer : {} « {} » ({})",
+            e.fichier,
+            e.ligne,
+            e.raison
         );
     }
+}
+
+/// Un import groupé ou renommé se déplie ; une exception ne vaut que pour sa ligne.
+#[test]
+fn les_imports_se_deplient_et_les_exceptions_valent_pour_une_ligne() {
+    assert_eq!(
+        imports("use crate::{Textes, polices};\npub(crate) use crate::a::{b::{c, d as e}, f};"),
+        [
+            "crate::Textes",
+            "crate::polices",
+            "crate::a::b::c",
+            "crate::a::b::d as e",
+            "crate::a::f"
+        ]
+    );
+    assert!(
+        imports("fn refuse() {}").is_empty(),
+        "« refuse » n'est pas un `use`"
+    );
+    let mut vues = Vec::new();
+    let code = "let a = Instant::now();\nself.changer_a(l, cle, titre, avant, apres, Instant::now());";
+    let trouves = defendus("parametres/gestes.rs", code, &mut vues);
+    assert_eq!(trouves, [("Instant::now", "let a = Instant::now();".to_string())]);
+    assert_eq!(vues, [0], "la ligne permise est vue, et seulement elle");
+    let groupe = "use crate::{Textes,\n    polices};";
+    assert_eq!(defendus("signaler.rs", groupe, &mut vues).len(), 1);
 }
 
 /// Les modules qui appellent Windows aujourd'hui, hors de `src/bords/`. Chacun sort de cette

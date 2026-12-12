@@ -106,6 +106,7 @@ pub fn logos_absents(logos: &[char]) -> Result<Vec<char>, String> {
 #[cfg(test)]
 mod essais {
     use super::*;
+    use crate::dessin::polices::icone_posee;
     use crate::pastilles::{Marque, marque};
 
     /// Un glyphe absent de la police d'icônes (Windows 10 : Segoe MDL2 Assets n'a pas tout)
@@ -151,5 +152,21 @@ mod essais {
         }
         // Un caractère qui n'existe dans aucune police d'icônes : la lettre.
         assert!(!polices::icone_disponible('\u{F8FE}'));
+    }
+
+    /// Le dessin ne lit rien sur le disque : il interroge la police posée dans egui par les
+    /// bords. Elle répond comme la police lue au démarrage ; seule la police d'icônes compte,
+    /// pas celle du texte qui la complète dans sa famille (« A »).
+    #[test]
+    fn la_police_posee_repond_comme_la_police_lue() {
+        let ctx = egui::Context::default();
+        ctx.set_fonts(polices::polices_ou_vides());
+        let mut sortie = ctx.run_ui(egui::RawInput::default(), |_| {});
+        sortie.textures_delta.clear();
+        for c in [
+            '\u{E977}', '\u{E7F8}', '\u{E7F4}', '\u{E70A}', '\u{EC59}', '\u{E7FC}', '\u{F8FE}', 'A',
+        ] {
+            assert_eq!(icone_posee(&ctx, c), polices::icone_disponible(c), "{c:?}");
+        }
     }
 }

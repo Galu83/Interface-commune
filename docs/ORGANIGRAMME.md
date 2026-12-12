@@ -229,7 +229,10 @@ complète, bloc par bloc, est au §13.
   cœur).
 - **Entrées / sorties** : une palette, des textes, la valeur courante → ce que l'utilisateur a
   fait (valeur changée, choix).
-- **Touche le système ?** non.
+- **Touche le système ?** non. Les polices aussi lui arrivent comme des données : les bords les
+  lisent sur le disque (bloc L) et les posent dans egui ; le dessin les y trouve
+  (`dessin::polices`), y compris pour savoir si la police d'icônes a un glyphe.
+  `tests/etages.rs` le vérifie, imports groupés compris.
 - **Test sans matériel** : mise en page egui sans fenêtre ; images de référence ; navigation au
   clavier simulée (Tab, flèches, Entrée, Échap) ; noms pour le lecteur d'écran.
 
@@ -264,8 +267,9 @@ complète, bloc par bloc, est au §13.
   référence.
 - **Ne fait pas** : ouvrir une fenêtre, lire l'écran.
 - **Entrées / sorties** : un logiciel (souvent inventé), une échelle, clair ou sombre → des PNG.
-- **Touche le système ?** disque, seulement pour écrire les PNG demandés ; il lit les polices de
-  Windows (bloc L) comme tout dessin.
+- **Touche le système ?** disque, seulement pour écrire les PNG demandés ; et, sans fenêtre pour
+  les lui poser, il lit lui-même les polices de Windows (bloc L). `tests/etages.rs` permet ces
+  lignes, et elles seules, chacune nommée avec sa raison.
 - **Test sans matériel** : c'est lui qui rend possibles les tests de rendu. La fenêtre simple et
   la fenêtre « est prête » ont déjà leurs images ; la fenêtre de lecture est à ajouter.
 

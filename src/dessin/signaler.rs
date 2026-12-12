@@ -14,11 +14,12 @@ use ic_coeur::gestes::signaler::{SuiviSignaler, geste, sortie};
 
 pub use ic_coeur::gestes::signaler::{BoutonSignaler, DESCRIPTION_MAX, Ecran, GesteSignaler};
 
+use crate::Textes;
 use crate::dessin::couleur::couleur;
+use crate::dessin::polices;
 use crate::dessin::{self, Genre};
 use crate::mesures::FENETRE_MARGES;
 use crate::theme::{ARRONDI_CONTROLE, Palette, Ton};
-use crate::{Textes, polices};
 
 /// Le champ ne descend pas sous cette hauteur (points) : dans une fenêtre trop petite, la page
 /// entière défile.

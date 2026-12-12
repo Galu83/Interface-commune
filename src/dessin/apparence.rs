@@ -5,7 +5,7 @@
 use egui::{FontId, TextStyle};
 
 use crate::dessin::couleur::couleur;
-use crate::polices::{semibold, titre};
+use crate::dessin::polices::{semibold, titre};
 use crate::theme::{ARRONDI_CARTE, ARRONDI_CONTROLE, Palette, TAILLE_PETIT, TAILLE_TEXTE, TAILLE_TITRE};
 
 /// Le style de texte des titres de section (« section »), en Semibold.

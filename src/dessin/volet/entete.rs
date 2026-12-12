@@ -8,10 +8,10 @@ use ic_coeur::placement::surface as mise_en_page;
 
 use crate::dessin::bouton_icone;
 use crate::dessin::couleur::couleur;
+use crate::dessin::polices::titre;
 use crate::icones;
 use crate::mesures::VOLET_ROUE;
 use crate::place::{vers_egui, vers_le_coeur};
-use crate::polices::titre;
 use crate::theme::{Palette, TAILLE_PETIT, TAILLE_TITRE_VOLET};
 
 /// La distance du haut d'un texte à sa ligne de base (points).

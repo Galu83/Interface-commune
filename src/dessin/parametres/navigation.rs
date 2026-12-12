@@ -6,6 +6,7 @@ use egui::{Align2, CornerRadius, FontId, RichText, Sense, pos2, vec2};
 
 use super::{Logo, Parametres};
 use crate::dessin::couleur::couleur;
+use crate::dessin::polices::semibold;
 use crate::dessin::{self, titre_page};
 use crate::mesures::{
     ESPACE_COMMUNES, NAVIGATION_LIGNE as LIGNE_NAVIGATION, NAVIGATION_TEXTE_X, RAYON_ALERTE, TAILLE_LOGO,
@@ -15,7 +16,6 @@ use crate::mesures::{
 use crate::mesures::{
     NAVIGATION_LARGEUR_MAX as LARGEUR_NAVIGATION_MAX, NAVIGATION_LARGEUR_MIN as LARGEUR_NAVIGATION_MIN,
 };
-use crate::polices::semibold;
 use crate::textes::remplir;
 use crate::theme::{Palette, TAILLE_PETIT};
 use crate::{Reglages, icones};
@@ -189,7 +189,7 @@ impl Parametres {
                     }
                     ui.label(
                         RichText::new(format!("{titre} › {s}"))
-                            .font(crate::polices::titre(crate::theme::TAILLE_TITRE)),
+                            .font(crate::dessin::polices::titre(crate::theme::TAILLE_TITRE)),
                     );
                 });
                 ui.add_space(8.0);

@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use egui::epaint::text::VariationCoords;
-use egui::{FontData, FontDefinitions, FontFamily, FontId, FontTweak};
+use egui::{FontData, FontDefinitions, FontFamily, FontTweak};
 
 use ic_coeur::theme::polices::{self as plan, Famille, Police};
 
@@ -19,26 +19,6 @@ use crate::bords::verrou::verrou;
 
 /// Les fichiers de polices, dans le dossier des polices de Windows.
 pub use ic_coeur::theme::polices::{ICONES_FLUENT, ICONES_MDL2, SEGOE, SEGOE_SEMIBOLD, SEGOE_VARIABLE};
-
-/// Le texte courant, à cette taille (points).
-pub fn texte(taille: f32) -> FontId {
-    FontId::proportional(taille)
-}
-
-/// Semibold : titres de section, élément choisi, état.
-pub fn semibold(taille: f32) -> FontId {
-    FontId::new(taille, FontFamily::Name(plan::SEMIBOLD.into()))
-}
-
-/// Semibold à la taille optique des grands titres (titre de page, gros titre du volet).
-pub(crate) fn titre(taille: f32) -> FontId {
-    FontId::new(taille, FontFamily::Name(plan::TITRE.into()))
-}
-
-/// Les icônes (Segoe Fluent Icons), dessinées à leur taille réelle.
-pub fn icones(taille: f32) -> FontId {
-    FontId::new(taille, FontFamily::Name(plan::ICONES.into()))
-}
 
 /// Le dossier des polices de Windows (retrouvé par la variable d'environnement).
 pub fn dossier() -> Option<PathBuf> {
@@ -136,6 +116,7 @@ pub fn polices_ou_vides() -> FontDefinitions {
 #[cfg(test)]
 mod essais {
     use super::*;
+    use crate::dessin::polices::{icones, semibold, texte, titre};
 
     /// Les polices se lisent dans le dossier `Fonts` de Windows, retrouvé sans chemin écrit
     /// en dur.

@@ -8,9 +8,9 @@
 use egui::{RichText, Sense, Stroke, Ui, vec2};
 
 use crate::dessin::couleur::couleur;
+use crate::dessin::polices::semibold;
 use crate::dessin::{self, icone};
 use crate::mesures::LIGNE_ARRONDI;
-use crate::polices::semibold;
 use crate::theme::{Palette, TAILLE_TEXTE, Ton};
 
 use ic_coeur::theme::{couleur_glyphe_bandeau as couleur_glyphe, fond_bandeau, glyphe_du_ton};
@@ -85,7 +85,7 @@ mod essais {
     #[test]
     fn pleine_largeur_et_phrase_a_la_ligne() {
         let ctx = egui::Context::default();
-        ctx.set_fonts(crate::polices::polices_ou_vides());
+        crate::dessin::essais::poser_les_polices(&ctx);
         let p = Palette::de(&ChoixWindows::default());
         let taille = |phrase: &str| {
             let b = Bandeau {
@@ -113,7 +113,7 @@ mod essais {
         let longue = taille(&"Une phrase inventée qui ne tient pas sur une ligne. ".repeat(4));
         assert!((court.width() - 300.0).abs() < 1.0, "{court:?}");
         assert!((longue.width() - court.width()).abs() < 1.0, "{longue:?}");
-        if crate::polices::polices().is_ok() {
+        if crate::dessin::essais::polices_du_pc() {
             assert!(phrase.height() > court.height(), "{phrase:?} {court:?}");
             assert!(longue.height() > phrase.height(), "{longue:?} {phrase:?}");
         }

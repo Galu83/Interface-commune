@@ -8,10 +8,11 @@ use egui::{Align, RichText, Sense, TextureHandle, Ui, vec2};
 use ic_coeur::gestes::simple::{self as regles, BoutonClique, BoutonVu};
 
 use crate::dessin::couleur::couleur;
+use crate::dessin::polices;
 use crate::dessin::{self, Genre};
 use crate::mesures::FENETRE_MARGES;
 use crate::theme::Palette;
-use crate::{FaireLogo, Textes, polices};
+use crate::{FaireLogo, Textes};
 
 /// Hauteur au plus d'une fenêtre simple (points) : au-delà, le contenu défile.
 pub(crate) const HAUTEUR_MAX: f32 = 640.0;

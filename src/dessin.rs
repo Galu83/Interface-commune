@@ -23,10 +23,13 @@ pub(crate) mod capture;
 mod controles;
 pub(crate) mod couleur;
 pub(crate) mod couleurs;
+#[cfg(test)]
+pub(crate) mod essais;
 pub(crate) mod menu_choix;
 pub(crate) mod nuancier;
 pub(crate) mod parametres;
 pub(crate) mod pastilles;
+pub(crate) mod polices;
 pub(crate) mod seuils;
 pub(crate) mod signaler;
 pub(crate) mod surface;

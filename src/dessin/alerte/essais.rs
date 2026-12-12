@@ -94,7 +94,7 @@ struct Volet {
 impl Volet {
     fn new() -> Volet {
         let ctx = egui::Context::default();
-        ctx.set_fonts(crate::polices::polices_ou_vides());
+        crate::dessin::essais::poser_les_polices(&ctx);
         let mut v = Volet {
             ctx,
             temps: 0.0,

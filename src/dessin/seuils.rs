@@ -16,7 +16,7 @@ use egui::{
 };
 
 use crate::dessin::couleur::couleur;
-use crate::polices::semibold;
+use crate::dessin::polices::semibold;
 use crate::theme::{Palette, Rgb};
 
 /// Hauteur de la barre colorée, en points.

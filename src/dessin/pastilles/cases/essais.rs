@@ -133,7 +133,7 @@ fn plan_ne_deplace_pas_le_texte() {
 /// Les formes dessinées pour un choix illustré de ces cases (rangée, ou plan avec places).
 fn formes_du_choix(cases: Vec<Case>) -> Vec<egui::epaint::ClippedShape> {
     let ctx = egui::Context::default();
-    ctx.set_fonts(crate::polices::polices_ou_vides());
+    crate::dessin::essais::poser_les_polices(&ctx);
     let p = Palette::de(&ChoixWindows::default());
     let l = vec![Brique::ChoixIllustre {
         cle: "c".into(),

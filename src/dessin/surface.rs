@@ -24,10 +24,10 @@ use ic_coeur::placement::surface as mise_en_page;
 use crate::Logiciel;
 use crate::briques::{self, Brique};
 use crate::dessin::couleur::couleur;
+use crate::dessin::polices::{semibold, titre};
 use crate::dessin::{self, ligne_menu};
 use crate::menu::{self, Choix};
 use crate::mesures::{MENU_ECART, SEPARATEUR};
-use crate::polices::{semibold, titre};
 use crate::theme::{Palette, Surface, TAILLE_PETIT, TAILLE_TEXTE, TAILLE_TITRE_VOLET};
 
 /// Largeur du volet et du petit menu : au moins, au plus (points ; [`crate::mesures`]).

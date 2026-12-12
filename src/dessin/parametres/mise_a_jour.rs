@@ -7,9 +7,9 @@ use egui::RichText;
 
 use super::Parametres;
 use crate::dessin::couleur::couleur;
+use crate::dessin::polices::semibold;
 use crate::dessin::{self, Genre, bouton, carte, carte_large, interrupteur_ecrit, titre_section};
 use crate::parametres::modele::Valeur;
-use crate::polices::semibold;
 use crate::textes::Textes;
 use crate::theme::{Palette, TAILLE_PETIT};
 use crate::{Communs, Reglages, cles, icones};
@@ -25,8 +25,10 @@ impl Parametres {
         carte_de_l_etat(ui, p, &t, l, c);
         nouveautes(ui, p, &t, c);
         titre_section(ui, t.reglages);
-        if let Some((cle, titre, avant, apres)) = recherches(ui, p, &t, c) {
-            self.changer_a(l, cle, titre, avant, apres, self.heure());
+        if let Some((cle, titre, avant, apres)) = recherches(ui, p, &t, c)
+            && let Some(maintenant) = self.heure()
+        {
+            self.changer_a(l, cle, titre, avant, apres, maintenant);
         }
         dossier(ui, p, &t, l, c);
         self.avec_contexte(ui, p, l, |l, ui, c| l.dessiner_mise_a_jour(ui, c));

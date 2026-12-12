@@ -166,7 +166,7 @@ fn badge_dessine_sans_changer_la_hauteur() {
     let p = Palette::de(&ChoixWindows::default());
     let rendu = |badge: Option<Badge>| {
         let ctx = egui::Context::default();
-        ctx.set_fonts(crate::polices::polices_ou_vides());
+        crate::dessin::essais::poser_les_polices(&ctx);
         let l = vec![Brique::Pastilles {
             titre: None,
             pastilles: vec![Pastille {

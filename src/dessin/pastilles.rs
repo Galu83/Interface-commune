@@ -8,13 +8,13 @@ use egui::{Align2, CornerRadius, FontId, Rect, Sense, Stroke, StrokeKind, Ui, po
 
 use crate::briques::GesteBrique;
 use crate::dessin::couleur::couleur;
+use crate::dessin::polices::{icone_posee, semibold};
 use crate::dessin::{self, icone};
 use crate::icones;
 use crate::mesures::{
     ILLUSTRE_BARRE, ILLUSTRE_LARGEUR, ILLUSTRE_LIGNE, LIGNE_ARRONDI, LIGNE_ECART, LIGNE_ICONE,
     LIGNE_MARGE_DROITE, PASTILLE_HAUTEUR, PASTILLE_LARGEUR, VOLET_LIGNE, VOLET_SECTION,
 };
-use crate::polices::semibold;
 use crate::theme::{Palette, Rgb, TAILLE_PETIT, TAILLE_TEXTE, Ton};
 use crate::touches;
 pub(crate) use ic_coeur::theme::glyphe_sous_ligne;
@@ -187,14 +187,14 @@ fn marque_au_centre(
     taille: f32,
     c: Rgb,
 ) {
-    match marque(logo, lettre, crate::polices::icone_disponible) {
+    match marque(logo, lettre, |c| icone_posee(peintre.ctx(), c)) {
         Some(Marque::Logo(g)) => {
             let t = (taille + 4.0).min(rect.height() - 4.0).max(taille);
             peintre.text(
                 rect.center(),
                 Align2::CENTER_CENTER,
                 g,
-                crate::polices::icones(t),
+                crate::dessin::polices::icones(t),
                 couleur(c),
             );
         }

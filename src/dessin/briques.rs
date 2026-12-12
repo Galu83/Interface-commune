@@ -8,6 +8,7 @@ use egui::{Align2, CornerRadius, FontId, Sense, Stroke, StrokeKind, Ui, pos2, ve
 use crate::Valeur;
 pub use crate::dessin::alerte::Alerte;
 use crate::dessin::couleur::couleur;
+use crate::dessin::polices::semibold;
 use crate::dessin::{self, icone, interrupteur, ligne};
 use crate::icones;
 use crate::mesures::{
@@ -16,7 +17,6 @@ use crate::mesures::{
 };
 use crate::pastilles;
 pub use crate::pastilles::{Badge, Case, EtatCase, Pastille};
-use crate::polices::semibold;
 pub use crate::theme::Ton;
 use crate::theme::{Palette, Rgb, TAILLE_PETIT, TAILLE_TEXTE};
 use crate::touches;

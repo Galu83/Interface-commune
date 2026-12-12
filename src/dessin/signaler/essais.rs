@@ -45,7 +45,7 @@ pub(crate) fn clic(pos: Pos2) -> [Event; 3] {
 /// Un contexte egui sans fenêtre, au style de la bibliothèque, en clair ; et sa palette.
 pub(crate) fn contexte() -> (egui::Context, Palette) {
     let ctx = egui::Context::default();
-    ctx.set_fonts(crate::polices::polices_ou_vides());
+    crate::dessin::essais::poser_les_polices(&ctx);
     let p = Palette::de(&ic_coeur::theme::impose(Default::default(), Some(false)));
     crate::dessin::apparence::appliquer(&ctx, &p);
     (ctx, p)

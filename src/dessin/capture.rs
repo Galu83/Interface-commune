@@ -22,7 +22,7 @@ use crate::mesures::PARAMETRES_TAILLE;
 use crate::parametres::modele;
 use crate::theme::Palette;
 use crate::theme::Surface;
-use crate::{Logiciel, Reglages, polices};
+use crate::{Logiciel, Reglages};
 use toile::{Texture, Toile, poser};
 
 /// Ce qui empêche une capture.
@@ -110,7 +110,7 @@ pub fn volet_borne(l: &dyn Logiciel, hauteur_max: f32, o: OptionsCapture) -> Res
     let mut taille = egui::Vec2::ZERO;
     // Mesuré dans une fenêtre bien plus petite que le contenu : la taille voulue ne dépend pas
     // de la fenêtre du moment.
-    let _ = capturer(egui::vec2(400.0, 120.0), o, true, |ui, p| {
+    mesurer(egui::vec2(400.0, 120.0), o, true, |ui, p| {
         taille = surface::dessiner_borne(ui, p, Surface::Volet, l, Some(hauteur_max)).1;
     })?;
     if taille.x < 1.0 || taille.y < 1.0 {
@@ -134,7 +134,7 @@ pub fn volet_alerte(l: &dyn Logiciel, cle: &str, o: OptionsCapture) -> Result<Im
     };
     let mut taille = egui::Vec2::ZERO;
     let mut passe = 0;
-    let _ = capturer(egui::vec2(900.0, 1400.0), o, true, |ui, p| {
+    mesurer(egui::vec2(900.0, 1400.0), o, true, |ui, p| {
         taille = dessin(&mut passe, ui, p);
     })?;
     if taille.x < 1.0 || taille.y < 1.0 {
@@ -199,7 +199,7 @@ pub fn toutes(l: &dyn Logiciel, dossier: &Path, echelle: f32) -> Result<Vec<Path
 /// mesure), puis l'image est faite exactement à cette taille.
 fn surface_du_logiciel(l: &dyn Logiciel, s: Surface, o: OptionsCapture) -> Result<ImageCapture, Erreur> {
     let mut taille = egui::Vec2::ZERO;
-    let _ = capturer(egui::vec2(900.0, 1400.0), o, true, |ui, p| {
+    mesurer(egui::vec2(900.0, 1400.0), o, true, |ui, p| {
         taille = surface::dessiner(ui, p, s, l).1;
     })?;
     if taille.x < 1.0 || taille.y < 1.0 {
@@ -208,6 +208,16 @@ fn surface_du_logiciel(l: &dyn Logiciel, s: Surface, o: OptionsCapture) -> Resul
     capturer(taille, o, true, |ui, p| {
         surface::dessiner(ui, p, s, l);
     })
+}
+
+/// Une passe de mesure : `dessin` note la taille de ce qu'il dessine ; l'image ne sert pas.
+fn mesurer(
+    taille: egui::Vec2,
+    o: OptionsCapture,
+    menu: bool,
+    dessin: impl FnMut(&mut egui::Ui, &Palette),
+) -> Result<(), Erreur> {
+    capturer(taille, o, menu, dessin).map(drop)
 }
 
 /// Met en page puis dessine : `dessin` est appelé à chaque passe (egui en fait plusieurs
@@ -219,7 +229,7 @@ fn capturer(
     menu: bool,
     mut dessin: impl FnMut(&mut egui::Ui, &Palette),
 ) -> Result<ImageCapture, Erreur> {
-    let polices = polices::polices()?;
+    let polices = crate::bords::systeme::polices::polices()?;
     let ctx = egui::Context::default();
     ctx.set_fonts(polices);
     // Le thème imposé (clair ou sombre), sans lire Windows : la palette vient du cœur.

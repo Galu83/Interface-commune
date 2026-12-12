@@ -7,9 +7,9 @@ use egui::{CornerRadius, RichText, Sense, vec2};
 
 use super::Parametres;
 use crate::dessin::couleur::couleur;
+use crate::dessin::polices::semibold;
 use crate::dessin::{self, Genre, bouton};
 use crate::parametres::modele;
-use crate::polices::semibold;
 use crate::textes::remplir;
 use crate::theme::Palette;
 use crate::{Reglages, cles, icones};
@@ -36,7 +36,9 @@ impl Parametres {
 
     /// La bulle « Annuler », quelques secondes après un changement.
     pub(super) fn bulle_annuler(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages) {
-        let maintenant = self.heure();
+        let Some(maintenant) = self.heure() else {
+            return;
+        };
         let Some(a) = self.annulation.a_annuler(maintenant).cloned() else {
             return;
         };
@@ -68,8 +70,10 @@ impl Parametres {
     /// plus tant qu'elle est là), avec le compte à rebours. « Revenir » est le bouton par
     /// défaut (Entrée) ; Échap = « Revenir ».
     pub(super) fn carte_conserver(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages) {
-        let maintenant = self.heure();
-        let Some(titre) = self.confirmation.en_attente(maintenant).map(|a| a.titre.clone()) else {
+        let en_attente = self
+            .heure()
+            .and_then(|m| Some((m, self.confirmation.en_attente(m)?.titre.clone())));
+        let Some((maintenant, titre)) = en_attente else {
             self.focus_conserver = false;
             return;
         };

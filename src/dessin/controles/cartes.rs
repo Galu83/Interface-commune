@@ -5,8 +5,8 @@ use ic_coeur::textes::insecables;
 
 use super::base::{Genre, bouton, focus, icone, largeur_bouton};
 use crate::dessin::couleur::couleur;
+use crate::dessin::polices::{semibold, titre};
 use crate::icones;
-use crate::polices::{semibold, titre};
 use crate::theme::{Palette, Rgb};
 
 /// Titre de page (28 points) et une ligne d'explication.

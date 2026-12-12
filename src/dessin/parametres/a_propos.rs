@@ -5,8 +5,8 @@ use egui::RichText;
 
 use super::Parametres;
 use crate::dessin::couleur::couleur;
+use crate::dessin::polices::semibold;
 use crate::dessin::{self, Genre, bouton, carte, carte_info, titre_section};
-use crate::polices::semibold;
 use crate::textes::remplir;
 use crate::theme::{Palette, TAILLE_PETIT};
 use crate::{Communs, Reglages, cles, icones};

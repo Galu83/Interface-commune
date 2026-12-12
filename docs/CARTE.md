@@ -48,6 +48,8 @@ que les logiciels n'aient rien à changer.
 |---|---|
 | `dessin.rs` | les contrôles, repris à leur ancien chemin (`dessin::carte`, `interrupteur`…) |
 | `controles/` | `base` (contour de focus, icône, lignes du volet et du petit menu, boutons), `interrupteur` (interrupteur, interrupteur écrit, roue dentée), `raccourci` (champ de raccourci), `cartes` (titres, cartes, bandeau et état des Paramètres) |
+| `polices.rs` | la police de chaque usage (`texte`, `semibold`, `titre`, `icones`) et `icone_posee` : la police d'icônes a-t-elle ce glyphe ? Le dessin ne lit aucun fichier : les bords lisent les polices de Windows et les posent dans egui, le dessin les y trouve |
+| `essais.rs` | ce qui sert aux essais du dessin : poser sur egui les polices du PC, comme le font les fenêtres |
 | `couleur.rs`, `apparence.rs` | de `Rgb` à la couleur d'egui ; la palette, les styles de texte et les espacements donnés à egui (bloc L ; repris par `Apparence::appliquer`) |
 | `traits.rs` | les traits `Reglages` (les Paramètres) et `Logiciel` (l'icône, le volet, le menu), repris à la racine |
 | `briques.rs`, `briques/` | les briques du volet ; l'appareil dans `briques/appareil.rs` ; essais dans `briques/essais.rs` |
@@ -70,7 +72,7 @@ que les logiciels n'aient rien à changer.
 |---|---|
 | `lib.rs` | les modules publics et leurs reprises (`alerte`, `bandeau`, `briques`, `seuils`, `menu_choix`, `pastilles`, `nuancier`, `couleurs`, `touches`, `surface` reprennent `dessin::…` à leur ancien chemin), `Identite`, `Etat`, `Communs`, les clés communes (`cles`) |
 | `textes.rs`, `theme.rs`, `mesures.rs`, `icones.rs`, `menu.rs`, `place.rs`, `clics.rs` | reprennent le cœur (`ic_coeur::textes`, `theme`, `theme::mesures`, `theme::icones`, `gestes::menu`, `placement`, `gestes::clics`) ; `place.rs` garde les tableaux `Rect` et `Place` de l'API publique et les convertit en `Limites` et `Emplacement` pour le cœur, et les rectangles egui ↔ cœur |
-| `apparence.rs`, `polices.rs`, `echelle.rs`, `systeme.rs`, `verification.rs` | reprennent `bords::systeme::…` et `bords::verification` (bloc L) |
+| `apparence.rs`, `polices.rs`, `echelle.rs`, `systeme.rs`, `verification.rs` | reprennent `bords::systeme::…` et `bords::verification` (bloc L) ; `polices.rs` reprend aussi la police de chaque usage, de `dessin::polices` |
 | `horloge.rs`, `zone.rs` | l'icône près de l'horloge (`Horloge::lancer` ; `horloge::{Poste, AuClic}` ; l'instance unique : `horloge::{instance_unique, instance_unique_avec, Unique}` ; leurs limites, `ARGUMENTS_MAX` et `ARGUMENTS_OCTETS_MAX`, sont dans le cœur (`ic_coeur::gestes::lancement`), pas à l'API) et plusieurs icônes pour un logiciel qui garde sa boucle (`Zone`, `FenetresCommunes`, `Aiguilleur`) ; reprennent `bords::icone` (bloc M) |
 | `fenetres.rs`, `volet.rs`, `autres_fenetres.rs`, `toutes_faites.rs` | reprennent `bords::fenetres` (bloc J) : l'aiguillage d'un clic d'icône, la fenêtre unique du volet et du petit menu, la supervision d'une boucle tenue par le logiciel (`superviser_les_fenetres`), les autres fenêtres de la boucle, les fenêtres toutes faites (leur dessin vient de `dessin::toutes_faites`) |
 | `sonde.rs` | reprend `bords::sonde` à `interface_commune::sonde` (bloc O) |

@@ -3,11 +3,11 @@
 use egui::{Align2, CornerRadius, FontId, Response, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
 use crate::dessin::couleur::couleur;
+use crate::dessin::polices::{icones as police_icones, semibold};
 use crate::mesures::{
     BOUTON_HAUTEUR, BOUTON_LARGEUR_MIN, BOUTON_MARGES, BOUTON_PLACE_ICONE, LIGNE_ARRONDI, LIGNE_ECART,
     LIGNE_ICONE, LIGNE_ICONE_X, LIGNE_MARGE_DROITE, LIGNE_TEXTE_X, MENU_LIGNE, VOLET_LIGNE,
 };
-use crate::polices::{icones as police_icones, semibold};
 use crate::theme::{ARRONDI_CONTROLE, Palette, Rgb, TAILLE_TEXTE};
 
 /// Contour de focus (clavier) : 2 px de la couleur du texte, comme Windows.

@@ -6,12 +6,12 @@ use egui::{Align2, CornerRadius, Rect, Role, Sense, Stroke, StrokeKind, Ui, Vec2
 use super::{ESPACE_CARRE, Forme, LigneMenuChoix, MARGE_GAUCHE, MenuChoix, nom_accessible};
 use crate::dessin::couleur::couleur;
 use crate::dessin::icone;
+use crate::dessin::polices::{icone_posee, semibold};
 use crate::icones;
 use crate::mesures::{
     LIGNE_ARRONDI, LIGNE_ECART, LIGNE_ICONE, LIGNE_MARGE_DROITE, PASTILLE_HAUTEUR, PASTILLE_LARGEUR,
 };
 use crate::pastilles::{Marque, couleur_lettre, marque};
-use crate::polices::{icone_disponible, semibold};
 use crate::theme::{Palette, Rgb, TAILLE_PETIT, TAILLE_TEXTE};
 
 /// La ligne `i` : son fond actif, son carré, ses textes, sa coche, son contour de focus ;
@@ -110,7 +110,7 @@ fn dessiner_carre(ui: &Ui, p: &Palette, rect: Rect, l: &LigneMenuChoix, grise: b
         (_, true) => p.texte_desactive,
         (None, false) => p.texte_secondaire,
     };
-    match marque(l.logo, l.lettre, icone_disponible) {
+    match marque(l.logo, l.lettre, |c| icone_posee(ui.ctx(), c)) {
         Some(Marque::Logo(g)) => icone(ui, rect.center(), g, TAILLE_PETIT + 4.0, c),
         Some(Marque::Lettre(t)) => {
             ui.painter().text(

@@ -77,7 +77,7 @@ pub struct Parametres {
     /// (donnés par [`crate::parametres`] : le dessin ne lit pas Windows).
     animations: bool,
     /// L'heure de l'image en cours, lue une fois par [`crate::parametres`] (le dessin ne lit
-    /// pas l'horloge : audit A12-16) ; `None` avant la première image.
+    /// pas l'horloge) ; `None` avant la première image.
     maintenant: Option<Instant>,
 }
 
@@ -248,10 +248,11 @@ impl Parametres {
         self.carte_conserver(ui, p, l);
     }
 
-    /// L'heure de l'image en cours, donnée par [`Parametres::dessiner`]. Avant la première
-    /// image seulement (cela n'arrive pas : `dessiner_avec` la donne d'abord), l'horloge.
-    pub(super) fn heure(&self) -> Instant {
-        self.maintenant.unwrap_or_else(Instant::now)
+    /// L'heure de l'image en cours, donnée par [`Parametres::dessiner`] avant tout dessin : le
+    /// dessin ne lit jamais l'horloge. `None` avant la première image, quand rien n'est encore
+    /// dessiné, donc aucun geste à dater.
+    pub(super) fn heure(&self) -> Option<Instant> {
+        self.maintenant
     }
 
     fn page_montree(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages) {

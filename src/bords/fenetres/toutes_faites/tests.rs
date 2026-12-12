@@ -313,7 +313,10 @@ fn la_fonction_du_logiciel_peut_rappeler_la_poignee() {
     let q = p.clone();
     p.changer(|s| {
         s.titre = "Changé".into();
-        assert!(q.lire(|s| s.titre != "Changé"), "une copie : rien n'est encore écrit");
+        assert!(
+            q.lire(|s| s.titre != "Changé"),
+            "une copie : rien n'est encore écrit"
+        );
         assert!(q.ouverte());
     });
     assert_eq!(p.lire(|s| s.titre.clone()), "Changé");

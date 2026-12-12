@@ -32,12 +32,12 @@ mod ligne;
 use egui::{CornerRadius, Event, Id, Key, Modifiers, Order, Rect, Stroke, Ui, Vec2, vec2};
 
 use crate::dessin::couleur::couleur;
+use crate::dessin::polices::semibold;
 use crate::mesures::{
     LARGEUR_MAX, LIGNE_ECART, LIGNE_ICONE, LIGNE_MARGE_DROITE, MENU_ECART, MENU_LARGEUR, MENU_LIGNE,
     MENU_MARGE, PASTILLE_LARGEUR,
 };
 use crate::place::{vers_egui, vers_le_coeur};
-use crate::polices::semibold;
 use crate::theme::{Palette, Rgb, TAILLE_PETIT, TAILLE_TEXTE};
 use ligne::une_ligne;
 

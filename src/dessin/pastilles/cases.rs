@@ -11,12 +11,12 @@ use ic_coeur::theme::{
 use super::{ILLUSTRE_MARGE, Marque, carre, couleur_lettre, marque, marque_au_centre};
 use crate::dessin::couleur::couleur;
 use crate::dessin::icone;
+use crate::dessin::polices::{icone_posee, semibold};
 use crate::icones;
 use crate::mesures::{
     ILLUSTRE_CASE_ECART, ILLUSTRE_CASE_H, ILLUSTRE_CASE_L, ILLUSTRE_CASES_MAX, ILLUSTRE_LARGEUR,
 };
 use crate::place::{Emplacement, vers_egui, vers_le_coeur};
-use crate::polices::semibold;
 use crate::theme::{Palette, Rgb, TAILLE_PETIT};
 
 /// Ce que montre une case : dans le cœur, repris ici.
@@ -153,7 +153,7 @@ fn case_pas_vue(ui: &Ui, p: &Palette, rect: Rect, genre: Genre, arrondi: CornerR
     hachures(peintre, rect, couleur(hachure), PAS_HACHURES);
     peintre.rect_stroke(rect, arrondi, Stroke::new(1.0, couleur(bord)), StrokeKind::Inside);
     if genre != Genre::PlanCouleur
-        && let Some(Marque::Logo(g)) = marque(Some(icones::DEBRANCHE), None, crate::polices::icone_disponible)
+        && let Some(Marque::Logo(g)) = marque(Some(icones::DEBRANCHE), None, |c| icone_posee(ui.ctx(), c))
     {
         let taille = TAILLE_PETIT.min(rect.height() - 4.0).max(8.0);
         let c = rect.center();
@@ -216,7 +216,7 @@ fn case(ui: &Ui, p: &Palette, rect: Rect, c: &Case, genre: Genre) {
             Stroke::new(1.0, couleur(p.bord_controle)),
             StrokeKind::Inside,
         );
-        match marque(c.logo, c.lettre, crate::polices::icone_disponible) {
+        match marque(c.logo, c.lettre, |g| icone_posee(ui.ctx(), g)) {
             Some(Marque::Logo(g)) => icone(ui, rect.center(), g, TAILLE_PETIT + 2.0, p.texte_secondaire),
             Some(Marque::Lettre(l)) => {
                 ui.painter().text(

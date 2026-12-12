@@ -28,8 +28,8 @@ use ic_coeur::theme::{couleur_du_ton, glyphe_du_ton};
 
 use crate::briques::Brique;
 use crate::dessin::couleur::couleur;
+use crate::dessin::polices::semibold;
 use crate::dessin::{self, Genre, icone};
-use crate::polices::semibold;
 use crate::theme::{Palette, TAILLE_TEXTE, Ton};
 
 use ic_coeur::gestes::alerte::haut_des_boutons;
