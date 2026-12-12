@@ -116,7 +116,7 @@ fn marques_tenues(avant: &str, lu: &str) {
             break;
         };
         let marque = format!("<{dedans}>");
-        if dedans.is_empty() || dedans.contains(['<', ' ']) || avant.contains(&marque) {
+        if dedans.is_empty() || dedans.contains('<') || avant.contains(&marque) {
             continue;
         }
         for mot in dedans.split(|x: char| !x.is_alphanumeric()) {
