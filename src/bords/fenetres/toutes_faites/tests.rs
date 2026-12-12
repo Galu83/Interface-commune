@@ -375,3 +375,34 @@ fn echap_ferme_et_la_barre_a_les_marges_du_coeur() {
     assert!(f.cles().is_empty());
     assert_eq!(*recu.lock().unwrap(), vec!["Fermee", "Fermee"]);
 }
+
+/// Un changement fait dans un autre (la fonction de `changer` rappelle `changer`) : le dernier
+/// fini, celui du dehors, l'emporte ; celui du dedans est perdu, et le journal le dit, avec la clé
+/// de la fenêtre. Sans changement imbriqué, rien n'est noté.
+#[test]
+fn changer_dans_changer_la_perte_est_notee() {
+    let f = AutresFenetres::default();
+    let o = Ouverture::new("Démo", [0.0, 0.0]);
+    let p = ouvrir_simple(&f, "simple", o, &FRANCAIS, simple(), |_| {}).expect("ouverte");
+    let q = p.clone();
+    let mut notes = Vec::new();
+    p.changer_en_notant(
+        |s| {
+            s.titre = "Dehors".into();
+            q.changer(|s| s.statut = "Dedans".into());
+            assert_eq!(q.lire(|s| s.statut.clone()), "Dedans", "écrit, pour l'instant");
+        },
+        |l| notes.push(l),
+    );
+    assert_eq!(p.lire(|s| s.titre.clone()), "Dehors");
+    assert_ne!(
+        p.lire(|s| s.statut.clone()),
+        "Dedans",
+        "le changement du dedans est perdu"
+    );
+    assert_eq!(notes, vec![phrase_changement_remplace("simple")]);
+    let mut notes = Vec::new();
+    p.changer_en_notant(|s| s.statut = "Seul".into(), |l| notes.push(l));
+    assert!(notes.is_empty(), "{notes:?}");
+    assert_eq!(p.lire(|s| s.statut.clone()), "Seul");
+}

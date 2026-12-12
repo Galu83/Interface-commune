@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use eframe::egui::{self, Ui, ViewportCommand, vec2};
 use ic_coeur::gestes::simple::HAUTEUR_A_L_OUVERTURE;
-use ic_coeur::gestes::toutes_faites::{Echap, apres_echap};
+use ic_coeur::gestes::toutes_faites::{Echap, apres_echap, phrase_changement_remplace};
 
 use super::autres::{AutresFenetres, Cadre, Contenu, Jeton, Ouverture};
 use crate::Textes;
@@ -64,15 +64,33 @@ impl<T> Clone for Poignee<T> {
 
 impl<T> Poignee<T> {
     /// Change ce que montre la fenêtre ; elle se redessine. `f` travaille sur une copie, le
-    /// verrou rendu : elle peut rappeler la poignée sans interblocage. Deux changements faits en
-    /// même temps depuis deux fils : le dernier fini l'emporte.
+    /// verrou rendu : elle peut rappeler la poignée sans interblocage. Un changement fait pendant
+    /// `f` (par `f` elle-même, ou depuis un autre fil) est remplacé par celui-ci, le dernier
+    /// fini : il est perdu, et le journal le dit. Pour changer deux choses, un seul `changer`.
     pub fn changer(&self, f: impl FnOnce(&mut T))
     where
         T: Clone,
     {
-        let mut copie = T::clone(&verrou(&self.partage).donnees);
+        self.changer_en_notant(f, crate::sonde::noter);
+    }
+
+    /// [`Poignee::changer`], la perte notée par `noter`.
+    fn changer_en_notant(&self, f: impl FnOnce(&mut T), noter: impl FnOnce(String))
+    where
+        T: Clone,
+    {
+        let avant = Arc::clone(&verrou(&self.partage).donnees);
+        let mut copie = T::clone(&avant);
         f(&mut copie);
-        verrou(&self.partage).donnees = Arc::new(copie);
+        let remplace = {
+            let mut g = verrou(&self.partage);
+            let remplace = !Arc::ptr_eq(&g.donnees, &avant);
+            g.donnees = Arc::new(copie);
+            remplace
+        };
+        if remplace {
+            noter(phrase_changement_remplace(&self.cle));
+        }
         self.autres.redessiner();
     }
 
