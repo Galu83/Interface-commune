@@ -7,6 +7,9 @@ use crate::texte::separe;
 /// La taille la plus grande d'une déclaration, en octets.
 pub const DECLARATION_MAX: usize = 4096;
 
+/// La version du contrat que suit la déclaration écrite ici.
+pub const VERSION: u32 = 1;
+
 /// La déclaration déjà là.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Presente<'a> {
@@ -79,7 +82,7 @@ pub fn contenu(chemin: &str) -> Option<String> {
             x => cite.push(x),
         }
     }
-    let texte = format!(r#"{{"version":1,"journal":"{cite}"}}"#);
+    let texte = format!(r#"{{"version":{VERSION},"journal":"{cite}"}}"#);
     (texte.len() <= DECLARATION_MAX).then_some(texte)
 }
 

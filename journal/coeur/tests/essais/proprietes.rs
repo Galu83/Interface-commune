@@ -1,12 +1,12 @@
 //! Des messages tirés au hasard : rien de ce qui devait disparaître ne survit, nettoyer deux
 //! fois ne change plus rien, aucun message ne fait planter.
 
-use journal_commun_coeur::nettoyage::{plantage, sans_citations};
+use journal_commun_coeur::nettoyage::{MESSAGE_MAX, plantage, sans_citations};
 use journal_commun_coeur::rapport::Windows;
 use journal_commun_coeur::{Rapport, Sel, borner, nettoyer};
 use proptest::prelude::*;
 
-use super::{caches, propre, sel};
+use super::{caches, propre, sans_codes, sel};
 
 /// De quoi composer des messages pièges : des morceaux que les règles reconnaissent, en entier ou
 /// en partie, collés de toutes les façons.
@@ -101,7 +101,7 @@ proptest! {
         prop_assert_eq!(propre(&une), une.clone());
         let _ = sans_citations(&texte);
         let _ = plantage(&texte, 1, &texte);
-        prop_assert!(une.chars().count() <= 16_000);
+        prop_assert!(une.chars().count() <= MESSAGE_MAX);
     }
 
     /// Les noms à cacher ne survivent pas, quoi qui les entoure (hors d'un mot plus long).
@@ -190,11 +190,12 @@ proptest! {
         prop_assert!(!lu.contains(&numero) && lu.contains('#'), "{:?} → {:?}", texte, lu);
     }
 
-    /// Le sel change les codes, jamais le reste.
+    /// Le sel change les codes, jamais le reste : les codes ramenés à `#*`, les deux textes sont
+    /// les mêmes.
     #[test]
     fn le_sel_ne_change_que_les_codes(texte in piege(), octets in any::<[u8; 16]>()) {
         let autre = nettoyer(&texte, &caches(), &Sel::new(octets));
-        prop_assert_eq!(autre.texte().chars().count(), propre(&texte).chars().count());
+        prop_assert_eq!(sans_codes(autre.texte()), sans_codes(&propre(&texte)));
     }
 }
 

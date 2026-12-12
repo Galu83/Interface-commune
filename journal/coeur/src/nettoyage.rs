@@ -22,8 +22,9 @@ pub use plantage::{plantage, sans_citations};
 
 use crate::texte::{couper, remplacer, visibles};
 
-/// Le message le plus long gardé, en caractères (coupé **après** le nettoyage).
-pub const MESSAGE_MAX: usize = 16_000;
+/// Le message le plus long gardé, en caractères (coupé **après** le nettoyage) : la ligne la plus
+/// longue, qu'il ne peut pas dépasser.
+pub const MESSAGE_MAX: usize = crate::forme::LIGNE_MAX;
 
 /// Le texte le plus long donné au nettoyage, en octets (64 Kio) : voir [`borner`].
 pub const ENTREE_MAX: usize = 64 * 1024;
