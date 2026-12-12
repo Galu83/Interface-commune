@@ -5,7 +5,8 @@
   refonte, puis revenus à l'ancienne version) sont remplies** : Vocalis et KVMSoft sur c1d6d3e,
   PowerPeek sur 41a364b, tout passe ; pas essayé : les vraies fenêtres à la main ; **la condition 5 (semaine d'essai du
   propriétaire) est retirée par décision du propriétaire** (`PLAN-REFONTE.md` §6) ; **le socle est
-  fini** (11 déc.) ; restent les tests de mutation sur `ic-coeur`, puis l'audit indépendant complet
+  fini** (11 déc.) ; **les tests de mutation d'`ic-coeur` sont faits** (12 déc. : 97 % de vues, les
+  42 restantes équivalentes ou hors du cœur, `docs/MUTATIONS.md`) ; reste l'audit indépendant complet
   (méthode, §4 bis), qui doit dire « à la hauteur ».
 
 ## Points ouverts
