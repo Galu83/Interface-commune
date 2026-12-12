@@ -24,6 +24,9 @@ pub(crate) const OUVERTURE_OPACITE_DE_DEPART: u8 = 128;
 /// À la fermeture, le volet comme le petit menu disparaissent en fondu court :
 /// `ControlFasterAnimationDuration`.
 pub const FERMETURE_FONDU_MS: u32 = 83;
+/// L'écart entre deux images d'un fondu (ouverture ou fermeture) : environ 60 par seconde.
+/// Sans synchronisation verticale, rien d'autre ne cadence le dessin.
+pub const IMAGE_DE_FONDU: Duration = Duration::from_millis(16);
 
 /// La courbe « Fast Out, Slow In » de Windows, cubic-bezier(0, 0, 0, 1) : pour l'avancée `x`
 /// du temps (0 à 1), la part du chemin faite (0 à 1). Avec ces points de contrôle, la courbe

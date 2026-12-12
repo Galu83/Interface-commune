@@ -40,9 +40,8 @@ impl<T> ParSurface<T> {
     }
 }
 
-/// Écart entre deux images d'un fondu (ouverture ou fermeture) : environ 60 par seconde.
-/// Sans synchronisation verticale, rien d'autre ne cadence le dessin.
-pub(crate) const IMAGE_DE_FONDU: Duration = Duration::from_millis(16);
+// L'écart entre deux images d'un fondu : une règle de l'animation, dans le cœur.
+pub(crate) use ic_coeur::theme::IMAGE_DE_FONDU;
 
 /// Options communes des fenêtres : n'importe quel fil, fenêtre cachée jusqu'à sa mise en
 /// place.

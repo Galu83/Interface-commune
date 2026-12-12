@@ -5,6 +5,7 @@
 
 use super::couleurs::{Palette, Rgb};
 use super::mesures::PLAN_CASE_H_MIN;
+use crate::placement::Emplacement;
 
 /// Ce qu'un carré montre : le logo (glyphe), ou la lettre.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,13 +107,13 @@ pub enum GenreCase {
     PlanCouleur,
 }
 
-/// Les places des écrans (`[x, y, largeur, hauteur]`, pixels du bureau), si **toutes** sont
-/// valides (largeur et hauteur > 0) : l'illustration est alors le vrai plan des écrans ; sinon
+/// Les places des écrans (pixels du bureau), si **toutes** ont une surface
+/// ([`Emplacement::a_une_surface`]) : l'illustration est alors le vrai plan des écrans ; sinon
 /// (une place manque ou ne vaut rien, ou aucune case), `None` : la rangée.
-pub fn places_du_plan(places: impl IntoIterator<Item = Option<[i32; 4]>>) -> Option<Vec<[i32; 4]>> {
-    let places: Vec<[i32; 4]> = places
+pub fn places_du_plan(places: impl IntoIterator<Item = Option<Emplacement>>) -> Option<Vec<Emplacement>> {
+    let places: Vec<Emplacement> = places
         .into_iter()
-        .map(|p| p.filter(|&[_, _, l, h]| l > 0 && h > 0))
+        .map(|p| p.filter(|p| p.a_une_surface()))
         .collect::<Option<_>>()?;
     (!places.is_empty()).then_some(places)
 }
@@ -137,12 +138,16 @@ mod essais {
     /// Le plan ne sert que si TOUTES les cases ont une place valide.
     #[test]
     fn plan_ou_rangee() {
-        let ok = [Some([0, 0, 100, 100]), Some([100, 0, 100, 100])];
+        let e = Emplacement::de_la_place;
+        let ok = [Some(e([0, 0, 100, 100])), Some(e([100, 0, 100, 100]))];
         assert_eq!(
             places_du_plan(ok),
-            Some(vec![[0, 0, 100, 100], [100, 0, 100, 100]])
+            Some(vec![e([0, 0, 100, 100]), e([100, 0, 100, 100])])
         );
-        assert_eq!(places_du_plan([Some([-5, -9, 1, 1])]), Some(vec![[-5, -9, 1, 1]]));
+        assert_eq!(
+            places_du_plan([Some(e([-5, -9, 1, 1]))]),
+            Some(vec![e([-5, -9, 1, 1])])
+        );
         for faux in [
             None,
             Some([0, 0, 0, 100]),
@@ -150,7 +155,7 @@ mod essais {
             Some([0, 0, -1, 5]),
             Some([0, 0, 5, -1]),
         ] {
-            assert_eq!(places_du_plan([ok[0], faux]), None, "{faux:?}");
+            assert_eq!(places_du_plan([ok[0], faux.map(e)]), None, "{faux:?}");
         }
         assert_eq!(places_du_plan([]), None);
     }

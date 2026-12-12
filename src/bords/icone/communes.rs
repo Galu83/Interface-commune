@@ -11,6 +11,7 @@ use super::fil::{Secours, attendre_la_fin, lancer_le_fil_des_fenetres};
 use crate::Logiciel;
 use crate::bords::ignorer::ignorer;
 use crate::fenetres::{self, Aiguillage, Demande, Demandes, Liens, envoyer_le_clic};
+use crate::place::Limites;
 use crate::zone::Zone;
 use ic_coeur::gestes::aiguilleur::{
     Ordre, SuiviDesIcones, fermer_avant_la_fenetre_principale, ordre, point_de_secours,
@@ -107,7 +108,7 @@ impl Aiguilleur {
             }
             Aiguillage::Secours => SuiteDuGeste::Secours {
                 icone: e.icone.clone(),
-                point: point_de_secours(ancre, e.rect),
+                point: point_de_secours(ancre, Limites::du_rect(e.rect)),
             },
         }
     }

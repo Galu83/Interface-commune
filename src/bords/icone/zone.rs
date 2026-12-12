@@ -30,6 +30,7 @@ use crate::bords::fenetres::supervision::cause_de_panique;
 use crate::bords::ignorer::ignorer;
 use crate::bords::systeme::apparence::{EcouteDeWindows, ecouter_windows, message_de_windows};
 use crate::bords::systeme::cachee::{ClasseDejaLa, fenetre_cachee};
+use crate::place::icone_de_repli;
 pub(crate) use icones::Ident;
 use icones::{Posee, rect_icone};
 
@@ -226,7 +227,7 @@ fn decoder(h: HWND, id: &str, ident: Ident, wp: WPARAM, lp: LPARAM) -> Option<Ev
             unsafe { GetCursorPos(&mut s) },
             "refusé (bureau verrouillé) : le point reste à (0, 0)",
         );
-        [s.x - 8, s.y - 8, s.x + 8, s.y + 8]
+        icone_de_repli([s.x, s.y]).en_rect()
     });
     Some(EvenementZone {
         icone: id.to_string(),

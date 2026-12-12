@@ -6,12 +6,12 @@ use super::*;
 use proptest::prelude::*;
 
 /// Des limites écrites en tableau (gauche, haut, droite, bas).
-const fn lim(r: Rect) -> Limites {
+const fn lim(r: [i32; 4]) -> Limites {
     Limites::du_rect(r)
 }
 
 /// Une place écrite en tableau (gauche, haut, largeur, hauteur).
-const fn place(p: Place) -> Emplacement {
+const fn place(p: [i32; 4]) -> Emplacement {
     Emplacement::de_la_place(p)
 }
 
@@ -243,11 +243,14 @@ fn volet_echelles_et_zones() {
 /// suffisantes le sont.
 #[test]
 fn place_valable_critere_par_critere() {
-    assert_eq!(place_valable([-32_000, 80, 940, 660]), None);
-    assert_eq!(place_valable([100, -32_000, 940, 660]), None);
-    assert_eq!(place_valable([100, 80, 199, 660]), None);
-    assert_eq!(place_valable([100, 80, 940, 149]), None);
-    assert_eq!(place_valable([100, 80, 200, 150]), Some([100, 80, 200, 150]));
+    assert_eq!(place_valable(place([-32_000, 80, 940, 660])), None);
+    assert_eq!(place_valable(place([100, -32_000, 940, 660])), None);
+    assert_eq!(place_valable(place([100, 80, 199, 660])), None);
+    assert_eq!(place_valable(place([100, 80, 940, 149])), None);
+    assert_eq!(
+        place_valable(place([100, 80, 200, 150])),
+        Some(place([100, 80, 200, 150]))
+    );
 }
 
 /// Une zone de travail vide ou inversée : la place tient en un pixel, sans plantage.
@@ -267,24 +270,28 @@ fn garder_visible_zone_vide() {
 /// plus grand périmètre.
 #[test]
 fn ecran_de_aire_et_voisins() {
-    assert_eq!(ecran_de([3000, 100, 3100, 200], &[[0, 0, 1920, 1200]]), None);
+    let r = lim([3000, 100, 3100, 200]);
+    assert_eq!(ecran_de(r, [lim([0, 0, 1920, 1200])]), None);
     // 40 × 40 = 1600 sur le premier, 10 × 100 = 1000 sur le second.
-    let ecrans = [[0, 0, 40, 40], [40, 0, 1000, 1000]];
-    assert_eq!(ecran_de([0, 0, 50, 100], &ecrans), Some(0));
+    let ecrans = [lim([0, 0, 40, 40]), lim([40, 0, 1000, 1000])];
+    assert_eq!(ecran_de(lim([0, 0, 50, 100]), ecrans), Some(0));
+    // À aire égale (50 × 100 sur chacun), le premier.
+    let egaux = [lim([0, 0, 50, 100]), lim([50, 0, 100, 100])];
+    assert_eq!(ecran_de(lim([0, 0, 100, 100]), egaux), Some(0));
 }
 
 /// Un rectangle suggéré d'un pixel est suivi ; un rectangle immense donne la plus grande
 /// taille possible.
 #[test]
 fn changement_d_echelle_limites() {
-    let demande = [10, 20, 300, 400];
+    let demande = place([10, 20, 300, 400]);
     assert_eq!(
-        place_au_changement_d_echelle(demande, false, false, [5, 5, 6, 6]),
-        [5, 5, 1, 1]
+        place_au_changement_d_echelle(demande, false, false, lim([5, 5, 6, 6])),
+        place([5, 5, 1, 1])
     );
     assert_eq!(
-        place_au_changement_d_echelle(demande, false, false, [i32::MIN, 0, i32::MAX, 10]),
-        [i32::MIN, 0, i32::MAX, 10]
+        place_au_changement_d_echelle(demande, false, false, lim([i32::MIN, 0, i32::MAX, 10])),
+        place([i32::MIN, 0, i32::MAX, 10])
     );
 }
 
@@ -292,11 +299,8 @@ fn changement_d_echelle_limites() {
 /// coin au-delà des entiers : ramené au plus grand.
 #[test]
 fn centrer_limites() {
-    assert_eq!(centrer([200, 100], [0, 100, 1000, 600]), [400, 300]);
-    assert_eq!(
-        centrer([i32::MIN, i32::MIN], BOUT.en_rect()),
-        [i32::MAX, i32::MAX]
-    );
+    assert_eq!(centrer([200, 100], lim([0, 100, 1000, 600])), [400, 300]);
+    assert_eq!(centrer([i32::MIN, i32::MIN], BOUT), [i32::MAX, i32::MAX]);
 }
 
 /// Loin d'un point, quand ni le dessus ni le dessous ne tiennent : à gauche du point, sinon à
@@ -304,21 +308,36 @@ fn centrer_limites() {
 #[test]
 fn loin_de_sur_les_cotes() {
     // Centrée en (760, 70) ; à gauche : 960 − 24 − 400.
-    assert_eq!(loin_de([400, 900], [0, 0, 1920, 1040], [960, 520]), [536, 70]);
+    assert_eq!(
+        loin_de([400, 900], lim([0, 0, 1920, 1040]), [960, 520]),
+        [536, 70]
+    );
     // Centrée en (300, 70) ; la gauche sort de la zone : à droite (300 + 24 + 1).
-    assert_eq!(loin_de([400, 900], [0, 0, 1000, 1040], [300, 520]), [325, 70]);
+    assert_eq!(
+        loin_de([400, 900], lim([0, 0, 1000, 1040]), [300, 520]),
+        [325, 70]
+    );
     // Écran à gauche du principal : ni la gauche (−824) ni la droite (−375 + 400 > 0) ne
     // tiennent, et toutes, ramenées, couvrent le point : le dessus ramené.
-    assert_eq!(loin_de([400, 900], [-800, 0, 0, 1040], [-400, 520]), [-600, 0]);
+    assert_eq!(
+        loin_de([400, 900], lim([-800, 0, 0, 1040]), [-400, 520]),
+        [-600, 0]
+    );
     // Écran au-dessus du principal : le dessous (−375 + 400 > 0) ne tient pas ; à gauche.
-    assert_eq!(loin_de([900, 400], [0, -800, 1920, 0], [960, -400]), [36, -600]);
+    assert_eq!(
+        loin_de([900, 400], lim([0, -800, 1920, 0]), [960, -400]),
+        [36, -600]
+    );
 }
 
 /// Loin d'un point, une fenêtre plus large que la zone : aucune place ne tient ; la première
 /// qui, ramenée dans la zone, ne couvre pas le point (le dessus : 600 − 24 − 300).
 #[test]
 fn loin_de_trop_large() {
-    assert_eq!(loin_de([1200, 300], [0, 0, 1000, 1040], [500, 600]), [0, 276]);
+    assert_eq!(
+        loin_de([1200, 300], lim([0, 0, 1000, 1040]), [500, 600]),
+        [0, 276]
+    );
 }
 
 /// Loin d'un point à droite de la place centrée : à `MARGE_LOIN` près ou plus loin, la place
@@ -326,10 +345,72 @@ fn loin_de_trop_large() {
 /// marge, de 686 à 1234 (exclu) en largeur, de 346 à 694 en hauteur.
 #[test]
 fn loin_de_juste_a_cote_du_centre() {
-    let (taille, travail) = ([500, 300], [0, 0, 1920, 1040]);
+    let (taille, travail) = ([500, 300], lim([0, 0, 1920, 1040]));
     let centre = centrer(taille, travail);
     assert_eq!(centre, [710, 370]);
     assert_eq!(loin_de(taille, travail, [1234, 520]), centre);
     assert_eq!(loin_de(taille, travail, [1900, 520]), centre);
     assert_ne!(loin_de(taille, travail, [1233, 520]), centre);
+}
+
+/// L'icône supposée quand Windows ne dit pas où est l'icône : un carré centré sur la souris,
+/// contre lequel le volet s'ouvre comme contre une vraie icône ; aux bouts des entiers, le carré
+/// est rogné, jamais faux.
+#[test]
+fn icone_de_repli_autour_de_la_souris() {
+    let r = icone_de_repli([500, -300]);
+    assert_eq!(r.centre(), [500, -300]);
+    assert_eq!(r.largeur(), 2 * i64::from(DEMI_ICONE_DE_REPLI));
+    assert_eq!(r.hauteur(), r.largeur());
+    assert!(r.contient([500, -300]));
+    let bout = icone_de_repli([i32::MAX, i32::MIN]);
+    assert_eq!((bout.droite, bout.haut), (i32::MAX, i32::MIN));
+    assert!(bout.aire() > 0);
+    // Le volet posé contre ce carré, barre en bas : au-dessus de la souris, centré sur elle.
+    let travail = lim([0, 0, 1920, 1032]);
+    let v = placer_contre_l_icone(icone_de_repli([960, 1050]), [360, 400], travail, 8);
+    assert_eq!(v.limites().centre()[0], 960);
+    assert!(v.limites().bas <= 1050 - DEMI_ICONE_DE_REPLI);
+}
+
+/// Le petit menu reste à `ECART_MENU` des bords de la zone de travail, même cliqué tout au bord.
+#[test]
+fn petit_menu_a_son_ecart_des_bords() {
+    let travail = lim([0, 0, 2560, 1380]);
+    let icone = lim([2530, 1392, 2556, 1428]);
+    let r = placer_au_point([2559, 1410], icone, [240, 200], ECRAN, travail, ECART_MENU);
+    assert_eq!(r.limites().droite, 2560 - ECART_MENU);
+    assert_eq!(r.limites().bas, 1380 - ECART_MENU);
+    let r = placer_au_point([2559, 1410], icone, [2700, 200], ECRAN, travail, ECART_MENU);
+    assert_eq!((r.gauche, r.limites().droite), (ECART_MENU, 2560 - ECART_MENU));
+}
+
+/// Une fenêtre encore invisible est emmenée sur l'écran de l'icône : son coin tombe dans la
+/// zone de travail de cet écran, même un écran aux coordonnées négatives.
+#[test]
+fn coin_d_arrivee_sur_l_ecran() {
+    for travail in [
+        lim([0, 0, 1920, 1040]),
+        lim([-3840, -200, 0, 1880]),
+        lim([2560, -1440, 5120, -40]),
+    ] {
+        let coin = coin_d_arrivee(travail);
+        assert!(travail.contient(coin), "{travail:?} {coin:?}");
+        assert_eq!(
+            coin,
+            [travail.gauche + ECART_D_ARRIVEE, travail.haut + ECART_D_ARRIVEE]
+        );
+    }
+    assert_eq!(coin_d_arrivee(BOUT), [i32::MAX, i32::MAX]);
+}
+
+/// La taille est atteinte à `ECART_DE_TAILLE_TOLERE` près sur chaque côté, pas au-delà.
+#[test]
+fn taille_atteinte_au_pixel_pres() {
+    let e = ECART_DE_TAILLE_TOLERE;
+    assert!(a_sa_taille([480, 600], [480, 600]));
+    assert!(a_sa_taille([480 + e, 600 - e], [480, 600]));
+    assert!(!a_sa_taille([480 + e + 1, 600], [480, 600]));
+    assert!(!a_sa_taille([480, 600 - e - 1], [480, 600]));
+    assert!(!a_sa_taille([i32::MIN, 0], [i32::MAX, 0]));
 }

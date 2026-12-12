@@ -4,12 +4,12 @@ use super::*;
 use proptest::prelude::*;
 
 /// Des limites écrites en tableau (gauche, haut, droite, bas).
-const fn lim(r: Rect) -> Limites {
+const fn lim(r: [i32; 4]) -> Limites {
     Limites::du_rect(r)
 }
 
 /// Une place écrite en tableau (gauche, haut, largeur, hauteur).
-const fn place(p: Place) -> Emplacement {
+const fn place(p: [i32; 4]) -> Emplacement {
     Emplacement::de_la_place(p)
 }
 
@@ -36,8 +36,11 @@ fn place_des_parametres() {
         garder_visible(place([10, 10, 300, 200]), travail, [760, 480]),
         place([10, 10, 760, 480])
     );
-    assert_eq!(place_valable([-32_000, -32_000, 160, 28]), None);
-    assert_eq!(place_valable([100, 80, 940, 660]), Some([100, 80, 940, 660]));
+    assert_eq!(place_valable(place([-32_000, -32_000, 160, 28])), None);
+    assert_eq!(
+        place_valable(place([100, 80, 940, 660])),
+        Some(place([100, 80, 940, 660]))
+    );
 }
 
 /// Le petit menu : au-dessus du clic quand la barre est en bas, vers la droite, et
@@ -172,24 +175,18 @@ proptest! {
 
 /// Un portable (écran principal, 1920 × 1200 à 150 %) sous un écran plus large
 /// (2560 × 1440 à 100 %), décalé vers la gauche : l'écran du haut a un y négatif.
-const BAS: Rect = [0, 0, 1920, 1200];
-const HAUT: Rect = [-320, -1440, 2240, 0];
-const ECRANS: [Rect; 2] = [BAS, HAUT];
+const BAS: Limites = lim([0, 0, 1920, 1200]);
+const HAUT: Limites = lim([-320, -1440, 2240, 0]);
+const ECRANS: [Limites; 2] = [BAS, HAUT];
 /// La zone de travail de l'écran du haut (barre des tâches de 48 px en bas).
-const TRAVAIL_HAUT: Rect = [-320, -1440, 2240, -48];
-
-fn rect_de(p: Place) -> Rect {
-    place(p).limites().en_rect()
-}
+const TRAVAIL_HAUT: Limites = lim([-320, -1440, 2240, -48]);
 
 #[test]
 fn ecran_d_un_rectangle() {
-    assert_eq!(ecran_de([100, -700, 1100, 0], &ECRANS), Some(1));
-    assert_eq!(ecran_de([100, -300, 1100, 500], &ECRANS), Some(0));
-    assert_eq!(ecran_de([5000, 5000, 5100, 5100], &ECRANS), None);
-    assert_eq!(centre_de([533, -498, 1483, 172]), [1008, -163]);
-    assert_eq!(centre_de([-321, -1441, -320, -1440]), [-321, -1441]);
-    assert_eq!(centre_de([i32::MIN, i32::MIN, i32::MAX, i32::MAX]), [-1, -1]);
+    assert_eq!(ecran_de(lim([100, -700, 1100, 0]), ECRANS), Some(1));
+    assert_eq!(ecran_de(lim([100, -300, 1100, 500]), ECRANS), Some(0));
+    assert_eq!(ecran_de(lim([5000, 5000, 5100, 5100]), ECRANS), None);
+    assert_eq!(ecran_de(BAS, []), None);
 }
 
 /// Le défaut : les Paramètres glissés du portable (150 %) vers l'écran du haut (100 %),
@@ -204,20 +201,20 @@ fn ecran_d_un_rectangle() {
 /// Windows rechange l'échelle, et la fenêtre saute.
 #[test]
 fn glisser_vers_l_ecran_du_haut() {
-    let suggere = [533, -498, 1483, 172];
-    assert_eq!(ecran_de(suggere, &ECRANS), Some(1), "Windows annonce le haut");
-    let propose = [533, -333, 952, 668];
+    let suggere = lim([533, -498, 1483, 172]);
+    assert_eq!(ecran_de(suggere, ECRANS), Some(1), "Windows annonce le haut");
+    let propose = place([533, -333, 952, 668]);
     assert_eq!(
-        ecran_de(rect_de(propose), &ECRANS),
+        ecran_de(propose.limites(), ECRANS),
         Some(0),
         "la bibliothèque de fenêtres 0.30 ramenait la fenêtre sur le portable"
     );
     let r = place_au_changement_d_echelle(propose, false, false, suggere);
-    assert_eq!(r, [533, -498, 950, 670]);
-    assert_eq!(ecran_de(rect_de(r), &ECRANS), Some(1), "elle reste en haut");
+    assert_eq!(r, place([533, -498, 950, 670]));
+    assert_eq!(ecran_de(r.limites(), ECRANS), Some(1), "elle reste en haut");
     // Le curseur reste dans la barre de titre, à la même place relative.
     let curseur = [1000, -488];
-    assert!(r[1] <= curseur[1] && curseur[1] < r[1] + 20);
+    assert!(r.haut <= curseur[1] && curseur[1] < r.haut + 20);
 }
 
 /// Et le retour : de l'écran du haut (100 %, 950 × 670) vers le portable (150 %). Le
@@ -227,55 +224,55 @@ fn glisser_vers_l_ecran_du_haut() {
 /// par pixel jusqu'à ce qu'elle soit surtout en haut, à l'échelle du portable.
 #[test]
 fn glisser_vers_le_portable() {
-    let suggere = [301, -339, 1726, 666];
-    assert_eq!(ecran_de(suggere, &ECRANS), Some(0));
-    let propose = [301, -502, 1428, 1002];
-    assert_eq!(ecran_de(rect_de(propose), &ECRANS), Some(1));
+    let suggere = lim([301, -339, 1726, 666]);
+    assert_eq!(ecran_de(suggere, ECRANS), Some(0));
+    let propose = place([301, -502, 1428, 1002]);
+    assert_eq!(ecran_de(propose.limites(), ECRANS), Some(1));
     let r = place_au_changement_d_echelle(propose, false, false, suggere);
-    assert_eq!(ecran_de(rect_de(r), &ECRANS), Some(0));
-    assert_eq!(r, [301, -339, 1425, 1005]);
+    assert_eq!(ecran_de(r.limites(), ECRANS), Some(0));
+    assert_eq!(r, place([301, -339, 1425, 1005]));
 }
 
 /// Les drapeaux du déplacement sont respectés, et un rectangle vide ne change rien.
 #[test]
 fn changement_d_echelle_drapeaux() {
-    let suggere = [533, -498, 1483, 172];
-    let demande = [10, 20, 300, 400];
+    let suggere = lim([533, -498, 1483, 172]);
+    let demande = place([10, 20, 300, 400]);
     assert_eq!(
         place_au_changement_d_echelle(demande, true, false, suggere),
-        [10, 20, 950, 670]
+        place([10, 20, 950, 670])
     );
     assert_eq!(
         place_au_changement_d_echelle(demande, false, true, suggere),
-        [533, -498, 300, 400]
+        place([533, -498, 300, 400])
     );
     assert_eq!(
         place_au_changement_d_echelle(demande, true, true, suggere),
         demande
     );
-    assert_eq!(
-        place_au_changement_d_echelle(demande, false, false, [5, 5, 5, 90]),
-        demande
-    );
+    for vide in [[5, 5, 5, 90], [5, 5, 90, 5], [90, 5, 5, 90]] {
+        assert_eq!(
+            place_au_changement_d_echelle(demande, false, false, lim(vide)),
+            demande,
+            "{vide:?}"
+        );
+    }
 }
 
 /// La place retenue sur l'écran du haut (y négatif) est gardée telle quelle à la
 /// réouverture : valable, sur cet écran, et déjà en entier dans sa zone de travail.
 #[test]
 fn place_retenue_sur_l_ecran_du_haut() {
-    let fermee = [533, -1200, 950, 670];
+    let fermee = place([533, -1200, 950, 670]);
     let p = place_valable(fermee).expect("place valable");
     assert_eq!(p, fermee);
-    let centre = centre_de(rect_de(p));
+    let centre = p.limites().centre();
     assert!(centre[1] < 0, "le centre est sur l'écran du haut");
-    assert_eq!(ecran_de(rect_de(p), &ECRANS), Some(1));
-    assert_eq!(
-        garder_visible(place(p), lim(TRAVAIL_HAUT), [760, 480]),
-        place(fermee)
-    );
+    assert_eq!(ecran_de(p.limites(), ECRANS), Some(1));
+    assert_eq!(garder_visible(p, TRAVAIL_HAUT, [760, 480]), fermee);
     // Collée en haut de l'écran du haut : rien ne bouge non plus.
     let collee = place([-320, -1440, 950, 670]);
-    assert_eq!(garder_visible(collee, lim(TRAVAIL_HAUT), [760, 480]), collee);
+    assert_eq!(garder_visible(collee, TRAVAIL_HAUT, [760, 480]), collee);
 }
 
 proptest! {
@@ -285,27 +282,27 @@ proptest! {
                                          g in -40_000..40_000i32, h in -40_000..40_000i32,
                                          l in 1..10_000i32, ht in 1..10_000i32,
                                          sans_place in any::<bool>(), sans_taille in any::<bool>()) {
-        let suggere = [g, h, g + l, h + ht];
-        let r = place_au_changement_d_echelle(demande, sans_place, sans_taille, suggere);
-        let place = if sans_place { [demande[0], demande[1]] } else { [g, h] };
+        let suggere = lim([g, h, g + l, h + ht]);
+        let r = place_au_changement_d_echelle(place(demande), sans_place, sans_taille, suggere);
+        let coin = if sans_place { [demande[0], demande[1]] } else { [g, h] };
         let taille = if sans_taille { [demande[2], demande[3]] } else { [l, ht] };
-        prop_assert_eq!(r, [place[0], place[1], taille[0], taille[1]]);
+        prop_assert_eq!(r, place([coin[0], coin[1], taille[0], taille[1]]));
     }
 
     #[test]
     fn changement_d_echelle_valeurs_absurdes(demande in any::<[i32; 4]>(), suggere in any::<[i32; 4]>(),
                                              a in any::<bool>(), b in any::<bool>()) {
-        let _ = place_au_changement_d_echelle(demande, a, b, suggere);
-        let _ = ecran_de(suggere, &ECRANS);
-        let _ = centre_de(suggere);
+        let _ = place_au_changement_d_echelle(place(demande), a, b, lim(suggere));
+        let _ = ecran_de(lim(suggere), ECRANS);
+        let _ = lim(suggere).centre();
     }
 }
 
 #[test]
 fn centrer_dans_la_zone() {
-    assert_eq!(centrer([200, 100], [0, 0, 1000, 500]), [400, 200]);
-    assert_eq!(centrer([200, 100], [-1920, 0, -920, 500]), [-1520, 200]);
-    assert_eq!(centrer([3000, 900], [0, 0, 1000, 500]), [0, 0]);
+    assert_eq!(centrer([200, 100], lim([0, 0, 1000, 500])), [400, 200]);
+    assert_eq!(centrer([200, 100], lim([-1920, 0, -920, 500])), [-1520, 200]);
+    assert_eq!(centrer([3000, 900], lim([0, 0, 1000, 500])), [0, 0]);
 }
 
 /// Contre l'icône : au-dessus d'elle quand la barre est en bas, centré sur elle ; à sa
@@ -412,24 +409,27 @@ fn place_retenue_apres_un_deplacement() {
     let ms = |n: u64| t0 + std::time::Duration::from_millis(n);
     let mut s = SuiviDePlace::<std::time::Duration>::default();
     assert_eq!(s.voir(None, t0), Retenue::Rien);
-    assert_eq!(s.voir(Some([10, 10, 900, 600]), ms(10)), Retenue::Rien);
-    assert_eq!(s.voir(Some([10, 10, 900, 600]), ms(500)), Retenue::Rien);
+    assert_eq!(s.voir(Some(place([10, 10, 900, 600])), ms(10)), Retenue::Rien);
+    assert_eq!(s.voir(Some(place([10, 10, 900, 600])), ms(500)), Retenue::Rien);
     // Elle bouge, puis encore : l'attente repart du dernier mouvement.
     assert_eq!(
-        s.voir(Some([20, 10, 900, 600]), ms(600)),
+        s.voir(Some(place([20, 10, 900, 600])), ms(600)),
         Retenue::Attendre(RETENIR_APRES)
     );
     assert_eq!(
-        s.voir(Some([40, 12, 900, 600]), ms(900)),
+        s.voir(Some(place([40, 12, 900, 600])), ms(900)),
         Retenue::Attendre(RETENIR_APRES)
     );
     assert_eq!(
         s.voir(None, ms(1_400)),
         Retenue::Attendre(std::time::Duration::from_millis(500))
     );
-    assert_eq!(s.voir(Some([40, 12, 900, 600]), ms(1_900)), Retenue::Retenir);
+    assert_eq!(
+        s.voir(Some(place([40, 12, 900, 600])), ms(1_900)),
+        Retenue::Retenir
+    );
     // Retenue une seule fois.
-    assert_eq!(s.voir(Some([40, 12, 900, 600]), ms(3_000)), Retenue::Rien);
+    assert_eq!(s.voir(Some(place([40, 12, 900, 600])), ms(3_000)), Retenue::Rien);
 }
 
 proptest! {
@@ -452,7 +452,7 @@ proptest! {
 }
 
 /// Le rectangle (gauche, haut, droite, bas) d'une fenêtre posée en `coin`.
-fn rect_pose(coin: [i32; 2], taille: [i32; 2]) -> Rect {
+fn rect_pose(coin: [i32; 2], taille: [i32; 2]) -> [i32; 4] {
     [coin[0], coin[1], coin[0] + taille[0], coin[1] + taille[1]]
 }
 
@@ -465,7 +465,7 @@ fn couvre(coin: [i32; 2], taille: [i32; 2], point: [i32; 2]) -> bool {
         && point[1] < r[3] + MARGE_LOIN
 }
 
-fn dans(coin: [i32; 2], taille: [i32; 2], travail: Rect) -> bool {
+fn dans(coin: [i32; 2], taille: [i32; 2], travail: [i32; 4]) -> bool {
     let r = rect_pose(coin, taille);
     r[0] >= travail[0] && r[1] >= travail[1] && r[2] <= travail[2] && r[3] <= travail[3]
 }
@@ -478,25 +478,28 @@ fn fenetre_loin_d_un_point() {
     let travail = [0, 0, 1920, 1040];
     let taille = [500, 300];
     // Le point est loin : la place d'aujourd'hui.
-    assert_eq!(loin_de(taille, travail, [50, 50]), centrer(taille, travail));
+    assert_eq!(
+        loin_de(taille, lim(travail), [50, 50]),
+        centrer(taille, lim(travail))
+    );
     // Au centre (le clic qui a ouvert la fenêtre) : au-dessus, à la même abscisse.
-    let c = loin_de(taille, travail, [960, 520]);
-    assert_eq!(c[0], centrer(taille, travail)[0]);
+    let c = loin_de(taille, lim(travail), [960, 520]);
+    assert_eq!(c[0], centrer(taille, lim(travail))[0]);
     assert_eq!(c[1] + taille[1] + MARGE_LOIN, 520);
     assert!(!couvre(c, taille, [960, 520]) && dans(c, taille, travail));
     // Près du haut : pas de place au-dessus, donc en dessous.
     let travail_bas = [0, 0, 1920, 700];
     let point = [960, 300];
-    let c = loin_de(taille, travail_bas, point);
+    let c = loin_de(taille, lim(travail_bas), point);
     assert!(c[1] > point[1], "{c:?}");
     assert!(!couvre(c, taille, point) && dans(c, taille, travail_bas));
     // Une fenêtre trop haute pour le dessus comme pour le dessous : à gauche ou à droite.
     let haute = [400, 900];
-    let c = loin_de(haute, travail, [960, 520]);
+    let c = loin_de(haute, lim(travail), [960, 520]);
     assert!(!couvre(c, haute, [960, 520]) && dans(c, haute, travail), "{c:?}");
     // Un écran à gauche du principal (coordonnées négatives) : pareil.
     let gauche = [-1920, 0, 0, 1040];
-    let c = loin_de(taille, gauche, [-960, 520]);
+    let c = loin_de(taille, lim(gauche), [-960, 520]);
     assert!(
         !couvre(c, taille, [-960, 520]) && dans(c, taille, gauche),
         "{c:?}"
@@ -507,11 +510,11 @@ fn fenetre_loin_d_un_point() {
 #[test]
 fn fenetre_loin_d_un_point_trop_grande() {
     let travail = [0, 0, 800, 600];
-    let c = loin_de([1000, 900], travail, [400, 300]);
+    let c = loin_de([1000, 900], lim(travail), [400, 300]);
     assert_eq!(c, [0, 0]);
     let _ = loin_de(
         [i32::MAX, i32::MAX],
-        [i32::MIN, i32::MIN, i32::MAX, i32::MAX],
+        lim([i32::MIN, i32::MIN, i32::MAX, i32::MAX]),
         [0, 0],
     );
 }
@@ -527,7 +530,7 @@ proptest! {
         h in 80i32..440,
     ) {
         let travail = [0, 0, 1920, 1040];
-        let c = loin_de([l, h], travail, [x, y]);
+        let c = loin_de([l, h], lim(travail), [x, y]);
         prop_assert!(!couvre(c, [l, h], [x, y]), "{:?}", c);
         prop_assert!(dans(c, [l, h], travail), "{:?}", c);
     }

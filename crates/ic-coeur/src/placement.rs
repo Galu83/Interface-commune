@@ -7,9 +7,11 @@
 //! retenue compte le temps avec l'instant reçu en paramètre ([`Horodatage`]).
 //!
 //! Deux sortes de rectangles, que le compilateur distingue ([`pixels`]) : des [`Limites`]
-//! (gauche, haut, droite, bas : écran, zone de travail, icône) entrent, un [`Emplacement`]
-//! (gauche, haut, largeur, hauteur : la place d'une fenêtre) sort. Les tableaux [`Rect`] et
-//! [`Place`] restent la forme de l'API publique et de Windows.
+//! (gauche, haut, droite, bas : écran, zone de travail, icône, fenêtre posée) et des
+//! [`Emplacement`] (gauche, haut, largeur, hauteur : la place d'une fenêtre). Chaque fonction
+//! d'ici les prend et les rend ; aucun tableau `[i32; 4]` n'y entre. Les tableaux de Windows et
+//! de l'API publique (`interface_commune::place::Rect` et `Place`) sont convertis par la façade
+//! (`Limites::du_rect`, `Emplacement::de_la_place` et leurs inverses).
 
 use crate::gestes::Horodatage;
 
@@ -21,17 +23,8 @@ pub mod pixels;
 pub mod plan;
 pub mod surface;
 
+use pixels::sature;
 pub use pixels::{Emplacement, Limites};
-
-/// Un rectangle en pixels, en tableau : gauche, haut, droite, bas (droite et bas exclus). La
-/// forme de Windows et de l'API publique (`interface_commune::place::Rect`) ; le calcul prend
-/// des [`Limites`] ([`Limites::du_rect`]).
-pub type Rect = [i32; 4];
-
-/// Une place de fenêtre, en tableau : gauche, haut, largeur, hauteur, en pixels. La forme de
-/// l'API publique (`interface_commune::place::Place`) et des réglages ; le calcul rend un
-/// [`Emplacement`] ([`Emplacement::en_place`]).
-pub type Place = [i32; 4];
 
 /// L'écart le plus grand (pixels) entre une fenêtre posée et la barre, l'icône ou les bords :
 /// une marge plus grande y est ramenée.
@@ -60,8 +53,7 @@ pub(crate) fn cote_de_la_barre(icone: Limites, ecran: Limites, travail: Limites)
     if travail.droite < ecran.droite {
         return Cote::Droite;
     }
-    let cx = (i64::from(icone.gauche) + i64::from(icone.droite)) / 2;
-    let cy = (i64::from(icone.haut) + i64::from(icone.bas)) / 2;
+    let [cx, cy] = icone.centre().map(i64::from);
     let distances = [
         (i64::from(ecran.bas) - cy, Cote::Bas),
         (cy - i64::from(ecran.haut), Cote::Haut),
@@ -72,11 +64,6 @@ pub(crate) fn cote_de_la_barre(icone: Limites, ecran: Limites, travail: Limites)
         .iter()
         .min_by_key(|(d, _)| d.abs())
         .map_or(Cote::Bas, |(_, c)| *c)
-}
-
-/// Un nombre ramené aux entiers sur 32 bits : au-delà, le plus grand ou le plus petit.
-fn vers_i32(v: i64) -> i32 {
-    i32::try_from(v).unwrap_or(if v < 0 { i32::MIN } else { i32::MAX })
 }
 
 /// Une fenêtre de taille connue à poser en entier dans une zone de travail, à une marge des
@@ -142,10 +129,10 @@ impl Pose {
     /// La fenêtre posée au coin (`x`, `y`), ramené entre ces bornes : en entier dans la zone.
     fn en(&self, x: i64, y: i64) -> Emplacement {
         Emplacement {
-            gauche: vers_i32(x.clamp(self.x_min(), self.x_max())),
-            haut: vers_i32(y.clamp(self.y_min(), self.y_max())),
-            largeur: vers_i32(self.largeur),
-            hauteur: vers_i32(self.hauteur),
+            gauche: sature(x.clamp(self.x_min(), self.x_max())),
+            haut: sature(y.clamp(self.y_min(), self.y_max())),
+            largeur: sature(self.largeur),
+            hauteur: sature(self.hauteur),
         }
     }
 }
@@ -161,8 +148,7 @@ pub(crate) fn placer(
     marge: i32,
 ) -> Emplacement {
     let p = Pose::new(travail, taille, marge);
-    let (gauche, droite) = (i64::from(icone.gauche), i64::from(icone.droite));
-    let centre_x = gauche + (droite - gauche) / 2;
+    let centre_x = i64::from(icone.centre()[0]);
     let bas_icone = i64::from(icone.bas);
     // Collée à la barre : contre la borne de la zone de ce côté.
     let (x, y) = match cote_de_la_barre(icone, ecran, travail) {
@@ -225,7 +211,7 @@ pub(crate) fn placer_contre_l_icone(
     let p = Pose::new(travail, taille, marge);
     let (m, largeur, hauteur) = (p.marge, p.largeur, p.hauteur);
     let [ig, ih, id, ib] = icone.en_rect().map(i64::from);
-    let (cx, cy) = ((ig + id).div_euclid(2), (ih + ib).div_euclid(2));
+    let [cx, cy] = icone.centre().map(i64::from);
     let (x, y) = if cy >= p.bas {
         // La barre en bas : au-dessus de l'icône, centré sur elle.
         (cx - largeur / 2, ih - m - hauteur)
@@ -335,7 +321,7 @@ pub enum Retenue {
 /// `T` : l'instant ([`Horodatage`]).
 #[derive(Debug, Clone)]
 pub struct SuiviDePlace<T> {
-    vue: Option<Place>,
+    vue: Option<Emplacement>,
     bougee: Option<T>,
 }
 
@@ -352,7 +338,7 @@ impl<T> Default for SuiviDePlace<T> {
 impl<T: Horodatage> SuiviDePlace<T> {
     /// La place de la fenêtre à cette image (`None` : inconnue, ou fenêtre pas encore montrée).
     /// La première place vue ne compte pas comme un mouvement.
-    pub fn voir(&mut self, place: Option<Place>, maintenant: T) -> Retenue {
+    pub fn voir(&mut self, place: Option<Emplacement>, maintenant: T) -> Retenue {
         if place.is_some() && place != self.vue {
             if self.vue.is_some() {
                 self.bougee = Some(maintenant);
@@ -374,17 +360,16 @@ impl<T: Horodatage> SuiviDePlace<T> {
 
 /// La place des Paramètres à retenir d'une ouverture à l'autre ; `None` si elle n'a pas de
 /// sens (fenêtre réduite : Windows la range très loin de l'écran ; taille minuscule).
-pub fn place_valable(f: Place) -> Option<Place> {
-    let [x, y, l, h] = f;
-    if x <= -30_000 || y <= -30_000 || l < 200 || h < 150 {
+pub fn place_valable(f: Emplacement) -> Option<Emplacement> {
+    if f.gauche <= -30_000 || f.haut <= -30_000 || f.largeur < 200 || f.hauteur < 150 {
         return None;
     }
-    Some([
-        x.clamp(-20_000, 60_000),
-        y.clamp(-20_000, 60_000),
-        l.min(20_000),
-        h.min(20_000),
-    ])
+    Some(Emplacement {
+        gauche: f.gauche.clamp(-20_000, 60_000),
+        haut: f.haut.clamp(-20_000, 60_000),
+        largeur: f.largeur.min(20_000),
+        hauteur: f.hauteur.min(20_000),
+    })
 }
 
 /// La place retenue, ramenée en entier dans la zone de travail `travail` de l'écran le plus
@@ -396,36 +381,23 @@ pub fn garder_visible(place: Emplacement, travail: Limites, minimum: [i32; 2]) -
     Pose::new(travail, taille, 0).en(i64::from(place.gauche), i64::from(place.haut))
 }
 
-/// Le centre d'un rectangle (gauche, haut, droite, bas), sans débordement, juste aussi avec
-/// des coordonnées négatives (un écran au-dessus ou à gauche de l'écran principal).
-pub fn centre_de(r: Rect) -> [i32; 2] {
-    let c = |a: i32, b: i32| ((i64::from(a) + i64::from(b)).div_euclid(2)) as i32;
-    [c(r[0], r[2]), c(r[1], r[3])]
-}
-
-/// L'écran (son rang dans `ecrans`, rectangles entiers en pixels) qui contient la plus
-/// grande part de `r`, comme `MonitorFromRect` de Windows ; `None` si `r` ne touche aucun
+/// L'écran (son rang dans `ecrans`) qui contient la plus grande part de `r`, comme
+/// `MonitorFromRect` de Windows ; à aire égale, le premier ; `None` si `r` ne touche aucun
 /// écran.
-pub fn ecran_de(r: Rect, ecrans: &[Rect]) -> Option<usize> {
-    let aire = |e: &Rect| {
-        let l = i64::from(r[2].min(e[2])) - i64::from(r[0].max(e[0]));
-        let h = i64::from(r[3].min(e[3])) - i64::from(r[1].max(e[1]));
-        // Chaque côté tient sur 32 bits : leur produit tient sur 64 bits sans signe.
-        if l > 0 && h > 0 { l as u64 * h as u64 } else { 0 }
-    };
+pub fn ecran_de(r: Limites, ecrans: impl IntoIterator<Item = Limites>) -> Option<usize> {
     let (i, a) = ecrans
-        .iter()
+        .into_iter()
         .enumerate()
-        .map(|(i, e)| (i, aire(e)))
+        .map(|(i, e)| (i, r.intersection(e).aire()))
         .max_by_key(|&(i, a)| (a, std::cmp::Reverse(i)))?;
     (a > 0).then_some(i)
 }
 
 /// Où poser la fenêtre quand Windows change son échelle (message `WM_DPICHANGED`), en
-/// pixels : le déplacement `demande` (gauche, haut, largeur, hauteur) que winit fait en
-/// réponse est remplacé par le rectangle `suggere` (gauche, haut, droite, bas) que Windows
-/// joint au message. Les drapeaux du déplacement sont respectés : `sans_place` (`SWP_NOMOVE`)
-/// garde la place demandée, `sans_taille` (`SWP_NOSIZE`) la taille demandée.
+/// pixels : le déplacement `demande` que winit fait en réponse est remplacé par le rectangle
+/// `suggere` que Windows joint au message. Les drapeaux du déplacement sont respectés :
+/// `sans_place` (`SWP_NOMOVE`) garde la place demandée, `sans_taille` (`SWP_NOSIZE`) la taille
+/// demandée.
 ///
 /// Pourquoi : Windows annonce l'échelle de l'écran **vers lequel** la fenêtre part, et pose
 /// `suggere` sur cet écran, le curseur à la même place relative. winit 0.30 calcule son propre
@@ -435,38 +407,33 @@ pub fn ecran_de(r: Rect, ecrans: &[Rect]) -> Option<usize> {
 /// nouvelle échelle, Windows rechange l'échelle, et ainsi de suite : elle saute d'un écran à
 /// l'autre. Correctif repris de winit (#4341, pour Windows 11 ; pas encore dans la 0.30).
 pub fn place_au_changement_d_echelle(
-    demande: Place,
+    demande: Emplacement,
     sans_place: bool,
     sans_taille: bool,
-    suggere: Rect,
-) -> Place {
-    let largeur = i64::from(suggere[2]) - i64::from(suggere[0]);
-    let hauteur = i64::from(suggere[3]) - i64::from(suggere[1]);
-    if largeur < 1 || hauteur < 1 {
+    suggere: Limites,
+) -> Emplacement {
+    let suggeree = suggere.emplacement();
+    if !suggeree.a_une_surface() {
         // Un rectangle vide : rien de sûr à poser, winit garde la main.
         return demande;
     }
-    let [x, y] = if sans_place {
-        [demande[0], demande[1]]
-    } else {
-        [suggere[0], suggere[1]]
-    };
-    let [l, h] = if sans_taille {
-        [demande[2], demande[3]]
-    } else {
-        [vers_i32(largeur), vers_i32(hauteur)]
-    };
-    [x, y, l, h]
+    let coin = if sans_place { demande } else { suggeree };
+    let taille = if sans_taille { demande } else { suggeree };
+    Emplacement {
+        gauche: coin.gauche,
+        haut: coin.haut,
+        largeur: taille.largeur,
+        hauteur: taille.hauteur,
+    }
 }
 
 /// Le coin (gauche, haut) d'une fenêtre de `taille` (pixels) centrée dans la zone de
 /// travail ; une fenêtre plus grande que la zone part de son coin.
-pub fn centrer(taille: [i32; 2], travail: Rect) -> [i32; 2] {
-    let z = travail.map(i64::from);
-    let t = taille.map(i64::from);
-    let x = (z[0] + (z[2] - z[0] - t[0]) / 2).max(z[0]);
-    let y = (z[1] + (z[3] - z[1] - t[1]) / 2).max(z[1]);
-    [vers_i32(x), vers_i32(y)]
+pub fn centrer(taille: [i32; 2], travail: Limites) -> [i32; 2] {
+    let [l, h] = taille.map(i64::from);
+    let x = (i64::from(travail.gauche) + (travail.largeur() - l) / 2).max(i64::from(travail.gauche));
+    let y = (i64::from(travail.haut) + (travail.hauteur() - h) / 2).max(i64::from(travail.haut));
+    [sature(x), sature(y)]
 }
 
 /// Le vide gardé entre une fenêtre posée loin d'un point ([`loin_de`]) et ce point (pixels).
@@ -478,9 +445,9 @@ pub const MARGE_LOIN: i32 = 24;
 /// droite : la première de ces places qui tient en entier dans la zone. Si aucune ne tient, la
 /// première qui, ramenée dans la zone, ne couvre toujours pas le point ; sinon, le dessus
 /// ramené dans la zone. La taille n'est pas figée : à recalculer quand elle change.
-pub fn loin_de(taille: [i32; 2], travail: Rect, point: [i32; 2]) -> [i32; 2] {
+pub fn loin_de(taille: [i32; 2], travail: Limites, point: [i32; 2]) -> [i32; 2] {
     let [l, h] = taille.map(|v| i64::from(v.max(1)));
-    let z = travail.map(i64::from);
+    let z = travail.en_rect().map(i64::from);
     let [px, py] = point.map(i64::from);
     let m = i64::from(MARGE_LOIN);
     let couvre = |c: [i64; 2]| c[0] - m <= px && px < c[0] + l + m && c[1] - m <= py && py < c[1] + h + m;
@@ -488,7 +455,7 @@ pub fn loin_de(taille: [i32; 2], travail: Rect, point: [i32; 2]) -> [i32; 2] {
     let ramener = |c: [i64; 2]| [c[0].min(z[2] - l).max(z[0]), c[1].min(z[3] - h).max(z[1])];
     let centre = centrer(taille, travail).map(i64::from);
     if !couvre(centre) {
-        return centre.map(vers_i32);
+        return centre.map(sature);
     }
     let candidats = [
         [centre[0], py - m - h],
@@ -503,5 +470,54 @@ pub fn loin_de(taille: [i32; 2], travail: Rect, point: [i32; 2]) -> [i32; 2] {
         .find(|c| tient(*c))
         .or_else(|| candidats.iter().map(|c| ramener(*c)).find(|c| !couvre(*c)))
         .unwrap_or_else(|| ramener(candidats[0]));
-    choisi.map(vers_i32)
+    choisi.map(sature)
+}
+
+/// L'écart du petit menu avec les bords de la zone de travail (pixels, quelle que soit
+/// l'échelle de l'écran).
+pub const ECART_MENU: i32 = 8;
+
+/// La moitié du côté de l'icône supposée quand Windows ne dit pas où est l'icône (pixels) : un
+/// carré centré sur la souris ([`icone_de_repli`]).
+pub const DEMI_ICONE_DE_REPLI: i32 = 8;
+
+/// L'icône supposée quand Windows ne dit pas où elle est : un carré de
+/// 2 × [`DEMI_ICONE_DE_REPLI`] pixels centré sur la souris. Le volet et le petit menu s'ouvrent
+/// alors contre ce carré, comme contre une vraie icône.
+pub const fn icone_de_repli(souris: [i32; 2]) -> Limites {
+    let [x, y] = souris;
+    Limites {
+        gauche: x.saturating_sub(DEMI_ICONE_DE_REPLI),
+        haut: y.saturating_sub(DEMI_ICONE_DE_REPLI),
+        droite: x.saturating_add(DEMI_ICONE_DE_REPLI),
+        bas: y.saturating_add(DEMI_ICONE_DE_REPLI),
+    }
+}
+
+/// L'écart avec le coin haut gauche de la zone de travail quand une fenêtre encore invisible
+/// est emmenée sur l'écran de l'icône (pixels) : elle y prend l'échelle de cet écran avant
+/// d'être posée à sa vraie place.
+pub const ECART_D_ARRIVEE: i32 = 8;
+
+/// Le coin où emmener une fenêtre encore invisible sur l'écran dont la zone de travail est
+/// `travail`, avant de la poser à sa place : à [`ECART_D_ARRIVEE`] du coin haut gauche, donc
+/// sur cet écran.
+pub const fn coin_d_arrivee(travail: Limites) -> [i32; 2] {
+    [
+        travail.gauche.saturating_add(ECART_D_ARRIVEE),
+        travail.haut.saturating_add(ECART_D_ARRIVEE),
+    ]
+}
+
+/// L'écart de taille toléré entre la fenêtre et la taille voulue (pixels, sur chaque côté) :
+/// l'arrondi de l'échelle de l'écran ne fait pas redemander la taille sans fin.
+pub const ECART_DE_TAILLE_TOLERE: i32 = 1;
+
+/// La fenêtre de taille `actuelle` (pixels) a-t-elle la taille `voulue`, à
+/// [`ECART_DE_TAILLE_TOLERE`] près sur chaque côté ?
+pub fn a_sa_taille(actuelle: [i32; 2], voulue: [i32; 2]) -> bool {
+    actuelle
+        .iter()
+        .zip(voulue)
+        .all(|(a, v)| (i64::from(*a) - i64::from(v)).abs() <= i64::from(ECART_DE_TAILLE_TOLERE))
 }

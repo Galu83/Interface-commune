@@ -96,3 +96,20 @@ par `verifier-branche`.
       `JAMAIS EN PRODUCTION`, car `Bord` est public (les essais de KVMSoft et de PowerPeek
       l'implémentent : retirer `noms_lents` les casserait), et un nom lent, s'il revenait, ne
       doit pas retenir le journal. Ses deux essais restent.
+
+13. **Les nombres qui restent dans les bords** (A12-8, 12 déc.) : les règles de l'ouverture du
+    volet et du petit menu sont passées au cœur (le focus redemandé, les images de préparation et
+    de mise en place, l'image bloquée, l'écart du petit menu, l'icône supposée autour de la
+    souris, le coin d'arrivée sur l'écran de l'icône, la taille au pixel près, la cadence des
+    fondus, l'attente bornée de la fermeture et son regard ; `docs/ORGANIGRAMME.md`, bloc D).
+    Restent dans les bords, voulus : les nombres de la mécanique de Windows, qui ne décident
+    rien de ce que voit l'utilisateur et que seul un essai sur Windows vérifierait :
+    - les essais du presse-papiers tenu par un autre programme (`ESSAIS`, `ENTRE_DEUX_ESSAIS`,
+      `src/bords/systeme/presse_papiers.rs`) ;
+    - le regard du veilleur sur les boutons de la souris (`PAS_DE_VEILLE`,
+      `src/bords/fenetres/volet/veille.rs`) ;
+    - la pause d'une attente de Windows qui échoue (`src/bords/systeme/reveil.rs`) et celle de
+      l'attente d'un verrou (`src/bords/verrou.rs`) ;
+    - la borne de la file d'événements d'une zone d'icônes (`src/bords/icone/zone.rs`) ;
+    - la taille d'un `DWORD` lu dans un message de Windows (`src/bords/icone/horloge/principal.rs`).
+    Aucune dérogation neuve ; les essais du cœur augmentent (rien n'est retiré).

@@ -15,7 +15,7 @@ use crate::icones;
 use crate::mesures::{
     ILLUSTRE_CASE_ECART, ILLUSTRE_CASE_H, ILLUSTRE_CASE_L, ILLUSTRE_CASES_MAX, ILLUSTRE_LARGEUR,
 };
-use crate::place::{vers_egui, vers_le_coeur};
+use crate::place::{Emplacement, vers_egui, vers_le_coeur};
 use crate::polices::semibold;
 use crate::theme::{Palette, Rgb, TAILLE_PETIT};
 
@@ -72,6 +72,12 @@ const PLAN_MARGE_V: f32 = 4.0;
 /// réduite de 1 point de chaque côté. Calcul pur, dans le cœur
 /// ([`ic_coeur::placement::plan::plan_des_cases`], bloc D) et testé là.
 pub fn plan_des_cases(places: &[[i32; 4]], zone: Rect) -> Vec<Rect> {
+    let places: Vec<Emplacement> = places.iter().copied().map(Emplacement::de_la_place).collect();
+    plan_des_cases_du_coeur(&places, zone)
+}
+
+/// Le plan des écrans, pour des places déjà lues en [`Emplacement`].
+fn plan_des_cases_du_coeur(places: &[Emplacement], zone: Rect) -> Vec<Rect> {
     ic_coeur::placement::plan::plan_des_cases(places, vers_le_coeur(zone))
         .into_iter()
         .map(vers_egui)
@@ -234,7 +240,7 @@ fn case(ui: &Ui, p: &Palette, rect: Rect, c: &Case, genre: Genre) {
 pub(super) fn illustration(ui: &Ui, p: &Palette, rect: Rect, illustration: &[Case]) {
     // Au plus ce nombre ; s'il y en a moins, toutes.
     let cases = illustration.get(..ILLUSTRE_CASES_MAX).unwrap_or(illustration);
-    if let Some(places) = places_du_plan(cases.iter().map(|c| c.place)) {
+    if let Some(places) = places_du_plan(cases.iter().map(|c| c.place.map(Emplacement::de_la_place))) {
         // Le vrai plan des écrans : la largeur d'aujourd'hui, toute la hauteur utile.
         let zone = Rect::from_min_max(
             pos2(rect.left() + ILLUSTRE_MARGE, rect.top() + PLAN_MARGE_V),
@@ -243,7 +249,7 @@ pub(super) fn illustration(ui: &Ui, p: &Palette, rect: Rect, illustration: &[Cas
                 rect.bottom() - PLAN_MARGE_V,
             ),
         );
-        let rects = plan_des_cases(&places, zone);
+        let rects = plan_des_cases_du_coeur(&places, zone);
         let genre = genre_du_plan(rects.iter().map(Rect::height));
         for (c, r) in cases.iter().zip(&rects) {
             case(ui, p, *r, c, genre);

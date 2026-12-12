@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use super::temps::Horodatage;
-use crate::placement::Rect;
+use crate::placement::Limites;
 use crate::theme::Surface;
 
 /// Ce qui est ouvert.
@@ -60,6 +60,38 @@ pub fn juste_fermee<T: Horodatage>(fermee: Option<(T, Surface)>, surface: Surfac
 /// Une ouverture plus longue que ce temps est notée au journal, avec le détail.
 pub const LENTE: Duration = Duration::from_millis(150);
 
+/// Une image de l'animation d'ouverture plus longue que ce temps (l'échange des tampons a fait
+/// attendre) est notée au journal.
+pub const IMAGE_BLOQUEE: Duration = Duration::from_millis(100);
+
+/// Les images dessinées pendant que la fenêtre du volet se prépare au repos, cachée, avant
+/// d'être prête : egui y charge ses polices et ses textures, la première ouverture n'attend pas.
+pub const IMAGES_DE_PREPARATION: u8 = 2;
+
+/// Au plus tant d'images pour que la fenêtre prenne sa taille avant d'être montrée : au-delà,
+/// elle est montrée quand même (Windows ou le pilote refusent la taille ; jamais d'attente sans
+/// fin).
+pub const IMAGES_DE_MISE_EN_PLACE_MAX: u8 = 8;
+
+/// Si Windows n'a pas donné le focus à la fenêtre ouverte au bout de ce temps, il est redemandé.
+pub const REDEMANDE_DU_FOCUS: Duration = Duration::from_millis(300);
+
+/// Faut-il redemander le focus, `depuis` l'ouverture ? Une seule fois, plus de
+/// [`REDEMANDE_DU_FOCUS`] après l'ouverture, si la fenêtre ne l'a jamais eu : sans focus, un
+/// clic à côté ne la fermerait pas. `a_eu_le_focus` : elle l'a eu au moins une fois ;
+/// `deja_redemande` : il a déjà été redemandé.
+pub fn redemander_le_focus(a_eu_le_focus: bool, deja_redemande: bool, depuis: Duration) -> bool {
+    !a_eu_le_focus && !deja_redemande && depuis > REDEMANDE_DU_FOCUS
+}
+
+/// Le nom de la surface dans les lignes du journal.
+pub fn nom_au_journal(surface: Surface) -> &'static str {
+    match surface {
+        Surface::Volet => "Volet",
+        Surface::Menu => "Petit menu",
+    }
+}
+
 /// Pendant ce temps après l'ouverture, clics et touches sont ignorés : un programme qui
 /// ouvre le volet ou le petit menu ne peut pas cliquer une ligne dans la foulée, ni une
 /// frappe destinée à une autre fenêtre choisir quelque chose.
@@ -93,19 +125,17 @@ impl Garde {
     }
 }
 
-/// Le point (pixels de l'écran) est-il en dehors de la fenêtre (gauche, haut, droite, bas) ?
-/// Le bord gauche et le bord haut sont dedans, le bord droit et le bord bas dehors (comme
-/// Windows).
-pub(crate) fn est_dehors(point: [i32; 2], fenetre: Rect) -> bool {
-    let [x, y] = point;
-    !(fenetre[0] <= x && x < fenetre[2] && fenetre[1] <= y && y < fenetre[3])
+/// Le point (pixels de l'écran) est-il en dehors de la fenêtre ? Le bord gauche et le bord
+/// haut sont dedans, le bord droit et le bord bas dehors (comme Windows : [`Limites::contient`]).
+pub(crate) fn est_dehors(point: [i32; 2], fenetre: Limites) -> bool {
+    !fenetre.contient(point)
 }
 
 /// Un appui de bouton de souris (gauche, droit ou milieu) à `point`, `depuis` l'ouverture de
 /// la fenêtre `fenetre`, doit-il la fermer ? Seulement un appui en dehors d'elle, et pas
 /// pendant la [`GARDE`] des premiers instants. Un appui dedans ne ferme jamais : c'est la
 /// fenêtre qui en fait ce qu'elle veut (choisir une ligne).
-pub fn fermer_sur_appui(point: [i32; 2], fenetre: Rect, depuis: Duration) -> bool {
+pub fn fermer_sur_appui(point: [i32; 2], fenetre: Limites, depuis: Duration) -> bool {
     depuis >= GARDE && est_dehors(point, fenetre)
 }
 
@@ -156,10 +186,7 @@ impl Mesure {
 
     /// La ligne du journal.
     pub fn phrase(&self, surface: Surface, premiere: bool) -> String {
-        let quoi = match surface {
-            Surface::Volet => "Volet",
-            Surface::Menu => "Petit menu",
-        };
+        let quoi = nom_au_journal(surface);
         let pourquoi = if premiere {
             "première ouverture"
         } else {
@@ -184,7 +211,7 @@ mod essais {
     /// premiers instants.
     #[test]
     fn clic_dedans_ou_dehors() {
-        let f = [100, 200, 400, 500];
+        let f = Limites::du_rect([100, 200, 400, 500]);
         // Dedans : bords gauche et haut compris, coin droit-bas exclu.
         for p in [[100, 200], [250, 350], [399, 499], [100, 499], [399, 200]] {
             assert!(!est_dehors(p, f), "{p:?}");
@@ -291,6 +318,28 @@ mod essais {
                 .phrase(Surface::Menu, true)
                 .starts_with("Petit menu ouvert")
         );
+    }
+
+    /// Le focus est redemandé une seule fois, et seulement passé le délai, à une fenêtre qui ne
+    /// l'a jamais eu.
+    #[test]
+    fn focus_redemande_une_fois() {
+        let apres = REDEMANDE_DU_FOCUS + Duration::from_millis(1);
+        assert!(redemander_le_focus(false, false, apres));
+        assert!(
+            !redemander_le_focus(false, false, REDEMANDE_DU_FOCUS),
+            "pas avant le délai"
+        );
+        assert!(!redemander_le_focus(false, false, Duration::ZERO));
+        assert!(!redemander_le_focus(true, false, apres), "elle l'a eu");
+        assert!(!redemander_le_focus(false, true, apres), "déjà redemandé");
+    }
+
+    /// Les noms des surfaces au journal.
+    #[test]
+    fn noms_au_journal() {
+        assert_eq!(nom_au_journal(Surface::Volet), "Volet");
+        assert_eq!(nom_au_journal(Surface::Menu), "Petit menu");
     }
 
     /// Rien n'est choisi pendant les premiers instants, ni par un appui commencé pendant la

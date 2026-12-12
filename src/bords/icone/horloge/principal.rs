@@ -30,6 +30,7 @@ use crate::bords::systeme::cachee::ClasseDejaLa;
 use crate::bords::unique::{WM_OUVRIR_PARAMETRES, classe, lire_arguments};
 use crate::fenetres::{self, Aiguillage, Liens};
 use crate::menu::{self, Choix};
+use crate::place::icone_de_repli;
 use crate::systeme::{choix_windows, hwnd, position_souris, reveiller, temps_double_clic};
 use ic_coeur::gestes::aiguilleur::fermer_avant_la_fenetre_principale;
 use ic_coeur::gestes::clics::{GesteIcone, Suite, suite};
@@ -280,10 +281,10 @@ impl Principal {
     /// Le volet ouvert par le logiciel ([`Poste::ouvrir_volet`]), sur l'alerte de `cle`, contre
     /// l'icône (ou la souris, si Windows ne dit pas où est l'icône).
     fn ouvrir_volet(&self, cle: Option<String>) {
-        let icone = self.zone.rect(ICONE).unwrap_or_else(|| {
-            let [x, y] = position_souris().unwrap_or_default();
-            [x - 8, y - 8, x + 8, y + 8]
-        });
+        let icone = self
+            .zone
+            .rect(ICONE)
+            .unwrap_or_else(|| icone_de_repli(position_souris().unwrap_or_default()).en_rect());
         let liens = self.liens();
         match fenetres::ouvrir_le_volet(liens, self.poste.demandes(), icone, cle, Instant::now()) {
             Aiguillage::Rien => {}

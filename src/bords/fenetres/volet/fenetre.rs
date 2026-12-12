@@ -22,10 +22,13 @@ use crate::bords::verrou::verrou;
 use crate::fenetres::{
     Demande, GARDE, GARDE_MAX, Garde, LENTE, Liens, Mesure, Ouvert, Reception, phrase_ouverture_annulee,
 };
-use crate::place::{Limites, placer_au_point};
+use crate::place::{ECART_MENU, Limites, a_sa_taille, coin_d_arrivee, placer_au_point};
 use crate::surface::Choisi;
 use crate::systeme;
 use crate::theme::{self, Surface};
+use ic_coeur::gestes::ouverture::{
+    IMAGE_BLOQUEE, IMAGES_DE_MISE_EN_PLACE_MAX, IMAGES_DE_PREPARATION, nom_au_journal, redemander_le_focus,
+};
 
 pub(super) struct Volet<'a> {
     pub(super) logiciel: Arc<dyn Logiciel>,
@@ -158,7 +161,7 @@ impl Volet<'_> {
             systeme::habiller(h, self.apparence.palette.sombre);
             self.transparente = systeme::transparente(h, 0);
         }
-        if n < 2 {
+        if n < IMAGES_DE_PREPARATION {
             self.etape = Etape::Preparation(n + 1);
             ctx.send_viewport_cmd(ViewportCommand::RequestPaintWhileHidden);
             ctx.request_repaint();
@@ -221,7 +224,7 @@ impl Volet<'_> {
             Surface::Volet => {
                 placement::placer_le_volet(&self.logiciel.placement_volet(), icone, taille, e, t, ppp)
             }
-            Surface::Menu => placer_au_point(m.ancre, icone, taille, e, t, 8),
+            Surface::Menu => placer_au_point(m.ancre, icone, taille, e, t, ECART_MENU),
         };
         Some(place.coin())
     }
@@ -252,7 +255,7 @@ impl Volet<'_> {
         let voulue = *self.tailles.de(surface);
         let px = [(voulue.x * ppp).round() as i32, (voulue.y * ppp).round() as i32];
         match systeme::taille_fenetre(h) {
-            Some(t) if (t[0] - px[0]).abs() <= 1 && (t[1] - px[1]).abs() <= 1 => None,
+            Some(t) if a_sa_taille(t, px) => None,
             _ => Some(voulue),
         }
     }
@@ -280,7 +283,7 @@ impl Volet<'_> {
             return;
         };
         let encore = (images == 1 && self.aller_sur_son_ecran(ctx, h, &m))
-            || (images < 8 && self.mettre_a_sa_taille(ctx, h, m.surface));
+            || (images < IMAGES_DE_MISE_EN_PLACE_MAX && self.mettre_a_sa_taille(ctx, h, m.surface));
         if encore {
             self.etape = Etape::MiseEnPlace { m, images };
             ctx.request_repaint();
@@ -302,7 +305,8 @@ impl Volet<'_> {
             .and_then(|c| systeme::ecran_autour(c[0], c[1]));
         match voulu {
             Some((e, t)) if ici.map(|i| i.0) != Some(e) => {
-                systeme::deplacer(h, t[0] + 8, t[1] + 8, true);
+                let [x, y] = coin_d_arrivee(Limites::du_rect(t));
+                systeme::deplacer(h, x, y, true);
                 true
             }
             _ => false,
@@ -458,18 +462,18 @@ impl Volet<'_> {
                     &self.logiciel,
                     format!(
                         "{} présenté à l'écran {} ms après le clic (l'échange de sa première image a pris {} ms).",
-                        quoi(m.surface),
+                        nom_au_journal(m.surface),
                         delai.as_millis(),
                         ecart.as_millis()
                     ),
                 );
             }
-        } else if !finie && ecart > BLOQUEE {
+        } else if !finie && ecart > IMAGE_BLOQUEE {
             noter(
                 &self.logiciel,
                 format!(
                     "{} : une image de l'ouverture bloquée {} ms (échange des tampons).",
-                    quoi(m.surface),
+                    nom_au_journal(m.surface),
                     ecart.as_millis()
                 ),
             );
@@ -523,13 +527,9 @@ impl Volet<'_> {
         let focus = ui.input(|i| i.viewport().focused);
         if focus == Some(true) {
             self.a_eu_le_focus = true;
-        } else if !self.a_eu_le_focus
-            && !self.focus_redemande
-            && !discret()
-            && debut.elapsed() > Duration::from_millis(300)
+        } else if !discret() && redemander_le_focus(self.a_eu_le_focus, self.focus_redemande, debut.elapsed())
         {
-            // Windows n'a pas donné le focus : un seul nouvel essai (sans focus, un clic à
-            // côté ne fermerait pas la fenêtre).
+            // Windows n'a pas donné le focus : un seul nouvel essai (la règle est dans le cœur).
             self.focus_redemande = true;
             ctx.send_viewport_cmd(ViewportCommand::Focus);
             systeme::premier_plan(h);
@@ -555,15 +555,5 @@ impl Volet<'_> {
         } else if action.is_some() {
             self.commencer_fermeture(ctx, action);
         }
-    }
-}
-
-/// Une image de l'ouverture plus longue que ce temps est notée au journal.
-const BLOQUEE: Duration = Duration::from_millis(100);
-
-fn quoi(s: Surface) -> &'static str {
-    match s {
-        Surface::Volet => "Volet",
-        Surface::Menu => "Petit menu",
     }
 }

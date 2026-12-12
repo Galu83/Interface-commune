@@ -4,6 +4,8 @@
 //! bibliothèque (`interface_commune::pastilles` et `menu_choix`) convertit à l'entrée et à la
 //! sortie, et le dessin reste identique au point près.
 
+use super::Emplacement;
+
 /// Un rectangle en points : son coin haut gauche `min` et son coin bas droit `max`
 /// (`[x, y]`). Une largeur ou une hauteur peut être négative (rectangle vide).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -78,15 +80,15 @@ impl Rectangle {
     }
 }
 
-/// Le plan des écrans : chaque place (`[x, y, largeur, hauteur]` en pixels du bureau, valeurs
-/// quelconques) devient un rectangle dans `zone`. L'ensemble est mis à l'échelle (le plus petit
+/// Le plan des écrans : chaque place (en pixels du bureau, valeurs quelconques) devient un
+/// rectangle dans `zone`. L'ensemble est mis à l'échelle (le plus petit
 /// des deux rapports : les proportions sont gardées) et centré dans `zone` ; chaque case est
 /// réduite de 1 point de chaque côté, pour que deux écrans collés ne se touchent pas.
-/// Une place sans surface (largeur ou hauteur ≤ 0), une liste vide ou une zone sans surface :
-/// une liste vide.
-pub fn plan_des_cases(places: &[[i32; 4]], zone: Rectangle) -> Vec<Rectangle> {
+/// Une place sans surface ([`Emplacement::a_une_surface`]), une liste vide ou une zone sans
+/// surface : une liste vide.
+pub fn plan_des_cases(places: &[Emplacement], zone: Rectangle) -> Vec<Rectangle> {
     if places.is_empty()
-        || places.iter().any(|p| p[2] <= 0 || p[3] <= 0)
+        || !places.iter().all(|p| p.a_une_surface())
         || zone.largeur() <= 0.0
         || zone.hauteur() <= 0.0
     {
@@ -95,11 +97,11 @@ pub fn plan_des_cases(places: &[[i32; 4]], zone: Rectangle) -> Vec<Rectangle> {
     // L'enveloppe de tous les écrans (en f64 : des pixels de bureau, sans dépassement).
     let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
     for p in places {
-        let (x, y) = (f64::from(p[0]), f64::from(p[1]));
+        let (x, y) = (f64::from(p.gauche), f64::from(p.haut));
         x0 = x0.min(x);
         y0 = y0.min(y);
-        x1 = x1.max(x + f64::from(p[2]));
-        y1 = y1.max(y + f64::from(p[3]));
+        x1 = x1.max(x + f64::from(p.largeur));
+        y1 = y1.max(y + f64::from(p.hauteur));
     }
     let (largeur, hauteur) = (x1 - x0, y1 - y0);
     let echelle = (f64::from(zone.largeur()) / largeur).min(f64::from(zone.hauteur()) / hauteur);
@@ -109,10 +111,10 @@ pub fn plan_des_cases(places: &[[i32; 4]], zone: Rectangle) -> Vec<Rectangle> {
     places
         .iter()
         .map(|p| {
-            let gauche = decalage_x + (f64::from(p[0]) - x0) * echelle;
-            let haut = decalage_y + (f64::from(p[1]) - y0) * echelle;
-            let droite = gauche + f64::from(p[2]) * echelle;
-            let bas = haut + f64::from(p[3]) * echelle;
+            let gauche = decalage_x + (f64::from(p.gauche) - x0) * echelle;
+            let haut = decalage_y + (f64::from(p.haut) - y0) * echelle;
+            let droite = gauche + f64::from(p.largeur) * echelle;
+            let bas = haut + f64::from(p.hauteur) * echelle;
             // Réduit de 1 point de chaque côté, sans jamais inverser la case.
             let (cx, cy) = ((gauche + droite) / 2.0, (haut + bas) / 2.0);
             let demi_l = ((droite - gauche) / 2.0 - 1.0).max(0.0);
@@ -176,12 +178,17 @@ mod essais {
 
     /// Le cas du propriétaire (valeurs inventées) : un fixe 2560×1440 à gauche, un portable
     /// 2560×1440 à droite, et sous lui l'écran intégré, plus petit, 1920×1200.
-    fn cas_proprietaire() -> Vec<[i32; 4]> {
-        vec![
+    fn cas_proprietaire() -> Vec<Emplacement> {
+        places(&[
             [0, 0, 2560, 1440],
             [2560, 0, 2560, 1440],
             [2560, 1440, 1920, 1200],
-        ]
+        ])
+    }
+
+    /// Des places écrites en tableaux (gauche, haut, largeur, hauteur).
+    fn places(p: &[[i32; 4]]) -> Vec<Emplacement> {
+        p.iter().copied().map(Emplacement::de_la_place).collect()
     }
 
     fn proche(a: f32, b: f32) -> bool {
@@ -230,7 +237,7 @@ mod essais {
     /// La largeur peut limiter aussi : deux écrans côte à côte, dans une zone basse et large.
     #[test]
     fn plan_limite_par_la_largeur() {
-        let r = plan_des_cases(&[[0, 0, 2000, 500], [2000, 0, 2000, 500]], zone());
+        let r = plan_des_cases(&places(&[[0, 0, 2000, 500], [2000, 0, 2000, 500]]), zone());
         let tout = r[0].union(r[1]);
         assert!(proche(tout.largeur() + 2.0, zone().largeur()), "{tout:?}");
         assert!(tout.hauteur() + 2.0 < zone().hauteur());
@@ -241,9 +248,13 @@ mod essais {
     #[test]
     fn plan_independant_de_l_origine() {
         let a = plan_des_cases(&cas_proprietaire(), zone());
-        let decale: Vec<[i32; 4]> = cas_proprietaire()
+        let decale: Vec<Emplacement> = cas_proprietaire()
             .iter()
-            .map(|p| [p[0] - 7000, p[1] - 3000, p[2], p[3]])
+            .map(|p| Emplacement {
+                gauche: p.gauche - 7000,
+                haut: p.haut - 3000,
+                ..*p
+            })
             .collect();
         let b = plan_des_cases(&decale, zone());
         for (x, y) in a.iter().zip(&b) {
@@ -258,11 +269,11 @@ mod essais {
     /// Un seul écran remplit la zone en hauteur ; deux écrans collés ne se touchent pas.
     #[test]
     fn plan_un_ecran_et_ecrans_colles() {
-        let r = plan_des_cases(&[[-1920, 0, 1920, 1080]], zone());
+        let r = plan_des_cases(&places(&[[-1920, 0, 1920, 1080]]), zone());
         assert_eq!(r.len(), 1);
         assert!(proche(r[0].centre()[0], zone().centre()[0]));
         assert!(proche(r[0].hauteur() + 2.0, zone().hauteur()));
-        let d = plan_des_cases(&[[0, 0, 1920, 1080], [1920, 0, 1920, 1080]], zone());
+        let d = plan_des_cases(&places(&[[0, 0, 1920, 1080], [1920, 0, 1920, 1080]]), zone());
         assert!(d[1].gauche() - d[0].droite() >= 2.0 - 0.01);
     }
 
@@ -270,15 +281,15 @@ mod essais {
     #[test]
     fn plan_refuse_le_vide() {
         assert!(plan_des_cases(&[], zone()).is_empty());
-        assert!(plan_des_cases(&[[0, 0, 0, 100]], zone()).is_empty());
-        assert!(plan_des_cases(&[[0, 0, 100, 100], [100, 0, 100, -5]], zone()).is_empty());
+        assert!(plan_des_cases(&places(&[[0, 0, 0, 100]]), zone()).is_empty());
+        assert!(plan_des_cases(&places(&[[0, 0, 100, 100], [100, 0, 100, -5]]), zone()).is_empty());
         let rien = Rectangle::de_min_max([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]);
-        assert!(plan_des_cases(&[[0, 0, 100, 100]], rien).is_empty());
+        assert!(plan_des_cases(&places(&[[0, 0, 100, 100]]), rien).is_empty());
         // Une zone plate (sans hauteur) ou étroite (sans largeur) : rien non plus.
         let plate = Rectangle::de_min_max([0.0, 10.0], [100.0, 10.0]);
-        assert!(plan_des_cases(&[[0, 0, 100, 100]], plate).is_empty());
+        assert!(plan_des_cases(&places(&[[0, 0, 100, 100]]), plate).is_empty());
         let etroite = Rectangle::de_min_max([10.0, 0.0], [10.0, 100.0]);
-        assert!(plan_des_cases(&[[0, 0, 100, 100]], etroite).is_empty());
+        assert!(plan_des_cases(&places(&[[0, 0, 100, 100]]), etroite).is_empty());
     }
 
     // ---- La place d'un menu de choix (venus de `interface_commune::menu_choix`) ----

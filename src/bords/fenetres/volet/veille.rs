@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::fenetres::{Appuis, fermer_sur_appui};
+use crate::place::Limites;
 use crate::systeme;
 
 /// Ce que le fil de veille de la souris lit : la fenêtre à surveiller (0 : aucune) et une
@@ -111,7 +112,7 @@ fn veiller_la_souris(veille: &Veille, fermer: &dyn Fn()) {
         if let Some((_, appuis, depuis)) = suivi.as_mut()
             && appuis.nouvel_appui(systeme::bouton_enfonce())
             && let (Some(p), Some(r)) = (systeme::position_souris(), systeme::rect_fenetre(h))
-            && fermer_sur_appui(p, r, depuis.elapsed())
+            && fermer_sur_appui(p, Limites::du_rect(r), depuis.elapsed())
         {
             fermer();
         }

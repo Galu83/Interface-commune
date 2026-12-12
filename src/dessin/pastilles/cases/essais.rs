@@ -46,11 +46,14 @@ fn plan_ou_rangee() {
     let ok = [Some([0, 0, 100, 100]), Some([100, 0, 100, 100])];
     let c: Vec<Case> = ok.iter().map(|p| avec_place(*p)).collect();
     assert_eq!(
-        places_du_plan(c.iter().map(|c| c.place)).map(|v| v.len()),
+        places_du_plan(c.iter().map(|c| c.place.map(Emplacement::de_la_place))).map(|v| v.len()),
         Some(2)
     );
     let c = [avec_place(ok[0]), avec_place(None)];
-    assert_eq!(places_du_plan(c.iter().map(|c| c.place)), None);
+    assert_eq!(
+        places_du_plan(c.iter().map(|c| c.place.map(Emplacement::de_la_place))),
+        None
+    );
 }
 
 /// La plus petite case fait-elle moins de 12 points ? Alors seulement la couleur.

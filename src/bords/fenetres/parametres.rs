@@ -134,7 +134,10 @@ impl ContenuParametres {
             .hwnd
             .and_then(systeme::rect_fenetre)
             .and_then(|r| place_valable([r[0], r[1], r[2] - r[0], r[3] - r[1]]));
-        match self.suivi.voir(place, std::time::Instant::now()) {
+        match self
+            .suivi
+            .voir(place.map(Emplacement::de_la_place), std::time::Instant::now())
+        {
             Retenue::Rien => {}
             Retenue::Attendre(d) => ctx.request_repaint_after(d),
             Retenue::Retenir => {

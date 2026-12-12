@@ -43,8 +43,8 @@ mod tailles;
 mod ton;
 
 pub use animation::{
-    FERMETURE_FONDU_MS, ImageAnimation, OUVERTURE_FONDU_MS, Surface, avancer, fermeture, ouverture,
-    ralenti_a_l_arrivee,
+    FERMETURE_FONDU_MS, IMAGE_DE_FONDU, ImageAnimation, OUVERTURE_FONDU_MS, Surface, avancer, fermeture,
+    ouverture, ralenti_a_l_arrivee,
 };
 pub use couleurs::{ChoixWindows, Palette, Rgb, contraste, couleur_lettre, couleurs_pastilles};
 pub use formes::couverture;

@@ -11,7 +11,7 @@ use super::clics::{Clics, EvenementIcone, GesteIcone, Suite, suite};
 use super::ouverture::Ouvert;
 use super::temps::Horodatage;
 use crate::contrat::FenetrePrincipale;
-use crate::placement::Rect;
+use crate::placement::Limites;
 use crate::theme::Surface;
 
 /// Le nombre d'icônes suivies à la fois (largement assez : la zone de notification n'en
@@ -101,8 +101,8 @@ pub fn fermer_avant_la_fenetre_principale(ouvert: Ouvert) -> bool {
 
 /// Le point du menu de secours de Windows : le point du petit menu, ou le coin haut gauche de
 /// l'icône pour le volet.
-pub fn point_de_secours(ancre: Option<[i32; 2]>, icone: Rect) -> [i32; 2] {
-    ancre.unwrap_or([icone[0], icone[1]])
+pub fn point_de_secours(ancre: Option<[i32; 2]>, icone: Limites) -> [i32; 2] {
+    ancre.unwrap_or([icone.gauche, icone.haut])
 }
 
 #[cfg(test)]
@@ -195,7 +195,7 @@ mod essais {
         assert!(fermer_avant_la_fenetre_principale(Ouvert::Surface(Surface::Menu)));
         assert!(!fermer_avant_la_fenetre_principale(Ouvert::Parametres));
         assert!(!fermer_avant_la_fenetre_principale(Ouvert::Rien));
-        let icone = [10, 20, 34, 44];
+        let icone = Limites::du_rect([10, 20, 34, 44]);
         assert_eq!(point_de_secours(None, icone), [10, 20]);
         assert_eq!(point_de_secours(Some([7, 8]), icone), [7, 8]);
     }

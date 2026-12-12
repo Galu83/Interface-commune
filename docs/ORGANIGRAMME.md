@@ -155,13 +155,24 @@ complète, bloc par bloc, est au §13.
     ferme (C-134), la fenêtre fautive fermée (C-143) ; l'alerte du volet (C-122), « Signaler un
     problème » (C-136 à C-140), le presse-papiers des champs (C-142) ;
   - **les décisions de secours** : « plus de 3 pertes de la fenêtre en 60 s → menu de secours »
-    (C-51), « une fenêtre ne répond plus → la fermeture n'attend pas plus de 5 s » (C-12,
-    `secours::ATTENTE_FERMETURE`) ;
+    (C-51), « une fenêtre ne répond plus → la fermeture n'attend pas plus de
+    `secours::ATTENTE_FERMETURE` » (C-12, `secours::attente_de_la_fin`, que le bord appelle à
+    chaque regard sur le fil) ;
   - les attentes des fenêtres (`gestes::attentes`, A12-8) : avant de créer ou de redessiner une
     fenêtre après un réveil de Windows (`ReveilDeWindows`, `attente_avant_creation`), après une
     destruction, les nouveaux essais d'une création ratée ; la fenêtre simple (`gestes::simple` :
     largeur bornée, bouton validé) ; le second lancement (`gestes::lancement`, bloc N : noms,
     arguments bornés et marqués, décisions, erreurs nommées) ;
+  - les nombres qui décident de l'ouverture du volet et du petit menu, que les bords lisent sans
+    les recopier : le focus redemandé (`ouverture::redemander_le_focus`,
+    `REDEMANDE_DU_FOCUS`), les images de préparation et de mise en place
+    (`IMAGES_DE_PREPARATION`, `IMAGES_DE_MISE_EN_PLACE_MAX`), l'image notée bloquée
+    (`IMAGE_BLOQUEE`), l'écart du petit menu (`placement::ECART_MENU`), l'icône supposée autour
+    de la souris (`placement::icone_de_repli`), le coin d'arrivée sur l'écran de l'icône
+    (`placement::coin_d_arrivee`), la taille atteinte au pixel près (`placement::a_sa_taille`),
+    la cadence des fondus (`theme::IMAGE_DE_FONDU`). Restent dans les bords les seuls nombres
+    de la mécanique de Windows (attentes entre deux essais, regards d'un fil :
+    `docs/DECISIONS.md`) ;
   - le découpage d'une info-bulle trop longue sans couper un caractère (C-07), « même image →
     rien à renvoyer à Windows » (C-05).
 - **Ne fait pas** : demander à Windows où est la barre ni l'heure (elles arrivent en paramètre).
@@ -172,10 +183,15 @@ complète, bloc par bloc, est au §13.
 - **Test sans matériel** : tables d'exemples (barre en bas, en haut, à gauche, écrans à 100 % et
   150 %, écrans aux coordonnées négatives, fenêtre réduite à -32 000) ; rafales de clics et de
   pertes avec une fausse horloge.
-- **Types** : le cœur a ses propres rectangles (`place::Rect`, des entiers, comme aujourd'hui).
-  `plan_des_cases` et `menu_choix::placer` gardent leur signature d'aujourd'hui (rectangles
-  d'egui) dans la crate `interface-commune` : ce sont de minces enveloppes qui convertissent et
-  appellent le cœur.
+- **Types** : le cœur a ses propres rectangles, en entiers, en deux types que le compilateur ne
+  confond pas (`placement::pixels`) : `Limites` (gauche, haut, droite, bas : écran, zone de
+  travail, icône, fenêtre posée) et `Emplacement` (gauche, haut, largeur, hauteur : la place
+  d'une fenêtre), chacun avec la seule règle de surface et la seule façon de calculer un centre.
+  Toutes les fonctions du placement, et celles des gestes qui prennent un rectangle
+  (`point_de_secours`, `fermer_sur_appui`), les prennent et les rendent. Les tableaux
+  `place::Rect` et `place::Place` de l'API d'aujourd'hui ne vivent que dans la façade
+  (`src/place.rs`), qui convertit, appelle le cœur et reconvertit ; de même `plan_des_cases` et
+  `menu_choix::placer` gardent leur signature d'aujourd'hui (rectangles d'egui).
 
 #### E. Le modèle des Paramètres
 - **Rôle** : tout ce qui se décide dans les Paramètres sans les dessiner :
