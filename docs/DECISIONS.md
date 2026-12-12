@@ -76,3 +76,9 @@ par `verifier-branche`.
 10. **La mesure de sobriété** (A12-3, 12 déc.) : un `#[allow]` neuf, `print_stdout` et `print_stderr`
     dans `examples/mesure_sobriete.rs`, un neuvième exemple qui écrit ce qu'il mesure (comme les
     huit du point 8). Ni état global, ni `// VERROU`.
+
+11. **Les règles venues des bords** (A12-8, 12 déc.) : les essais de la racine passent de 503
+    à 489. Les quatorze qui manquent ne sont pas perdus : ils ont suivi leurs règles dans le
+    cœur (`gestes::attentes`, `gestes::lancement`, `gestes::simple`, `secours`,
+    `theme::marque`), réécrits à des heures inventées, avec d'autres ; l'ensemble passe de 969
+    à 988. Aucune dérogation neuve.

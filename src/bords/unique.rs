@@ -34,7 +34,7 @@ use crate::bords::ignorer::ignorer;
 mod essais;
 
 use ic_coeur::gestes::lancement::{
-    self as codage, ATTENTE_TRANSMISSION_MS, Decision, ErreurUnique, Issue, copie_a_lire, decoder_arguments,
+    self as codage, ATTENTE_TRANSMISSION_MS, ErreurUnique, Issue, QueDire, copie_a_lire, decoder_arguments,
     ligne_du_journal, que_dire, traduire,
 };
 
@@ -85,10 +85,10 @@ fn lancement(nom: &str, reveil: &Reveil) -> Issue<Unique> {
         return Issue::Seul(verrou);
     }
     match que_dire(reveil) {
-        Decision::SArreter => Issue::RienADemander,
-        Decision::Refuser(e) => Issue::Perdue(e),
-        Decision::Ouvrir => prevenir(nom, demander_l_ouverture),
-        Decision::Transmettre(octets) => prevenir(nom, |f| transmettre(f, &octets)),
+        QueDire::SArreter => Issue::RienADemander,
+        QueDire::Refuser(e) => Issue::Perdue(e),
+        QueDire::Ouvrir => prevenir(nom, demander_l_ouverture),
+        QueDire::Transmettre(octets) => prevenir(nom, |f| transmettre(f, &octets)),
     }
 }
 

@@ -63,19 +63,19 @@ fn noms_du_rendez_vous() {
 /// Ce que dit un second lancement, selon son réveil.
 #[test]
 fn decisions_du_second_lancement() {
-    assert_eq!(que_dire(&Reveil::Rien), Decision::SArreter);
-    assert_eq!(que_dire(&Reveil::Parametres), Decision::Ouvrir);
-    assert_eq!(que_dire(&Reveil::default()), Decision::Ouvrir);
+    assert_eq!(que_dire(&Reveil::Rien), QueDire::SArreter);
+    assert_eq!(que_dire(&Reveil::Parametres), QueDire::Ouvrir);
+    assert_eq!(que_dire(&Reveil::default()), QueDire::Ouvrir);
     let args = vec!["--choisir=2".to_string()];
     assert_eq!(
         que_dire(&Reveil::Arguments(args.clone())),
-        Decision::Transmettre(coder_arguments(&args).unwrap())
+        QueDire::Transmettre(coder_arguments(&args).unwrap())
     );
     // Hors des bornes : rien ne part.
     let trop: Vec<String> = (0..=ARGUMENTS_MAX).map(|i| i.to_string()).collect();
     assert_eq!(
         que_dire(&Reveil::Arguments(trop)),
-        Decision::Refuser(ErreurUnique::ArgumentsRefuses)
+        QueDire::Refuser(ErreurUnique::ArgumentsRefuses)
     );
 }
 

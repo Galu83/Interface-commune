@@ -113,7 +113,7 @@ impl fmt::Display for ErreurUnique {
 
 /// Ce que fait un second lancement (le verrou est déjà pris par une autre copie).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Decision {
+pub enum QueDire {
     /// Il n'a rien à dire à l'autre copie ([`Reveil::Rien`]) : il s'arrête sans chercher sa
     /// fenêtre.
     SArreter,
@@ -126,13 +126,13 @@ pub enum Decision {
 }
 
 /// La décision d'un second lancement, selon son [`Reveil`].
-pub fn que_dire(reveil: &Reveil) -> Decision {
+pub fn que_dire(reveil: &Reveil) -> QueDire {
     match reveil {
-        Reveil::Rien => Decision::SArreter,
-        Reveil::Parametres => Decision::Ouvrir,
+        Reveil::Rien => QueDire::SArreter,
+        Reveil::Parametres => QueDire::Ouvrir,
         Reveil::Arguments(args) => match coder_arguments(args) {
-            Some(octets) => Decision::Transmettre(octets),
-            None => Decision::Refuser(ErreurUnique::ArgumentsRefuses),
+            Some(octets) => QueDire::Transmettre(octets),
+            None => QueDire::Refuser(ErreurUnique::ArgumentsRefuses),
         },
     }
 }
