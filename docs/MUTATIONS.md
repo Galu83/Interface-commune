@@ -421,7 +421,14 @@ mutations, et les deux équivalentes de la relance précédente, n'existent plus
 - **`numeros.rs:145`, `>` en `>=` dans `fin_du_champ` (1)** : la boucle qui recule derrière les
   blancs de la fin. Elle ne change le résultat que pour un champ vide (`fin` égale à `debut`), et
   le recul ne passe alors `debut` que d'une place : `annonce` ne retient pas plus un champ qui
-  finit avant son début qu'un champ vide.
+  finit avant son début qu'un champ vide. (À `5d5e0e1`, elle est à la ligne 160.)
+
+### Relance du 12 décembre 2026 : les mots ordinaires suivis d'un numéro
+
+Après la règle de « clé », « key », « numéro », « number » suivis d'un blanc et d'un morceau qui
+ressemble à un numéro (`5d5e0e1`) : `numeros::valeur_annoncee`, qu'elle change, et
+`numeros::ressemble_a_un_numero`, neuve, repassées de la même façon (2 minutes). 24 mutations,
+24 vues : rien de non vu. Le reste de `numeros.rs` n'a pas changé depuis la relance précédente.
 
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 
