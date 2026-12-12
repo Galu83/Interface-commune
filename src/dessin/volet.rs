@@ -18,7 +18,7 @@ use ic_coeur::placement::surface as mise_en_page;
 use crate::Logiciel;
 use crate::apparence::couleur;
 use crate::briques::{self, Brique, Geste};
-use crate::dessin::{self, alerte, bandeau, surface::Choisi};
+use crate::dessin::{self, alerte, alerte::Confirmation, bandeau, surface::Choisi};
 use crate::mesures::{VOLET_ENTETE_DROITE, VOLET_MARGE_ETAT};
 use crate::theme::{Palette, TAILLE_PETIT};
 
@@ -85,31 +85,49 @@ fn haut_du_volet(ui: &mut egui::Ui, p: &Palette, l: &dyn Logiciel) -> bool {
     roue
 }
 
-/// Le milieu du volet : ses briques ; ou, quand un choix à confirmer a été cliqué, l'alerte à
-/// leur place ([`crate::alerte`]).
+/// La confirmation que demande le choix `cle`, qu'il soit au milieu du volet ou dans son pied.
+fn confirmation_de<'a>((briques, pied): (&'a [Brique], &'a [Brique]), cle: &str) -> Option<&'a Confirmation> {
+    alerte::confirmation_de(briques, cle).or_else(|| alerte::confirmation_de(pied, cle))
+}
+
+/// Ce que fait le geste `g` sur une brique du milieu ou du pied ; **la même règle aux deux
+/// endroits** : un choix à confirmer ouvre l'alerte (au milieu du volet, à la place des
+/// briques) au lieu de rendre sa clé (audit A12-5).
+fn geste_ou_alerte(
+    ui: &egui::Ui,
+    l: &dyn Logiciel,
+    toutes: (&[Brique], &[Brique]),
+    g: Option<Geste>,
+) -> Option<Choisi> {
+    match g {
+        Some(Geste::Action(cle)) if confirmation_de(toutes, &cle).is_some() => {
+            let souris = ui.input(|i| i.pointer.interact_pos()).map(|s| s.y);
+            alerte::ouvrir(ui.ctx(), &cle, souris);
+            None
+        }
+        g => geste(l, g),
+    }
+}
+
+/// Le milieu du volet : ses briques ; ou, quand un choix à confirmer a été cliqué (au milieu
+/// ou dans le pied, `toutes`), l'alerte à leur place ([`crate::alerte`]).
 pub(crate) fn milieu_du_volet(
     ui: &mut egui::Ui,
     p: &Palette,
     l: &dyn Logiciel,
-    briques: &[Brique],
+    toutes: (&[Brique], &[Brique]),
 ) -> Option<Choisi> {
     let ctx = ui.ctx().clone();
     if let Some(m) = alerte::montree(&ctx) {
-        if let Some(c) = alerte::confirmation_de(briques, &m.cle) {
+        if let Some(c) = confirmation_de(toutes, &m.cle) {
             return reponse_a_l_alerte(&ctx, alerte::dessiner(ui, p, c, &m), m.cle);
         }
         // Le choix ne demande plus de confirmation (ou n'est plus là) : les briques.
         alerte::retirer(&ctx);
     }
     let haut = ui.cursor().top();
-    let choisi = match briques::dessiner(ui, p, briques) {
-        Some(Geste::Action(cle)) if alerte::confirmation_de(briques, &cle).is_some() => {
-            let souris = ui.input(|i| i.pointer.interact_pos()).map(|s| s.y);
-            alerte::ouvrir(&ctx, &cle, souris);
-            None
-        }
-        g => geste(l, g),
-    };
+    let g = briques::dessiner(ui, p, toutes.0);
+    let choisi = geste_ou_alerte(ui, l, toutes, g);
     alerte::retenir_hauteur(&ctx, ui.cursor().top() - haut);
     choisi
 }
@@ -148,7 +166,7 @@ pub(crate) fn volet(
         ui.add_space(mise_en_page::APRES_BANDEAU);
     }
     ui.add_space(mise_en_page::AVANT_BRIQUES);
-    let milieu = |ui: &mut egui::Ui| milieu_du_volet(ui, p, l, briques);
+    let milieu = |ui: &mut egui::Ui| milieu_du_volet(ui, p, l, (briques, pied));
     // La place du pied, mesurée à l'image d'avant (il ne change presque jamais de hauteur).
     let id_pied = ui.scope_id().with("hauteur du pied du volet");
     let place_pied = if pied.is_empty() {
@@ -183,7 +201,8 @@ pub(crate) fn volet(
     if !pied.is_empty() {
         let avant = ui.cursor().top() - ui.spacing().item_spacing.y;
         dessin::surface::separateur(ui, p);
-        if let Some(c) = geste(l, briques::dessiner(ui, p, pied)) {
+        let g = briques::dessiner(ui, p, pied);
+        if let Some(c) = geste_ou_alerte(ui, l, (briques, pied), g) {
             choisi = Some(c);
         }
         let hauteur = ui.min_rect().bottom() - avant;

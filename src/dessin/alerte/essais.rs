@@ -5,7 +5,7 @@ use egui::{Event, PointerButton, Pos2, pos2};
 
 use super::*;
 use crate::briques::{Case, Geste};
-use crate::dessin::volet::milieu_du_volet;
+use crate::dessin::volet::{milieu_du_volet, volet};
 use crate::surface::Choisi;
 use crate::theme::ChoixWindows;
 use crate::{Communs, Etat, GenreEtat, Identite, Logiciel, Reglages, Valeur};
@@ -120,7 +120,7 @@ impl Volet {
         let mut sortie = self.ctx.run_ui(entree, |ui| {
             // L'écart d'egui entre deux éléments, comme dans le volet.
             let haut = ui.cursor().top();
-            rendu.0 = milieu_du_volet(ui, &p, l, b);
+            rendu.0 = milieu_du_volet(ui, &p, l, (b, &[]));
             rendu.1 = ui.cursor().top() - haut;
             rendu.2 = ui.input(|i| i.key_pressed(Key::Escape));
         });
@@ -158,6 +158,42 @@ impl Volet {
         for _ in 0..6 {
             self.image(b, vec![]);
         }
+    }
+
+    /// Une image du volet entier, briques et pied ; rend le choix et le bas de son contenu.
+    fn image_du_volet(
+        &mut self,
+        (b, pied): (&[Brique], &[Brique]),
+        events: Vec<Event>,
+    ) -> (Option<Choisi>, f32) {
+        self.temps += 0.1;
+        let p = Palette::de(&ChoixWindows::default());
+        let entree = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(320.0, 600.0))),
+            events,
+            time: Some(self.temps),
+            ..Default::default()
+        };
+        let mut rendu = (None, 0.0);
+        let l = &self.l;
+        let mut sortie = self.ctx.run_ui(entree, |ui| {
+            rendu.0 = volet(ui, &p, l, (b, pied), None);
+            rendu.1 = ui.min_rect().bottom();
+        });
+        sortie.textures_delta.clear();
+        rendu
+    }
+
+    fn clic_dans_le_volet(&mut self, toutes: (&[Brique], &[Brique]), pos: Pos2) -> Option<Choisi> {
+        let bouton = |pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        self.image_du_volet(toutes, vec![Event::PointerMoved(pos)]);
+        self.image_du_volet(toutes, vec![bouton(true)]);
+        self.image_du_volet(toutes, vec![bouton(false)]).0
     }
 
     fn ouverte(&self) -> Option<String> {
@@ -271,4 +307,33 @@ fn confirmation_par_la_cle() {
     assert_eq!(confirmation_de(&b, "absent"), None);
     // Le geste d'un choix à confirmer reste une action (pour qui dessine les briques seul).
     let _ = Geste::Action("bureau".into());
+}
+
+/// Un choix à confirmer dans le **pied** du volet demande la même confirmation qu'au milieu
+/// (audit A12-5) : son clic ouvre l'alerte, à la place des briques, sans rien rendre ; seul
+/// « confirmer » rend sa clé.
+#[test]
+fn le_pied_demande_aussi_la_confirmation() {
+    let milieu = vec![choix("salon", None), choix("atelier", None)];
+    let pied = vec![choix("bureau", Some(confirmation()))];
+    let toutes = (milieu.as_slice(), pied.as_slice());
+    let mut v = Volet::new();
+    let (_, bas) = v.image_du_volet(toutes, vec![]);
+    // Le choix du pied est le dernier dessiné : son milieu, à mi-hauteur d'un choix du bas.
+    let dans_le_pied = pos2(200.0, bas - BUREAU.y);
+    assert_eq!(
+        v.clic_dans_le_volet(toutes, dans_le_pied),
+        None,
+        "le clic dans le pied ouvre l'alerte, il ne choisit rien"
+    );
+    assert_eq!(v.ouverte().as_deref(), Some("bureau"));
+    for _ in 0..6 {
+        v.image_du_volet(toutes, vec![]);
+    }
+    let [confirmer, _] = boutons(&v.ctx).expect("l'alerte est dessinée au milieu");
+    assert_eq!(
+        v.clic_dans_le_volet(toutes, confirmer.center()),
+        Some(Choisi::Rapide("bureau".into()))
+    );
+    assert_eq!(v.ouverte(), None, "l'alerte se retire");
 }
