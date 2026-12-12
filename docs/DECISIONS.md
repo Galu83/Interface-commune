@@ -214,3 +214,19 @@ par `verifier-branche`.
     - le logo de 32 pixels des Paramètres (`src/bords/fenetres/parametres.rs`), déjà au n° 16.
     Ni dérogation ni essai retiré ; le faux moteur des essais apprend à presser une touche
     (`TOUCHES`, dans son bloc d'état global d'essai déjà compté).
+19. **Une seule réponse pour les glyphes** (A12c-15, 12 déc.) : `polices::icone_disponible` ne
+    lit plus la police d'icônes elle-même ; elle pose les polices lues au démarrage dans un
+    contexte d'egui à elle et demande au dessin (`dessin::polices::icone_posee`). Son état
+    global change sans s'ajouter : la table des réponses retenues (`REPONSES`) devient ce
+    contexte (`POSEES`, `src/bords/systeme/polices.rs`, commenté `// ÉTAT GLOBAL`).
+20. **Les attentes des essais** (A12c-19, 12 déc.) : une attente d'événement dans un essai a une
+    borne d'échec seulement (`BORNE` dans les essais de la sonde et du copier-coller, `GESTE` et
+    `FIGE` dans ceux des verrous), jamais la durée qu'il faudrait à un PC rapide ; un essai qui passe n'attend que l'événement. Restent à délais réels, écrits :
+    les essais qui ouvrent de vraies fenêtres (`tests/`, cachées ou hors de l'écran), ceux qui
+    mesurent une propriété de vitesse (`disque_local_repond_vite`,
+    `fenetre_bloquee_ne_retient_pas_la_fermeture`) et ceux qui vérifient qu'une chose *ne*
+    vient *pas* en laissant passer un peu de temps (`Banc::laisser`) : un PC lent les fait
+    passer à tort, jamais échouer. La création différée après une destruction
+    (`autres/essais.rs`, `autres/essais/relance.rs`) dort au moins `APRES_DESTRUCTION` : une
+    attente minorée, qui ne peut pas échouer par lenteur, sauf le premier tour sans création,
+    qui suppose moins de `APRES_DESTRUCTION` entre trois images.
