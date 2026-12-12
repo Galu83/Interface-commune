@@ -10,6 +10,10 @@
 //! - le clic suivant, plus de [`DEMANDE_OUBLIEE`] après, note la demande pas lue, une fois.
 //!
 //! Puis C-133 : une fenêtre à ouvrir, fermer ou redessiner est aussi du travail qui attend le fil.
+//!
+//! Cet essai prend l'heure réelle, exprès : il vérifie que de vrais fils, la sonde et le canal
+//! s'enchaînent. La règle elle-même (quand une demande est « oubliée », notée une seule fois) est
+//! essayée à des heures inventées dans le cœur (`ic_coeur::gestes::demandes`, ses essais).
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};

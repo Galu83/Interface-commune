@@ -13,7 +13,7 @@ use super::decodage::{
     Alimentation, Destinataire, ECRAN_DE_LA_CONSOLE, MINUTERIE_ICONE, WM_COMMANDE, WM_ICONE,
     WM_MENU_DE_SECOURS, alimentation, destinataire,
 };
-use super::fil::{ATTENTE_FERMETURE, attendre_la_fin};
+use super::fil::attendre_la_fin;
 use crate::bords::ignorer::ignorer;
 use crate::bords::unique::WM_OUVRIR_PARAMETRES;
 
@@ -115,5 +115,4 @@ fn fenetre_bloquee_ne_retient_pas_la_fermeture() {
     // Un fil qui finit vite est attendu et joint.
     let vite = std::thread::spawn(|| ());
     assert!(attendre_la_fin(vite, Duration::from_secs(5)));
-    assert_eq!(ATTENTE_FERMETURE, Duration::from_secs(5));
 }
