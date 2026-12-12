@@ -305,9 +305,8 @@ impl Principal {
         match attente_icone(self.icone_changee, Instant::now()) {
             None => self.changer_icone(),
             Some(d) => {
-                self.icone_attendue = true;
                 // SAFETY: minuterie de la fenêtre de ce fil ; WM_TIMER la rappelle.
-                unsafe {
+                let posee = unsafe {
                     SetTimer(
                         Some(self.zone.hwnd()),
                         MINUTERIE_ICONE,
@@ -315,6 +314,17 @@ impl Principal {
                         None,
                     )
                 };
+                if posee == 0 {
+                    // Sans minuterie, l'icône attendrait pour toujours : elle change tout de
+                    // suite, un peu plus tôt que prévu.
+                    crate::sonde::noter(
+                        "Interface : la minuterie de l'icône n'a pas pu être posée ; l'icône change sans attendre."
+                            .into(),
+                    );
+                    self.changer_icone();
+                } else {
+                    self.icone_attendue = true;
+                }
             }
         }
     }
