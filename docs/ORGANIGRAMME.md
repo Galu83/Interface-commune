@@ -826,7 +826,7 @@ tous dans le même bloc). L'audit de suivi les donne à un nouveau venu, qui doi
 
 **1. Une page commune de plus** (par exemple « Confidentialité », pour les trois logiciels).
 
-- `crates/ic-coeur/src/parametres/pages.rs` : la clé (`pub const`), la variante de
+- `crates/ic-coeur/src/parametres/pages.rs` : la clé (`pub const`, **dans le module `cles`**), la variante de
   `PageCommune` et sa place dans `PageCommune::TOUTES`. Le compilateur demande alors sa branche
   dans `rang()`, `cle()` et `page()` (son titre, son icône, ses mots de recherche). **Une
   variante oubliée dans `TOUTES` ne compile pas** : chaque branche de `rang()` cherche sa page
@@ -834,6 +834,10 @@ tous dans le même bloc). L'audit de suivi les donne à un nouveau venu, qui doi
   `pages_communes` et la navigation découlent de `TOUTES` et ne peuvent pas l'oublier. Les
   essais `les_rangs_couvrent_exactement_0_a_n` et `chaque_page_commune_a_sa_cle` vérifient les
   rangs et que la navigation les a toutes.
+- `src/parametres/modele.rs` ne change pas : il ré-exporte `pages::cles` **en entier**
+  (`pub use ... ::cles::*`), donc la clé neuve est offerte aux logiciels à
+  `parametres::modele::` sans liste à tenir. Une clé oubliée dans `cles`, ou une clé sans page,
+  casse l'essai `chaque_page_commune_a_sa_cle_exportee` (cœur), qui compare `cles` à `TOUTES`.
 - `tests/compatibilite/api/les_parametres.rs` : la longueur du tableau que rend
   `pages_communes` (**le compilateur la demande** : elle suit `TOUTES`), et une ligne dans
   `docs/MIGRATION.md`.
@@ -870,15 +874,16 @@ Rien dans les bords : la fenêtre des Paramètres ne connaît pas ses pages.
 **3. Une règle de reprise changée** (par exemple : d'autres valeurs pour `RECREATIONS_EN_RAFALE`
 et `RAFALE`, ou une reprise toujours différée après une perte au réveil).
 
-- `crates/ic-coeur/src/gestes/secours.rs` seulement : `RECREATIONS_EN_RAFALE`, `RAFALE`, et
-  `decider_la_reprise` (la seule fonction qui décide ; `Pertes::en_rafale` est privée), avec ses
-  essais.
+- `crates/ic-coeur/src/gestes/secours.rs`, **un seul endroit à changer** : `RECREATIONS_EN_RAFALE`,
+  `RAFALE`, et `decider_la_reprise` (la seule fonction qui décide ; `Pertes::en_rafale` est
+  privée), avec ses essais.
 - `docs/COMPORTEMENTS.md` : la ligne C-50.
 - Les deux boucles (`src/bords/fenetres/boucle.rs`, la nôtre ; `supervision.rs`, celle du
   logiciel) suivent sans changer : l'essai `les_deux_boucles_suivent_la_decision_du_coeur`
   (`src/bords/fenetres/essais/reprise.rs`) le vérifie. Les essais de la racine
-  (`src/bords/fenetres/essais.rs`) tirent leurs attentes de `RECREATIONS_EN_RAFALE` et `RAFALE` :
-  ils suivent aussi sans changer.
+  (`src/bords/fenetres/essais.rs`) et l'essai de compatibilité `la_supervision_vue_du_dehors`
+  (`tests/compatibilite/powerpeek.rs`) tirent leurs attentes de `RECREATIONS_EN_RAFALE` et
+  `RAFALE` : ils suivent seuls, sans changer.
 - Les autres endroits qui touchent une fenêtre perdue **ne décident pas de la reprise**, et
   n'appellent donc pas `decider_la_reprise` :
   - `src/bords/fenetres/autres/relance.rs` vient **après** la décision : la boucle a déjà été

@@ -6,14 +6,22 @@ use crate::contrat::Page;
 use crate::textes::Textes;
 use crate::theme::icones;
 
-/// La clé de la page « Accueil », que le logiciel a ou non.
-pub const ACCUEIL: &str = "accueil";
-/// La clé de la page « Général ».
-pub const GENERAL: &str = "general";
-/// La clé de la page « Mise à jour ».
-pub const MISE_A_JOUR: &str = "mise_a_jour";
-/// La clé de la page « À propos ».
-pub const A_PROPOS: &str = "a_propos";
+/// Les clés des pages communes. Toute clé de page y est déclarée, et seulement là : la racine
+/// les ré-exporte en entier (`parametres::modele`), sans liste à tenir. Un essai
+/// (`chaque_page_commune_a_sa_cle_exportee`) exige autant de clés que de pages dans
+/// [`PageCommune::TOUTES`].
+pub mod cles {
+    /// La clé de la page « Accueil », que le logiciel a ou non.
+    pub const ACCUEIL: &str = "accueil";
+    /// La clé de la page « Général ».
+    pub const GENERAL: &str = "general";
+    /// La clé de la page « Mise à jour ».
+    pub const MISE_A_JOUR: &str = "mise_a_jour";
+    /// La clé de la page « À propos ».
+    pub const A_PROPOS: &str = "a_propos";
+}
+
+pub use cles::{A_PROPOS, ACCUEIL, GENERAL, MISE_A_JOUR};
 
 /// Une page commune des Paramètres : Général, Mise à jour et À propos, dessinées par la
 /// bibliothèque ; l'Accueil, facultatif, dessiné par le logiciel dans son cadre. Toute autre clé

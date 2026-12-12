@@ -253,3 +253,22 @@ fn chaque_page_commune_a_sa_cle() {
     let n = navigation(&FRANCAIS, true, &[Page::new(GENERAL, "Mon Général", 'x')]);
     assert_eq!(n.iter().filter(|p| p.cle == GENERAL).count(), 1);
 }
+
+/// Les clés que la racine ré-exporte en entier (`pages::cles`) sont exactement celles des
+/// pages de [`PageCommune::TOUTES`] : une page de plus sans sa clé dans `cles`, ou une clé sans
+/// page, casse cet essai (la liste de la racine n'est tenue nulle part à la main).
+#[test]
+fn chaque_page_commune_a_sa_cle_exportee() {
+    let source = include_str!("pages.rs");
+    let (_, bloc) = source.split_once("pub mod cles {").expect("le module des clés");
+    let (bloc, _) = bloc.split_once("\n}\n").expect("la fin du module des clés");
+    let mut declarees: Vec<&str> = bloc
+        .lines()
+        .filter(|l| l.trim_start().starts_with("pub const "))
+        .map(|l| l.split('"').nth(1).expect("une clé entre guillemets"))
+        .collect();
+    let mut attendues: Vec<&str> = PageCommune::TOUTES.iter().map(|p| p.cle()).collect();
+    declarees.sort_unstable();
+    attendues.sort_unstable();
+    assert_eq!(declarees, attendues);
+}
