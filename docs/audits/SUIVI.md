@@ -113,7 +113,7 @@ au vocabulaire).
 |---|---|---|---|---|
 | A12c-1 | **majeur**, bloquant, 5a | `journal/coeur` | Un numéro en morceaux séparés par deux espaces, une tabulation ou une insécable laisse sa fin lisible | fermé (suivi n° 3) |
 | A12c-2 | moyen, 5a | racine | `Poignee::changer` appelé dans `changer` : le changement intérieur est écrasé sans trace | fermé (suivi n° 3) |
-| A12c-3 | moyen, 4 ; bloquant par la baisse | racine | Changer le nombre de pertes oblige à toucher `src/bords/fenetres/essais.rs`, que le plan ne nomme pas | **en partie** (suivi n° 3, 1re fois) : `tests/compatibilite/powerpeek.rs` et le §15.3 ; bloquant à la prochaine fois ; corrigé (8c149fd), à confirmer |
+| A12c-3 | moyen, 4 ; bloquant par la baisse | racine | Changer le nombre de pertes oblige à toucher `src/bords/fenetres/essais.rs`, que le plan ne nomme pas | fermé (suivi n° 4) |
 | A12c-4 | mineur (oubli silencieux), 4 | `ic-coeur` | Une variante de `PageCommune` oubliée dans `TOUTES` compile sans signal | fermé (suivi n° 3) |
 | A12c-5 | moyen, 5b | `journal/coeur` | Mutations pas refaites sur le code neuf du nettoyage | fermé (suivi n° 3) |
 | A12c-6 | moyen, 5b | `ic-coeur` | Mutations du cœur antérieures aux réécritures du placement, de `secours` et des pages | fermé (suivi n° 3) |
@@ -165,16 +165,16 @@ des corrections du masquage, que le suivi n° 4 lira.
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A12d-1 | moyen, 5a | `journal/coeur` | Un annonceur suivi d'un chiffre collé (`n°12345678`, `SN7XYZ1234`) n'annonce rien | corrigé (b871a06), à confirmer |
-| A12d-2 | mineur, 5a | `journal/coeur` | Un annonceur fermé par `”`, `»`, `)` ou `]` n'annonce rien | corrigé (d79d846), à confirmer |
-| A12d-3 | mineur, 4 (sa baisse est bloquante) | `journal/coeur` | Rien ne lie `ANNONCES` des propriétés à la table `ANNONCEURS` (`nº` déjà oublié) | corrigé (c81b169, fb98095), à confirmer |
-| A12d-4 | mineur, 4 (sa baisse est bloquante) | racine | La liste fermée des clés de pages (`src/parametres/modele.rs`) ne suit pas `TOUTES` | corrigé (2c7adf4), à confirmer |
-| A12d-5 | mineur, 4 | racine | Un essai du bord recopie la taille attendue du cœur | corrigé (319c297), à confirmer |
-| A12d-6 | mineur, 5b | racine | Des délais réels dans des essais que DECISIONS n° 20 ne cite pas | corrigé (50b1c28), à confirmer |
-| A12d-7 | mineur, 5b | racine | La garde des procédures accepte le mot `sans_panique` sans appel, et ne lit que `src/` | corrigé (0e01034), à confirmer |
-| A12d-8 | mineur, 5b | racine | Seul le premier bloc `tokio` du `Cargo.lock` est lu | corrigé (0bdcc55), à confirmer |
-| A12d-9 | mineur, 1 | `ic-coeur` | La doc de `taille_d_ouverture` ne dit pas le cas d'une échelle négative | corrigé (01a6923, f909b25), à confirmer |
-| A12d-10 | mineur, 5b | `journal` | Un essai du sel compare l'écrivain à lui-même | corrigé (cc8770c), à confirmer |
+| A12d-1 | moyen, 5a | `journal/coeur` | Un annonceur suivi d'un chiffre collé (`n°12345678`, `SN7XYZ1234`) n'annonce rien | fermé (suivi n° 4) |
+| A12d-2 | mineur, 5a | `journal/coeur` | Un annonceur fermé par `”`, `»`, `)` ou `]` n'annonce rien | fermé (suivi n° 4) |
+| A12d-3 | mineur, 4 (sa baisse est bloquante) | `journal/coeur` | Rien ne lie `ANNONCES` des propriétés à la table `ANNONCEURS` (`nº` déjà oublié) | fermé (suivi n° 4) |
+| A12d-4 | mineur, 4 (sa baisse est bloquante) | racine | La liste fermée des clés de pages (`src/parametres/modele.rs`) ne suit pas `TOUTES` | fermé (suivi n° 4) |
+| A12d-5 | mineur, 4 | racine | Un essai du bord recopie la taille attendue du cœur | fermé (suivi n° 4) |
+| A12d-6 | mineur, 5b | racine | Des délais réels dans des essais que DECISIONS n° 20 ne cite pas | fermé (suivi n° 4) |
+| A12d-7 | mineur, 5b | racine | La garde des procédures accepte le mot `sans_panique` sans appel, et ne lit que `src/` | fermé (suivi n° 4) |
+| A12d-8 | mineur, 5b | racine | Seul le premier bloc `tokio` du `Cargo.lock` est lu | fermé (suivi n° 4) |
+| A12d-9 | mineur, 1 | `ic-coeur` | La doc de `taille_d_ouverture` ne dit pas le cas d'une échelle négative | fermé (suivi n° 4) |
+| A12d-10 | mineur, 5b | `journal` | Un essai du sel compare l'écrivain à lui-même | fermé (suivi n° 4) |
 
 ### Après le troisième suivi
 
@@ -185,3 +185,23 @@ le prix d'un mot fermé), `docs/ORGANIGRAMME-JOURNAL.md` §2 et §11, `docs/ORGA
 essai, une équivalente déjà connue) ; `taille_d_ouverture` 11 sur 11. Le code de la boucle de
 rendu n'a pas changé depuis la mesure de sobriété (ec7b119) : seuls `tests/`, des essais, le
 journal et deux fonctions du cœur (les clés des pages, la taille de « Signaler ») ont bougé.
+
+## Quatrième audit de suivi du 12 décembre 2026 (`refonte` afa6bad) : pas à la hauteur
+
+Rapport : `docs/audits/2026-12-12-suivi-4.md`. E1, E2, E3, E5, E6 tenues ; E4 attend la mesure de
+sobriété sur afa6bad (passage n° 49020941890). Les onze défauts ouverts sont fermés ; aucun oubli
+silencieux sur les quatre changements types. Un seul bloquant : la baisse de la racine en
+fidélité (A12e-4). Décisions de l'Atelier Master : un annonceur, mot entier ou abréviation, collé
+à un chiffre se traite exactement comme s'il était suivi d'un blanc (une seule règle, celle des
+trois premiers morceaux) ; un point ou un tiret juste après l'annonceur compte comme un signe ;
+`’` et `›` ferment ; les documents citent des noms de fonctions plutôt que des numéros de ligne ;
+la CI doit être verte sur le commit donné. Pourquoi `verifier-branche` a rendu LIVRABLE avec une
+CI rouge : il ne compile que sous Windows et ne lit pas la CI (noté dans les outils communs).
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A12e-1 | moyen, 5a | `journal/coeur` | Un chiffre collé n'est pesé que sur le premier morceau : `n°06 12 34 56 78` reste lisible | ouvert |
+| A12e-2 | mineur, 5a | `journal/coeur` | Des voisins qui fuient : `S/N. …`, `N°. …`, `numéro-…`, les guillemets `’` et `›` | ouvert |
+| A12e-3 | mineur, 5a | `journal/coeur` | Le choix « chiffre collé derrière les abréviations seulement » repose sur une raison fausse | ouvert |
+| A12e-4 | mineur, 6 (sa baisse est bloquante) | racine (`docs/`) | `docs/SECURITE.md` cite des numéros de ligne de `numeros.rs` qui ont glissé | ouvert |
+| A12e-5 | moyen, 5b | `journal` | La CI « Vérifications » de `refonte` est rouge depuis c92dc49 : le programme d'essai ne se lie pas sous Linux | ouvert |
