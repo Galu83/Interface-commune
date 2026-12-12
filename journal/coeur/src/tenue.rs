@@ -1,5 +1,5 @@
 //! La tenue des fichiers : que faire à l'ouverture, avant chaque écriture, à chaque réglage.
-//! Rien n'est fait ici : des [`Geste`] sont rendus, dans l'ordre, à qui touche au disque.
+//! Rien n'est fait ici : des [`Operation`] sont rendues, dans l'ordre, à qui touche au disque.
 
 use std::time::Duration;
 
@@ -56,9 +56,9 @@ impl Noms {
     }
 }
 
-/// Une chose à faire sur le disque.
+/// Une opération à faire sur le disque.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Geste {
+pub enum Operation {
     /// Effacer ce fichier, s'il existe.
     Effacer(String),
     /// Renommer ce fichier, s'il existe, en remplaçant celui qui a déjà ce nom.
@@ -109,7 +109,7 @@ fn lignes_entieres(texte: &str) -> (&str, &str) {
 
 /// Comment reprendre un fichier dont la dernière ligne n'a pas de fin, avant d'y ajouter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Reprise {
+pub enum Raccord {
     /// Rien à reprendre.
     Continuer,
     /// Retirer ce qui dépasse de cette longueur, en octets.
@@ -119,10 +119,10 @@ pub enum Reprise {
 }
 
 /// Comment reprendre ce fichier, lu en entier.
-pub fn reprendre(octets: &[u8], logiciel: &'static str) -> Reprise {
+pub fn reprendre(octets: &[u8], logiciel: &'static str) -> Raccord {
     let entieres = octets.iter().rposition(|o| *o == b'\n').map_or(0, |n| n + 1);
     if entieres == octets.len() {
-        return Reprise::Continuer;
+        return Raccord::Continuer;
     }
     let debut = en_tete(logiciel);
     let a_nous = if entieres > 0 {
@@ -135,9 +135,9 @@ pub fn reprendre(octets: &[u8], logiciel: &'static str) -> Reprise {
             .is_some_and(|o| debut.as_bytes().starts_with(o))
     };
     if a_nous {
-        Reprise::Couper(u64::try_from(entieres).unwrap_or(u64::MAX))
+        Raccord::Couper(u64::try_from(entieres).unwrap_or(u64::MAX))
     } else {
-        Reprise::Finir
+        Raccord::Finir
     }
 }
 
@@ -157,24 +157,24 @@ pub struct Ouverture {
 }
 
 /// Que faire à l'ouverture, et quand un lancement devient le principal.
-pub fn ouvrir(noms: &Noms, etat: Ouverture) -> Vec<Geste> {
+pub fn ouvrir(noms: &Noms, etat: Ouverture) -> Vec<Operation> {
     let mut gestes = Vec::new();
     if etat.principal {
         let inconnu = etat.journal == Contenu::Inconnu;
         // Les copies d'un journal qui n'est pas à nous n'ont pas été nettoyées non plus.
         if inconnu || (etat.premiere && etat.journal != Contenu::Illisible) {
-            gestes.extend(noms.copies.iter().cloned().map(Geste::Effacer));
+            gestes.extend(noms.copies.iter().cloned().map(Operation::Effacer));
         }
         if inconnu {
-            gestes.push(Geste::Renommer {
+            gestes.push(Operation::Renommer {
                 de: noms.journal.clone(),
                 vers: noms.ancien(),
             });
         } else if etat.ancien.is_some_and(|depuis| depuis >= ANCIEN_GARDE) {
-            gestes.push(Geste::Effacer(noms.ancien()));
+            gestes.push(Operation::Effacer(noms.ancien()));
         }
         if !etat.detaille {
-            gestes.push(Geste::Effacer(noms.detaille()));
+            gestes.push(Operation::Effacer(noms.detaille()));
         }
     }
     let neuf = match etat.journal {
@@ -183,7 +183,7 @@ pub fn ouvrir(noms: &Noms, etat: Ouverture) -> Vec<Geste> {
         Contenu::Inconnu => etat.principal,
     };
     if neuf {
-        gestes.push(Geste::Commencer(noms.journal.clone()));
+        gestes.push(Operation::Commencer(noms.journal.clone()));
     }
     gestes
 }
@@ -222,41 +222,41 @@ pub fn sans_tourner(taille: u64, ajout: u64) -> Ecriture {
 }
 
 /// Tourner le journal : il devient la première copie, et un neuf commence.
-pub fn tourner(noms: &Noms) -> Vec<Geste> {
+pub fn tourner(noms: &Noms) -> Vec<Operation> {
     let mut gestes = Vec::new();
     let mut vers: Option<&String> = None;
     for de in noms.copies.iter().rev().chain([&noms.journal]) {
         // La plus vieille copie est remplacée par la suivante.
-        gestes.extend(vers.map(|vers| Geste::Renommer {
+        gestes.extend(vers.map(|vers| Operation::Renommer {
             de: de.clone(),
             vers: vers.clone(),
         }));
         vers = Some(de);
     }
     if noms.copies.is_empty() {
-        gestes.push(Geste::Effacer(noms.journal.clone()));
+        gestes.push(Operation::Effacer(noms.journal.clone()));
     }
-    gestes.push(Geste::Commencer(noms.journal.clone()));
+    gestes.push(Operation::Commencer(noms.journal.clone()));
     gestes
 }
 
 /// Tourner le journal détaillé : sans copie.
-pub fn tourner_detaille(noms: &Noms) -> Vec<Geste> {
-    vec![Geste::Effacer(noms.detaille()), Geste::Commencer(noms.detaille())]
+pub fn tourner_detaille(noms: &Noms) -> Vec<Operation> {
+    vec![Operation::Effacer(noms.detaille()), Operation::Commencer(noms.detaille())]
 }
 
 /// Éteindre le mode détaillé.
-pub fn eteindre_detaille(noms: &Noms) -> Vec<Geste> {
-    vec![Geste::Effacer(noms.detaille())]
+pub fn eteindre_detaille(noms: &Noms) -> Vec<Operation> {
+    vec![Operation::Effacer(noms.detaille())]
 }
 
 /// « Effacer » : tout part, et un journal neuf commence.
-pub fn effacer(noms: &Noms) -> Vec<Geste> {
-    let mut gestes = vec![Geste::Effacer(noms.journal.clone())];
-    gestes.extend(noms.copies.iter().cloned().map(Geste::Effacer));
-    gestes.push(Geste::Effacer(noms.ancien()));
-    gestes.push(Geste::Effacer(noms.detaille()));
-    gestes.push(Geste::Commencer(noms.journal.clone()));
+pub fn effacer(noms: &Noms) -> Vec<Operation> {
+    let mut gestes = vec![Operation::Effacer(noms.journal.clone())];
+    gestes.extend(noms.copies.iter().cloned().map(Operation::Effacer));
+    gestes.push(Operation::Effacer(noms.ancien()));
+    gestes.push(Operation::Effacer(noms.detaille()));
+    gestes.push(Operation::Commencer(noms.journal.clone()));
     gestes
 }
 

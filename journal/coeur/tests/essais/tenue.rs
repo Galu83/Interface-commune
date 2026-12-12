@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use journal_commun_coeur::nettoyage::Nettoye;
 use journal_commun_coeur::tenue::{
-    ANCIEN_GARDE, Contenu, DETAILLE_SECONDES, Ecriture, Geste, Noms, Ouverture, Pertes, Reprise,
+    ANCIEN_GARDE, Contenu, DETAILLE_SECONDES, Ecriture, Noms, Operation, Ouverture, Pertes, Raccord,
     TAILLE_LIMITE, TAILLE_MAX, avant_d_ecrire, detaille, effacer, eteindre_detaille, ouvrir, reconnaitre,
     reprendre, sans_tourner, tourner, tourner_detaille,
 };
@@ -14,13 +14,13 @@ fn noms() -> Noms {
 }
 
 /// Les gestes, en abrégé : `-a` efface, `a>b` renomme, `+a` commence.
-fn abrege(gestes: &[Geste]) -> String {
+fn abrege(gestes: &[Operation]) -> String {
     let dits: Vec<String> = gestes
         .iter()
         .map(|g| match g {
-            Geste::Effacer(f) => format!("-{f}"),
-            Geste::Renommer { de, vers } => format!("{de}>{vers}"),
-            Geste::Commencer(f) => format!("+{f}"),
+            Operation::Effacer(f) => format!("-{f}"),
+            Operation::Renommer { de, vers } => format!("{de}>{vers}"),
+            Operation::Commencer(f) => format!("+{f}"),
         })
         .collect();
     dits.join(" ")
@@ -172,22 +172,22 @@ fn reconnaitre_un_journal() {
 fn reprendre_un_fichier_mal_fini() {
     let juge = |t: &[u8]| reprendre(t, "Invente");
     let a_nous = b"Journal de Invente, format 1\nx\n";
-    assert_eq!(juge(b""), Reprise::Continuer);
-    assert_eq!(juge(a_nous), Reprise::Continuer);
+    assert_eq!(juge(b""), Raccord::Continuer);
+    assert_eq!(juge(a_nous), Raccord::Continuer);
     for fin in [&b"2031-02"[..], b"\0\0\0", b"\xC3", b"x\0"] {
         let abime = [a_nous, fin].concat();
-        assert_eq!(juge(&abime), Reprise::Couper(a_nous.len() as u64), "{fin:?}");
+        assert_eq!(juge(&abime), Raccord::Couper(a_nous.len() as u64), "{fin:?}");
     }
-    assert_eq!(juge(b"Journal de Invente, format 1\r\nx"), Reprise::Couper(30));
+    assert_eq!(juge(b"Journal de Invente, format 1\r\nx"), Raccord::Couper(30));
     for debut in [&b"\0\0\0"[..], b"Journal de", b"Journal\0\0"] {
-        assert_eq!(juge(debut), Reprise::Couper(0), "{debut:?}");
+        assert_eq!(juge(debut), Raccord::Couper(0), "{debut:?}");
     }
     for autre in [
         &b"une autre\nligne"[..],
         b"une ligne",
         b"Journal de Autre, format 1\nx",
     ] {
-        assert_eq!(juge(autre), Reprise::Finir, "{autre:?}");
+        assert_eq!(juge(autre), Raccord::Finir, "{autre:?}");
     }
 }
 

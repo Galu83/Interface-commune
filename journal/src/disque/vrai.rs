@@ -10,7 +10,7 @@ use std::time::{Duration, SystemTime};
 
 use journal_commun_coeur::forme::en_tete;
 use journal_commun_coeur::tenue::declaration::DECLARATION_MAX;
-use journal_commun_coeur::tenue::{self, Noms, Reprise, TAILLE_LIMITE};
+use journal_commun_coeur::tenue::{self, Noms, Raccord, TAILLE_LIMITE};
 use windows::Win32::Foundation::ERROR_SHARING_VIOLATION;
 use windows::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE, FILE_SHARE_READ,
@@ -108,16 +108,16 @@ impl Disque for VraiDisque {
         let mut comment = OpenOptions::new();
         let mut f = ouvrir_fichier(comment.read(true).append(true).share_mode(PARTAGE), &chemin)?;
         match juger_la_fin(&f, logiciel)? {
-            Reprise::Continuer => return Ok(()),
-            Reprise::Finir => return f.write_all(b"\n"),
-            Reprise::Couper(_) => drop(f),
+            Raccord::Continuer => return Ok(()),
+            Raccord::Finir => return f.write_all(b"\n"),
+            Raccord::Couper(_) => drop(f),
         }
         // Seul à y écrire : ce qu'un autre ajouterait entre-temps partirait avec la fin abîmée.
         let mut comment = OpenOptions::new();
         let f = ouvrir_fichier(comment.read(true).write(true).share_mode(SEUL_A_ECRIRE), &chemin)?;
         match juger_la_fin(&f, logiciel)? {
-            Reprise::Couper(taille) => f.set_len(taille),
-            Reprise::Continuer | Reprise::Finir => Ok(()),
+            Raccord::Couper(taille) => f.set_len(taille),
+            Raccord::Continuer | Raccord::Finir => Ok(()),
         }
     }
 
@@ -326,13 +326,13 @@ fn bien_fini(f: &File) -> io::Result<bool> {
 }
 
 /// Comment reprendre ce fichier.
-fn juger_la_fin(f: &File, logiciel: &'static str) -> io::Result<Reprise> {
+fn juger_la_fin(f: &File, logiciel: &'static str) -> io::Result<Raccord> {
     if bien_fini(f)? {
-        return Ok(Reprise::Continuer);
+        return Ok(Raccord::Continuer);
     }
     let octets = lire_fichier(f, JOURNAL_MAX)?;
     // Trop gros : il n'est pas à nous.
-    Ok(octets.map_or(Reprise::Finir, |o| tenue::reprendre(&o, logiciel)))
+    Ok(octets.map_or(Raccord::Finir, |o| tenue::reprendre(&o, logiciel)))
 }
 
 /// Remplace un petit fichier d'un coup : un provisoire neuf, puis renommé.

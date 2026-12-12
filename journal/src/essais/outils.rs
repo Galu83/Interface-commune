@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use journal_commun_coeur::forme::{Heure, en_tete};
 use journal_commun_coeur::nettoyage::DossierDuProfil;
 use journal_commun_coeur::rapport::Windows;
-use journal_commun_coeur::tenue::{Reprise, reprendre};
+use journal_commun_coeur::tenue::{Raccord, reprendre};
 
 use crate::bord::{Bord, Compte};
 use crate::disque::{Disque, Lu, Ouvert};
@@ -269,9 +269,9 @@ impl Disque for Le {
         let f = self.0.fichiers.lock().unwrap().get(nom).cloned().unwrap();
         let mut texte = f.lock().unwrap();
         match reprendre(texte.as_bytes(), logiciel) {
-            Reprise::Continuer => {}
-            Reprise::Couper(taille) => texte.truncate(taille as usize),
-            Reprise::Finir => texte.push('\n'),
+            Raccord::Continuer => {}
+            Raccord::Couper(taille) => texte.truncate(taille as usize),
+            Raccord::Finir => texte.push('\n'),
         }
         Ok(())
     }

@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use journal_commun_coeur::forme::{Heure, Niveau, composer};
 use journal_commun_coeur::nettoyage::Nettoye;
-use journal_commun_coeur::tenue::{Ecriture, Geste, Noms, avant_d_ecrire, tourner, tourner_detaille};
+use journal_commun_coeur::tenue::{Ecriture, Noms, Operation, avant_d_ecrire, tourner, tourner_detaille};
 
 use crate::disque::{Disque, Ouvert};
 
@@ -169,15 +169,15 @@ impl Plume {
     }
 
     /// Fait ces gestes, dans l'ordre ; `false` si l'un d'eux est refusé (les autres sont faits).
-    pub(crate) fn appliquer(&mut self, gestes: Vec<Geste>) -> bool {
+    pub(crate) fn appliquer(&mut self, gestes: Vec<Operation>) -> bool {
         self.lacher();
         self.reessayer();
         let mut tout = true;
         for geste in gestes {
             let fait = match geste {
-                Geste::Effacer(nom) => self.disque.effacer(&nom),
-                Geste::Renommer { de, vers } => self.renommer(&de, &vers),
-                Geste::Commencer(nom) => self.disque.commencer(&nom, self.logiciel),
+                Operation::Effacer(nom) => self.disque.effacer(&nom),
+                Operation::Renommer { de, vers } => self.renommer(&de, &vers),
+                Operation::Commencer(nom) => self.disque.commencer(&nom, self.logiciel),
             };
             tout &= fait.is_ok();
         }
