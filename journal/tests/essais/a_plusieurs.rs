@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::process::Stdio;
+use std::sync::mpsc;
 
 use journal_commun::relire;
 use journal_commun_coeur::tenue::declaration;
@@ -17,10 +18,10 @@ fn deux_processus_ne_se_perdent_aucune_ligne() {
     const N: u32 = 9000;
     let d = Dossier::new("a-plusieurs");
     let n = N.to_string();
-    let mut un = d.programme(&["noter", "un", &n, "principal"]).spawn().unwrap();
-    let mut deux = d.programme(&["noter", "deux", &n]).spawn().unwrap();
-    assert!(un.wait().unwrap().success());
-    assert!(deux.wait().unwrap().success());
+    let un = d.demarrer(&["noter", "un", &n, "principal"]);
+    let deux = d.demarrer(&["noter", "deux", &n]);
+    assert!(un.finir().success());
+    assert!(deux.finir().success());
 
     let mut vues = BTreeSet::new();
     let mut tournes = 0;
@@ -41,17 +42,34 @@ fn deux_processus_ne_se_perdent_aucune_ligne() {
 #[test]
 fn l_autre_processus_suit_le_journal_qui_tourne() {
     let d = Dossier::new("suivre");
-    let mut autre = d
-        .programme(&["a-la-demande"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let mut ordres = autre.stdin.take().unwrap();
-    let mut reponses = BufReader::new(autre.stdout.take().unwrap()).lines();
+    let mut autre = Lance(
+        d.programme(&["a-la-demande"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap(),
+    );
+    let mut ordres = autre.0.stdin.take().unwrap();
+    // Ses réponses, lues à part : chacune s'attend `LONGTEMPS` au plus. Le fil de lecture finit
+    // avec le programme, quand sa sortie se ferme.
+    let sortie = BufReader::new(autre.0.stdout.take().unwrap());
+    let (envoi, reponses) = mpsc::channel();
+    std::thread::spawn(move || {
+        for ligne in sortie.lines() {
+            if envoi.send(ligne.unwrap()).is_err() {
+                break;
+            }
+        }
+    });
+    // Sans réponse, l'essai échoue en le disant ; le programme est arrêté en même temps que lui.
     let mut demander = |quoi: &str| {
         writeln!(ordres, "{quoi}").unwrap();
-        assert_eq!(reponses.next().unwrap().unwrap(), "fait");
+        let reponse = reponses.recv_timeout(LONGTEMPS);
+        assert_eq!(
+            reponse.as_deref(),
+            Ok("fait"),
+            "« {quoi} » sans réponse en {LONGTEMPS:?}"
+        );
     };
     demander("avant");
     assert!(d.journal()[0].ends_with("avant"));
@@ -59,9 +77,8 @@ fn l_autre_processus_suit_le_journal_qui_tourne() {
     assert!(d.lancer(&["noter", "un", "10000", "principal"]));
     assert!(d.lignes("essai.log.1")[0].ends_with("avant"));
     demander("après");
-    drop(demander);
     drop(ordres);
-    assert!(autre.wait().unwrap().success());
+    assert!(autre.finir().success());
     assert!(d.journal().last().unwrap().ends_with("après"));
 }
 

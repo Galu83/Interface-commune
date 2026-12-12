@@ -56,8 +56,17 @@ impl Bord for Pc {
             }
         }
         if self.scene == "rattrape" {
+            // `LONGTEMPS` au plus : sinon le fil des noms plante en le disant, et l'essai échoue.
             let passe = RATTRAPE.0.lock().unwrap();
-            drop(RATTRAPE.1.wait_while(passe, |passe| !*passe).unwrap());
+            let (passe, attente) = RATTRAPE
+                .1
+                .wait_timeout_while(passe, LONGTEMPS, |passe| !*passe)
+                .unwrap();
+            drop(passe);
+            assert!(
+                !attente.timed_out(),
+                "le plantage rattrapé n'est pas venu en {LONGTEMPS:?}"
+            );
         }
         vec!["Exemple".into(), "POSTE-INVENTE".into()]
     }
@@ -161,6 +170,10 @@ pub(crate) fn main() {
             // Sans arrêt ni disparition : le crochet a déjà tout écrit.
             std::process::exit(0);
         }
+        // Ne finit jamais : l'essai qui l'attend doit l'arrêter lui-même.
+        "bloque" => loop {
+            std::thread::park();
+        },
         autre => panic!("scène inconnue : {autre}"),
     }
     assert!(journal.vider(LONGTEMPS));

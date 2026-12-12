@@ -316,7 +316,9 @@ par `verifier-branche`.
     il échouait au bout de `LONGTEMPS`, puis l'arrêt de son journal, mesuré au temps arrêté avec
     le disque imité encore fermé, attendait sans fin. La règle, pour les outils d'essai du journal
     (`journal/src/essais/outils.rs`, `journal/src/essais/fils.rs`) et les essais qui s'en
-    servent :
+    servent, puis, depuis le cinquième audit de suivi (A12f-4), pour les essais par la façade
+    (`journal/tests/essais`) et le programme d'essai (`journal/programme-d-essai`) : aucune
+    attente sans borne, sauf celles voulues, dites plus bas.
     - **Un fil d'essai se lance par `lancer`** (ou `BordImpose::lancer`, qui lit l'heure en
       finissant) et s'attend par `FilDEssai::finir` ou `FilDEssai::issue` : `LONGTEMPS` au plus,
       puis un échec qui le dit ; jamais `spawn` et `join` nus. Il se dit fini (`FilDEssai::fini`)
@@ -338,6 +340,18 @@ par `verifier-branche`.
     - Ni état global neuf, ni dérogation neuve ; un essai de plus
       (`un_fil_d_essai_se_dit_fini_avant_de_lire_l_heure`). `Partage::vider_selon` (le vidage
       mesuré à une montre donnée) s'ajoute au paquet, pour `vider`.
+    - **Les essais par la façade** (cinquième audit de suivi, A12f-4) : chaque programme
+      d'essai se lance par `Dossier::demarrer` ou `Dossier::lancer`, et s'attend par
+      `Lance::finir` : `LONGTEMPS` au plus (deux minutes), en regardant sa fin (`try_wait`) ;
+      au-delà, il est arrêté par son handle (`Child::kill`, jamais par son nom) et l'essai échoue
+      en le disant. S'il vit encore quand l'essai échoue avant (une assertion), il est arrêté de
+      même (`Lance`, en disparaissant). Une réponse attendue de lui (la scène `a-la-demande`) se
+      lit à part et s'attend `LONGTEMPS` au plus. Le programme d'essai attend sa scène
+      `rattrape` `LONGTEMPS` au plus, puis échoue en le disant. Restent sans fin, voulues : la
+      scène `sans-noms` (les noms à cacher n'arrivent jamais ; le programme finit par son
+      plantage) et la scène `bloque` (elle ne finit jamais : l'essai
+      `un_programme_d_essai_qui_ne_finit_pas_est_arrete` prouve l'arrêt à la borne). Un essai de
+      plus, ni état global neuf, ni dérogation neuve.
 
 25. **Les annonceurs après le cinquième audit de suivi** (13 déc.) :
     - **Pas d'exception pour le point** (A12f-1, décision de l'Atelier Master) : un point juste
