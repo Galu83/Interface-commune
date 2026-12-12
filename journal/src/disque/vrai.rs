@@ -60,7 +60,10 @@ impl VraiDisque {
         }
     }
 
-    /// Le chemin d'un fichier du journal. Tout ce qui touche à ses fichiers passe par ici.
+    /// Le chemin d'un fichier du journal (le journal, ses copies, l'ancien, le détaillé) : aucun
+    /// autre nom ne passe, et jamais à travers un dossier qui est un lien. Les petits fichiers à
+    /// part ne passent pas par ici : le sel et l'adoption, par [`VraiDisque::garder`] et leurs
+    /// propres lectures ; la déclaration, par [`VraiDisque::declaration`].
     fn chemin(&self, nom: &str) -> io::Result<PathBuf> {
         if !self.permis.iter().any(|p| p == nom) {
             return Err(io::Error::new(ErrorKind::InvalidInput, "un nom inattendu"));

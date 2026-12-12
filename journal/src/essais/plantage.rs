@@ -107,7 +107,7 @@ fn les_noms_a_cacher_s_attendent_un_instant() {
 }
 
 /// Un nom caché pendant que le plantage attend le fil « journal », puis une ligne qui le contient :
-/// ce nom n'est pas écrit en clair. Trop lent, l'essai ne voit rien ; il ne se trompe pas.
+/// ce nom n'est pas écrit en clair.
 #[test]
 fn un_nom_cache_pendant_le_plantage_est_cache() {
     let b = Banc::new();
@@ -116,11 +116,15 @@ fn un_nom_cache_pendant_le_plantage_est_cache() {
     j.info("essai", "celui qui bloque");
     b.disque.porte.attendre();
     let partage = Arc::clone(j.partage());
+    // Le plantage s'arrête à l'heure, qu'il lit une fois su ce qu'il faut cacher, et avant de
+    // reprendre la file.
+    b.bord.0.heure.fermer();
     let secours = spawn(move || secourir(&partage, &accident(false)));
-    // Il a 200 ms : qu'il ait commencé, sans avoir fini.
-    sleep(Duration::from_millis(50));
+    b.bord.0.heure.attendre();
     j.cacher("Casque inventé").unwrap();
-    j.info("essai", "Casque inventé branché");
+    // À son heure : `info` la demanderait, et attendrait derrière lui.
+    j.noter_a(heure_du_pc(), Niveau::Info, "essai", "Casque inventé branché");
+    b.bord.0.heure.ouvrir();
     // Le plantage écrit à son tour.
     b.disque.porte.attendre_les(2);
     b.disque.porte.ouvrir();

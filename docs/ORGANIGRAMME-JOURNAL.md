@@ -254,7 +254,8 @@ le bouton. Rien n'est fatal.
 ## 9. Bloc → dossier ou crate
 
 Dans le dépôt de l'interface commune (licence MIT, déjà prise par tous les projets), qui devient un
-espace de travail à trois crates. Les outils communs ne conviennent pas : on les emploie comme
+espace de travail à quatre crates (l'interface commune et son cœur `ic-coeur`, le journal et son
+cœur). Les outils communs ne conviennent pas : on les emploie comme
 programmes, jamais comme dépendance.
 
 | Bloc | Dossier ou crate | Pur (sans système) ? | Dépendances autorisées |

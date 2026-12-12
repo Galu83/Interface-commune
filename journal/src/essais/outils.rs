@@ -74,6 +74,8 @@ pub struct Pc {
     /// plus, d'un coup, de ce qu'il veut (`avance`).
     depart: Instant,
     avance: AtomicU64,
+    /// Devant l'heure : un essai y arrête qui la demande.
+    pub heure: Porte,
     /// Devant les noms à cacher, qui peuvent se faire attendre.
     pub noms: Porte,
     /// Devant le plus lent.
@@ -89,12 +91,18 @@ pub struct BordImpose(pub Arc<Pc>);
 /// L'heure d'allumage du mode détaillé dans ces essais.
 pub const ALLUME: u64 = 1_000_000;
 
+/// L'heure locale du PC imité.
+pub fn heure_du_pc() -> Heure {
+    Heure::new(2001, 2, 3, 4, 5, 6, 7).unwrap()
+}
+
 impl BordImpose {
     pub fn new() -> Self {
         Self(Arc::new(Pc {
             secondes: AtomicU64::new(ALLUME),
             depart: Instant::now(),
             avance: AtomicU64::new(0),
+            heure: Porte::ouverte(),
             noms: Porte::ouverte(),
             lents: Porte::ouverte(),
             compte: Mutex::new(Compte::Utilisateur),
@@ -110,7 +118,8 @@ impl BordImpose {
 
 impl Bord for BordImpose {
     fn heure(&self) -> Heure {
-        Heure::new(2001, 2, 3, 4, 5, 6, 7).unwrap()
+        self.0.heure.passer();
+        heure_du_pc()
     }
     fn secondes(&self) -> u64 {
         self.0.secondes.load(Ordering::SeqCst)
@@ -156,6 +165,8 @@ pub enum Action {
     Effacer,
     Declarer,
     Reprendre,
+    /// Garder le sel.
+    Sel,
 }
 
 /// Le disque imité.
@@ -316,6 +327,7 @@ impl Disque for Le {
     }
 
     fn garder_sel(&self, texte: &str) -> io::Result<()> {
+        self.0.essayer(Action::Sel)?;
         *self.0.sel.lock().unwrap() = Some(texte.to_string());
         Ok(())
     }

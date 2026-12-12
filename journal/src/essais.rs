@@ -8,4 +8,5 @@ mod outils;
 mod plantage;
 mod prive;
 mod reprise;
+mod sel;
 mod vrai_disque;

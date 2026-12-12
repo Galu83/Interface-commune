@@ -117,8 +117,8 @@ fn noter(partage: &Arc<Partage>, info: &PanicHookInfo<'_>, le_sien: bool) {
 /// Écrit les messages en attente, puis le plantage. Sans ce qu'il faut cacher, rien d'autre que
 /// son lieu : les messages attendent.
 pub(crate) fn secourir(partage: &Partage, accident: &Accident) {
-    let heure = partage.bord().heure();
     let sait_cacher = partage.secrets_patients(accident.le_sien, PATIENCE).is_some();
+    let heure = partage.bord().heure();
     let mut reprise = partage.reprendre(sait_cacher, accident.le_sien, PATIENCE);
     let messages = std::mem::take(&mut reprise.messages);
     // Pris une fois les messages repris, jamais avant : un nom caché avant qu'une ligne soit notée

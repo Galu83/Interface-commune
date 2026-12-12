@@ -20,6 +20,9 @@ use crate::{fil, noms, plantage, sel};
 pub(crate) const AUTEUR: &str = "journal";
 /// Le fil tourne, et peut être relancé une fois.
 const VIES: u32 = 2;
+/// Ce qu'il note quand le sel neuf n'a pas pu être gardé.
+pub(crate) const SEL_REFUSE: &str =
+    "le sel n'a pas pu être gardé : les codes des noms changeront au prochain lancement";
 
 /// Lance le fil « journal ». S'il ne peut pas l'être, les messages sont comptés perdus.
 pub(crate) fn lancer(partage: &Arc<Partage>) {
@@ -112,7 +115,7 @@ impl Ecrivain {
     /// Apprend ce qu'il faut cacher, puis ouvre le journal. Si on ne le sait pas, aucun message ne
     /// s'écrira, mais les ordres (effacer, éteindre…) seront suivis.
     fn preparer(&mut self) {
-        let sel = self.sel();
+        let (sel, sel_refuse) = self.sel();
         self.premiere = !self.partage.disque.adopte();
         noms::demander(&self.partage);
         let tous = self.partage.attendre_les_noms();
@@ -123,25 +126,28 @@ impl Ecrivain {
         if tous == Some(false) {
             self.avertir("un nom à cacher se fait attendre : il n'est pas encore caché");
         }
+        if sel_refuse {
+            self.avertir(SEL_REFUSE);
+        }
     }
 
-    /// Le sel gardé, ou un neuf s'il n'y en a pas, ou s'il est abîmé.
-    fn sel(&self) -> Sel {
+    /// Le sel gardé, ou un neuf s'il n'y en a pas, ou s'il est abîmé ; et si ce neuf n'a pas pu
+    /// être gardé (il ne servira qu'à ce lancement).
+    fn sel(&self) -> (Sel, bool) {
         let lu = self.partage.disque.lire_sel();
         let tenu = matches!(lu, Lu::Illisible);
         let garde = match lu {
             Lu::Texte(t) => sel::lire(&t),
             Lu::Absent | Lu::Etranger | Lu::Illisible => None,
         };
-        Sel::new(garde.unwrap_or_else(|| {
+        let mut refuse = false;
+        let sel = Sel::new(garde.unwrap_or_else(|| {
             let neuf = sel::neuf(self.partage.bord());
-            if !tenu {
-                let fait = self.partage.disque.garder_sel(&sel::ecrire(neuf));
-                // Refusé, il ne servira qu'à ce lancement.
-                fait.unwrap_or_default();
-            }
+            // Tenu par un autre programme, il ne se remplace pas : un sel d'un jour, comme prévu.
+            refuse = !tenu && self.partage.disque.garder_sel(&sel::ecrire(neuf)).is_err();
             neuf
-        }))
+        }));
+        (sel, refuse)
     }
 
     /// Ouvre le journal, au début puis quand ce lancement devient le principal.
