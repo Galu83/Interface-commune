@@ -7,6 +7,7 @@ use super::Parametres;
 use crate::dessin::couleur::couleur;
 use crate::dessin::polices::semibold;
 use crate::dessin::{self, Genre, bouton, carte, carte_info, titre_section};
+use crate::mesures::{CARTE_ECART_ICONE, CARTE_HAUT_TEXTE, CARTE_HAUTEUR};
 use crate::textes::remplir;
 use crate::theme::{Palette, TAILLE_PETIT};
 use crate::{Communs, Reglages, cles, icones};
@@ -19,11 +20,11 @@ impl Parametres {
         dessin::cadre_carte(p).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.set_min_height(48.0);
+                ui.set_min_height(CARTE_HAUTEUR);
                 self.logo(ui, p, l);
-                ui.add_space(8.0);
+                ui.add_space(CARTE_ECART_ICONE);
                 ui.vertical(|ui| {
-                    ui.add_space(4.0);
+                    ui.add_space(CARTE_HAUT_TEXTE);
                     ui.label(
                         RichText::new(format!("{} {}", id.nom, id.version))
                             .font(semibold(crate::theme::TAILLE_TEXTE)),

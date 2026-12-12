@@ -12,8 +12,9 @@ use crate::dessin::polices::{icone_posee, semibold};
 use crate::dessin::{self, icone};
 use crate::icones;
 use crate::mesures::{
-    ILLUSTRE_BARRE, ILLUSTRE_LARGEUR, ILLUSTRE_LIGNE, LIGNE_ARRONDI, LIGNE_ECART, LIGNE_ICONE,
-    LIGNE_MARGE_DROITE, PASTILLE_HAUTEUR, PASTILLE_LARGEUR, VOLET_LIGNE, VOLET_SECTION,
+    ECART_PETIT, ILLUSTRE_BARRE, ILLUSTRE_LARGEUR, ILLUSTRE_LIGNE, LIGNE_ARRONDI, LIGNE_ECART, LIGNE_ICONE,
+    LIGNE_MARGE_DROITE, LOGO_EN_PLUS, PASTILLE_ARRONDI, PASTILLE_ECART_GLYPHE, PASTILLE_HAUTEUR,
+    PASTILLE_LARGEUR, PLACE_PETIT_GLYPHE, VOLET_LIGNE, VOLET_SECTION,
 };
 use crate::theme::{Palette, Rgb, TAILLE_PETIT, TAILLE_TEXTE, Ton};
 use crate::touches;
@@ -97,8 +98,8 @@ fn largeur_pastille(ui: &Ui, pa: &Pastille) -> f32 {
         + mesure(ui, &pa.nom, TAILLE_TEXTE)
         + pa.mention
             .as_deref()
-            .map_or(0.0, |m| 4.0 + mesure(ui, &texte_mention(m), TAILLE_PETIT))
-        + pa.glyphe.map_or(0.0, |_| 6.0 + LIGNE_ICONE)
+            .map_or(0.0, |m| ECART_PETIT + mesure(ui, &texte_mention(m), TAILLE_PETIT))
+        + pa.glyphe.map_or(0.0, |_| PASTILLE_ECART_GLYPHE + LIGNE_ICONE)
         + LIGNE_MARGE_DROITE
 }
 
@@ -145,7 +146,7 @@ pub(crate) fn carre(
     absent: bool,
     taille: f32,
 ) {
-    let arrondi = CornerRadius::same(4);
+    let arrondi = CornerRadius::same(PASTILLE_ARRONDI);
     let peintre = ui.painter();
     if absent {
         peintre.rect_filled(rect, arrondi, couleur(p.controle));
@@ -189,7 +190,7 @@ fn marque_au_centre(
 ) {
     match marque(logo, lettre, |c| icone_posee(peintre.ctx(), c)) {
         Some(Marque::Logo(g)) => {
-            let t = (taille + 4.0).min(rect.height() - 4.0).max(taille);
+            let t = (taille + LOGO_EN_PLUS).min(rect.height() - 4.0).max(taille);
             peintre.text(
                 rect.center(),
                 Align2::CENTER_CENTER,
@@ -318,8 +319,8 @@ fn textes_pastille(ui: &Ui, p: &Palette, rect: Rect, x0: f32, pa: &Pastille) {
     let mention = pa.mention.as_deref().map(texte_mention);
     let mention_l = mention
         .as_deref()
-        .map_or(0.0, |m| 4.0 + mesure(ui, m, TAILLE_PETIT));
-    let glyphe_l = pa.glyphe.map_or(0.0, |_| 6.0 + LIGNE_ICONE);
+        .map_or(0.0, |m| ECART_PETIT + mesure(ui, m, TAILLE_PETIT));
+    let glyphe_l = pa.glyphe.map_or(0.0, |_| PASTILLE_ECART_GLYPHE + LIGNE_ICONE);
     let cy = rect.center().y;
     let place = rect.right() - LIGNE_MARGE_DROITE - mention_l - glyphe_l - x0;
     let mut job = egui::text::LayoutJob::simple_singleline(
@@ -334,7 +335,7 @@ fn textes_pastille(ui: &Ui, p: &Palette, rect: Rect, x0: f32, pa: &Pastille) {
         .galley(pos2(x0, cy - g.size().y / 2.0), g, couleur(texte));
     let mut x = x0 + nom_l;
     if let Some(m) = mention {
-        x += 4.0;
+        x += ECART_PETIT;
         ui.painter().text(
             pos2(x, cy),
             Align2::LEFT_CENTER,
@@ -345,7 +346,13 @@ fn textes_pastille(ui: &Ui, p: &Palette, rect: Rect, x0: f32, pa: &Pastille) {
         x += mesure(ui, &m, TAILLE_PETIT);
     }
     if let Some(gl) = pa.glyphe {
-        icone(ui, pos2(x + 6.0 + LIGNE_ICONE / 2.0, cy), gl, LIGNE_ICONE, second);
+        icone(
+            ui,
+            pos2(x + PASTILLE_ECART_GLYPHE + LIGNE_ICONE / 2.0, cy),
+            gl,
+            LIGNE_ICONE,
+            second,
+        );
     }
 }
 
@@ -402,9 +409,6 @@ pub(crate) struct ChoixVu<'a> {
     pub etiquette: Option<&'a str>,
 }
 
-/// La place du glyphe devant une sous-ligne (points).
-const GLYPHE_SOUS_LIGNE: f32 = TAILLE_PETIT + 4.0;
-
 /// La largeur qu'il faut à un choix illustré : l'illustration, puis la plus large de ses deux
 /// lignes (texte et raccourci ; sous-ligne et étiquette), avec ou sans glyphe devant la
 /// sous-ligne.
@@ -421,9 +425,9 @@ pub(crate) fn largeur_choix_avec(
             LIGNE_ECART + mesure(ui, &touches::lisible(r), TAILLE_PETIT)
         });
     let bas = sous_ligne.map_or(0.0, |s| {
-        mesure(ui, s, TAILLE_PETIT) + if glyphe { GLYPHE_SOUS_LIGNE } else { 0.0 }
+        mesure(ui, s, TAILLE_PETIT) + if glyphe { PLACE_PETIT_GLYPHE } else { 0.0 }
     }) + etiquette.map_or(0.0, |e| {
-        LIGNE_ECART + TAILLE_PETIT + 4.0 + mesure(ui, e, TAILLE_PETIT)
+        LIGNE_ECART + PLACE_PETIT_GLYPHE + mesure(ui, e, TAILLE_PETIT)
     });
     ILLUSTRE_MARGE + ILLUSTRE_LARGEUR + ILLUSTRE_ESPACE + haut.max(bas) + LIGNE_MARGE_DROITE
 }
@@ -476,8 +480,11 @@ fn fond_choix(ui: &Ui, p: &Palette, rect: Rect, r: &egui::Response, actif: bool)
             pos2(rect.left() + ILLUSTRE_BARRE[0] / 2.0, rect.center().y),
             vec2(ILLUSTRE_BARRE[0], ILLUSTRE_BARRE[1]),
         );
-        ui.painter()
-            .rect_filled(barre, CornerRadius::same(2), couleur(accent));
+        ui.painter().rect_filled(
+            barre,
+            CornerRadius::same(crate::mesures::BARRE_ACCENT_ARRONDI),
+            couleur(accent),
+        );
     } else if r.is_pointer_button_down_on() {
         ui.painter().rect_filled(rect, arrondi, couleur(p.appui));
     } else if r.hovered() || r.has_focus() {
@@ -522,7 +529,7 @@ fn seconde_ligne(ui: &Ui, p: &Palette, rect: Rect, c: &ChoixVu<'_>) {
             fin2 -= g.size().x;
             ui.painter()
                 .galley(pos2(fin2, y2 - g.size().y / 2.0), g, couleur(accent));
-            fin2 -= 4.0 + TAILLE_PETIT;
+            fin2 -= PLACE_PETIT_GLYPHE;
         } else {
             fin2 -= TAILLE_PETIT;
         }
@@ -539,7 +546,7 @@ fn seconde_ligne(ui: &Ui, p: &Palette, rect: Rect, c: &ChoixVu<'_>) {
         let mut x = x0;
         if let Some(gl) = glyphe {
             icone(ui, pos2(x + TAILLE_PETIT / 2.0, y2), gl, TAILLE_PETIT, teinte);
-            x += GLYPHE_SOUS_LIGNE;
+            x += PLACE_PETIT_GLYPHE;
         }
         let g = coupe(ui, s, TAILLE_PETIT, teinte, fin2 - LIGNE_ECART / 2.0 - x);
         ui.painter()

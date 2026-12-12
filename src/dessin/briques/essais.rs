@@ -3,7 +3,7 @@
 
 use super::appareil::hauteur_appareil;
 use super::*;
-use crate::mesures::{VOLET_BOUTON, VOLET_SOUS_LIGNE, VOLET_TUILE};
+use crate::mesures::{VOLET_BOUTON, VOLET_SECTION, VOLET_SOUS_LIGNE, VOLET_TUILE};
 
 fn toutes() -> Vec<Brique> {
     vec![

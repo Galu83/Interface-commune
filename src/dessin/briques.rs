@@ -8,12 +8,12 @@ use egui::{Align2, CornerRadius, FontId, Sense, Stroke, StrokeKind, Ui, pos2, ve
 use crate::Valeur;
 pub use crate::dessin::alerte::Alerte;
 use crate::dessin::couleur::couleur;
-use crate::dessin::polices::semibold;
 use crate::dessin::{self, icone, interrupteur, ligne};
 use crate::icones;
 use crate::mesures::{
-    LIGNE_ARRONDI, LIGNE_ECART, LIGNE_ICONE, LIGNE_ICONE_X, LIGNE_MARGE_DROITE, LIGNE_TEXTE_X, VOLET_ECART,
-    VOLET_LIGNE, VOLET_RACCOURCI, VOLET_SECTION, VOLET_SEGMENTS,
+    INTERRUPTEUR_LARGEUR, LIGNE_ARRONDI, LIGNE_ECART, LIGNE_ICONE, LIGNE_ICONE_X, LIGNE_MARGE_DROITE,
+    LIGNE_TEXTE_X, PLACE_PETIT_GLYPHE, VOLET_BOUTON_MARGES, VOLET_ECART, VOLET_LIGNE, VOLET_RACCOURCI,
+    VOLET_SEGMENTS,
 };
 use crate::pastilles;
 pub use crate::pastilles::{Badge, Case, EtatCase, Pastille};
@@ -193,7 +193,7 @@ pub(crate) fn largeur(ui: &Ui, briques: &[Brique]) -> f32 {
         .iter()
         .map(|b| match b {
             Brique::Interrupteur { texte, .. } => {
-                dessin::largeur_ligne(mesure(texte, TAILLE_TEXTE), Some(40.0))
+                dessin::largeur_ligne(mesure(texte, TAILLE_TEXTE), Some(INTERRUPTEUR_LARGEUR))
             }
             Brique::Choix { texte, raccourci, .. } => dessin::largeur_ligne(
                 mesure(texte, TAILLE_TEXTE),
@@ -216,11 +216,10 @@ pub(crate) fn largeur(ui: &Ui, briques: &[Brique]) -> f32 {
                 ..
             } => {
                 let niveau = mesure(plus.niveau.as_deref().unwrap_or("100\u{a0}%"), TAILLE_PETIT)
-                    + if plus.en_charge { TAILLE_PETIT + 4.0 } else { 0.0 };
-                let bouton = plus
-                    .bouton
-                    .as_ref()
-                    .map_or(0.0, |(_, t)| mesure(t, TAILLE_PETIT) + 20.0 + LIGNE_ECART);
+                    + if plus.en_charge { PLACE_PETIT_GLYPHE } else { 0.0 };
+                let bouton = plus.bouton.as_ref().map_or(0.0, |(_, t)| {
+                    mesure(t, TAILLE_PETIT) + VOLET_BOUTON_MARGES + LIGNE_ECART
+                });
                 let sous = sous_ligne.as_deref().map_or(0.0, |s| mesure(s, TAILLE_PETIT)) + bouton;
                 dessin::largeur_ligne(mesure(nom, TAILLE_TEXTE).max(sous), Some(niveau))
                     + (texte_x(plus) - LIGNE_TEXTE_X)
@@ -334,7 +333,7 @@ fn brique(ui: &mut Ui, p: &Palette, b: &Brique) -> Option<GesteBrique> {
             plus,
         ),
         Brique::Section(t) => {
-            brique_section(ui, p, t);
+            pastilles::titre_section(ui, p, t);
             None
         }
         Brique::Raccourcis(liste) => {
@@ -397,8 +396,11 @@ fn brique_interrupteur(
     texte_ligne(ui, p, rect, rect.center().y, texte, TAILLE_TEXTE, false);
     let mut v = actif;
     let place = egui::Rect::from_center_size(
-        pos2(rect.right() - LIGNE_MARGE_DROITE - 20.0, rect.center().y),
-        vec2(40.0, crate::mesures::BOUTON_HAUTEUR),
+        pos2(
+            rect.right() - LIGNE_MARGE_DROITE - INTERRUPTEUR_LARGEUR / 2.0,
+            rect.center().y,
+        ),
+        vec2(INTERRUPTEUR_LARGEUR, crate::mesures::BOUTON_HAUTEUR),
     );
     let bascule = ui.put(place, |ui: &mut Ui| interrupteur(ui, p, &mut v));
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, actif, texte));
@@ -476,18 +478,6 @@ fn brique_segments(
         StrokeKind::Inside,
     );
     geste
-}
-
-/// Un titre de section, en petit et en gras.
-fn brique_section(ui: &mut Ui, p: &Palette, t: &str) {
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), VOLET_SECTION), Sense::hover());
-    ui.painter().text(
-        pos2(rect.left() + LIGNE_MARGE_DROITE, rect.bottom() - 6.0),
-        Align2::LEFT_BOTTOM,
-        t,
-        semibold(TAILLE_PETIT),
-        couleur(p.texte_secondaire),
-    );
 }
 
 /// Des raccourcis rappelés : le texte à gauche, la touche en toutes lettres à droite.

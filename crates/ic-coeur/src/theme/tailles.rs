@@ -10,6 +10,12 @@ pub const TAILLE_SECTION: f32 = 15.0;
 pub const TAILLE_TEXTE: f32 = 14.0;
 /// Le texte secondaire (légendes, précisions grises) : jamais plus petit.
 pub const TAILLE_PETIT: f32 = 12.0;
+/// Le titre d'une carte qui attend une réponse (« Conserver ces modifications ? », l'état de la
+/// mise à jour) : entre le titre de section et le sous-titre de Windows 11.
+pub const TAILLE_TITRE_CARTE: f32 = 18.0;
+/// Une icône à côté du texte courant (une ligne du petit menu ou du volet, la navigation, un
+/// bandeau).
+pub const TAILLE_ICONE: f32 = 16.0;
 /// L'explication et la valeur d'une carte : 14 px comme le texte courant, en gris (audit
 /// KVMSoft, C2 : le 12 px est réservé aux légendes et précisions).
 pub const TAILLE_EXPLICATION: f32 = 14.0;

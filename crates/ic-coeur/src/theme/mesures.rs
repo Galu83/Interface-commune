@@ -3,6 +3,37 @@
 //! 7). Le petit menu prend celles des menus de Windows 11 ; les Paramètres, celles de
 //! PowerPeek ; le volet, celles du volet réseau de Windows 11.
 
+use super::{TAILLE_ICONE, TAILLE_PETIT};
+
+// ---- Le dessin commun (fenêtres, Paramètres, volet) ------------------------------------
+
+/// L'écart qu'egui laisse entre deux éléments, en largeur comme en hauteur.
+pub const ESPACEMENT: f32 = 8.0;
+/// L'écart serré entre un titre et la phrase dessous (bandeau, en-tête d'une fenêtre simple).
+pub const ECART_TITRE_PHRASE: f32 = 2.0;
+/// Le petit écart entre deux morceaux d'une même ligne : un petit glyphe et son texte, un nom et
+/// sa mention.
+pub const ECART_PETIT: f32 = 4.0;
+/// La place d'un petit glyphe (à la taille du texte secondaire) et de son écart, dans une ligne.
+pub const PLACE_PETIT_GLYPHE: f32 = TAILLE_PETIT + ECART_PETIT;
+/// La largeur de la place de l'icône d'un état, devant son texte.
+pub const ETAT_ICONE: f32 = 18.0;
+/// La hauteur de la place d'une icône devant une ligne de texte courant (celle de la ligne).
+pub const PLACE_ICONE_HAUTEUR: f32 = 20.0;
+/// L'épaisseur du contour de focus (clavier), comme Windows.
+pub const FOCUS_TRAIT: f32 = 2.0;
+/// L'écart entre un élément et son contour de focus.
+pub const FOCUS_ECART: f32 = 1.0;
+/// La piste d'un interrupteur de Windows 11 : largeur.
+pub const INTERRUPTEUR_LARGEUR: f32 = 40.0;
+/// La piste d'un interrupteur de Windows 11 : hauteur.
+pub const INTERRUPTEUR_HAUTEUR: f32 = 20.0;
+/// L'arrondi de la barre d'accent qui marque l'élément choisi (page de la navigation, choix
+/// illustré actif).
+pub const BARRE_ACCENT_ARRONDI: u8 = 2;
+/// L'épaisseur de la barre d'avancement ; aussi le plus petit morceau rempli (un rond).
+pub const BARRE_AVANCEMENT: f32 = 6.0;
+
 // ---- Le petit menu (menus de Windows 11) ---------------------------------------------
 
 /// Hauteur d'une ligne du petit menu.
@@ -19,7 +50,7 @@ pub const MENU_LARGEUR: f32 = 240.0;
 /// Centre de l'icône d'une ligne, depuis son bord gauche.
 pub const LIGNE_ICONE_X: f32 = 20.0;
 /// Taille de l'icône d'une ligne.
-pub const LIGNE_ICONE: f32 = 16.0;
+pub const LIGNE_ICONE: f32 = TAILLE_ICONE;
 /// Où commence le texte d'une ligne, depuis son bord gauche.
 pub const LIGNE_TEXTE_X: f32 = 42.0;
 /// Marge à droite du contenu d'une ligne.
@@ -59,10 +90,26 @@ pub const VOLET_SOUS_LIGNE: f32 = 18.0;
 pub const VOLET_TUILE: f32 = 44.0;
 /// Hauteur du petit bouton dans la sous-ligne d'un appareil (« Oublier »).
 pub const VOLET_BOUTON: f32 = 22.0;
+/// Ce que ce petit bouton ajoute à son texte, à gauche et à droite ensemble.
+pub const VOLET_BOUTON_MARGES: f32 = 20.0;
+/// La sous-ligne d'un appareil remonte de tant vers son nom ; avec un bouton, elle reste à sa
+/// place et la brique grandit d'autant.
+pub const VOLET_SOUS_LIGNE_REMONTE: f32 = 4.0;
+/// Marge à gauche de la tuile d'un appareil.
+pub const VOLET_TUILE_MARGE: f32 = 8.0;
+/// Écart entre la tuile d'un appareil et son texte.
+pub const VOLET_TUILE_ECART: f32 = 12.0;
 /// Largeur du carré coloré d'une pastille d'appareil (rangée « Ordinateurs »).
 pub const PASTILLE_LARGEUR: f32 = 26.0;
 /// Hauteur du carré coloré d'une pastille d'appareil.
 pub const PASTILLE_HAUTEUR: f32 = 20.0;
+/// L'arrondi du carré coloré d'une pastille (aussi celui d'une ligne du menu de choix).
+pub const PASTILLE_ARRONDI: u8 = 4;
+/// L'écart entre le nom d'une pastille (ou sa mention) et son glyphe.
+pub const PASTILLE_ECART_GLYPHE: f32 = 6.0;
+/// Un logo dans un carré coloré est dessiné plus grand que la lettre de tant : les glyphes de
+/// Segoe Fluent Icons paraissent plus petits qu'une lettre de même taille.
+pub const LOGO_EN_PLUS: f32 = 4.0;
 /// Hauteur d'un choix illustré (deux lignes).
 pub const ILLUSTRE_LIGNE: f32 = 52.0;
 /// Largeur d'une case d'écran, dans l'illustration d'un choix illustré.
@@ -115,15 +162,51 @@ pub const BOUTON_MARGES: f32 = 28.0;
 pub const BOUTON_PLACE_ICONE: f32 = 24.0;
 /// Hauteur d'une ligne de la navigation.
 pub const NAVIGATION_LIGNE: f32 = 38.0;
+/// L'arrondi du fond d'une ligne de la navigation (survolée ou choisie), et de son focus.
+pub const NAVIGATION_ARRONDI: u8 = 5;
+/// La barre d'accent à gauche de la page choisie : largeur et hauteur.
+pub const NAVIGATION_BARRE: [f32; 2] = [3.0, 16.0];
+/// Centre de l'icône d'une ligne de la navigation, depuis son bord gauche.
+pub const NAVIGATION_ICONE_X: f32 = 24.0;
 /// Où commence le texte d'une ligne de la navigation, depuis son bord gauche.
 pub const NAVIGATION_TEXTE_X: f32 = 46.0;
 /// Place gardée à droite d'une ligne de la navigation.
 pub(crate) const NAVIGATION_DROITE: f32 = 32.0;
-/// Rayon du point d'alerte (à 16 points du bord droit).
+/// Rayon du point d'alerte d'une ligne de la navigation.
 pub const RAYON_ALERTE: f32 = 4.0;
+/// Centre du point d'alerte, depuis le bord droit de la ligne.
+pub const NAVIGATION_ALERTE_DROITE: f32 = 16.0;
 /// Côté du logo, en haut de la navigation.
 pub const TAILLE_LOGO: f32 = 32.0;
 /// Taille du nom du logiciel, à côté du logo.
 pub const TAILLE_NOM: f32 = 16.0;
 /// L'espace entre les pages du logiciel et les trois pages communes.
 pub const ESPACE_COMMUNES: f32 = 6.0;
+
+/// L'espace ajouté entre deux blocs d'une page des Paramètres (sous le titre de la page, avant
+/// un titre de section, sous un bandeau ou une bulle), en plus de [`ESPACEMENT`].
+pub const ESPACE_ENTRE_BLOCS: f32 = 8.0;
+
+// ---- Les cartes des Paramètres -----------------------------------------------------------
+
+/// Les marges intérieures d'une carte (gauche et droite, haut et bas).
+pub const CARTE_MARGES: [i8; 2] = [16, 10];
+/// La hauteur minimale d'une carte, sans ses marges.
+pub const CARTE_HAUTEUR: f32 = 48.0;
+/// La largeur de la place de l'icône d'une carte, devant son texte.
+pub const CARTE_PLACE_ICONE: f32 = 28.0;
+/// La taille de l'icône d'une carte.
+pub const CARTE_ICONE: f32 = 20.0;
+/// L'espace entre la place de l'icône d'une carte (ou son logo) et son texte.
+pub const CARTE_ECART_ICONE: f32 = 8.0;
+/// L'espace au-dessus du titre d'une carte qui a une explication.
+pub const CARTE_HAUT_TEXTE: f32 = 4.0;
+/// La largeur du texte d'une carte, au moins.
+pub const CARTE_TEXTE_MIN: f32 = 160.0;
+/// La place réservée à droite d'une carte pour un contrôle simple (interrupteur, un bouton).
+pub const CARTE_PLACE_CONTROLE: f32 = 200.0;
+/// La place du chevron à droite d'une carte qui s'ouvre (sous-page, section repliable).
+pub const CARTE_PLACE_CHEVRON: f32 = 24.0;
+/// La place réservée à droite d'une carte pour une question et ses deux réponses (« Non »,
+/// « Oui, effacer »).
+pub const CARTE_PLACE_QUESTION: f32 = 260.0;

@@ -150,3 +150,20 @@ par `verifier-branche`.
       `savoir` (`partage.rs`).
     - `nettoyage::plantage_seul` reste publique, mais passe par les règles : plus aucune porte ne
       fabrique un `Nettoye` sans elles.
+
+16. **Les nombres du dessin** (12 déc.) : une mesure du dessin qui revient (dans deux fonctions
+    ou plus) ou qui recopie une valeur déjà nommée est une constante du cœur, à côté des autres
+    (`ic_coeur::theme::mesures`, et `theme::tailles` pour le texte et les icônes). Restent écrits
+    sur place, voulus :
+    - un nombre qui ne sert qu'à un endroit et ne dit qu'une chose de cet endroit (la hauteur
+      d'une ligne dans un seul dessin, une marge d'un seul cadre, la largeur d'une seule liste) :
+      il se lit là où il agit, et le nommer au cœur n'en ferait pas une règle commune ;
+    - un nombre répété dans une seule fonction : une constante locale ou une variable, une seule
+      copie ;
+    - les constantes déjà nommées d'un seul fichier (`seuils.rs`, `menu_choix.rs`,
+      `pastilles.rs`, `signaler.rs`…) : une seule copie chacune ;
+    - ce qui n'est pas une mesure : le trait d'un point, les mélanges de couleurs et les
+      opacités, les tailles des essais, la toile de mesure des captures, les bornes techniques
+      (le logo en pixels, l'échelle d'une capture).
+    Aucun changement visible : les images de référence ne changent pas. Ni dérogation, ni état
+    global neufs.

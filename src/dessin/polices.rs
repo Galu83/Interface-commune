@@ -7,11 +7,7 @@ use egui::{FontFamily, FontId};
 
 use ic_coeur::theme::polices as plan;
 
-use crate::theme::TAILLE_TITRE_VOLET;
-
-/// Le titre d'une carte qui attend une réponse (« Conserver ces modifications ? », l'état de
-/// la mise à jour), en points : entre le titre de section et le sous-titre de Windows 11.
-const TAILLE_TITRE_CARTE: f32 = 18.0;
+use crate::theme::{TAILLE_TITRE_CARTE, TAILLE_TITRE_VOLET};
 
 /// Le texte courant, à cette taille (points).
 pub fn texte(taille: f32) -> FontId {

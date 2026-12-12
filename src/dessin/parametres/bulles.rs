@@ -9,6 +9,7 @@ use super::Parametres;
 use crate::dessin::couleur::couleur;
 use crate::dessin::polices::titre_de_carte;
 use crate::dessin::{self, Genre, bouton};
+use crate::mesures::ESPACE_ENTRE_BLOCS;
 use crate::parametres::modele;
 use crate::textes::remplir;
 use crate::theme::Palette;
@@ -31,7 +32,7 @@ impl Parametres {
         ) {
             l.action(cles::REDEMARRER);
         }
-        ui.add_space(8.0);
+        ui.add_space(ESPACE_ENTRE_BLOCS);
     }
 
     /// La bulle « Annuler », quelques secondes après un changement.
@@ -58,7 +59,7 @@ impl Parametres {
                 });
             });
         });
-        ui.add_space(8.0);
+        ui.add_space(ESPACE_ENTRE_BLOCS);
         if annuler {
             Self::envoyer(l, envois::annuler(&mut self.annulation, maintenant));
         } else if fermer {
@@ -116,12 +117,12 @@ impl Parametres {
                 );
                 ui.add_space(10.0);
                 // Le temps qui reste, en barre fine : elle se vide jusqu'au retour automatique.
-                let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 4.0), Sense::hover());
-                ui.painter()
-                    .rect_filled(rect, CornerRadius::same(2), couleur(p.survol));
+                const BARRE: f32 = 4.0;
+                let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), BARRE), Sense::hover());
+                let arrondi = CornerRadius::same((BARRE / 2.0) as u8);
+                ui.painter().rect_filled(rect, arrondi, couleur(p.survol));
                 let plein = egui::Rect::from_min_size(rect.min, vec2(rect.width() * reste, rect.height()));
-                ui.painter()
-                    .rect_filled(plein, CornerRadius::same(2), couleur(p.accent));
+                ui.painter().rect_filled(plein, arrondi, couleur(p.accent));
                 ui.add_space(16.0);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     // De droite à gauche : « Revenir » (par défaut), puis « Conserver ».

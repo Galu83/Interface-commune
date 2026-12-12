@@ -5,21 +5,27 @@ use egui::{Align2, CornerRadius, FontId, Response, Sense, Stroke, StrokeKind, Ui
 use crate::dessin::couleur::couleur;
 use crate::dessin::polices::{icones as police_icones, semibold};
 use crate::mesures::{
-    BOUTON_HAUTEUR, BOUTON_LARGEUR_MIN, BOUTON_MARGES, BOUTON_PLACE_ICONE, LIGNE_ARRONDI, LIGNE_ECART,
-    LIGNE_ICONE, LIGNE_ICONE_X, LIGNE_MARGE_DROITE, LIGNE_TEXTE_X, MENU_LIGNE, VOLET_LIGNE,
+    BOUTON_HAUTEUR, BOUTON_LARGEUR_MIN, BOUTON_MARGES, BOUTON_PLACE_ICONE, FOCUS_ECART, FOCUS_TRAIT,
+    LIGNE_ARRONDI, LIGNE_ECART, LIGNE_ICONE, LIGNE_ICONE_X, LIGNE_MARGE_DROITE, LIGNE_TEXTE_X, MENU_LIGNE,
+    VOLET_LIGNE,
 };
 use crate::theme::{ARRONDI_CONTROLE, Palette, Rgb, TAILLE_TEXTE};
 
-/// Contour de focus (clavier) : 2 px de la couleur du texte, comme Windows.
+/// Contour de focus (clavier) : [`FOCUS_TRAIT`] de la couleur du texte, comme Windows.
 pub fn focus(ui: &Ui, p: &Palette, r: &Response, arrondi: u8) {
     if r.has_focus() {
-        ui.painter().rect_stroke(
-            r.rect.expand(1.0),
-            CornerRadius::same(arrondi + 1),
-            Stroke::new(2.0, couleur(p.texte)),
-            StrokeKind::Outside,
-        );
+        contour_de_focus(ui.painter(), p, r.rect, arrondi);
     }
+}
+
+/// Le contour de focus autour de `rect`, à [`FOCUS_ECART`] de lui, d'arrondi `arrondi`.
+pub(crate) fn contour_de_focus(peintre: &egui::Painter, p: &Palette, rect: egui::Rect, arrondi: u8) {
+    peintre.rect_stroke(
+        rect.expand(FOCUS_ECART),
+        CornerRadius::same(arrondi + FOCUS_ECART as u8),
+        Stroke::new(FOCUS_TRAIT, couleur(p.texte)),
+        StrokeKind::Outside,
+    );
 }
 
 /// Une icône de Segoe Fluent Icons, centrée en `centre`.

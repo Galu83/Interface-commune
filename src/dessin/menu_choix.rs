@@ -401,11 +401,13 @@ fn cadre(
         })
         .inner_margin(egui::Margin::same(MENU_MARGE as i8))
         .show(ui, |ui| {
-            ui.set_width(place.width() - 2.0 * MENU_MARGE - 2.0);
+            // Les marges, et le bord du cadre (un point de chaque côté).
+            let autour = 2.0 * MENU_MARGE + 2.0;
+            ui.set_width(place.width() - autour);
             ui.spacing_mut().item_spacing = vec2(0.0, MENU_ECART);
             if defile {
                 egui::ScrollArea::vertical()
-                    .max_height(place.height() - 2.0 * MENU_MARGE - 2.0)
+                    .max_height(place.height() - autour)
                     .show(ui, |ui| lignes_du_menu(ui, p, menu, lignes, forme))
                     .inner
             } else {

@@ -17,7 +17,7 @@ use egui::{
 
 use crate::dessin::couleur::couleur;
 use crate::dessin::polices::semibold;
-use crate::theme::{Palette, Rgb};
+use crate::theme::{ARRONDI_CONTROLE, Palette, Rgb};
 
 /// Hauteur de la barre colorée, en points.
 const BARRE: f32 = 28.0;
@@ -297,12 +297,12 @@ fn dessiner_poignee(ui: &Ui, p: &Palette, g: &Gabarit, r: &egui::Response, valeu
     let bulle = bulle.translate(vec2(decalage, 0.0));
     ui.painter().rect_filled(
         bulle,
-        CornerRadius::same(4),
+        CornerRadius::same(ARRONDI_CONTROLE),
         couleur(if actif { p.survol } else { p.controle }),
     );
     ui.painter().rect_stroke(
         bulle,
-        CornerRadius::same(4),
+        CornerRadius::same(ARRONDI_CONTROLE),
         Stroke::new(1.0, couleur(p.bord_controle)),
         StrokeKind::Inside,
     );
@@ -313,10 +313,10 @@ fn dessiner_poignee(ui: &Ui, p: &Palette, g: &Gabarit, r: &egui::Response, valeu
         vec2(if actif { POIGNEE + 2.0 } else { POIGNEE }, BARRE + 2.0 * DEPASSE),
     );
     ui.painter()
-        .rect_filled(pastille, CornerRadius::same(4), couleur(p.texte));
+        .rect_filled(pastille, CornerRadius::same(ARRONDI_CONTROLE), couleur(p.texte));
     ui.painter().rect_stroke(
         pastille,
-        CornerRadius::same(4),
+        CornerRadius::same(ARRONDI_CONTROLE),
         Stroke::new(1.5, couleur(p.fond)),
         StrokeKind::Outside,
     );
@@ -324,7 +324,7 @@ fn dessiner_poignee(ui: &Ui, p: &Palette, g: &Gabarit, r: &egui::Response, valeu
         ui.painter().rect_stroke(
             pastille.expand(4.0),
             CornerRadius::same(7),
-            Stroke::new(2.0, couleur(p.texte)),
+            Stroke::new(crate::mesures::FOCUS_TRAIT, couleur(p.texte)),
             StrokeKind::Outside,
         );
     }

@@ -25,6 +25,10 @@ use crate::theme::Surface;
 use crate::{Logiciel, Reglages};
 use toile::{Texture, Toile, poser};
 
+/// La fenêtre où une surface est d'abord mesurée : bien plus grande que tout volet ou menu, pour
+/// que la taille voulue ne dépende que du contenu.
+const TOILE_DE_MESURE: egui::Vec2 = egui::vec2(900.0, 1400.0);
+
 /// Ce qui empêche une capture.
 pub type Erreur = String;
 
@@ -134,7 +138,7 @@ pub fn volet_alerte(l: &dyn Logiciel, cle: &str, o: OptionsCapture) -> Result<Im
     };
     let mut taille = egui::Vec2::ZERO;
     let mut passe = 0;
-    mesurer(egui::vec2(900.0, 1400.0), o, true, |ui, p| {
+    mesurer(TOILE_DE_MESURE, o, true, |ui, p| {
         taille = dessin(&mut passe, ui, p);
     })?;
     if taille.x < 1.0 || taille.y < 1.0 {
@@ -199,7 +203,7 @@ pub fn toutes(l: &dyn Logiciel, dossier: &Path, echelle: f32) -> Result<Vec<Path
 /// mesure), puis l'image est faite exactement à cette taille.
 fn surface_du_logiciel(l: &dyn Logiciel, s: Surface, o: OptionsCapture) -> Result<ImageCapture, Erreur> {
     let mut taille = egui::Vec2::ZERO;
-    mesurer(egui::vec2(900.0, 1400.0), o, true, |ui, p| {
+    mesurer(TOILE_DE_MESURE, o, true, |ui, p| {
         taille = surface::dessiner(ui, p, s, l).1;
     })?;
     if taille.x < 1.0 || taille.y < 1.0 {

@@ -30,7 +30,7 @@ pub struct Bandeau {
 /// Les marges intérieures du bandeau (gauche et droite, haut et bas).
 const MARGES: [i8; 2] = [12, 8];
 /// La taille du glyphe (points).
-const GLYPHE: f32 = 16.0;
+const GLYPHE: f32 = crate::theme::TAILLE_ICONE;
 
 /// Dessine le bandeau sur toute la largeur disponible.
 pub fn dessiner(ui: &mut Ui, p: &Palette, b: &Bandeau) {
@@ -42,7 +42,10 @@ pub fn dessiner(ui: &mut Ui, p: &Palette, b: &Bandeau) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal_top(|ui| {
-                let (r, _) = ui.allocate_exact_size(vec2(GLYPHE + 4.0, 20.0), Sense::hover());
+                let (r, _) = ui.allocate_exact_size(
+                    vec2(GLYPHE + 4.0, crate::mesures::PLACE_ICONE_HAUTEUR),
+                    Sense::hover(),
+                );
                 icone(
                     ui,
                     r.center(),
@@ -51,7 +54,7 @@ pub fn dessiner(ui: &mut Ui, p: &Palette, b: &Bandeau) {
                     couleur_glyphe(b.ton, p),
                 );
                 ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing.y = 2.0;
+                    ui.spacing_mut().item_spacing.y = crate::mesures::ECART_TITRE_PHRASE;
                     ui.add(
                         egui::Label::new(
                             RichText::new(dessin::insecables(&b.titre))

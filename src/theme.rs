@@ -11,5 +11,6 @@ pub use ic_coeur::theme::{
     TAILLE_SECTION, TAILLE_TEXTE, TAILLE_TITRE, TAILLE_TITRE_VOLET, Ton, couverture,
 };
 pub(crate) use ic_coeur::theme::{
-    FERMETURE_FONDU_MS, ImageAnimation, fermeture, ouverture, ralenti_a_l_arrivee,
+    FERMETURE_FONDU_MS, ImageAnimation, TAILLE_ICONE, TAILLE_TITRE_CARTE, fermeture, ouverture,
+    ralenti_a_l_arrivee,
 };

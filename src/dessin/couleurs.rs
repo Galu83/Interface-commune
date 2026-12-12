@@ -14,7 +14,10 @@
 use egui::{EventFilter, Key, Modifiers, Rect, Response, Sense, Ui, pos2, vec2};
 
 use crate::dessin::carte_large;
-use crate::mesures::{PASTILLE_HAUTEUR, PASTILLE_LARGEUR};
+use crate::mesures::{
+    CARTE_ECART_ICONE, CARTE_MARGES, CARTE_PLACE_ICONE, CARTE_TEXTE_MIN, ESPACEMENT, PASTILLE_HAUTEUR,
+    PASTILLE_LARGEUR,
+};
 use crate::nuancier::{ZONE, dessiner_pastille};
 use crate::parametres::{Contexte, modele::Valeur};
 use crate::pastilles::{Pastille, carre};
@@ -26,9 +29,10 @@ pub fn palette() -> [Rgb; 10] {
     couleurs_pastilles()
 }
 
-/// Ce qu'une carte prend hors de son contrôle : ses marges (2 × 16), l'icône (28), l'espace
-/// après l'icône (8), trois écarts entre éléments (3 × 8) et le texte le plus étroit (160).
-const CARTE_HORS_CONTROLE: f32 = 2.0 * 16.0 + 28.0 + 8.0 + 3.0 * 8.0 + 160.0;
+/// Ce qu'une carte prend hors de son contrôle : ses marges, la place de l'icône, l'espace
+/// après l'icône, trois écarts entre éléments et le texte le plus étroit.
+const CARTE_HORS_CONTROLE: f32 =
+    2.0 * CARTE_MARGES[0] as f32 + CARTE_PLACE_ICONE + CARTE_ECART_ICONE + 3.0 * ESPACEMENT + CARTE_TEXTE_MIN;
 
 /// Le nombre de pastilles par ligne pour `n` couleurs dans `largeur` : toutes sur une ligne
 /// si elles tiennent, sinon des lignes égales (10 → 2 lignes de 5), jamais plus larges que la
@@ -153,22 +157,16 @@ pub fn carte_couleur(
     let p = page.palette;
     let mut choix = None;
     let n = couleurs.len();
-    let par_ligne = if ui.available_width() - CARTE_HORS_CONTROLE >= n as f32 * ZONE + 16.0 {
+    // La place des pastilles, et 16 points de plus.
+    let place = |par_ligne: usize| par_ligne as f32 * ZONE + 16.0;
+    let par_ligne = if ui.available_width() - CARTE_HORS_CONTROLE >= place(n) {
         n
     } else {
         n.div_ceil(2)
     };
-    carte_large(
-        ui,
-        p,
-        glyphe,
-        texte,
-        explication,
-        par_ligne as f32 * ZONE + 16.0,
-        |ui| {
-            choix = choisir_couleur(ui, p, couleurs, Some(choisie), texte);
-        },
-    );
+    carte_large(ui, p, glyphe, texte, explication, place(par_ligne), |ui| {
+        choix = choisir_couleur(ui, p, couleurs, Some(choisie), texte);
+    });
     let nouveau = choix.filter(|&i| i != choisie)?;
     if let Some((cle, titre)) = annuler {
         page.changer(

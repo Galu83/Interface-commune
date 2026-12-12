@@ -9,7 +9,8 @@ use crate::dessin::icone;
 use crate::dessin::polices::{icone_posee, semibold};
 use crate::icones;
 use crate::mesures::{
-    LIGNE_ARRONDI, LIGNE_ECART, LIGNE_ICONE, LIGNE_MARGE_DROITE, PASTILLE_HAUTEUR, PASTILLE_LARGEUR,
+    LIGNE_ARRONDI, LIGNE_ECART, LIGNE_ICONE, LIGNE_MARGE_DROITE, LOGO_EN_PLUS, PASTILLE_ARRONDI,
+    PASTILLE_HAUTEUR, PASTILLE_LARGEUR,
 };
 use crate::pastilles::{Marque, couleur_lettre, marque};
 use crate::theme::{Palette, Rgb, TAILLE_PETIT, TAILLE_TEXTE};
@@ -71,12 +72,7 @@ pub(super) fn une_ligne(
     }
     // Le contour de focus : seulement au clavier.
     if active && menu.clavier {
-        ui.painter().rect_stroke(
-            rect.expand(1.0),
-            CornerRadius::same(LIGNE_ARRONDI + 1),
-            Stroke::new(2.0, couleur(p.texte)),
-            StrokeKind::Outside,
-        );
+        crate::dessin::contour_de_focus(ui.painter(), p, rect, LIGNE_ARRONDI);
         ui.scroll_to_rect(rect, None);
     }
     let role = if forme.choix_unique {
@@ -91,7 +87,7 @@ pub(super) fn une_ligne(
 
 /// Le carré coloré d'une ligne (même dessin que la pastille d'un appareil).
 fn dessiner_carre(ui: &Ui, p: &Palette, rect: Rect, l: &LigneMenuChoix, grise: bool) {
-    let arrondi = CornerRadius::same(4);
+    let arrondi = CornerRadius::same(PASTILLE_ARRONDI);
     if let Some(fond) = l.couleur.filter(|_| !grise) {
         ui.painter().rect_filled(rect, arrondi, couleur(fond));
     } else {
@@ -111,7 +107,7 @@ fn dessiner_carre(ui: &Ui, p: &Palette, rect: Rect, l: &LigneMenuChoix, grise: b
         (None, false) => p.texte_secondaire,
     };
     match marque(l.logo, l.lettre, |c| icone_posee(ui.ctx(), c)) {
-        Some(Marque::Logo(g)) => icone(ui, rect.center(), g, TAILLE_PETIT + 4.0, c),
+        Some(Marque::Logo(g)) => icone(ui, rect.center(), g, TAILLE_PETIT + LOGO_EN_PLUS, c),
         Some(Marque::Lettre(t)) => {
             ui.painter().text(
                 rect.center(),
@@ -145,12 +141,14 @@ fn dessiner_textes(ui: &Ui, p: &Palette, l: &LigneMenuChoix, debut: egui::Pos2, 
         ui.painter().layout_job(job)
     };
     if let Some(s) = l.sous_texte.as_deref() {
+        // Le texte au-dessus du milieu de la ligne, le sous-texte au-dessous, à cette distance.
+        const DEMI_ECART: f32 = 9.0;
         let g = coupe(&l.texte, TAILLE_TEXTE, texte);
         ui.painter()
-            .galley(pos2(x, cy - 9.0 - g.size().y / 2.0), g, couleur(texte));
+            .galley(pos2(x, cy - DEMI_ECART - g.size().y / 2.0), g, couleur(texte));
         let g = coupe(s, TAILLE_PETIT, second);
         ui.painter()
-            .galley(pos2(x, cy + 9.0 - g.size().y / 2.0), g, couleur(second));
+            .galley(pos2(x, cy + DEMI_ECART - g.size().y / 2.0), g, couleur(second));
     } else {
         let g = coupe(&l.texte, TAILLE_TEXTE, texte);
         ui.painter()

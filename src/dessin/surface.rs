@@ -94,7 +94,7 @@ fn largeur_avec(ui: &egui::Ui, s: Surface, l: &dyn Logiciel, briques: &[Brique],
             mise_en_page::besoin_du_volet(&mise_en_page::MesuresDuVolet {
                 titre: mesure(ui, &e.titre, titre(TAILLE_TITRE_VOLET)),
                 version,
-                icone_etat: dessin::ETAT_ICONE,
+                icone_etat: crate::mesures::ETAT_ICONE,
                 ecart_etat: ui.spacing().item_spacing.x,
                 ligne_etat: mesure(ui, &e.ligne, semibold(TAILLE_TEXTE)),
                 briques: briques::largeur(ui, briques),

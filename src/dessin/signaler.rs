@@ -25,7 +25,11 @@ use crate::theme::{ARRONDI_CONTROLE, Palette, Ton};
 /// entière défile.
 const CHAMP_MIN: f32 = 96.0;
 /// L'écart entre deux boutons.
-const ECART_BOUTONS: f32 = 8.0;
+const ECART_BOUTONS: f32 = crate::mesures::ESPACEMENT;
+/// L'espace ajouté au-dessus et au-dessous du champ.
+const AUTOUR_DU_CHAMP: f32 = 4.0;
+/// Le cadre du champ, entre son bord et le texte.
+const CADRE_DU_CHAMP: f32 = 2.0;
 
 /// Ce que la fenêtre retient d'une image à l'autre.
 #[derive(Debug)]
@@ -168,11 +172,11 @@ fn page(ui: &mut Ui, p: &Palette, t: &Textes, e: &mut EtatSignaler) -> Option<Ge
                 .inner_margin(egui::Margin::symmetric(FENETRE_MARGES[0], FENETRE_MARGES[1]))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    ui.spacing_mut().item_spacing.y = 8.0;
+                    ui.spacing_mut().item_spacing.y = crate::mesures::ESPACEMENT;
                     let titre = entete(ui, p, t, e.ecran());
-                    ui.add_space(4.0);
+                    ui.add_space(AUTOUR_DU_CHAMP);
                     champ(ui, p, t, e, hauteur, titre);
-                    ui.add_space(4.0);
+                    ui.add_space(AUTOUR_DU_CHAMP);
                     geste = boutons(ui, p, t, e);
                     avis(ui, p, t, e);
                 })
@@ -215,9 +219,9 @@ fn champ(ui: &mut Ui, p: &Palette, t: &Textes, e: &mut EtatSignaler, hauteur: f3
     let cadre = egui::Frame::new()
         .fill(couleur(p.controle))
         .corner_radius(ARRONDI_CONTROLE)
-        .inner_margin(2.0)
+        .inner_margin(CADRE_DU_CHAMP)
         .show(ui, |ui| {
-            ui.set_height(hauteur - 4.0);
+            ui.set_height(hauteur - 2.0 * CADRE_DU_CHAMP);
             // La barre de défilement se voit sans y passer la souris : le rapport est à relire en
             // entier, et il faut voir qu'il continue.
             let barre = &mut ui.spacing_mut().scroll;
@@ -245,7 +249,7 @@ fn champ(ui: &mut Ui, p: &Palette, t: &Textes, e: &mut EtatSignaler, hauteur: f3
     let reponse = cadre.inner.labelled_by(titre);
     let actif = reponse.has_focus();
     let trait_ = if actif {
-        Stroke::new(2.0, couleur(p.accent))
+        Stroke::new(crate::mesures::FOCUS_TRAIT, couleur(p.accent))
     } else {
         Stroke::new(1.0, couleur(p.bord_controle))
     };

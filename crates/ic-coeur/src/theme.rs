@@ -55,8 +55,8 @@ pub use marque::{
 pub use registre::choix_du_registre;
 pub use relecture::{RELECTURE, SuiteDUneImage, est_un_message_du_theme, impose, relu, suite_d_une_image};
 pub use tailles::{
-    ARRONDI_CARTE, ARRONDI_CONTROLE, TAILLE_EXPLICATION, TAILLE_PETIT, TAILLE_SECTION, TAILLE_TEXTE,
-    TAILLE_TITRE, TAILLE_TITRE_VOLET,
+    ARRONDI_CARTE, ARRONDI_CONTROLE, TAILLE_EXPLICATION, TAILLE_ICONE, TAILLE_PETIT, TAILLE_SECTION,
+    TAILLE_TEXTE, TAILLE_TITRE, TAILLE_TITRE_CARTE, TAILLE_TITRE_VOLET,
 };
 pub use ton::{
     Ton, couleur_du_ton, couleur_glyphe_bandeau, fond_bandeau, glyphe_du_ton, glyphe_sous_ligne,

@@ -1,37 +1,41 @@
 //! Les titres, les cartes de réglage, la section repliable, le bandeau et l'état du volet.
 
-use egui::{CornerRadius, Response, Sense, Stroke, Ui, Vec2, vec2};
+use egui::{CornerRadius, Response, Sense, Stroke, Ui, vec2};
 use ic_coeur::textes::insecables;
 
 use super::base::{Genre, bouton, focus, icone, largeur_bouton};
 use crate::dessin::couleur::couleur;
 use crate::dessin::polices::{semibold, titre};
 use crate::icones;
-use crate::mesures::BOUTON_HAUTEUR;
-use crate::theme::{Palette, Rgb, TAILLE_PETIT, TAILLE_TEXTE};
+use crate::mesures::{
+    BOUTON_HAUTEUR, CARTE_ECART_ICONE, CARTE_HAUT_TEXTE, CARTE_HAUTEUR, CARTE_ICONE, CARTE_MARGES,
+    CARTE_PLACE_CHEVRON, CARTE_PLACE_CONTROLE, CARTE_PLACE_ICONE, CARTE_TEXTE_MIN, ESPACE_ENTRE_BLOCS,
+    ETAT_ICONE, PLACE_ICONE_HAUTEUR,
+};
+use crate::theme::{Palette, Rgb, TAILLE_ICONE, TAILLE_PETIT, TAILLE_TEXTE};
 
-/// Titre de page (28 points) et une ligne d'explication.
+/// Titre de page ([`crate::theme::TAILLE_TITRE`]) et une ligne d'explication.
 pub fn titre_page(ui: &mut Ui, p: &Palette, texte: &str, explication: &str) {
     ui.label(egui::RichText::new(texte).font(titre(crate::theme::TAILLE_TITRE)));
     if !explication.is_empty() {
         ui.label(egui::RichText::new(explication).color(couleur(p.texte_secondaire)));
     }
-    ui.add_space(8.0);
+    ui.add_space(ESPACE_ENTRE_BLOCS);
 }
 
-/// Titre de section (15 points semibold).
+/// Titre de section ([`crate::theme::TAILLE_SECTION`], semibold).
 pub fn titre_section(ui: &mut Ui, texte: &str) {
-    ui.add_space(8.0);
+    ui.add_space(ESPACE_ENTRE_BLOCS);
     ui.label(egui::RichText::new(texte).font(semibold(crate::theme::TAILLE_SECTION)));
 }
 
-/// Le cadre d'une carte (8 points d'arrondi).
+/// Le cadre d'une carte ([`crate::theme::ARRONDI_CARTE`], [`CARTE_MARGES`]).
 pub fn cadre_carte(p: &Palette) -> egui::Frame {
     egui::Frame::new()
         .fill(couleur(p.carte))
         .stroke(Stroke::new(1.0, couleur(p.bord_carte)))
         .corner_radius(CornerRadius::same(crate::theme::ARRONDI_CARTE))
-        .inner_margin(egui::Margin::symmetric(16, 10))
+        .inner_margin(egui::Margin::symmetric(CARTE_MARGES[0], CARTE_MARGES[1]))
 }
 
 /// Une carte de réglage : icône, titre, une ligne d'explication, contrôle à droite.
@@ -43,18 +47,19 @@ pub fn carte(
     explication: &str,
     controle: impl FnOnce(&mut Ui),
 ) {
-    carte_avec(ui, p, glyphe, texte, explication, PLACE_CONTROLE, Some(controle));
+    carte_avec(
+        ui,
+        p,
+        glyphe,
+        texte,
+        explication,
+        CARTE_PLACE_CONTROLE,
+        Some(controle),
+    );
 }
 
-/// La hauteur minimale d'une carte, sans ses marges (points).
-const CARTE_HAUTEUR: f32 = 48.0;
 /// La place de l'icône d'une carte, devant son texte.
-const PLACE_ICONE: Vec2 = Vec2::new(28.0, BOUTON_HAUTEUR);
-/// La taille de l'icône d'une carte.
-const ICONE_CARTE: f32 = 20.0;
-
-/// La place réservée à droite d'une carte pour un contrôle simple (interrupteur, un bouton).
-const PLACE_CONTROLE: f32 = 200.0;
+const PLACE_ICONE: egui::Vec2 = egui::Vec2::new(CARTE_PLACE_ICONE, BOUTON_HAUTEUR);
 
 /// La place à réserver à droite d'une carte pour une rangée de boutons (pour
 /// [`carte_large`]) : leurs largeurs réelles, dans la langue du moment, et l'écart avant
@@ -67,7 +72,7 @@ pub(crate) fn place_des_boutons(ui: &Ui, boutons: &[(Option<char>, &str)]) -> f3
         .iter()
         .map(|(glyphe, texte)| largeur_bouton(ui, *glyphe, texte) + ecart)
         .sum();
-    place.max(PLACE_CONTROLE)
+    place.max(CARTE_PLACE_CONTROLE)
 }
 
 /// Une carte dont les contrôles prennent `place` points (plusieurs boutons).
@@ -95,10 +100,10 @@ pub fn carte_chevron(ui: &mut Ui, p: &Palette, glyphe: char, texte: &str, explic
         ui.horizontal(|ui| {
             ui.set_min_height(CARTE_HAUTEUR);
             let (r, _) = ui.allocate_exact_size(PLACE_ICONE, Sense::hover());
-            icone(ui, r.center(), glyphe, ICONE_CARTE, p.texte);
-            ui.add_space(8.0);
+            icone(ui, r.center(), glyphe, CARTE_ICONE, p.texte);
+            ui.add_space(CARTE_ECART_ICONE);
             ui.vertical(|ui| {
-                ui.add_space(4.0);
+                ui.add_space(CARTE_HAUT_TEXTE);
                 ui.label(texte);
                 if !explication.is_empty() {
                     ui.label(
@@ -109,7 +114,8 @@ pub fn carte_chevron(ui: &mut Ui, p: &Palette, glyphe: char, texte: &str, explic
                 }
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let (r, _) = ui.allocate_exact_size(vec2(24.0, BOUTON_HAUTEUR), Sense::hover());
+                let (r, _) =
+                    ui.allocate_exact_size(vec2(CARTE_PLACE_CHEVRON, BOUTON_HAUTEUR), Sense::hover());
                 icone(ui, r.center(), icones::CHEVRON, TAILLE_PETIT, p.texte_secondaire);
             });
         });
@@ -149,11 +155,11 @@ pub(crate) fn entete_section(
             ui.set_min_height(CARTE_HAUTEUR);
             if let Some(g) = glyphe {
                 let (r, _) = ui.allocate_exact_size(PLACE_ICONE, Sense::hover());
-                icone(ui, r.center(), g, ICONE_CARTE, p.texte);
-                ui.add_space(8.0);
+                icone(ui, r.center(), g, CARTE_ICONE, p.texte);
+                ui.add_space(CARTE_ECART_ICONE);
             }
             ui.vertical(|ui| {
-                ui.add_space(4.0);
+                ui.add_space(CARTE_HAUT_TEXTE);
                 ui.label(texte);
                 if !explication.is_empty() {
                     ui.label(
@@ -164,7 +170,8 @@ pub(crate) fn entete_section(
                 }
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let (r, _) = ui.allocate_exact_size(vec2(24.0, BOUTON_HAUTEUR), Sense::hover());
+                let (r, _) =
+                    ui.allocate_exact_size(vec2(CARTE_PLACE_CHEVRON, BOUTON_HAUTEUR), Sense::hover());
                 chevron_qui_tourne(ui, r.center(), part, p.texte_secondaire);
             });
         });
@@ -202,18 +209,18 @@ fn carte_avec(
         ui.horizontal(|ui| {
             ui.set_min_height(CARTE_HAUTEUR);
             let (r, _) = ui.allocate_exact_size(PLACE_ICONE, Sense::hover());
-            icone(ui, r.center(), glyphe, ICONE_CARTE, p.texte);
-            ui.add_space(8.0);
-            let largeur_texte = (ui.available_width() - place_controle).max(160.0);
+            icone(ui, r.center(), glyphe, CARTE_ICONE, p.texte);
+            ui.add_space(CARTE_ECART_ICONE);
+            let largeur_texte = (ui.available_width() - place_controle).max(CARTE_TEXTE_MIN);
             ui.vertical(|ui| {
                 ui.set_width(largeur_texte);
                 if explication.is_empty() {
                     // Un titre seul se centre sur la hauteur de la carte, comme l'icône et le
                     // contrôle (sinon il reste collé en haut).
                     let hauteur = ui.text_style_height(&egui::TextStyle::Body);
-                    ui.add_space(((CARTE_HAUTEUR - hauteur) / 2.0).max(4.0));
+                    ui.add_space(((CARTE_HAUTEUR - hauteur) / 2.0).max(CARTE_HAUT_TEXTE));
                 } else {
-                    ui.add_space(4.0);
+                    ui.add_space(CARTE_HAUT_TEXTE);
                 }
                 ui.label(texte);
                 if !explication.is_empty() {
@@ -227,7 +234,8 @@ fn carte_avec(
                     );
                 }
             });
-            // Sans contrôle, pas de bloc vide : il ajouterait un espacement (8 pt) après le texte.
+            // Sans contrôle, pas de bloc vide : il ajouterait un espacement (`ESPACEMENT`) après le
+            // texte.
             if let Some(controle) = controle {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), controle);
             }
@@ -248,7 +256,7 @@ pub fn bandeau(ui: &mut Ui, p: &Palette, c: Rgb, glyphe: char, texte: &str, bout
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(vec2(20.0, BOUTON_HAUTEUR), Sense::hover());
-                icone(ui, r.center(), glyphe, 16.0, c);
+                icone(ui, r.center(), glyphe, TAILLE_ICONE, c);
                 ui.label(texte);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     clic = bouton(ui, p, None, bouton_texte, Genre::Accent).clicked();
@@ -258,14 +266,11 @@ pub fn bandeau(ui: &mut Ui, p: &Palette, c: Rgb, glyphe: char, texte: &str, bout
     clic
 }
 
-/// La place de l'icône d'un état, devant son texte (points).
-pub(crate) const ETAT_ICONE: f32 = 18.0;
-
 /// Un état (icône de couleur et texte de la même couleur) qui passe à la ligne s'il est trop
 /// long : l'icône reste en face de la première ligne (le volet de l'icône).
 pub(crate) fn etat_long(ui: &mut Ui, c: Rgb, glyphe: char, texte: &str) {
     ui.horizontal_top(|ui| {
-        let (r, _) = ui.allocate_exact_size(vec2(ETAT_ICONE, 20.0), Sense::hover());
+        let (r, _) = ui.allocate_exact_size(vec2(ETAT_ICONE, PLACE_ICONE_HAUTEUR), Sense::hover());
         icone(ui, r.center(), glyphe, TAILLE_TEXTE, c);
         ui.add(
             egui::Label::new(
@@ -281,7 +286,7 @@ pub(crate) fn etat_long(ui: &mut Ui, c: Rgb, glyphe: char, texte: &str) {
 /// Une pastille d'état (rond de couleur) suivie d'un texte de la même couleur.
 pub fn etat(ui: &mut Ui, c: Rgb, glyphe: char, texte: &str) {
     ui.horizontal(|ui| {
-        let (r, _) = ui.allocate_exact_size(vec2(18.0, 20.0), Sense::hover());
+        let (r, _) = ui.allocate_exact_size(vec2(ETAT_ICONE, PLACE_ICONE_HAUTEUR), Sense::hover());
         icone(ui, r.center(), glyphe, TAILLE_TEXTE, c);
         ui.label(
             egui::RichText::new(texte)

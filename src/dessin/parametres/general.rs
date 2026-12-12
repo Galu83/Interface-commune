@@ -132,7 +132,7 @@ impl Parametres {
                 icones::JOURNAL,
                 t.effacer_journal_question,
                 t.effacer_journal_explication,
-                260.0,
+                crate::mesures::CARTE_PLACE_QUESTION,
                 |ui| {
                     if bouton(ui, p, None, t.non, Genre::Normal).clicked() {
                         self.confirmer_effacer = false;
@@ -215,7 +215,7 @@ impl Parametres {
                 icones::RETABLIR,
                 t.retablir_question,
                 explication.as_deref().unwrap_or(t.retablir_question_explication),
-                260.0,
+                crate::mesures::CARTE_PLACE_QUESTION,
                 |ui| {
                     if bouton(ui, p, None, t.non, Genre::Normal).clicked() {
                         self.confirmer_retablir = false;

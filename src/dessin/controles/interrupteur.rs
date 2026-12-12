@@ -5,25 +5,28 @@ use egui::{Align2, CornerRadius, FontId, Response, Sense, Stroke, StrokeKind, Ui
 use super::base::{bouton_icone, focus};
 use crate::dessin::couleur::couleur;
 use crate::icones;
-use crate::mesures::BOUTON_HAUTEUR;
+use crate::mesures::{BOUTON_HAUTEUR, INTERRUPTEUR_HAUTEUR, INTERRUPTEUR_LARGEUR};
 use crate::textes::Textes;
 use crate::theme::Palette;
 use crate::theme::TAILLE_TEXTE;
 
-/// Un interrupteur Windows 11 (40 × 20).
+/// Un interrupteur Windows 11 ([`INTERRUPTEUR_LARGEUR`] × [`INTERRUPTEUR_HAUTEUR`]).
 pub fn interrupteur(ui: &mut Ui, p: &Palette, actif: &mut bool) -> Response {
-    let (rect, mut r) = ui.allocate_exact_size(vec2(40.0, BOUTON_HAUTEUR), Sense::click());
+    let (rect, mut r) = ui.allocate_exact_size(vec2(INTERRUPTEUR_LARGEUR, BOUTON_HAUTEUR), Sense::click());
     if r.clicked() {
         *actif = !*actif;
         r.mark_changed();
     }
-    let piste = egui::Rect::from_center_size(rect.center(), vec2(40.0, 20.0));
+    let piste = egui::Rect::from_center_size(rect.center(), vec2(INTERRUPTEUR_LARGEUR, INTERRUPTEUR_HAUTEUR));
     dessiner_interrupteur(ui, p, &r, piste, *actif);
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, *actif, ""));
     r
 }
 
-/// La piste (40 × 20) et la pastille d'un interrupteur, et son contour de focus.
+/// L'arrondi de la piste : un demi-cercle à chaque bout.
+const ARRONDI_PISTE: u8 = (INTERRUPTEUR_HAUTEUR / 2.0) as u8;
+
+/// La piste et la pastille d'un interrupteur, et son contour de focus.
 fn dessiner_interrupteur(ui: &Ui, p: &Palette, r: &Response, piste: egui::Rect, actif: bool) {
     let t = ui.ctx().animate_bool_responsive(r.id, actif);
     let survol = r.hovered();
@@ -34,26 +37,28 @@ fn dessiner_interrupteur(ui: &Ui, p: &Palette, r: &Response, piste: egui::Rect, 
             p.accent
         };
         ui.painter()
-            .rect_filled(piste, CornerRadius::same(10), couleur(fond));
+            .rect_filled(piste, CornerRadius::same(ARRONDI_PISTE), couleur(fond));
     } else {
         ui.painter().rect_filled(
             piste,
-            CornerRadius::same(10),
+            CornerRadius::same(ARRONDI_PISTE),
             couleur(if survol { p.survol } else { p.controle }),
         );
         ui.painter().rect_stroke(
             piste,
-            CornerRadius::same(10),
+            CornerRadius::same(ARRONDI_PISTE),
             Stroke::new(1.0, couleur(p.texte_secondaire)),
             StrokeKind::Inside,
         );
     }
-    let x = egui::lerp(piste.left() + 10.0..=piste.right() - 10.0, t);
+    // La pastille va d'un demi-cercle à l'autre.
+    let bout = INTERRUPTEUR_HAUTEUR / 2.0;
+    let x = egui::lerp(piste.left() + bout..=piste.right() - bout, t);
     let pastille = if actif { p.sur_accent } else { p.texte_secondaire };
     let rayon = if survol { 7.0 } else { 6.0 };
     ui.painter()
         .circle_filled(pos2(x, piste.center().y), rayon, couleur(pastille));
-    focus(ui, p, r, 10);
+    focus(ui, p, r, ARRONDI_PISTE);
 }
 
 /// Un interrupteur avec « Activé » ou « Désactivé » écrit à sa gauche, en 14 px, comme dans
@@ -86,8 +91,11 @@ pub fn interrupteur_ecrit(ui: &mut Ui, p: &Palette, t: &Textes, actif: &mut bool
             couleur(p.texte),
         );
         let piste = egui::Rect::from_min_size(
-            pos2(zone.right() - 40.0, zone.center().y - 10.0),
-            vec2(40.0, 20.0),
+            pos2(
+                zone.right() - INTERRUPTEUR_LARGEUR,
+                zone.center().y - INTERRUPTEUR_HAUTEUR / 2.0,
+            ),
+            vec2(INTERRUPTEUR_LARGEUR, INTERRUPTEUR_HAUTEUR),
         );
         dessiner_interrupteur(ui, p, &r, piste, *actif);
     }
@@ -96,9 +104,9 @@ pub fn interrupteur_ecrit(ui: &mut Ui, p: &Palette, t: &Textes, actif: &mut bool
 }
 
 /// La largeur d'un [`interrupteur_ecrit`] : le plus long des deux textes, 12 px, puis
-/// l'interrupteur (40 px).
+/// l'interrupteur ([`INTERRUPTEUR_LARGEUR`]).
 pub(crate) fn largeur_interrupteur_ecrit(texte_le_plus_long: f32) -> f32 {
-    texte_le_plus_long + 12.0 + 40.0
+    texte_le_plus_long + 12.0 + INTERRUPTEUR_LARGEUR
 }
 
 /// La roue dentée (E713) des Paramètres, en haut à droite d'une fenêtre principale : 36 × 36,

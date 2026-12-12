@@ -9,7 +9,8 @@ use crate::dessin::couleur::couleur;
 use crate::dessin::polices::semibold;
 use crate::dessin::{self, titre_page};
 use crate::mesures::{
-    ESPACE_COMMUNES, NAVIGATION_LIGNE as LIGNE_NAVIGATION, NAVIGATION_TEXTE_X, RAYON_ALERTE, TAILLE_LOGO,
+    ESPACE_COMMUNES, ESPACE_ENTRE_BLOCS, NAVIGATION_ALERTE_DROITE, NAVIGATION_ARRONDI, NAVIGATION_BARRE,
+    NAVIGATION_ICONE_X, NAVIGATION_LIGNE as LIGNE_NAVIGATION, NAVIGATION_TEXTE_X, RAYON_ALERTE, TAILLE_LOGO,
     TAILLE_NOM,
 };
 #[cfg(doc)]
@@ -17,7 +18,7 @@ use crate::mesures::{
     NAVIGATION_LARGEUR_MAX as LARGEUR_NAVIGATION_MAX, NAVIGATION_LARGEUR_MIN as LARGEUR_NAVIGATION_MIN,
 };
 use crate::textes::remplir;
-use crate::theme::{Palette, TAILLE_PETIT};
+use crate::theme::{Palette, TAILLE_ICONE, TAILLE_PETIT};
 use crate::{Reglages, icones};
 use ic_coeur::parametres as coeur;
 
@@ -137,19 +138,23 @@ impl Parametres {
         let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), LIGNE_NAVIGATION), Sense::click());
         if choisie || r.hovered() || r.has_focus() {
             ui.painter()
-                .rect_filled(rect, CornerRadius::same(5), couleur(p.survol));
+                .rect_filled(rect, CornerRadius::same(NAVIGATION_ARRONDI), couleur(p.survol));
         }
         if choisie {
+            let [l, h] = NAVIGATION_BARRE;
             let barre =
-                egui::Rect::from_center_size(pos2(rect.left() + 1.5, rect.center().y), vec2(3.0, 16.0));
-            ui.painter()
-                .rect_filled(barre, CornerRadius::same(2), couleur(p.accent));
+                egui::Rect::from_center_size(pos2(rect.left() + l / 2.0, rect.center().y), vec2(l, h));
+            ui.painter().rect_filled(
+                barre,
+                CornerRadius::same(crate::mesures::BARRE_ACCENT_ARRONDI),
+                couleur(p.accent),
+            );
         }
         dessin::icone(
             ui,
-            pos2(rect.left() + 16.0 + 8.0, rect.center().y),
+            pos2(rect.left() + NAVIGATION_ICONE_X, rect.center().y),
             g,
-            16.0,
+            TAILLE_ICONE,
             p.texte,
         );
         ui.painter().text(
@@ -162,13 +167,13 @@ impl Parametres {
         if l.alerte(&page.cle) {
             // Le point d'alerte de PowerPeek : à droite de la ligne, couleur d'accent.
             ui.painter().circle_filled(
-                pos2(rect.right() - 16.0, rect.center().y),
+                pos2(rect.right() - NAVIGATION_ALERTE_DROITE, rect.center().y),
                 RAYON_ALERTE,
                 couleur(p.accent),
             );
         }
         r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, choisie, &nom));
-        dessin::focus(ui, p, &r, 5);
+        dessin::focus(ui, p, &r, NAVIGATION_ARRONDI);
         if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
             self.page = i;
             self.sous_page = None;
@@ -192,7 +197,7 @@ impl Parametres {
                             .font(crate::dessin::polices::titre(crate::theme::TAILLE_TITRE)),
                     );
                 });
-                ui.add_space(8.0);
+                ui.add_space(ESPACE_ENTRE_BLOCS);
             }
         }
     }

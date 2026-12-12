@@ -193,7 +193,10 @@ pub(crate) fn dessiner(ui: &mut Ui, p: &Palette, c: &Alerte, m: &Montree) -> Opt
 fn titre_et_phrase(ui: &mut Ui, p: &Palette, c: &Alerte) {
     let attention = Ton::Attention;
     ui.horizontal_top(|ui| {
-        let (r, _) = ui.allocate_exact_size(vec2(dessin::ETAT_ICONE, 20.0), Sense::hover());
+        let (r, _) = ui.allocate_exact_size(
+            vec2(crate::mesures::ETAT_ICONE, crate::mesures::PLACE_ICONE_HAUTEUR),
+            Sense::hover(),
+        );
         icone(
             ui,
             r.center(),

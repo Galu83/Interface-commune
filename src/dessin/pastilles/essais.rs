@@ -214,5 +214,8 @@ fn ton_de_la_sous_ligne_dans_la_largeur() {
         );
     });
     sortie.textures_delta.clear();
-    assert!(avec >= sans + GLYPHE_SOUS_LIGNE - 0.01, "{avec} {sans}");
+    assert!(
+        avec >= sans + crate::mesures::PLACE_PETIT_GLYPHE - 0.01,
+        "{avec} {sans}"
+    );
 }

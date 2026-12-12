@@ -7,15 +7,16 @@ use crate::dessin::couleur::couleur;
 use crate::dessin::{self, icone};
 use crate::icones;
 use crate::mesures::{
-    LIGNE_ARRONDI, LIGNE_ECART, LIGNE_ICONE, LIGNE_ICONE_X, LIGNE_MARGE_DROITE, LIGNE_TEXTE_X, VOLET_BARRE,
-    VOLET_BOUTON, VOLET_LIGNE, VOLET_SOUS_LIGNE, VOLET_TUILE,
+    ECART_PETIT, LIGNE_ARRONDI, LIGNE_ECART, LIGNE_ICONE, LIGNE_ICONE_X, LIGNE_MARGE_DROITE, LIGNE_TEXTE_X,
+    VOLET_BARRE, VOLET_BOUTON, VOLET_BOUTON_MARGES, VOLET_LIGNE, VOLET_SOUS_LIGNE, VOLET_SOUS_LIGNE_REMONTE,
+    VOLET_TUILE, VOLET_TUILE_ECART, VOLET_TUILE_MARGE,
 };
 use crate::theme::{Palette, Rgb, TAILLE_PETIT, TAILLE_TEXTE};
 
 /// Où commence le texte d'un appareil : après le glyphe, ou après la tuile de son image.
 pub(super) fn texte_x(plus: &PlusAppareil) -> f32 {
     if plus.image.is_some() {
-        8.0 + VOLET_TUILE + 12.0
+        VOLET_TUILE_MARGE + VOLET_TUILE + VOLET_TUILE_ECART
     } else {
         LIGNE_TEXTE_X
     }
@@ -29,7 +30,7 @@ pub(super) fn hauteur_appareil(sous_ligne: bool, plus: &PlusAppareil) -> f32 {
         h += VOLET_SOUS_LIGNE;
     }
     if plus.bouton.is_some() {
-        h += VOLET_BOUTON - VOLET_SOUS_LIGNE + 4.0;
+        h += VOLET_BOUTON - VOLET_SOUS_LIGNE + VOLET_SOUS_LIGNE_REMONTE;
     }
     if plus.image.is_some() {
         h = h.max(VOLET_TUILE + 10.0);
@@ -104,8 +105,12 @@ pub(super) fn appareil(
         barre(ui, p, rect, v, &g);
     }
     // La sous-ligne, et le bouton à sa droite.
-    let y2 = rect.top() + VOLET_LIGNE + VOLET_SOUS_LIGNE / 2.0 - 4.0
-        + if plus.bouton.is_some() { 4.0 } else { 0.0 };
+    let y2 = rect.top() + VOLET_LIGNE + VOLET_SOUS_LIGNE / 2.0 - VOLET_SOUS_LIGNE_REMONTE
+        + if plus.bouton.is_some() {
+            VOLET_SOUS_LIGNE_REMONTE
+        } else {
+            0.0
+        };
     let (geste, fin) = match &plus.bouton {
         Some((cle_b, texte_b)) => bouton(ui, p, nom, cle_b, texte_b, y2, &g),
         None => (None, g.x1),
@@ -139,7 +144,10 @@ fn image_ou_glyphe(ui: &Ui, rect: egui::Rect, glyphe: char, plus: &PlusAppareil,
         return;
     };
     let tuile = egui::Rect::from_min_size(
-        pos2(rect.left() + 8.0, rect.center().y - VOLET_TUILE / 2.0),
+        pos2(
+            rect.left() + VOLET_TUILE_MARGE,
+            rect.center().y - VOLET_TUILE / 2.0,
+        ),
         vec2(VOLET_TUILE, VOLET_TUILE),
     );
     if let Some(f) = im.fond {
@@ -187,7 +195,7 @@ fn niveau(ui: &Ui, nom: &str, pourcentage: Option<f32>, plus: &PlusAppareil, g: 
             .on_hover_text(aide);
     }
     if plus.en_charge {
-        droite -= 4.0;
+        droite -= ECART_PETIT;
         icone(
             ui,
             pos2(droite - TAILLE_PETIT / 2.0, g.y),
@@ -202,10 +210,9 @@ fn niveau(ui: &Ui, nom: &str, pourcentage: Option<f32>, plus: &PlusAppareil, g: 
 
 /// La barre du niveau `v` (de 0 à 1), sous le nom.
 fn barre(ui: &Ui, p: &Palette, rect: egui::Rect, v: f32, g: &Gabarit) {
-    let rail = egui::Rect::from_min_max(
-        pos2(g.x0, rect.top() + VOLET_LIGNE - 8.0),
-        pos2(g.x1, rect.top() + VOLET_LIGNE - 8.0 + VOLET_BARRE),
-    );
+    // La barre est posée à 8 points du bas de la première ligne.
+    let haut = rect.top() + VOLET_LIGNE - 8.0;
+    let rail = egui::Rect::from_min_max(pos2(g.x0, haut), pos2(g.x1, haut + VOLET_BARRE));
     let arrondi = CornerRadius::same((VOLET_BARRE / 2.0) as u8);
     ui.painter().rect_filled(rail, arrondi, couleur(p.bord_controle));
     let mut plein = rail;
@@ -229,7 +236,7 @@ fn bouton(
         FontId::proportional(TAILLE_PETIT),
         couleur(p.texte),
     );
-    let taille = vec2(galley.size().x + 20.0, VOLET_BOUTON);
+    let taille = vec2(galley.size().x + VOLET_BOUTON_MARGES, VOLET_BOUTON);
     let zone = egui::Rect::from_min_size(pos2(g.x1 - taille.x, y2 - taille.y / 2.0), taille);
     let rb = ui.interact(zone, ui.scope_id().with(("bouton", nom, cle_b)), Sense::click());
     let fond = if rb.is_pointer_button_down_on() {

@@ -69,7 +69,7 @@ pub(crate) fn appliquer(ctx: &egui::Context, p: &Palette) {
             (TextStyle::Name(SECTION.into()), semibold(TAILLE_SECTION)),
         ]
         .into();
-        s.spacing.item_spacing = egui::vec2(8.0, 8.0);
+        s.spacing.item_spacing = egui::vec2(crate::mesures::ESPACEMENT, crate::mesures::ESPACEMENT);
         s.spacing.button_padding = egui::vec2(12.0, 6.0);
         s.spacing.interact_size = egui::vec2(40.0, crate::mesures::BOUTON_HAUTEUR);
         s.spacing.combo_height = 320.0;

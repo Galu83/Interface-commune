@@ -240,11 +240,12 @@ impl EtatSimple {
 
 /// La barre d'avancement de Windows 11 : un rail fin, rempli de la couleur d'accent.
 pub(crate) fn barre_avancement(ui: &mut Ui, p: &Palette, v: f32) {
-    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 6.0), Sense::hover());
-    let arrondi = egui::CornerRadius::same(3);
+    use crate::mesures::BARRE_AVANCEMENT;
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), BARRE_AVANCEMENT), Sense::hover());
+    let arrondi = egui::CornerRadius::same((BARRE_AVANCEMENT / 2.0) as u8);
     ui.painter().rect_filled(r, arrondi, couleur(p.bord_controle));
     let mut plein = r;
-    plein.set_width((r.width() * v.clamp(0.0, 1.0)).max(if v > 0.0 { 6.0 } else { 0.0 }));
+    plein.set_width((r.width() * v.clamp(0.0, 1.0)).max(if v > 0.0 { BARRE_AVANCEMENT } else { 0.0 }));
     ui.painter().rect_filled(plein, arrondi, couleur(p.accent));
 }
 
@@ -286,7 +287,7 @@ pub fn dessiner_simple(
                 .inner_margin(egui::Margin::symmetric(FENETRE_MARGES[0], FENETRE_MARGES[1]))
                 .show(ui, |ui| {
                     ui.set_width(largeur);
-                    ui.spacing_mut().item_spacing.y = 8.0;
+                    ui.spacing_mut().item_spacing.y = crate::mesures::ESPACEMENT;
                     clic = contenu(ui, p, t, s, e);
                 })
                 .response
@@ -322,7 +323,7 @@ fn entete(ui: &mut Ui, p: &Palette, s: &Simple, e: &mut EtatSimple) {
             }
         }
         ui.vertical(|ui| {
-            ui.spacing_mut().item_spacing.y = 2.0;
+            ui.spacing_mut().item_spacing.y = crate::mesures::ECART_TITRE_PHRASE;
             if !s.titre.is_empty() {
                 texte_long(ui, RichText::new(&s.titre).font(polices::titre_de_fenetre()));
             }
