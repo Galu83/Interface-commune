@@ -197,11 +197,15 @@ trois premiers morceaux) ; un point ou un tiret juste après l'annonceur compte 
 `’` et `›` ferment ; les documents citent des noms de fonctions plutôt que des numéros de ligne ;
 la CI doit être verte sur le commit donné. Pourquoi `verifier-branche` a rendu LIVRABLE avec une
 CI rouge : il ne compile que sous Windows et ne lit pas la CI (noté dans les outils communs).
+E4 : passage n° 49020941890, les 17 budgets tenus. En plus, un essai du journal qui bloquait
+parfois sans fin (`le_rapport_attend_un_instant`, un fil d'essai lu fini trop tôt, puis un arrêt
+mesuré au temps arrêté) : corrigé en 2866670, toutes les attentes des essais du journal bornées
+(DECISIONS n° 24). Ces corrections ne touchent ni `src/` ni `crates/` : pas de mesure de sobriété neuve.
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A12e-1 | moyen, 5a | `journal/coeur` | Un chiffre collé n'est pesé que sur le premier morceau : `n°06 12 34 56 78` reste lisible | ouvert |
-| A12e-2 | mineur, 5a | `journal/coeur` | Des voisins qui fuient : `S/N. …`, `N°. …`, `numéro-…`, les guillemets `’` et `›` | ouvert |
-| A12e-3 | mineur, 5a | `journal/coeur` | Le choix « chiffre collé derrière les abréviations seulement » repose sur une raison fausse | ouvert |
-| A12e-4 | mineur, 6 (sa baisse est bloquante) | racine (`docs/`) | `docs/SECURITE.md` cite des numéros de ligne de `numeros.rs` qui ont glissé | ouvert |
-| A12e-5 | moyen, 5b | `journal` | La CI « Vérifications » de `refonte` est rouge depuis c92dc49 : le programme d'essai ne se lie pas sous Linux | ouvert |
+| A12e-1 | moyen, 5a | `journal/coeur` | Un chiffre collé n'est pesé que sur le premier morceau : `n°06 12 34 56 78` reste lisible | corrigé (1a11e77), à confirmer |
+| A12e-2 | mineur, 5a | `journal/coeur` | Des voisins qui fuient : `S/N. …`, `N°. …`, `numéro-…`, les guillemets `’` et `›` | corrigé (1a11e77 ; souligné ajouté, point et tiret valent un blanc), à confirmer |
+| A12e-3 | mineur, 5a | `journal/coeur` | Le choix « chiffre collé derrière les abréviations seulement » repose sur une raison fausse | corrigé (1a11e77, 542966f : DECISIONS n° 23 remplacé), à confirmer |
+| A12e-4 | mineur, 6 (sa baisse est bloquante) | racine (`docs/`) | `docs/SECURITE.md` cite des numéros de ligne de `numeros.rs` qui ont glissé | corrigé (542966f, f60b0c9 : noms partout dans SECURITE et MUTATIONS ; ANALYSE, datée, laissée), à confirmer |
+| A12e-5 | moyen, 5b | `journal` | La CI « Vérifications » de `refonte` est rouge depuis c92dc49 : le programme d'essai ne se lie pas sous Linux | corrigé (d5adf02, 27b1fcb), CI verte à confirmer sur le commit donné |
