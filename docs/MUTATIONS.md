@@ -110,10 +110,10 @@ restaient.
 | `gestes/secours.rs` (`message_de_panique`) | 2 | 2 | 0 | 0 | 0 |
 | `gestes/toutes_faites.rs` | 2 | 2 | 0 | 0 | 1 |
 | `parametres/pages.rs` (entier) | 38 | 38 | 0 | 0 | 17 |
-| `gestes/signaler.rs` (`taille_d_ouverture`, d182007) | 9 | 9 | 0 | 0 | 0 |
+| `gestes/signaler.rs` (`taille_d_ouverture`, après la garde de l'échelle négative) | 11 | 11 | 0 | 0 | 0 |
 | `theme/mesures.rs` (entier, d182007) | 10 | 10 | 0 | 0 | 0 |
 | `theme/animation.rs` (entier, d182007) | 37 | 37 | 0 | 0 | 3 |
-| **Total** | **102** | **102 (100 %)** | **0** | **0** | **21** |
+| **Total** | **104** | **104 (100 %)** | **0** | **0** | **21** |
 
 Le code neuf de `gestes/signaler.rs` (avant d182007), `gestes/simple.rs`, `gestes/sonde.rs` et
 `theme/mesures.rs` n'est que des constantes écrites telles quelles : cargo-mutants n'y trouve
