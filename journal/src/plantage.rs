@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use journal_commun_coeur::forme::Niveau;
-use journal_commun_coeur::nettoyage::{Caches, Nettoye, Sel, borner, nettoyer, plantage};
+use journal_commun_coeur::nettoyage::{Caches, Nettoye, Sel, borner, nettoyer, plantage, plantage_seul};
 
 use crate::ecrivain::AUTEUR;
 use crate::fil;
@@ -156,7 +156,7 @@ pub(crate) fn secourir(partage: &Partage, accident: &Accident) {
         }
         None => {
             pertes.perdre(u64::try_from(messages.len()).unwrap_or(u64::MAX));
-            Nettoye::plantage_seul(&accident.fichier, accident.ligne)
+            plantage_seul(&accident.fichier, accident.ligne)
         }
     };
     if let Some(perdues) = pertes.a_dire()

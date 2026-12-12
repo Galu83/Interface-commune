@@ -1,7 +1,6 @@
 //! Le message d'un plantage, sans les textes qu'il cite.
 
-use journal_commun_coeur::Nettoye;
-use journal_commun_coeur::nettoyage::{plantage, sans_citations};
+use journal_commun_coeur::nettoyage::{plantage, plantage_seul, sans_citations};
 
 use super::{propre, sans_codes};
 
@@ -62,7 +61,7 @@ fn un_plantage_se_nettoie() {
 /// Les noms à cacher pas obtenus : seulement le fichier du code et la ligne.
 #[test]
 fn un_plantage_seul_ne_dit_que_le_lieu() {
-    let seul = |f: &str| Nettoye::plantage_seul(f, 7).texte().to_string();
+    let seul = |f: &str| plantage_seul(f, 7).texte().to_string();
     assert_eq!(seul(r"C:\Users\exemple\code\src\b.rs"), "plantage, b.rs:7");
     assert_eq!(seul("crates/a/src/c_d.rs"), "plantage, c_d.rs:7");
     for etrange in ["", "/", r"C:\Users\exemple", "x.txt", "src/b.rs\nmessage"] {

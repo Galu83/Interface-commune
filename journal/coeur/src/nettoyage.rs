@@ -48,12 +48,6 @@ impl Nettoye {
         &self.0
     }
 
-    /// La ligne qui remplace un message de plantage quand les noms à cacher manquent : le fichier
-    /// du code (sans son dossier) et la ligne, rien de ce que dit le message.
-    pub fn plantage_seul(fichier: &str, ligne: u32) -> Nettoye {
-        Nettoye(plantage::lieu(fichier, ligne))
-    }
-
     /// Le bilan d'une erreur répétée (`fois` s'ajoute à un message déjà nettoyé).
     pub(crate) fn repete(&self, fois: u64) -> Nettoye {
         Nettoye(couper(&format!("répété {fois} fois : {}", self.0), MESSAGE_MAX))
@@ -93,6 +87,17 @@ pub fn borner(texte: &str) -> &str {
         .get(..fin)
         .and_then(|debut| debut.rsplit_once(char::is_whitespace))
         .map_or("(texte trop long, non gardé)", |(garde, _)| garde)
+}
+
+/// La ligne qui remplace un message de plantage quand les noms à cacher manquent : le fichier du
+/// code (sans son dossier) et la ligne, rien de ce que dit le message. Elle passe, comme toute
+/// autre, par les règles (sans noms à cacher) : rien ne fabrique un [`Nettoye`] sans elles.
+pub fn plantage_seul(fichier: &str, ligne: u32) -> Nettoye {
+    nettoyer(
+        &plantage::lieu(fichier, ligne),
+        &Caches::default(),
+        &Sel::new([0; 16]),
+    )
 }
 
 /// Le message nettoyé : `caches` dit les dossiers et les noms de ce PC à remplacer, `sel` entre
