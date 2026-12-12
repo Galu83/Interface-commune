@@ -61,18 +61,11 @@ fn montrer_vide(ctx: &egui::Context, cle: &str, constructeur: ViewportBuilder, h
     r.is_ok() && dessinee.get()
 }
 
-#[cfg(windows)]
 fn marquer(h: isize) -> bool {
     crate::systeme::marquer_reduite(h)
 }
 
-#[cfg(not(windows))]
-fn marquer(_: isize) -> bool {
-    false
-}
-
 /// La fenêtre de Windows `h` au moment où elle se ferme.
-#[cfg(windows)]
 fn au_depart(h: isize) -> AuDepart {
     use windows::Win32::UI::WindowsAndMessaging::{WS_MAXIMIZE, WS_MINIMIZE};
     let (_, style) = crate::systeme::visible_et_style(h);
@@ -81,15 +74,6 @@ fn au_depart(h: isize) -> AuDepart {
         existe: crate::systeme::fenetre_existe(h),
         reduite: style & WS_MINIMIZE.0 != 0,
         agrandie: style & WS_MAXIMIZE.0 != 0,
-    }
-}
-
-#[cfg(not(windows))]
-fn au_depart(_: isize) -> AuDepart {
-    AuDepart {
-        existe: false,
-        reduite: false,
-        agrandie: false,
     }
 }
 
@@ -210,16 +194,11 @@ impl AutresFenetres {
         }
         // Voilée puis cachée tout de suite pour Windows ; winit l'apprend par l'ordre (sinon il
         // la remontrerait au prochain changement de ses réglages).
-        #[cfg(windows)]
-        {
-            crate::systeme::voiler(h, true);
-            crate::systeme::cacher(h);
-            if marquer {
-                crate::systeme::marquer_reduite(h);
-            }
+        crate::systeme::voiler(h, true);
+        crate::systeme::cacher(h);
+        if marquer {
+            crate::systeme::marquer_reduite(h);
         }
-        #[cfg(not(windows))]
-        let _ = marquer;
         ctx.send_viewport_cmd_to(id_de(cle), ViewportCommand::Visible(false));
         // Pas montrée à egui dans cette image (fermée sans être dessinée) : montrée maintenant,
         // sinon il la détruirait à la fin de l'image.

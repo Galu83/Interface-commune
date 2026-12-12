@@ -174,7 +174,6 @@ fn un_message_traite_pendant_l_attente_est_surveille() {
 /// C-126 : la fenêtre cachée d'une zone (celle de l'icône en est une) surveille ce qu'elle
 /// traite pendant l'attente : pendant un message qui lui est envoyé, le fil n'est plus au
 /// repos ; il y retourne ensuite.
-#[cfg(windows)]
 #[test]
 fn un_message_envoye_a_la_zone_pendant_l_attente_est_surveille() {
     use windows::Win32::Foundation::HWND;

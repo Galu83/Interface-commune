@@ -41,7 +41,6 @@ impl AutresFenetres {
             self.reveiller_dans(d);
             return;
         }
-        #[cfg(windows)]
         crate::systeme::reveiller(self.racine.load(std::sync::atomic::Ordering::Acquire));
     }
 

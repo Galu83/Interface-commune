@@ -25,27 +25,16 @@
 pub(crate) mod apparence;
 pub(crate) mod polices;
 
-#[cfg(windows)]
 pub(crate) mod cachee;
-#[cfg(windows)]
 pub(crate) mod dossier;
-#[cfg(windows)]
 pub(crate) mod echelle;
-#[cfg(windows)]
 pub(crate) mod ecran;
-#[cfg(windows)]
 pub(crate) mod enregistrer_sous;
-#[cfg(windows)]
 pub(crate) mod fenetre;
-#[cfg(windows)]
 pub(crate) mod presse_papiers;
-#[cfg(windows)]
 pub(crate) mod registre;
-#[cfg(windows)]
 pub(crate) mod ressources;
-#[cfg(windows)]
 pub(crate) mod reveil;
 
 #[cfg(test)]
-#[cfg(windows)]
 mod essais;

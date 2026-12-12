@@ -2,11 +2,9 @@
 //! n'est pas au repos (C-126), sans image si elle le peut (C-132).
 
 use std::sync::Arc;
-#[cfg(windows)]
 use std::sync::atomic::Ordering;
 
 use super::liens::Liens;
-#[cfg(windows)]
 use crate::bords::signe;
 
 /// Le nom du fil des fenêtres pour la sonde ([`inscrire_le_fil_des_fenetres`]).
@@ -25,7 +23,6 @@ pub fn inscrire_le_fil_des_fenetres(liens: &Arc<Liens>) -> crate::sonde::Inscrip
     crate::sonde::inscrire(
         FIL_DES_FENETRES,
         Some(Box::new(move || {
-            #[cfg(windows)]
             if pour_reveiller.demander_un_signe() && !crate::bords::sonde::fil_attendu(FIL_DES_FENETRES) {
                 return;
             }
@@ -39,7 +36,6 @@ pub fn inscrire_le_fil_des_fenetres(liens: &Arc<Liens>) -> crate::sonde::Inscrip
     )
 }
 
-#[cfg(windows)]
 impl Liens {
     /// La fenêtre `h` du volet, prête, répond désormais aux demandes de signe de vie.
     pub(super) fn ecouter_la_surface(&self, h: isize) {

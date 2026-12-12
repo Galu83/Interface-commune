@@ -8,7 +8,6 @@ use egui::{ViewportClass, ViewportCommand};
 use super::garage::Gardee;
 use super::ouverture::{Cadre, Contenu, Ouverture};
 use super::registre::Marques;
-#[cfg(windows)]
 use crate::bords::verrou::verrou;
 use crate::place::Place;
 use crate::theme::Palette;
@@ -68,7 +67,6 @@ pub(super) static PRISES: Mutex<Vec<isize>> = Mutex::new(Vec::new());
 
 /// Le coin d'une fenêtre de `taille` (pixels) centrée sur l'écran de la souris, ou, loin de
 /// `point`, sur l'écran de ce point sans le couvrir (C-124).
-#[cfg(windows)]
 fn coin_centre(taille: [i32; 2], point: Option<[i32; 2]>) -> Option<[i32; 2]> {
     match point {
         None => crate::systeme::centree(taille),
@@ -127,7 +125,6 @@ impl Fenetre {
             self.remettre_a_neuf(&ctx);
         }
         let reelle = !matches!(classe, ViewportClass::EmbeddedWindow);
-        #[cfg(windows)]
         if reelle {
             self.windows(palette);
         }
@@ -157,7 +154,6 @@ impl Fenetre {
     fn remettre_a_neuf(&mut self, ctx: &egui::Context) {
         // Gardée, elle était marquée réduite : la marque est retirée avant tout (montrée
         // marquée, elle le serait en icône).
-        #[cfg(windows)]
         if let Some(h) = self.hwnd {
             crate::systeme::demarquer_reduite(h);
         }
@@ -181,9 +177,7 @@ impl Fenetre {
     /// Se montre, avec le focus ou sans.
     fn montrer(&mut self, ctx: &egui::Context) {
         self.montree = true;
-        #[cfg(windows)]
         self.voiler(false);
-        #[cfg(windows)]
         if !self.ouverture.focus
             && let Some(h) = self.hwnd
         {
@@ -201,7 +195,6 @@ impl Fenetre {
     fn passer_devant(&self, ctx: &egui::Context) {
         ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
         ctx.send_viewport_cmd(ViewportCommand::Focus);
-        #[cfg(windows)]
         if let Some(h) = self.hwnd {
             crate::systeme::premier_plan(h);
         }
@@ -249,9 +242,8 @@ impl Fenetre {
         self.hwnd.take()
     }
 
-    /// Sous Windows : la fenêtre retrouvée par son titre, habillée (coins, barre de titre
+    /// La fenêtre de Windows retrouvée par son titre, habillée (coins, barre de titre
     /// sombre), posée à sa place ou centrée, avant d'être montrée.
-    #[cfg(windows)]
     fn windows(&mut self, palette: &Palette) {
         use crate::systeme;
         if self.hwnd.is_none() {
@@ -281,7 +273,6 @@ impl Fenetre {
     }
 
     /// La fenêtre de Windows qui porte ce titre, sur ce fil, pas encore prise.
-    #[cfg(windows)]
     fn trouver_windows(&self) -> Option<isize> {
         let mut prises = verrou(&PRISES);
         let h = crate::systeme::fenetre_du_fil(&self.titre, &prises)?;
@@ -294,7 +285,6 @@ impl Fenetre {
 
     /// Posée à sa place ou centrée, à chaque image cachée : si Windows change son échelle en
     /// l'amenant sur un autre écran, la fois suivante lui rend sa taille.
-    #[cfg(windows)]
     fn mettre_en_place(&self, h: isize) {
         use crate::systeme;
         match self.ouverture.place {
@@ -311,7 +301,6 @@ impl Fenetre {
     }
 
     /// Voile la fenêtre ou lève le voile (une seule fois par changement).
-    #[cfg(windows)]
     fn voiler(&mut self, voile: bool) {
         if let Some(h) = self.hwnd
             && self.voilee != Some(voile)
@@ -323,14 +312,7 @@ impl Fenetre {
 
     /// La place de la fenêtre (pixels), pour la retenir.
     pub(super) fn place(&self) -> Option<Place> {
-        #[cfg(windows)]
-        {
-            let r = crate::systeme::rect_fenetre(self.hwnd?)?;
-            crate::place::place_valable([r[0], r[1], r[2] - r[0], r[3] - r[1]])
-        }
-        #[cfg(not(windows))]
-        {
-            None
-        }
+        let r = crate::systeme::rect_fenetre(self.hwnd?)?;
+        crate::place::place_valable([r[0], r[1], r[2] - r[0], r[3] - r[1]])
     }
 }

@@ -47,10 +47,6 @@ pub(crate) use crate::bords::fenetres::boucle::{
     GardeDuFil, Ouvreur, SuiteDeLaDemande, boucle_des_fenetres, suite,
 };
 pub use crate::bords::fenetres::canal::*;
-// Hors de Windows, le réveil du fil des fenêtres se voit à ce chemin : l'ancien nom y reste
-// (`docs/MIGRATION.md`, « Les noms d'avant »).
-#[cfg(not(windows))]
-pub use crate::bords::fenetres::canal::ReveilDuFil as Reveil;
 pub use crate::bords::fenetres::liens::*;
 pub use crate::bords::fenetres::supervision::*;
 pub use crate::bords::fenetres::surveillance::inscrire_le_fil_des_fenetres;

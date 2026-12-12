@@ -12,38 +12,11 @@ use super::NonLues;
 use super::liens::Demande;
 use super::surveillance::FIL_DES_FENETRES;
 use crate::bords::sonde;
-#[cfg(not(windows))]
-use crate::bords::verrou::sans_poison;
 use crate::bords::verrou::verrou;
 
-/// Le réveil du fil des fenêtres entre deux fenêtres. Sous Windows, il répond en attendant
-/// aux messages que Windows envoie aux fenêtres du fil (sinon Windows le croit bloqué).
-#[cfg(windows)]
+/// Le réveil du fil des fenêtres entre deux fenêtres : il répond en attendant aux messages que
+/// Windows envoie aux fenêtres du fil (sinon Windows le croit bloqué).
 pub(crate) type ReveilDuFil = crate::systeme::ReveilDuFil;
-
-/// Le réveil du fil des fenêtres entre deux fenêtres.
-#[cfg(not(windows))]
-#[derive(Default)]
-pub struct ReveilDuFil {
-    sonne: Mutex<bool>,
-    cv: std::sync::Condvar,
-}
-
-#[cfg(not(windows))]
-impl ReveilDuFil {
-    /// Réveille le fil qui attend, ou fera rendre la main tout de suite à sa prochaine attente.
-    pub fn sonner(&self) {
-        *verrou(&self.sonne) = true;
-        self.cv.notify_all();
-    }
-
-    /// Attend d'être réveillé, `ms` millisecondes au plus.
-    pub fn attendre(&self, ms: u32) {
-        let attente = Duration::from_millis(u64::from(ms));
-        let (mut s, _) = sans_poison(self.cv.wait_timeout_while(verrou(&self.sonne), attente, |s| !*s));
-        *s = false;
-    }
-}
 
 /// Le contexte egui de la fenêtre qui lit les demandes pendant qu'elle est ouverte (la
 /// fenêtre du volet et du petit menu, même cachée) : une demande la réveille.
@@ -88,7 +61,6 @@ impl Demandes {
         // d'eframe) : la création ratait au premier essai. Pendant un réveil de Windows
         // (`crate::reprise`), pas de message : la demande est lue par une image sans dessin,
         // et la fenêtre principale, réveillée plus tard (`AutresFenetres::reveiller_dans`).
-        #[cfg(windows)]
         if crate::bords::reprise::attente_avant_dessin().is_none() {
             crate::systeme::reveiller(self.racine.load(Ordering::Acquire));
         }

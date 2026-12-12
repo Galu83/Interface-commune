@@ -3,7 +3,7 @@
 //! d'emploi, avec un exemple, est sur son chemin public : `interface_commune::verification`).
 //! Lit les fichiers de polices du PC, sans `unsafe`.
 //!
-//! Hors de Windows (polices absentes), les contrôles rendent `Err` : le test le dit et saute.
+//! Polices absentes du PC, les contrôles rendent `Err` : le test le dit et saute.
 
 use skrifa::{FontRef, MetadataProvider};
 

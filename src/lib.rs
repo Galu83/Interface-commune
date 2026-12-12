@@ -5,11 +5,10 @@
 //!   polices Segoe UI Variable et Segoe Fluent Icons, les durées d'animation communes
 //!   ([`theme`], [`apparence`], [`polices`]) ;
 //! - l'icône près de l'horloge : clic gauche, le volet ; clic droit, le petit menu ;
-//!   double-clic, les Paramètres ; clavier ([`clics`], et `horloge` sous Windows) ;
-//!   plusieurs icônes à la fois pour un logiciel qui garde sa boucle de messages (`zone`
-//!   sous Windows) ;
+//!   double-clic, les Paramètres ; clavier ([`clics`], [`horloge`]) ;
+//!   plusieurs icônes à la fois pour un logiciel qui garde sa boucle de messages ([`zone`]) ;
 //! - le volet et le petit menu, dans une seule fenêtre préparée au repos et animée
-//!   ([`fenetres`], [`surface`], [`menu`], et `volet` sous Windows) ;
+//!   ([`fenetres`], [`surface`], [`menu`], [`volet`]) ;
 //! - le squelette des Paramètres ([`parametres`]) : en-tête, navigation, pages Général,
 //!   Mise à jour et À propos, cartes, interrupteurs, effet immédiat avec « Annuler »,
 //!   bandeau de redémarrage, taille retenue, `--parametres <page>`.
@@ -99,9 +98,7 @@ pub mod seuils {
     // Les anciens noms, gardés pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
     pub use crate::dessin::seuils::{OptionsSeuils as Options, ZoneSeuils as Zone};
 }
-#[cfg(windows)]
 pub mod presse_papiers;
-#[cfg(windows)]
 pub mod signaler;
 pub mod sonde;
 pub mod surface {
@@ -123,22 +120,15 @@ pub mod verification;
 
 // Les bords Windows de la refonte (`src/bords/`) : les blocs y entrent un à un, repris à
 // leurs chemins d'aujourd'hui (le guichet `Poste` : `horloge::Poste`).
-// Hors de Windows, les bords gardent ce qui vaut partout (le thème suivi, les polices et
-// leurs contrôles, bloc L) ; leurs parties Windows y sont coupées (`src/bords/mod.rs`).
 #[allow(
     unsafe_code,
     reason = "les bords sont le seul endroit qui appelle Windows, chaque appel commenté"
 )]
 mod bords;
-#[cfg(windows)]
 pub mod echelle;
-#[cfg(windows)]
 pub mod horloge;
-#[cfg(windows)]
 pub mod systeme;
-#[cfg(windows)]
 pub mod volet;
-#[cfg(windows)]
 pub mod zone;
 
 pub use ic_coeur::contrat::{Instantane, Page, Valeur};

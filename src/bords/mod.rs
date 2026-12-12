@@ -23,18 +23,13 @@
 #[path = "../../tests/commun/garde.rs"]
 pub(crate) mod dossier_d_essai;
 pub(crate) mod fenetres;
-#[cfg(windows)]
 pub(crate) mod garde;
-#[cfg(windows)]
 pub(crate) mod icone;
 pub(crate) mod ignorer;
 pub(crate) mod lanceur;
-#[cfg(windows)]
 pub(crate) mod poste;
-#[cfg(windows)]
 pub(crate) mod presse_papiers;
 pub(crate) mod reprise;
-#[cfg(windows)]
 pub(crate) mod signe;
 pub(crate) mod sonde;
 pub(crate) mod systeme;

@@ -20,16 +20,9 @@ pub use ic_coeur::theme::couleurs_pastilles;
 /// Sans fenêtre qui écoute Windows ([`windows_ecoute`]), le thème est relu à cet intervalle.
 pub use ic_coeur::theme::RELECTURE;
 
-/// Ce que Windows a choisi (sous Windows) ; ailleurs, le clair et l'accent par défaut.
+/// Ce que Windows a choisi.
 pub fn choix_windows() -> ChoixWindows {
-    #[cfg(windows)]
-    {
-        super::registre::choix_windows()
-    }
-    #[cfg(not(windows))]
-    {
-        ChoixWindows::default()
-    }
+    super::registre::choix_windows()
 }
 
 /// Le thème suivi.
@@ -147,7 +140,6 @@ mod essais {
 
     /// Les numéros des messages du thème, dans le cœur, sont ceux de Windows ; les autres messages
     /// ne comptent pas.
-    #[cfg(windows)]
     #[test]
     fn messages_du_theme() {
         use windows::Win32::UI::WindowsAndMessaging as w;

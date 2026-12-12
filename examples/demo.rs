@@ -18,9 +18,8 @@
 //!
 //! « Fenêtre simple » s'ouvre loin de la souris (`Ouverture::loin_de`).
 
-#![cfg_attr(windows, windows_subsystem = "windows")]
+#![windows_subsystem = "windows"]
 
-#[cfg(windows)]
 mod demo {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
@@ -392,6 +391,5 @@ mod demo {
 }
 
 fn main() {
-    #[cfg(windows)]
     demo::principal();
 }

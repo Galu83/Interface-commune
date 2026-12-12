@@ -47,7 +47,7 @@ pub fn icones(taille: f32) -> FontId {
 /// La police d'icônes **posée dans egui** a-t-elle ce caractère ? Rien n'est lu sur le disque :
 /// egui connaît les caractères de chaque police posée, et retient la liste à la première
 /// demande. Seule la police d'icônes compte, pas celle du texte qui la complète dans sa famille.
-/// Sans police posée (hors Windows) : `false`. Sert à retomber sur une lettre quand un glyphe
+/// Sans police posée : `false`. Sert à retomber sur une lettre quand un glyphe
 /// manque, jamais à dessiner un carré vide.
 pub(crate) fn icone_posee(ctx: &egui::Context, c: char) -> bool {
     let famille = FontFamily::Name(plan::ICONES.into());

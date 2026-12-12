@@ -82,7 +82,7 @@ pub fn polices() -> Result<FontDefinitions, String> {
 
 /// La police d'icônes **déjà chargée** a-t-elle ce caractère ? Rien n'est relu sur le disque :
 /// on interroge la police que `polices()` a lue au démarrage (Segoe Fluent Icons, sinon Segoe
-/// MDL2 Assets), et chaque réponse est retenue. Sans police (hors Windows) : `false`. Sert à
+/// MDL2 Assets), et chaque réponse est retenue. Sans police (absente du PC) : `false`. Sert à
 /// retomber sur une lettre quand un glyphe manque, jamais à dessiner un carré vide.
 pub fn icone_disponible(c: char) -> bool {
     // ÉTAT GLOBAL : les réponses retenues pour la police déjà chargée (même raison que
@@ -100,9 +100,9 @@ pub fn icone_disponible(c: char) -> bool {
     present
 }
 
-/// Pour les essais sans Windows : les polices d'egui ne sont pas compilées (licences), donc
-/// des familles vides sous les mêmes noms ; seul le calcul (pas le dessin du texte) y vaut.
-/// Sous Windows, les vraies polices.
+/// Les polices de Windows ; pour les essais sur un PC qui ne les a pas, les polices d'egui ne
+/// sont pas compilées (licences), donc des familles vides sous les mêmes noms ; seul le calcul
+/// (pas le dessin du texte) y vaut.
 pub fn polices_ou_vides() -> FontDefinitions {
     polices().unwrap_or_else(|_| {
         let mut d = FontDefinitions::empty();

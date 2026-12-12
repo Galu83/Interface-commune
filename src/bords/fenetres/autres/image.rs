@@ -22,11 +22,7 @@ use crate::theme::Palette;
 impl AutresFenetres {
     /// L'attente due aux destructions en cours, maintenant.
     pub(super) fn attente_destruction(&self) -> Option<Duration> {
-        #[cfg(windows)]
-        let existe = crate::systeme::fenetre_existe;
-        #[cfg(not(windows))]
-        let existe = |_: isize| false;
-        verrou(&self.destructions).attente(Instant::now(), existe)
+        verrou(&self.destructions).attente(Instant::now(), crate::systeme::fenetre_existe)
     }
 
     /// Dessine les fenêtres ouvertes, à chaque image de la fenêtre principale, et ferme celles

@@ -123,9 +123,17 @@ par `verifier-branche`.
     prend ni `windows` ni egui (`tests/etages.rs`), et compile pour Linux (`cargo check -p
     ic-coeur -p journal-commun-coeur -p journal-commun --all-targets --target
     x86_64-unknown-linux-gnu`, essayé le 12 déc.). Le programme d'essai du journal, vide hors de
-    Windows comme le journal, n'y a pas de `main` (`#![cfg_attr(not(windows), no_main)]`). Les
-    branches `cfg(not(windows))` de la racine restent, jamais compilées : les retirer est un
-    autre travail. Ni dérogation, ni état global neufs.
+    Windows comme le journal, n'y a pas de `main` (`#![cfg_attr(not(windows), no_main)]`). Ni
+    dérogation, ni état global neufs.
+    Suite (12 déc.) : les branches `cfg(not(windows))` de la racine, jamais compilées, sont
+    retirées (`ReveilDuFil` à soi, l'alias `fenetres::Reveil`, les replis du garage, des
+    fenêtres, du thème et des effets d'animation), avec les `cfg(windows)` de `src/` et des
+    exemples, devenus vrais partout où la racine compile. Restent, voulus : le seul
+    `cfg(not(windows))` de la racine, celui du `compile_error!` ; les sections
+    `[target.'cfg(windows)']` de `Cargo.toml` (hors de Windows, `cargo` ne va pas chercher ces
+    paquets et l'erreur claire arrive seule) ; le `#![cfg(windows)]` en tête de chaque essai de
+    `tests/` qui ouvre des fenêtres ou lit Windows : il dit, dès la première ligne, que l'essai
+    ne vaut que sous Windows, et `tests/compatibilite.rs` ne change pas.
 
 15. **Le journal, après l'audit de suivi** (A12b-21 à A12b-33, A12-35, 12 déc.) : aucun
     `#[allow]` neuf, aucun état global neuf, aucun essai retiré.

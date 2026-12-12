@@ -1,4 +1,4 @@
-//! La fenêtre des Paramètres (sous Windows), dans la boucle de la bibliothèque, dans celle
+//! La fenêtre des Paramètres, dans la boucle de la bibliothèque, dans celle
 //! d'un logiciel ou seule ; le détail : [`crate::parametres::fenetre`].
 
 use std::sync::{Arc, Mutex};

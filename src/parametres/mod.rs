@@ -14,7 +14,7 @@
 //!   réglage qui peut couper l'écran, la souris, le clavier ou la liaison
 //!   ([`Contexte::changer_a_confirmer`]) ;
 //! - une sous-page s'ouvre par un chevron « › », avec le chemin « Page › Sous-page » ;
-//! - la fenêtre retient sa taille et sa place (sous Windows, `fenetre`).
+//! - la fenêtre retient sa taille et sa place ([`fenetre`]).
 //!
 //! Tous les mots viennent de [`crate::textes`] (français ou anglais) ou du logiciel. Le
 //! dessin ne dépend pas de la fenêtre : [`Parametres::dessiner`] se teste sans rien ouvrir,
@@ -24,7 +24,6 @@
 //! il est repris ici, aux mêmes chemins. Ce module garde la fenêtre (`fenetre`), le modèle
 //! (`modele`) et la seule lecture de Windows du dessin : les « effets d'animation ».
 
-#[cfg(windows)]
 pub mod fenetre;
 pub mod modele;
 
@@ -58,14 +57,7 @@ impl Parametres {
     }
 }
 
-/// « Effets d'animation » de Windows ; hors Windows, toujours oui.
+/// « Effets d'animation » de Windows.
 fn effets_d_animation() -> bool {
-    #[cfg(windows)]
-    {
-        crate::systeme::effets_d_animation()
-    }
-    #[cfg(not(windows))]
-    {
-        true
-    }
+    crate::systeme::effets_d_animation()
 }

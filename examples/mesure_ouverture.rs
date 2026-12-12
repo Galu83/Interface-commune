@@ -14,7 +14,6 @@
     reason = "un exemple écrit ce qu'il a fait"
 )]
 
-#[cfg(windows)]
 mod mesure {
     use std::sync::atomic::Ordering;
     use std::sync::{Arc, Mutex, mpsc};
@@ -199,6 +198,5 @@ mod mesure {
 }
 
 fn main() {
-    #[cfg(windows)]
     mesure::lancer();
 }

@@ -139,12 +139,13 @@ préférer dans le code neuf.
 | `toutes_faites::Bouton`, `Choix`, `Clic` | `BoutonSimple`, `ChoixSimple`, `ClicSimple` |
 | `menu::Ligne` | `LignePetitMenu` |
 | `menu_choix::Ligne` | `LigneMenuChoix` |
-| `fenetres::Reveil` (hors de Windows seulement) | `ReveilDuFil` |
 | `autres_fenetres::REPRISE` | `APRES_CHANGEMENT_D_AFFICHAGE` (« reprise » désignait aussi `fenetres::Reprise`) |
 
 Gardent leur nom : `zone::Zone`, `fenetres::Reprise`, `menu::Choix`, `menu_choix::Touche`,
 `toutes_faites::Reponse`, `horloge::Reveil`, `clics::Suite`. `parametres::modele::Confirmation`,
 que nul logiciel ne prend, devient `parametres::modele::Conservation`, sans ancien nom (plus bas).
+`fenetres::Reveil` n'existait que hors de Windows, où la bibliothèque ne compile plus
+(`docs/DECISIONS.md`, n° 14) : il disparaît, sans rien changer sous Windows.
 Le cœur suit : `ic_coeur::parametres::Confirmation` devient `ic_coeur::parametres::Conservation`,
 sans ancien nom (le cœur n'est pas pris par les logiciels). `Confirmation` ne désigne donc plus
 que l'ancien nom de l'`Alerte` du volet. De même, `ic_coeur::gestes::ouverture::Clic` (ce que

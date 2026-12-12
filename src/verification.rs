@@ -11,7 +11,7 @@
 //! assert_eq!(verification::caracteres_absents(&sources), Ok(Vec::new()));
 //! ```
 //!
-//! Hors de Windows (polices absentes), les contrôles rendent `Err` : le test le dit et saute.
+//! Polices absentes du PC, les contrôles rendent `Err` : le test le dit et saute.
 //!
 //! Écrit dans `src/bords/verification.rs` (bloc L de la refonte), repris ici à son chemin
 //! d'aujourd'hui.

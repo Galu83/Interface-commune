@@ -39,7 +39,6 @@ fn main() -> ExitCode {
     lancer()
 }
 
-#[cfg(windows)]
 fn lancer() -> ExitCode {
     if std::env::args().any(|a| a == "--un-essai") {
         essai::lancer()
@@ -48,15 +47,8 @@ fn lancer() -> ExitCode {
     }
 }
 
-#[cfg(not(windows))]
-fn lancer() -> ExitCode {
-    println!("Windows seulement.");
-    ExitCode::SUCCESS
-}
-
 /// Un essai, dans son propre processus : une seule ligne `SOBRIETE cle=valeur …` sur la sortie
 /// (ou `SOBRIETE echec=…`) ; le journal du logiciel inventé va sur la sortie d'erreur.
-#[cfg(windows)]
 mod essai {
     use std::process::ExitCode;
     use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -409,7 +401,6 @@ mod essai {
 }
 
 /// Le chef : lance les essais, versions alternées, puis écrit les médianes.
-#[cfg(windows)]
 mod chef {
     use std::io::Read;
     use std::path::PathBuf;

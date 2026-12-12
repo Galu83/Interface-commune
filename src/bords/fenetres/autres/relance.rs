@@ -8,7 +8,6 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use ic_coeur::gestes::secours::{Relance, phrase_fenetre_fautive};
 
 use super::AutresFenetres;
-#[cfg(windows)]
 use super::fenetre::PRISES;
 use super::registre::Partagee;
 use crate::bords::fenetres::supervision::cause_de_panique;
@@ -40,7 +39,6 @@ impl AutresFenetres {
         for (_, g) in garees.toutes() {
             self.detruite(g.hwnd);
         }
-        #[cfg(windows)]
         verrou(&PRISES).retain(|h| crate::systeme::fenetre_existe(*h));
         for (cle, f) in ouvertes {
             if f.marques.relancer() == Relance::Fermer {
