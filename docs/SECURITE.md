@@ -241,5 +241,20 @@ Projets d'inspiration à surveiller : aucun pour l'instant.
   `src/bords/systeme/essais.rs:266` (au hasard) ; `crates/ic-coeur/src/theme/registre.rs:105` (au
   hasard) ; `tests/securite.rs` (ni programme lancé, ni adresse ouverte, ni filtre des messages
   baissé). Ce document est créé.
-- **Reste à faire** : le constat 1 ; l'essai manuel « Win+V n'a rien gardé » de C-137
+- **Reste à faire** : le constat 1 (corrigé plus bas) ; l'essai manuel « Win+V n'a rien gardé » de C-137
   (`docs/COMPORTEMENTS.md`).
+
+### 12 décembre 2026 — correction du constat 1 (une panique du logiciel)
+
+- **Par** : Claude Opus, dans une autre session que la relecture.
+- **Corrigé** (commit « Sécurité : une panique du logiciel ne traverse plus la procédure de la
+  fenêtre cachée ») : dans `src/bords/icone/zone.rs`, l'appel au code du logiciel (récepteur des
+  messages, `recevoir_arguments`), sa fonction de fin de session et toute la procédure
+  `extern "system"` passent sous `catch_unwind` ; une panique est notée au journal, Windows
+  reçoit 0, et le code du logiciel reste en place pour les messages suivants.
+- **Essai** : `un_recepteur_qui_panique_ne_fait_pas_tomber_la_procedure`.
+- **Vu en même temps, pas un défaut** : une liste d'arguments vide (`cbData = 0`) arrive bien
+  (l'adresse envoyée n'est jamais nulle), essayé entre deux processus.
+- **Reste à faire** : d'autres procédures `extern "system"` (`src/bords/signe.rs`,
+  `src/bords/systeme/echelle.rs`) n'ont pas cette garde ; elles n'appellent pas le code du
+  logiciel, à revoir à la prochaine relecture.
