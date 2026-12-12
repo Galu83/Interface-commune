@@ -24,7 +24,10 @@ impl Parametres {
                 ui.add_space(8.0);
                 ui.vertical(|ui| {
                     ui.add_space(4.0);
-                    ui.label(RichText::new(format!("{} {}", id.nom, id.version)).font(semibold(14.0)));
+                    ui.label(
+                        RichText::new(format!("{} {}", id.nom, id.version))
+                            .font(semibold(crate::theme::TAILLE_TEXTE)),
+                    );
                     if !id.description.is_empty() {
                         ui.add(
                             egui::Label::new(

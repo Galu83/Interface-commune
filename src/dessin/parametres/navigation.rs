@@ -41,7 +41,7 @@ impl Parametres {
         let titres = self
             .pages
             .iter()
-            .map(|p| mesure(&p.titre, FontId::proportional(14.0)));
+            .map(|p| mesure(&p.titre, FontId::proportional(crate::theme::TAILLE_TEXTE)));
         coeur::largeur_navigation(nom, version, ui.spacing().item_spacing.x, titres)
     }
 
@@ -85,7 +85,7 @@ impl Parametres {
         ui.add(
             egui::TextEdit::singleline(&mut self.recherche)
                 .hint_text(self.textes.rechercher_un_parametre)
-                .min_size(vec2(0.0, 32.0))
+                .min_size(vec2(0.0, crate::mesures::BOUTON_HAUTEUR))
                 .desired_width(f32::INFINITY)
                 .char_limit(60),
         );
@@ -156,7 +156,7 @@ impl Parametres {
             pos2(rect.left() + NAVIGATION_TEXTE_X, rect.center().y),
             Align2::LEFT_CENTER,
             &nom,
-            FontId::proportional(14.0),
+            FontId::proportional(crate::theme::TAILLE_TEXTE),
             couleur(p.texte),
         );
         if l.alerte(&page.cle) {

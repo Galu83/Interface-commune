@@ -11,7 +11,7 @@ use crate::theme::{ARRONDI_CARTE, ARRONDI_CONTROLE, Palette, TAILLE_PETIT, TAILL
 /// Le style de texte des titres de section (« section »), en Semibold.
 pub(crate) const SECTION: &str = "section";
 /// La taille des titres de section (points).
-pub(crate) const TAILLE_SECTION: f32 = 15.0;
+pub(crate) const TAILLE_SECTION: f32 = crate::theme::TAILLE_SECTION;
 
 /// Les couleurs de la palette, les styles de texte et les espacements, donnés à egui.
 pub(crate) fn appliquer(ctx: &egui::Context, p: &Palette) {
@@ -71,7 +71,7 @@ pub(crate) fn appliquer(ctx: &egui::Context, p: &Palette) {
         .into();
         s.spacing.item_spacing = egui::vec2(8.0, 8.0);
         s.spacing.button_padding = egui::vec2(12.0, 6.0);
-        s.spacing.interact_size = egui::vec2(40.0, 32.0);
+        s.spacing.interact_size = egui::vec2(40.0, crate::mesures::BOUTON_HAUTEUR);
         s.spacing.combo_height = 320.0;
         s.interaction.selectable_labels = false;
     });

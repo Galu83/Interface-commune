@@ -328,7 +328,7 @@ fn entete(ui: &mut Ui, p: &Palette, s: &Simple, e: &mut EtatSimple) {
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 2.0;
             if !s.titre.is_empty() {
-                texte_long(ui, RichText::new(&s.titre).font(polices::semibold(20.0)));
+                texte_long(ui, RichText::new(&s.titre).font(polices::titre_de_fenetre()));
             }
             if !s.sous_titre.is_empty() {
                 texte_long(
@@ -347,7 +347,7 @@ fn nouveautes(ui: &mut Ui, p: &Palette, t: &Textes, s: &Simple) {
     }
     dessin::cadre_carte(p).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.label(RichText::new(t.nouveautes).font(polices::semibold(14.0)));
+        ui.label(RichText::new(t.nouveautes).font(polices::semibold(crate::theme::TAILLE_TEXTE)));
         egui::ScrollArea::vertical()
             .id_salt("nouveautes")
             .max_height(180.0)
@@ -374,7 +374,7 @@ fn etat(ui: &mut Ui, p: &Palette, s: &Simple) {
         texte_long(
             ui,
             RichText::new(&s.detail)
-                .size(12.0)
+                .size(crate::theme::TAILLE_PETIT)
                 .color(couleur(p.texte_secondaire)),
         );
     }
@@ -429,7 +429,7 @@ fn boutons(ui: &mut Ui, p: &Palette, t: &Textes, s: &Simple, e: &mut EtatSimple)
     ui.add_space(6.0);
     let attente = e.confirmer.clone();
     ui.allocate_ui_with_layout(
-        vec2(ui.available_width(), 32.0),
+        vec2(ui.available_width(), crate::mesures::BOUTON_HAUTEUR),
         egui::Layout::right_to_left(Align::Center),
         |ui| {
             // De droite à gauche : le dernier de la liste d'abord.

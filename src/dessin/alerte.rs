@@ -48,7 +48,7 @@ pub struct Alerte {
 }
 
 /// La hauteur des boutons (points : celle de `dessin::bouton`).
-const HAUTEUR_BOUTONS: f32 = 32.0;
+const HAUTEUR_BOUTONS: f32 = crate::mesures::BOUTON_HAUTEUR;
 /// Les marges de l'alerte (gauche et droite, haut et bas).
 const MARGES: [i8; 2] = [12, 10];
 /// L'écart entre le texte et les boutons, au plus près.
@@ -198,7 +198,7 @@ fn titre_et_phrase(ui: &mut Ui, p: &Palette, c: &Alerte) {
             ui,
             r.center(),
             glyphe_du_ton(attention),
-            14.0,
+            crate::theme::TAILLE_TEXTE,
             couleur_du_ton(attention, p),
         );
         ui.add(

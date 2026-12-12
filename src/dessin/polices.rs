@@ -7,6 +7,12 @@ use egui::{FontFamily, FontId};
 
 use ic_coeur::theme::polices as plan;
 
+use crate::theme::TAILLE_TITRE_VOLET;
+
+/// Le titre d'une carte qui attend une réponse (« Conserver ces modifications ? », l'état de
+/// la mise à jour), en points : entre le titre de section et le sous-titre de Windows 11.
+const TAILLE_TITRE_CARTE: f32 = 18.0;
+
 /// Le texte courant, à cette taille (points).
 pub fn texte(taille: f32) -> FontId {
     FontId::proportional(taille)
@@ -20,6 +26,17 @@ pub fn semibold(taille: f32) -> FontId {
 /// Semibold à la taille optique des grands titres (titre de page, gros titre du volet).
 pub(crate) fn titre(taille: f32) -> FontId {
     FontId::new(taille, FontFamily::Name(plan::TITRE.into()))
+}
+
+/// Le titre d'une petite fenêtre (fenêtre simple, « Signaler un problème ») : le sous-titre
+/// de Windows 11, à la taille du gros titre du volet.
+pub(crate) fn titre_de_fenetre() -> FontId {
+    semibold(TAILLE_TITRE_VOLET)
+}
+
+/// Le titre d'une carte qui attend une réponse.
+pub(crate) fn titre_de_carte() -> FontId {
+    semibold(TAILLE_TITRE_CARTE)
 }
 
 /// Les icônes (Segoe Fluent Icons), dessinées à leur taille réelle.

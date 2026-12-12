@@ -398,7 +398,7 @@ fn brique_interrupteur(
     let mut v = actif;
     let place = egui::Rect::from_center_size(
         pos2(rect.right() - LIGNE_MARGE_DROITE - 20.0, rect.center().y),
-        vec2(40.0, 32.0),
+        vec2(40.0, crate::mesures::BOUTON_HAUTEUR),
     );
     let bascule = ui.put(place, |ui: &mut Ui| interrupteur(ui, p, &mut v));
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, actif, texte));

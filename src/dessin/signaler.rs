@@ -196,7 +196,7 @@ fn entete(ui: &mut Ui, p: &Palette, t: &Textes, ecran: Ecran) -> Id {
         Ecran::Description => (t.signaler_question, t.signaler_rien_envoye),
         Ecran::Rapport => (t.signaler_rapport, t.signaler_relire),
     };
-    let titre = RichText::new(dessin::insecables(titre)).font(polices::semibold(20.0));
+    let titre = RichText::new(dessin::insecables(titre)).font(polices::titre_de_fenetre());
     let id = ui.add(Label::new(titre).wrap()).id;
     let phrase = RichText::new(dessin::insecables(phrase)).color(couleur(p.texte_secondaire));
     ui.add(Label::new(phrase).wrap());

@@ -5,12 +5,14 @@ use egui::{Align2, CornerRadius, FontId, Response, Sense, Stroke, StrokeKind, Ui
 use super::base::{bouton_icone, focus};
 use crate::dessin::couleur::couleur;
 use crate::icones;
+use crate::mesures::BOUTON_HAUTEUR;
 use crate::textes::Textes;
 use crate::theme::Palette;
+use crate::theme::TAILLE_TEXTE;
 
 /// Un interrupteur Windows 11 (40 × 20).
 pub fn interrupteur(ui: &mut Ui, p: &Palette, actif: &mut bool) -> Response {
-    let (rect, mut r) = ui.allocate_exact_size(vec2(40.0, 32.0), Sense::click());
+    let (rect, mut r) = ui.allocate_exact_size(vec2(40.0, BOUTON_HAUTEUR), Sense::click());
     if r.clicked() {
         *actif = !*actif;
         r.mark_changed();
@@ -58,7 +60,7 @@ fn dessiner_interrupteur(ui: &Ui, p: &Palette, r: &Response, piste: egui::Rect, 
 /// les Paramètres de Windows (règles : point 7). Le texte et l'interrupteur se cliquent
 /// ensemble ; la place du texte ne change pas d'un état à l'autre (`largeur_interrupteur_ecrit`).
 pub fn interrupteur_ecrit(ui: &mut Ui, p: &Palette, t: &Textes, actif: &mut bool) -> Response {
-    let police = FontId::proportional(14.0);
+    let police = FontId::proportional(TAILLE_TEXTE);
     let mesure = |s: &str| {
         ui.painter()
             .layout_no_wrap(s.to_string(), police.clone(), couleur(p.texte))
@@ -66,7 +68,10 @@ pub fn interrupteur_ecrit(ui: &mut Ui, p: &Palette, t: &Textes, actif: &mut bool
             .x
     };
     let texte = mesure(t.active).max(mesure(t.desactive));
-    let (zone, mut r) = ui.allocate_exact_size(vec2(largeur_interrupteur_ecrit(texte), 32.0), Sense::click());
+    let (zone, mut r) = ui.allocate_exact_size(
+        vec2(largeur_interrupteur_ecrit(texte), BOUTON_HAUTEUR),
+        Sense::click(),
+    );
     if r.clicked() {
         *actif = !*actif;
         r.mark_changed();

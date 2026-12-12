@@ -7,7 +7,7 @@ use egui::RichText;
 
 use super::Parametres;
 use crate::dessin::couleur::couleur;
-use crate::dessin::polices::semibold;
+use crate::dessin::polices::titre_de_carte;
 use crate::dessin::{self, Genre, bouton, carte, carte_large, interrupteur_ecrit, titre_section};
 use crate::parametres::modele::Valeur;
 use crate::textes::Textes;
@@ -84,7 +84,7 @@ fn titre_de_l_etat(ui: &mut egui::Ui, p: &Palette, t: &Textes, l: &dyn Reglages,
         ui.add(
             egui::Label::new(
                 RichText::new(dessin::insecables(&titre))
-                    .font(semibold(18.0))
+                    .font(titre_de_carte())
                     .color(couleur(p.texte)),
             )
             .wrap(),

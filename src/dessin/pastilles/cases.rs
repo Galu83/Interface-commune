@@ -205,7 +205,7 @@ fn case(ui: &Ui, p: &Palette, rect: Rect, c: &Case, genre: Genre) {
     if veille {
         ui.painter().rect_filled(rect, arrondi, couleur(FOND_VEILLE));
         bord_en_tirets(ui.painter(), rect, BORD_VEILLE);
-        icone(ui, rect.center(), icones::LUNE, 12.0, LUNE_VEILLE);
+        icone(ui, rect.center(), icones::LUNE, TAILLE_PETIT, LUNE_VEILLE);
     } else if let Some(f) = c.couleur {
         carre(ui, p, rect, c.lettre, c.logo, f, false, TAILLE_PETIT);
     } else {

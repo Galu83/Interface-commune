@@ -114,7 +114,7 @@ fn ligne_police(
     let droite = droite.map(|d| {
         ui.painter().layout_no_wrap(
             d.to_string(),
-            FontId::proportional(12.0),
+            FontId::proportional(crate::theme::TAILLE_PETIT),
             couleur(p.texte_secondaire),
         )
     });

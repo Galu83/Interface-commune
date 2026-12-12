@@ -35,7 +35,7 @@ impl Default for Lecture {
             texte: String::new(),
             mots: Vec::new(),
             mot: None,
-            taille: 14.0,
+            taille: crate::theme::TAILLE_TEXTE,
             surlignage: Rgb(255, 214, 10),
             opacite: 0.4,
         }

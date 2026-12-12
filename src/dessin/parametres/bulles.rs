@@ -7,7 +7,7 @@ use egui::{CornerRadius, RichText, Sense, vec2};
 
 use super::Parametres;
 use crate::dessin::couleur::couleur;
-use crate::dessin::polices::semibold;
+use crate::dessin::polices::titre_de_carte;
 use crate::dessin::{self, Genre, bouton};
 use crate::parametres::modele;
 use crate::textes::remplir;
@@ -106,7 +106,7 @@ impl Parametres {
             .frame(cadre)
             .show(&ctx, |ui| {
                 ui.set_width(380.0);
-                ui.label(RichText::new(t.conserver_question).font(semibold(18.0)));
+                ui.label(RichText::new(t.conserver_question).font(titre_de_carte()));
                 ui.add_space(8.0);
                 ui.label(remplir(t.modifie, &[&titre]));
                 ui.add_space(2.0);
