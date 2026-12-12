@@ -34,6 +34,13 @@ pub const CLE: &str = "signaler-un-probleme";
 /// petit écran, la taille d'ouverture est bornée à la zone de travail.
 pub use ic_coeur::gestes::signaler::{TAILLE, TAILLE_MIN};
 
+/// La taille d'ouverture que prend [`ouvrir`] : centrée sur l'écran de la souris, elle est bornée
+/// à sa zone de travail (`lue` : largeur et hauteur en pixels, et échelle) ; sans elle (Windows
+/// ne la donne pas), [`TAILLE`]. Le choix seul, sans Windows : la lecture est à part.
+pub(crate) fn taille_choisie(lue: Option<([i32; 2], f32)>) -> [f32; 2] {
+    lue.map_or(TAILLE, |(zone, echelle)| taille_d_ouverture(zone, echelle))
+}
+
 /// Ce que le logiciel fournit : la description donne le rapport, ou la raison de l'échec, montrée
 /// telle quelle (vide : aucune).
 pub type Preparer = dyn Fn(String) -> Result<String, String> + Send + Sync;
@@ -50,9 +57,7 @@ pub fn ouvrir(
     preparer: impl Fn(String) -> Result<String, String> + Send + Sync + 'static,
 ) -> bool {
     let textes = reglages.textes();
-    // Centrée sur l'écran de la souris : bornée à sa zone de travail (un petit écran).
-    let taille = crate::systeme::zone_de_travail_de_la_souris()
-        .map_or(TAILLE, |(zone, echelle)| taille_d_ouverture(zone, echelle));
+    let taille = taille_choisie(crate::systeme::zone_de_travail_de_la_souris());
     let ouverture = Ouverture::new(textes.signaler_titre, taille)
         .taille_min(TAILLE_MIN)
         .icone(icone_fenetre(reglages, choix_windows().sombre));

@@ -261,18 +261,37 @@ fn disque_local_repond_vite() {
     assert!(duree < Duration::from_secs(1), "{duree:?}");
 }
 
-/// La zone de travail de l'écran de la souris, lue à Windows : dans l'écran, pas vide, et une
-/// échelle de Windows (100 % à 500 %). Sans souris ni écran (un PC sans session), rien à lire.
+/// La taille d'ouverture de « Signaler un problème », de la zone de travail de l'écran de la
+/// souris, lue à Windows, jusqu'au choix de `ouvrir`. Lue : dans l'écran, pas vide, une échelle
+/// de Windows (100 % à 500 %), et la taille choisie est celle que borne le cœur. Pas lue (un PC
+/// sans session ni écran) : la taille choisie est la taille voulue. Le cas qui n'a pas eu lieu
+/// sur ce PC est vérifié aussi, par le choix seul (sans Windows).
 #[test]
 fn la_zone_de_travail_de_la_souris_se_lit() {
-    let Some((zone, echelle)) = super::ecran::zone_de_travail_de_la_souris() else {
-        return;
-    };
-    let [x, y] = super::ecran::position_souris().expect("la souris, lue juste avant");
-    let ([g, h, d, b], _) = super::ecran::ecran_autour(x, y).expect("l'écran, lu juste avant");
-    assert!(zone[0] > 0 && zone[1] > 0, "{zone:?}");
-    assert!(zone[0] <= d - g && zone[1] <= b - h, "{zone:?}");
-    assert!((1.0..=5.0).contains(&echelle), "{echelle}");
+    use crate::bords::fenetres::signaler::{TAILLE, TAILLE_MIN, taille_choisie};
+    use ic_coeur::gestes::signaler::taille_d_ouverture;
+
+    match super::ecran::zone_de_travail_de_la_souris() {
+        Some((zone, echelle)) => {
+            let [x, y] = super::ecran::position_souris().expect("la souris, lue juste avant");
+            let ([g, h, d, b], _) = super::ecran::ecran_autour(x, y).expect("l'écran, lu juste avant");
+            assert!(zone[0] > 0 && zone[1] > 0, "{zone:?}");
+            assert!(zone[0] <= d - g && zone[1] <= b - h, "{zone:?}");
+            assert!((1.0..=5.0).contains(&echelle), "{echelle}");
+            let t = taille_choisie(Some((zone, echelle)));
+            assert_eq!(t, taille_d_ouverture(zone, echelle));
+            assert!(
+                (0..2).all(|i| TAILLE_MIN[i] <= t[i] && t[i] <= TAILLE[i]),
+                "{t:?}"
+            );
+        }
+        None => assert_eq!(taille_choisie(None), TAILLE),
+    }
+    // Les deux cas, quel que soit ce PC : sans lecture, la taille voulue ; avec une petite zone
+    // inventée (1366 × 768 à 150 %, barre des tâches ôtée), la taille bornée.
+    assert_eq!(taille_choisie(None), TAILLE);
+    let petite = ([1366, 768 - 72], 1.5);
+    assert_eq!(taille_choisie(Some(petite)), [600.0, 432.0]);
 }
 
 proptest::proptest! {
