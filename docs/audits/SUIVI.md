@@ -21,7 +21,7 @@ Rapport : `docs/audits/2026-12-12.md`. 38 défauts ; bloquants : A12-1, A12-2, A
 | A12-9 | moyen, critère 2 | racine | Le dessin prend une fonction par la façade des bords | corrigé (60d6449), à confirmer |
 | A12-10 | moyen, critère 3 | racine | Le seuil de 3 s du chien des créations en deux copies | corrigé (329f766), à confirmer |
 | A12-11 | moyen, critères 3 et 5a | racine | Pas de lanceur de fils unique | corrigé (9452417), à confirmer |
-| A12-12 | moyen, critère 3 | racine | Mesures et nombres en dur dans le dessin, alors que le plan veut une seule copie | ouvert |
+| A12-12 | moyen, critère 3 | racine | Mesures et nombres en dur dans le dessin, alors que le plan veut une seule copie | corrigé (4274d76), à confirmer |
 | A12-13 | moyen, critère 5a | racine | Des résultats lâchés hors de `ignorer` | corrigé (c0464b7), à confirmer |
 | A12-14 | moyen, critères 5a et 6 | racine | Un verrou tenu pendant un appel à egui, contre l'organigramme (§6) | corrigé (60d6449), à confirmer |
 | A12-15 | moyen, critère 5a | racine | Une fonction publique plante sur une entrée du logiciel | corrigé (88b7a78), à confirmer |

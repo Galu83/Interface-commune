@@ -9,6 +9,7 @@ use ic_coeur::gestes::simple::{self as regles, BoutonVu};
 
 use crate::dessin::couleur::couleur;
 use crate::dessin::{self, Genre};
+use crate::mesures::FENETRE_MARGES;
 use crate::theme::Palette;
 use crate::{FaireLogo, Textes, polices};
 
@@ -18,8 +19,6 @@ pub(crate) const HAUTEUR_MAX: f32 = 640.0;
 /// ancien nom pour les essais des bords.
 #[cfg(test)]
 pub(crate) use ic_coeur::gestes::simple::LARGEUR as LARGEUR_SIMPLE;
-/// Marges d'une fenêtre simple (gauche et droite, haut et bas).
-const MARGE: [i8; 2] = [24, 20];
 /// Taille du logo d'une fenêtre simple (points).
 const TAILLE_LOGO: f32 = 36.0;
 
@@ -151,7 +150,7 @@ impl Simple {
 
     /// La largeur de la fenêtre, marges comprises.
     pub fn largeur_fenetre(&self) -> f32 {
-        self.largeur() + 2.0 * MARGE[0] as f32
+        self.largeur() + 2.0 * FENETRE_MARGES[0] as f32
     }
 }
 
@@ -281,7 +280,7 @@ pub fn dessiner_simple(ui: &mut Ui, p: &Palette, t: &Textes, s: &Simple, e: &mut
         .auto_shrink([false, true])
         .show(ui, |ui| {
             egui::Frame::new()
-                .inner_margin(egui::Margin::symmetric(MARGE[0], MARGE[1]))
+                .inner_margin(egui::Margin::symmetric(FENETRE_MARGES[0], FENETRE_MARGES[1]))
                 .show(ui, |ui| {
                     ui.set_width(largeur);
                     ui.spacing_mut().item_spacing.y = 8.0;

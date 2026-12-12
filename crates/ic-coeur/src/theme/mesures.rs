@@ -102,6 +102,17 @@ pub const NAVIGATION_LARGEUR_MIN: f32 = 250.0;
 pub const NAVIGATION_LARGEUR_MAX: f32 = 340.0;
 /// Les marges de la navigation (gauche, droite, haut, bas).
 pub const NAVIGATION_MARGES: [i8; 4] = [10, 6, 18, 12];
+/// Les marges des fenêtres simples et de « Signaler un problème » (gauche et droite, haut et
+/// bas).
+pub const FENETRE_MARGES: [i8; 2] = [24, 20];
+/// Hauteur d'un bouton ; aussi la largeur d'un bouton sans texte (carré).
+pub const BOUTON_HAUTEUR: f32 = 32.0;
+/// Largeur minimale d'un bouton qui a un texte.
+pub const BOUTON_LARGEUR_MIN: f32 = 80.0;
+/// Ce qu'un bouton ajoute à son texte, à gauche et à droite ensemble.
+pub const BOUTON_MARGES: f32 = 28.0;
+/// La place de l'icône d'un bouton, devant son texte (icône et écart).
+pub const BOUTON_PLACE_ICONE: f32 = 24.0;
 /// Hauteur d'une ligne de la navigation.
 pub const NAVIGATION_LIGNE: f32 = 38.0;
 /// Où commence le texte d'une ligne de la navigation, depuis son bord gauche.

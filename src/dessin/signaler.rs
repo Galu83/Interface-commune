@@ -16,11 +16,10 @@ pub use ic_coeur::gestes::signaler::{BoutonSignaler, DESCRIPTION_MAX, Ecran, Ges
 
 use crate::dessin::couleur::couleur;
 use crate::dessin::{self, Genre};
+use crate::mesures::FENETRE_MARGES;
 use crate::theme::{ARRONDI_CONTROLE, Palette, Ton};
 use crate::{Textes, polices};
 
-/// Marges de la fenêtre (gauche et droite, haut et bas).
-const MARGE: [i8; 2] = [24, 20];
 /// Le champ ne descend pas sous cette hauteur (points) : dans une fenêtre trop petite, la page
 /// entière défile.
 const CHAMP_MIN: f32 = 96.0;
@@ -165,7 +164,7 @@ fn page(ui: &mut Ui, p: &Palette, t: &Textes, e: &mut EtatSignaler) -> Option<Ge
         .auto_shrink([false, false])
         .show(ui, |ui| {
             egui::Frame::new()
-                .inner_margin(egui::Margin::symmetric(MARGE[0], MARGE[1]))
+                .inner_margin(egui::Margin::symmetric(FENETRE_MARGES[0], FENETRE_MARGES[1]))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.spacing_mut().item_spacing.y = 8.0;

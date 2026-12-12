@@ -4,11 +4,11 @@ use egui::{Align2, CornerRadius, FontId, Response, Sense, Stroke, StrokeKind, Ui
 
 use crate::dessin::couleur::couleur;
 use crate::mesures::{
-    LIGNE_ARRONDI, LIGNE_ECART, LIGNE_ICONE, LIGNE_ICONE_X, LIGNE_MARGE_DROITE, LIGNE_TEXTE_X, MENU_LIGNE,
-    VOLET_LIGNE,
+    BOUTON_HAUTEUR, BOUTON_LARGEUR_MIN, BOUTON_MARGES, BOUTON_PLACE_ICONE, LIGNE_ARRONDI, LIGNE_ECART,
+    LIGNE_ICONE, LIGNE_ICONE_X, LIGNE_MARGE_DROITE, LIGNE_TEXTE_X, MENU_LIGNE, VOLET_LIGNE,
 };
 use crate::polices::{icones as police_icones, semibold};
-use crate::theme::{Palette, Rgb};
+use crate::theme::{ARRONDI_CONTROLE, Palette, Rgb, TAILLE_TEXTE};
 
 /// Contour de focus (clavier) : 2 px de la couleur du texte, comme Windows.
 pub fn focus(ui: &Ui, p: &Palette, r: &Response, arrondi: u8) {
@@ -61,7 +61,16 @@ pub fn ligne_menu(ui: &mut Ui, p: &Palette, glyphe: char, texte: &str) -> Respon
 /// La ligne du petit menu par défaut (« Ouvrir `<logiciel>` »), en gras (semibold), comme
 /// l'entrée par défaut des menus de Windows.
 pub(crate) fn ligne_menu_grasse(ui: &mut Ui, p: &Palette, glyphe: char, texte: &str) -> Response {
-    ligne_police(ui, p, glyphe, p.texte, texte, None, MENU_LIGNE, semibold(14.0))
+    ligne_police(
+        ui,
+        p,
+        glyphe,
+        p.texte,
+        texte,
+        None,
+        MENU_LIGNE,
+        semibold(TAILLE_TEXTE),
+    )
 }
 
 /// Une ligne de cette hauteur ; `glyphe` espace : sans icône.
@@ -82,7 +91,7 @@ pub fn ligne_de(
         texte,
         droite,
         hauteur,
-        FontId::proportional(14.0),
+        FontId::proportional(TAILLE_TEXTE),
     )
 }
 
@@ -149,7 +158,7 @@ fn ligne_police(
             );
             ui.painter().galley(pos, d, couleur(p.texte_secondaire));
         }
-        focus(ui, p, &r, 4);
+        focus(ui, p, &r, LIGNE_ARRONDI);
     }
     r
 }
@@ -172,10 +181,11 @@ pub fn bouton_icone(ui: &mut Ui, p: &Palette, glyphe: char, nom: &str) -> Respon
             None
         };
         if let Some(f) = fond {
-            ui.painter().rect_filled(rect, CornerRadius::same(4), couleur(f));
+            ui.painter()
+                .rect_filled(rect, CornerRadius::same(ARRONDI_CONTROLE), couleur(f));
         }
-        icone(ui, rect.center(), glyphe, 16.0, p.texte);
-        focus(ui, p, &r, 4);
+        icone(ui, rect.center(), glyphe, LIGNE_ICONE, p.texte);
+        focus(ui, p, &r, ARRONDI_CONTROLE);
     }
     r
 }
@@ -197,26 +207,33 @@ fn mesure_bouton(ui: &Ui, glyphe: Option<char>, texte: &str) -> (f32, f32) {
         .painter()
         .layout_no_wrap(
             texte.to_string(),
-            FontId::proportional(14.0),
+            FontId::proportional(TAILLE_TEXTE),
             egui::Color32::PLACEHOLDER,
         )
         .size()
         .x;
-    (largeur_texte, if glyphe.is_some() { 24.0 } else { 0.0 })
+    (
+        largeur_texte,
+        if glyphe.is_some() { BOUTON_PLACE_ICONE } else { 0.0 },
+    )
 }
 
 /// La largeur qu'aura un [`bouton`] (points), sans le dessiner : pour réserver sa place.
 pub(crate) fn largeur_bouton(ui: &Ui, glyphe: Option<char>, texte: &str) -> f32 {
     let (largeur_texte, avec_icone) = mesure_bouton(ui, glyphe, texte);
-    (largeur_texte + avec_icone + 28.0).max(if texte.is_empty() { 32.0 } else { 80.0 })
+    (largeur_texte + avec_icone + BOUTON_MARGES).max(if texte.is_empty() {
+        BOUTON_HAUTEUR
+    } else {
+        BOUTON_LARGEUR_MIN
+    })
 }
 
 /// Un bouton de 32 px de haut, avec une icône facultative.
 pub fn bouton(ui: &mut Ui, p: &Palette, glyphe: Option<char>, texte: &str, genre: Genre) -> Response {
-    let police = FontId::proportional(14.0);
+    let police = FontId::proportional(TAILLE_TEXTE);
     let (largeur_texte, avec_icone) = mesure_bouton(ui, glyphe, texte);
     let largeur = largeur_bouton(ui, glyphe, texte);
-    let (rect, r) = ui.allocate_exact_size(vec2(largeur, 32.0), Sense::click());
+    let (rect, r) = ui.allocate_exact_size(vec2(largeur, BOUTON_HAUTEUR), Sense::click());
     if ui.is_rect_visible(rect) {
         let (fond, bord, texte_c) = match genre {
             Genre::Accent => (
@@ -241,16 +258,22 @@ pub fn bouton(ui: &mut Ui, p: &Palette, glyphe: Option<char>, texte: &str, genre
             ),
         };
         ui.painter()
-            .rect_filled(rect, CornerRadius::same(4), couleur(fond));
+            .rect_filled(rect, CornerRadius::same(ARRONDI_CONTROLE), couleur(fond));
         ui.painter().rect_stroke(
             rect,
-            CornerRadius::same(4),
+            CornerRadius::same(ARRONDI_CONTROLE),
             Stroke::new(1.0, couleur(bord)),
             StrokeKind::Inside,
         );
         let mut x = rect.center().x - (largeur_texte + avec_icone) / 2.0;
         if let Some(g) = glyphe {
-            icone(ui, pos2(x + 8.0, rect.center().y), g, 16.0, texte_c);
+            icone(
+                ui,
+                pos2(x + LIGNE_ICONE / 2.0, rect.center().y),
+                g,
+                LIGNE_ICONE,
+                texte_c,
+            );
             x += avec_icone;
         }
         ui.painter().text(
@@ -260,7 +283,7 @@ pub fn bouton(ui: &mut Ui, p: &Palette, glyphe: Option<char>, texte: &str, genre
             police,
             couleur(texte_c),
         );
-        focus(ui, p, &r, 4);
+        focus(ui, p, &r, ARRONDI_CONTROLE);
     }
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, texte));
     r
