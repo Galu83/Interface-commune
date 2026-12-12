@@ -236,6 +236,8 @@ pub struct DisqueImite {
     change: Condvar,
     refus: Mutex<BTreeSet<Action>>,
     pub sel: Mutex<Option<String>>,
+    /// Un autre lancement crée ce sel juste avant celui de l'essai, après sa lecture.
+    pub sel_d_un_autre: Mutex<Option<String>>,
     pub declaration: Mutex<Option<String>>,
     pub adopte: Mutex<bool>,
     /// Les fichiers qu'un autre programme tient : on ne peut pas les lire.
@@ -257,6 +259,7 @@ impl DisqueImite {
             change: Condvar::new(),
             refus: Mutex::default(),
             sel: Mutex::default(),
+            sel_d_un_autre: Mutex::default(),
             declaration: Mutex::default(),
             adopte: Mutex::default(),
             tenus: Mutex::default(),
@@ -419,6 +422,21 @@ impl Disque for Le {
         }
         let sel = self.0.sel.lock().unwrap().clone();
         sel.map_or(Lu::Absent, Lu::Texte)
+    }
+
+    fn creer_sel(&self, texte: &str) -> io::Result<()> {
+        self.0.essayer(Action::Sel)?;
+        let mut sel = self.0.sel.lock().unwrap();
+        if let Some(autre) = self.0.sel_d_un_autre.lock().unwrap().take() {
+            *sel = Some(autre);
+        }
+        if sel.is_some() {
+            return Err(io::Error::new(ErrorKind::AlreadyExists, "déjà là"));
+        }
+        *sel = Some(texte.to_string());
+        drop(sel);
+        self.0.changer();
+        Ok(())
     }
 
     fn garder_sel(&self, texte: &str) -> io::Result<()> {

@@ -134,20 +134,31 @@ impl Ecrivain {
     /// Le sel gardé, ou un neuf s'il n'y en a pas, ou s'il est abîmé ; et si ce neuf n'a pas pu
     /// être gardé (il ne servira qu'à ce lancement).
     fn sel(&self) -> (Sel, bool) {
-        let lu = self.partage.disque.lire_sel();
-        let tenu = matches!(lu, Lu::Illisible);
-        let garde = match lu {
-            Lu::Texte(t) => sel::lire(&t),
-            Lu::Absent | Lu::Etranger | Lu::Illisible => None,
-        };
-        let mut refuse = false;
-        let sel = Sel::new(garde.unwrap_or_else(|| {
-            let neuf = sel::neuf(self.partage.bord());
+        let disque = &self.partage.disque;
+        let lu = disque.lire_sel();
+        let (absent, tenu) = (matches!(lu, Lu::Absent), matches!(lu, Lu::Illisible));
+        if let Some(garde) = sel_lu(lu) {
+            return (Sel::new(garde), false);
+        }
+        let neuf = sel::neuf(self.partage.bord());
+        if tenu {
             // Tenu par un autre programme, il ne se remplace pas : un sel d'un jour, comme prévu.
-            refuse = !tenu && self.partage.disque.garder_sel(&sel::ecrire(neuf)).is_err();
-            neuf
-        }));
-        (sel, refuse)
+            return (Sel::new(neuf), false);
+        }
+        // Absent, il est créé, jamais remplacé : un autre lancement a pu le créer en même temps.
+        // Abîmé, il est remplacé d'un coup.
+        let texte = sel::ecrire(neuf);
+        let pose = if absent {
+            disque.creer_sel(&texte)
+        } else {
+            disque.garder_sel(&texte)
+        };
+        // Celui qui est gardé vaut pour tous les lancements, même s'il vient d'un autre : les
+        // mêmes noms ont les mêmes codes.
+        match sel_lu(disque.lire_sel()) {
+            Some(garde) => (Sel::new(garde), false),
+            None => (Sel::new(neuf), pose.is_err()),
+        }
     }
 
     /// Ouvre le journal, au début puis quand ce lancement devient le principal.
@@ -375,5 +386,13 @@ impl Ecrivain {
             Decision::Laisser => Ok(()),
         };
         self.declaration_reste = fait.is_err();
+    }
+}
+
+/// Le sel d'un fichier lu, s'il est bon.
+fn sel_lu(lu: Lu) -> Option<[u8; 16]> {
+    match lu {
+        Lu::Texte(t) => sel::lire(&t),
+        Lu::Absent | Lu::Etranger | Lu::Illisible => None,
     }
 }

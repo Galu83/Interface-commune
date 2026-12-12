@@ -233,6 +233,7 @@ fn rien_a_travers_un_dossier_qui_est_un_lien() {
     assert!(matches!(disque.lire(JOURNAL), Lu::Illisible));
     assert!(matches!(disque.lire_sel(), Lu::Illisible));
     assert!(disque.garder_sel("sel").is_err());
+    assert!(disque.creer_sel("sel").is_err());
     let la: Vec<String> = fs::read_dir(&cible)
         .unwrap()
         .map(|e| fs::read_to_string(e.unwrap().path()).unwrap())
@@ -311,6 +312,42 @@ fn le_sel_et_la_declaration_se_remplacent() {
     assert_eq!((reste, d.texte("journal-sel-neuf")), (1, None));
     disque.retirer_declaration().unwrap();
     assert!(matches!(disque.lire_declaration(), Lu::Absent));
+}
+
+/// Deux lancements créent le sel en même temps : un seul le crée, et chacun relit celui-là, entier.
+/// Sans quoi chacun garderait le sien pour ce lancement, et le dirait au journal.
+#[test]
+fn deux_lancements_creent_le_meme_sel() {
+    let d = Dossier::new("sel-a-deux");
+    let lu = |l: Lu| match l {
+        Lu::Texte(t) => Some(t),
+        Lu::Absent | Lu::Etranger | Lu::Illisible => None,
+    };
+    for tour in 0..50 {
+        fs::remove_file(d.0.join("journal-sel")).unwrap_or_default();
+        let depart = Barrier::new(2);
+        let lus: Vec<(bool, Option<String>)> = scope(|s| {
+            let fils = ["un", "deux"].map(|qui| {
+                let (depart, disque) = (&depart, d.disque());
+                s.spawn(move || {
+                    depart.wait();
+                    let cree = disque.creer_sel(&format!("{qui} {tour}")).is_ok();
+                    (cree, lu(disque.lire_sel()))
+                })
+            });
+            fils.map(|f| f.join().unwrap()).to_vec()
+        });
+        assert_eq!(lus.iter().filter(|(cree, _)| *cree).count(), 1, "tour {tour}");
+        assert_eq!(lus[0].1, lus[1].1, "tour {tour}");
+        assert!(
+            lus[0]
+                .1
+                .as_deref()
+                .is_some_and(|t| t.ends_with(&format!(" {tour}")))
+        );
+    }
+    // Il ne remplace jamais celui qui est là.
+    assert!(d.disque().creer_sel("autre").is_err());
 }
 
 /// Un fichier trop gros, ou qui n'est pas du texte, n'est pas à nous.

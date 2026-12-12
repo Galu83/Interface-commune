@@ -174,6 +174,19 @@ impl Disque for VraiDisque {
         lire_chemin(chemin, SEL_MAX)
     }
 
+    fn creer_sel(&self, texte: &str) -> io::Result<()> {
+        vrai_dossier(&self.dossier)?;
+        fs::create_dir_all(&self.dossier)?;
+        // `create_new` refuse ce qui existe déjà, un lien compris. Tenu seul le temps de l'écrire :
+        // qui le lit en même temps attend son tour (`patiemment`), et ne le voit jamais à moitié.
+        let mut f = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .share_mode(0)
+            .open(self.dossier.join(sel::FICHIER))?;
+        f.write_all(texte.as_bytes())
+    }
+
     fn garder_sel(&self, texte: &str) -> io::Result<()> {
         self.garder(sel::FICHIER, sel::PROVISOIRE, texte)
     }

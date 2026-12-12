@@ -67,3 +67,24 @@ fn le_sel_abime_est_refait() {
         assert_eq!(apres == avant, garde);
     }
 }
+
+/// Un autre lancement crée le sel entre la lecture de celui-ci et sa création : c'est le sien qui
+/// sert, sans rien dire, et les mêmes noms ont les mêmes codes dans les deux.
+#[test]
+fn le_sel_cree_par_un_autre_lancement_sert() {
+    let autre = ecrire([9; 16]);
+    let b = Banc::new();
+    *b.disque.sel_d_un_autre.lock().unwrap() = Some(autre.clone());
+    let j = b.ouvrir();
+    j.info("essai", "sur POSTE-INVENTE");
+    vider(&j);
+    assert_eq!(b.disque.sel.lock().unwrap().as_deref(), Some(autre.as_str()));
+    // Le même message, ce sel déjà là : la même ligne, et rien d'autre.
+    let deja = Banc::new();
+    *deja.disque.sel.lock().unwrap() = Some(autre);
+    let k = deja.ouvrir();
+    k.info("essai", "sur POSTE-INVENTE");
+    vider(&k);
+    assert_eq!(b.lignes(JOURNAL), deja.lignes(JOURNAL));
+    assert_eq!(b.lignes(JOURNAL).len(), 1);
+}
