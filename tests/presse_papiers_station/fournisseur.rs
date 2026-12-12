@@ -110,14 +110,22 @@ pub fn fenetre_du_fournisseur() -> HWND {
     }
 }
 
+/// Ce que fait `sans_panique` de la bibliothèque (non publique), pour cet essai : une panique ne
+/// traverse jamais la procédure que Windows appelle ; `sure` est rendue à sa place.
+fn sans_panique<R>(sure: R, f: impl FnOnce() -> R) -> R {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or(sure)
+}
+
 extern "system" fn reponses(h: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-    if message == WM_RENDERFORMAT {
-        std::thread::sleep(Duration::from_millis(ATTENTE.load(Ordering::Acquire)));
-        poser_ouvert(CF_UNICODETEXT, &octets("promis"));
-        return LRESULT(0);
-    }
-    // SAFETY: le traitement ordinaire de Windows.
-    unsafe { DefWindowProcW(h, message, w, l) }
+    sans_panique(LRESULT(0), || {
+        if message == WM_RENDERFORMAT {
+            std::thread::sleep(Duration::from_millis(ATTENTE.load(Ordering::Acquire)));
+            poser_ouvert(CF_UNICODETEXT, &octets("promis"));
+            return LRESULT(0);
+        }
+        // SAFETY: le traitement ordinaire de Windows.
+        unsafe { DefWindowProcW(h, message, w, l) }
+    })
 }
 
 /// Promet un texte, sans le donner.

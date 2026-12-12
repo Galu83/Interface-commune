@@ -143,29 +143,37 @@ struct Recherche {
     trouvee: Option<HWND>,
 }
 
+/// Ce que fait `sans_panique` de la bibliothèque (non publique), pour cet essai : une panique ne
+/// traverse jamais la procédure que Windows appelle ; `sure` est rendue à sa place.
+fn sans_panique<R>(sure: R, f: impl FnOnce() -> R) -> R {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or(sure)
+}
+
 /// Appelée par `EnumWindows` pour chaque fenêtre.
 ///
 /// # Safety
 ///
 /// `lp` est l'adresse d'une [`Recherche`] vivante, que rien d'autre n'emprunte.
 unsafe extern "system" fn examiner(h: HWND, lp: LPARAM) -> BOOL {
-    // SAFETY: promis par l'appelant (`fenetre`, seul à l'employer).
-    let r = unsafe { &mut *(lp.0 as *mut Recherche) };
-    let mut pid = 0u32;
-    // SAFETY: `pid` est local ; si la fenêtre a disparu, il reste à 0.
-    unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
-    if pid != r.pid {
-        return BOOL(1);
-    }
-    let mut tampon = [0u16; 256];
-    // SAFETY: un tampon local, donné avec sa taille.
-    let n = unsafe { GetWindowTextW(h, &mut tampon) };
-    let titre = String::from_utf16_lossy(tampon.get(..n.max(0) as usize).unwrap_or_default());
-    if titre == r.titre {
-        r.trouvee = Some(h);
-        return BOOL(0);
-    }
-    BOOL(1)
+    sans_panique(BOOL(0), || {
+        // SAFETY: promis par l'appelant (`fenetre`, seul à l'employer).
+        let r = unsafe { &mut *(lp.0 as *mut Recherche) };
+        let mut pid = 0u32;
+        // SAFETY: `pid` est local ; si la fenêtre a disparu, il reste à 0.
+        unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+        if pid != r.pid {
+            return BOOL(1);
+        }
+        let mut tampon = [0u16; 256];
+        // SAFETY: un tampon local, donné avec sa taille.
+        let n = unsafe { GetWindowTextW(h, &mut tampon) };
+        let titre = String::from_utf16_lossy(tampon.get(..n.max(0) as usize).unwrap_or_default());
+        if titre == r.titre {
+            r.trouvee = Some(h);
+            return BOOL(0);
+        }
+        BOOL(1)
+    })
 }
 
 /// La fenêtre de ce programme qui porte ce titre.

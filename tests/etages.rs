@@ -543,32 +543,48 @@ fn procedures_de_windows(code: &str) -> Vec<(String, String)> {
     trouvees
 }
 
-/// Chaque procédure que Windows appelle (`extern "system" fn`, partout dans `src/`, essais
-/// compris) passe par la garde commune `sans_panique` (`src/bords/garde.rs`) : une panique qui
-/// en sortirait arrêterait tout le processus (`docs/SECURITE.md`).
+/// Le corps d'une procédure de Windows commence-t-il par un vrai appel de la garde commune ?
+/// Un mot cité dans une chaîne, ou un appel plus loin dans le corps, ne suffit pas : tout ce qui
+/// précède l'appel pourrait paniquer sans garde.
+fn garde_en_tete(corps: &str) -> bool {
+    corps
+        .trim_start()
+        .strip_prefix('{')
+        .is_some_and(|c| c.trim_start().starts_with("sans_panique("))
+}
+
+/// Chaque procédure que Windows appelle (`extern "system" fn`, partout dans `src/`, `tests/` et
+/// `examples/`, essais compris) commence par un appel à la garde `sans_panique`
+/// (`src/bords/garde.rs`, et sa copie dans chaque essai qui n'a pas accès à la bibliothèque) :
+/// une panique qui en sortirait arrêterait tout le processus (`docs/SECURITE.md`).
 #[test]
 fn chaque_procedure_de_windows_passe_par_la_garde() {
     let exemple = "type P = unsafe extern \"system\" fn(u32) -> u32;\n\
         extern \"system\" fn gardee(m: u32) -> u32 { sans_panique(\"x\", 0, || { m }) }\n\
-        unsafe extern \"system\" fn nue(m: u32) -> u32 { if m > 0 { 1 } else { 0 } }";
+        unsafe extern \"system\" fn nue(m: u32) -> u32 { if m > 0 { 1 } else { 0 } }\n\
+        extern \"system\" fn citee(m: u32) -> u32 { let _ = \"sans_panique(\"; m }\n\
+        extern \"system\" fn tardive(m: u32) -> u32 { let a = m + 1; sans_panique(\"x\", 0, || a) }";
     let vues = procedures_de_windows(exemple);
     let noms: Vec<&str> = vues.iter().map(|(n, _)| n.as_str()).collect();
-    assert_eq!(noms, ["gardee", "nue"]);
-    assert!(contient(&vues[0].1, "sans_panique") && !contient(&vues[1].1, "sans_panique"));
+    assert_eq!(noms, ["gardee", "nue", "citee", "tardive"]);
+    let gardees: Vec<bool> = vues.iter().map(|(_, c)| garde_en_tete(c)).collect();
+    assert_eq!(gardees, [true, false, false, false]);
 
     let mut toutes = 0;
     let mut sans_garde = Vec::new();
-    for chemin in sources(&Path::new(RACINE).join("src")) {
-        let texte = fs::read_to_string(&chemin).unwrap_or_else(|e| panic!("{chemin:?} : {e}"));
-        let relatif = chemin
-            .strip_prefix(RACINE)
-            .unwrap_or(&chemin)
-            .display()
-            .to_string();
-        for (nom, corps) in procedures_de_windows(&sans_commentaires(&texte)) {
-            toutes += 1;
-            if !contient(&corps, "sans_panique") {
-                sans_garde.push(format!("{relatif} : {nom}"));
+    for dossier in ["src", "tests", "examples"] {
+        for chemin in sources(&Path::new(RACINE).join(dossier)) {
+            let texte = fs::read_to_string(&chemin).unwrap_or_else(|e| panic!("{chemin:?} : {e}"));
+            let relatif = chemin
+                .strip_prefix(RACINE)
+                .unwrap_or(&chemin)
+                .display()
+                .to_string();
+            for (nom, corps) in procedures_de_windows(&sans_commentaires(&texte)) {
+                toutes += 1;
+                if !garde_en_tete(&corps) {
+                    sans_garde.push(format!("{relatif} : {nom}"));
+                }
             }
         }
     }
@@ -578,7 +594,7 @@ fn chaque_procedure_de_windows_passe_par_la_garde() {
     );
     assert!(
         sans_garde.is_empty(),
-        "une procédure que Windows appelle passe par `sans_panique` : {sans_garde:?}"
+        "une procédure que Windows appelle commence par `sans_panique(` : {sans_garde:?}"
     );
 }
 
