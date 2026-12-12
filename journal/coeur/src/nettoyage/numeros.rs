@@ -107,13 +107,20 @@ const MOTS_MAX: usize = 3;
 const ENVELOPPES: [&str; 3] = ["some(", "ok(", "err("];
 
 /// Ce qui peut suivre un mot annonceur, juste derrière lui, en plus d'un blanc ou d'une fin de
-/// ligne : un signe qui annonce, un guillemet ou une parenthèse qui ouvre. Derrière une virgule,
-/// un point, ou rien, il n'annonce rien (`SN, n° 4`) ; derrière un chiffre, seulement s'il le
-/// permet ([`Annonceur::chiffre`]).
-const DERRIERE_LA_CLE: &str = "_-:=#>→\\\"'([«“`";
+/// ligne : un signe qui annonce, un guillemet ou une parenthèse qui ouvre ou qui ferme le mot.
+/// Derrière une virgule, un point, ou rien, il n'annonce rien (`SN, n° 4`) ; derrière un
+/// chiffre, seulement s'il le permet ([`Annonceur::chiffre`]).
+const DERRIERE_LA_CLE: &str = "_-:=#>→\\\"'([«“`”»)]";
 
-/// Ce qui peut fermer un mot annonceur entre guillemets, avant son signe : `"key":"…"`, `\"key\":…`.
+/// Ce qui peut fermer un mot annonceur entre guillemets droits, avant son signe : `"key":"…"`,
+/// `\"key\":…`. Un guillemet droit ouvre aussi bien qu'il ferme : sans signe derrière lui, il
+/// ouvre la valeur (`serial "XYZ12"`).
 const GUILLEMETS: &str = "\\\"'`";
+
+/// Ce qui ne fait que fermer un mot annonceur entre guillemets ou entre parenthèses
+/// (`«série» : …`, `“serial”: …`, `(série) …`, `[SerialNumber] …`) : l'annonce continue derrière,
+/// comme si le mot finissait là.
+const FERMANTS: &str = "”»)]";
 
 /// Ce que [`valeur`] passe avant la valeur, en plus des blancs.
 const DEVANT_LA_VALEUR: &str = "\"'\\=:>→[(«“`";
@@ -194,6 +201,16 @@ fn valeur_annoncee(c: &[char], i: usize) -> Option<Valeur> {
         // « série n° 12 », « serial number : 12 ».
         debut = entre_deux(c, fin);
     }
+    // Ce qui ferme le mot (`«série» : …`, `(numéro) 4C4C-4544`) : le mot finit derrière lui, et
+    // ce qui le suit doit pouvoir suivre un mot annonceur (`«série», vue` n'annonce rien).
+    let mut mot_fini = cle;
+    let fermant = tant_que(c, debut, |x| FERMANTS.contains(x));
+    if fermant > debut {
+        if !derriere_le_mot(a(c, fermant)) {
+            return None;
+        }
+        (debut, mot_fini) = (entre_deux(c, fermant), fermant);
+    }
     // Le signe, ou derrière un guillemet qui ferme le mot (`"key":"…"`) ; sans guillemet,
     // `ferme_le_mot` est `debut`, et c'est le même signe.
     let ferme_le_mot = tant_que(c, debut, |x| GUILLEMETS.contains(x));
@@ -208,7 +225,7 @@ fn valeur_annoncee(c: &[char], i: usize) -> Option<Valeur> {
     if annonceur.signe && signe.is_none() {
         // Un chiffre collé au mot (`n°12345678`) : `apres_la_cle` l'a déjà pesé.
         let annonce = a(c, cle).is_numeric()
-            || (blanc_de_ligne(a(c, cle))
+            || (blanc_de_ligne(a(c, mot_fini))
                 && (signe_apres_des_mots(c, debut) || ressemble_a_un_numero(c, debut)));
         // Sans signe, la valeur commence au premier morceau, guillemets et parenthèses compris :
         // `numéro (555) 000-0000` part en entier.
@@ -242,16 +259,19 @@ fn ligne_suivante(c: &[char], apres: usize, sans_signe: bool) -> Option<Valeur> 
 }
 
 /// Le mot annonceur écrit à `i`, s'il est suivi de ce qui le fait annoncer (un blanc, une fin de
-/// ligne, un signe, ce qui ouvre une valeur, un chiffre collé qu'il permet), et où il finit.
+/// ligne, un signe, ce qui ouvre une valeur ou ferme le mot, un chiffre collé qu'il permet), et
+/// où il finit.
 fn cle_valable(c: &[char], i: usize) -> Option<(usize, Annonceur)> {
     let (cle, annonceur) = apres_la_cle(c, i)?;
     let derriere = a(c, cle);
     // Un chiffre juste derrière : `apres_la_cle` ne le rend que pesé (`Annonceur::chiffre`).
-    let annonce = blanc_de_ligne(derriere)
-        || fin_de_ligne(derriere)
-        || DERRIERE_LA_CLE.contains(derriere)
-        || derriere.is_numeric();
-    annonce.then_some((cle, annonceur))
+    (derriere_le_mot(derriere) || derriere.is_numeric()).then_some((cle, annonceur))
+}
+
+/// Ce qui, juste derrière un mot annonceur, le fait annoncer : un blanc, une fin de ligne, ou un
+/// signe de [`DERRIERE_LA_CLE`].
+fn derriere_le_mot(x: char) -> bool {
+    blanc_de_ligne(x) || fin_de_ligne(x) || DERRIERE_LA_CLE.contains(x)
 }
 
 /// Ce qui peut séparer un annonceur de sa valeur, ou de son signe.

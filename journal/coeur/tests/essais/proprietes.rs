@@ -441,7 +441,7 @@ proptest! {
 /// Les formes d'annonce que tire `un_champ_annonce_ne_survit_pas` : ce qui annonce, ce qui en
 /// reste, et s'il faut un numéro devant la valeur (un mot qui n'annonce qu'avec un signe, sans
 /// signe : son premier morceau doit ressembler à un numéro).
-const ANNONCES: [(&str, &str, bool); 47] = [
+const ANNONCES: [(&str, &str, bool); 52] = [
     ("série : ", "série : ", false),
     ("S/N ", "S/N ", false),
     ("serial=", "serial=", false),
@@ -496,6 +496,12 @@ const ANNONCES: [(&str, &str, bool); 47] = [
     ("Nº", "Nº", true),
     ("SN", "SN", true),
     ("S/N", "S/N", true),
+    // Fermés par un guillemet ou une parenthèse.
+    ("“serial”: ", "“serial”: ", false),
+    ("«série» : ", "«série» : ", false),
+    ("(série) ", "(série) ", false),
+    ("[SerialNumber] ", "[SerialNumber] ", false),
+    ("(numéro) ", "(numéro) ", true),
 ];
 
 /// Des phrases où « clé », « numéro »… sont des mots ordinaires : elles restent lisibles.

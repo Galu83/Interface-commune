@@ -473,6 +473,24 @@ fn un_chiffre_colle_a_une_abreviation_l_annonce() {
     }
 }
 
+/// Un annonceur fermé par un guillemet ou une parenthèse (`”`, `»`, `)`, `]`) annonce comme s'il
+/// finissait là.
+#[test]
+fn un_annonceur_entre_guillemets_ou_parentheses_annonce() {
+    verifier(&[
+        ("“serial”: AB12 3456", "“serial”: #*"),
+        ("«série» : AB12-3456", "«série» : #*"),
+        ("(série) AB12-3456", "(série) #*"),
+        ("[SerialNumber] 7XYZ123", "[SerialNumber] #*"),
+        ("« clé » : ABCD-1234 ; fin", "« clé » : #* ; fin"),
+        ("(numéro) 4C4C-4544", "(numéro) #*"),
+        ("(série)\nAB12", "(série)\n#*"),
+    ]);
+    for reste in ["(numéro) 3 sur 12", "(la clé) USB", "«série», vue"] {
+        assert_eq!(propre(reste), reste);
+    }
+}
+
 /// Un identifiant unique a ses tirets : séparés autrement, ses groupes ne font pas un identifiant,
 /// et seule la longue suite de la fin part.
 #[test]
