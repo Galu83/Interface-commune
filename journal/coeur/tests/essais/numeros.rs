@@ -1,9 +1,10 @@
 //! Les numéros de série, de compte et les longues suites hexadécimales.
 //!
-//! Un mot annonceur (« série », « serial », « SN », « S/N » ; « clé », « key », « numéro »,
-//! « number » suivis d'un signe, ou d'un blanc et d'un morceau qui ressemble à un numéro) cache
-//! tout le champ qui le suit : jusqu'à la fin de la ligne, `;`,
-//! `|`, ce qui ferme la valeur si elle s'est ouverte (`"…"`, `(…)`), ou le mot annonceur suivant.
+//! Un mot annonceur (`ANNONCEURS`, `src/nettoyage/numeros.rs` : « série », « serial », « SN »,
+//! « S/N »… ; « clé », « key », « numéro », « number »… suivis d'un signe, de mots puis d'un signe,
+//! ou d'un blanc et de morceaux qui ressemblent à un numéro) cache tout le champ qui le suit :
+//! jusqu'à la fin de la ligne, `;`, `|`, ce qui ferme la valeur si elle s'est ouverte (`"…"`,
+//! `(…)`), ou le mot annonceur suivant. Seul au bout de sa ligne, il cache la ligne qui suit.
 
 use journal_commun_coeur::{Sel, nettoyer};
 
@@ -84,9 +85,9 @@ fn tout_le_champ_annonce_part() {
     ]);
 }
 
-/// « clé », « key », « numéro », « number » suivis d'un blanc annoncent quand le premier morceau
-/// qui suit (jusqu'au blanc suivant) a un chiffre et au moins `MORCEAU_MIN` signes (lettres,
-/// chiffres, `-`) : alors, tout le champ part.
+/// « clé », « key », « numéro », « number » suivis d'un blanc annoncent quand un des `MORCEAUX`
+/// premiers morceaux qui suivent (jusqu'au blanc suivant) a un chiffre et au moins `MORCEAU_MIN`
+/// signes (lettres, chiffres, `-`) : alors, tout le champ part.
 #[test]
 fn un_mot_ordinaire_suivi_d_un_numero_l_annonce() {
     verifier(&[
@@ -108,13 +109,11 @@ fn un_mot_ordinaire_suivi_d_un_numero_l_annonce() {
         "la CLÉ USB 3.0",
         // Trois signes ; pas de chiffre ; des signes qui ne comptent pas.
         "clé A12 vue",
-        "Numéro 123 sur 456",
         "clé ABCD-EFGH",
         "numéro 1.2.3",
         "clé 12,3",
-        // Pas un blanc juste derrière, ou un blanc qui finit la ligne.
+        // Pas un blanc juste derrière.
         "clé-1234",
-        "numéro\n4C4C-4544",
     ] {
         assert_eq!(propre(reste), reste);
     }
@@ -132,9 +131,7 @@ fn la_fin_du_champ_arrete_la_valeur() {
         ("série : AB12 | 3456", "série : #* | 3456"),
         ("série : \"AB12\" 3456 vu", "série : \"#*\" 3456 vu"),
         ("serial=(AB12) vu", "serial=(#*) vu"),
-        // Un annonceur en fin de ligne n'annonce rien ; le suivant, sur la même ligne, son champ.
-        ("série\nAB12", "série\nAB12"),
-        ("série :\nAB12", "série :\nAB12"),
+        // Le mot annonceur suivant, sur la même ligne, annonce son propre champ.
         ("série : AB12 S/N : CD34 ; fin", "série : #* S/N : #* ; fin"),
         ("série : S/N : CD34", "série : S/N : #*"),
         ("S/N AB12 clé = CD34", "S/N #* clé = #*"),
@@ -274,4 +271,170 @@ fn une_longue_suite_hexadecimale_devient_son_empreinte() {
     // Douze, pas onze ; et le même numéro garde son code.
     assert_eq!(propre("0123456789a"), "0123456789a");
     assert_eq!(propre("0123456789ab"), propre("0123456789AB"));
+}
+
+/// Les `MORCEAUX` premiers morceaux : l'un a un chiffre et `MORCEAU_MIN` signes, ou ils ont
+/// ensemble `CHIFFRES_MIN` chiffres (de toute écriture).
+#[test]
+fn trois_morceaux_sont_regardes() {
+    verifier(&[
+        // Un premier morceau trop court, ou sans chiffre, devant le vrai numéro.
+        ("clé USB 4C4C4544-0047", "clé #*"),
+        ("numéro BIOS 7XYZ123", "numéro #*"),
+        ("clé ABCD EFGH-1234", "clé #*"),
+        ("clé AAAAA BBBBB C1CCC vue", "clé #*"),
+        // Des groupes courts : un numéro de téléphone.
+        ("numéro 06 00 00 00 00", "numéro #*"),
+        ("numéro +33 6 00 00 00 00", "numéro #*"),
+        ("numéro (555) 000-0000", "numéro #*"),
+        ("Numéro 123 sur 456", "Numéro #*"),
+        ("key 12 34", "key #*"),
+        // Des chiffres d'une autre écriture comptent aussi.
+        ("key ４Ｃ４Ｃ-４５", "key #*"),
+        ("numéro ０６ ００ ００", "numéro #*"),
+        // « is » n'est pas un signe : c'est un morceau, et le suivant ressemble à un numéro.
+        ("product key is AAAA1-BBBB2-CCCC3-DDDD4-EEEE5", "product key #*"),
+    ]);
+    for reste in [
+        "la clé USB 3.0",
+        "le numéro 3 sur 12",
+        "numéro 2",
+        "clé de voûte",
+        "la clé USB 3.0 et le numéro 3 sur 12",
+        "numéro 1 sur 2 ou 3",
+        "product key is missing",
+        // Un quatrième morceau ne compte pas.
+        "numéro un deux trois 4567",
+    ] {
+        assert_eq!(propre(reste), reste);
+    }
+}
+
+/// Un annonceur seul au bout de sa ligne (des blancs et un signe permis derrière lui) cache la
+/// première ligne non vide qui suit, en entier, et rien de plus.
+#[test]
+fn un_annonceur_seul_sur_sa_ligne_annonce_la_suivante() {
+    verifier(&[
+        ("SerialNumber\r\n7XYZ123", "SerialNumber\r\n#*"),
+        ("SerialNumber  \nABC1234", "SerialNumber  \n#*"),
+        ("série\nAB12", "série\n#*"),
+        ("série :\nAB12", "série :\n#*"),
+        (
+            "Serial Number :\u{a0}\r\n\r\n  \t\r\n  7XYZ123",
+            "Serial Number :\u{a0}\r\n\r\n  \t\r\n  #*",
+        ),
+        // Toute la ligne, quoi qu'elle contienne ; la suivante reste.
+        ("S/N\n7XYZ 123 ; AB | CD\nsuite", "S/N\n#*\nsuite"),
+        ("série\nAB12  \nsuite", "série\n#*  \nsuite"),
+        // Un mot qui n'annonce qu'avec un signe : le signe, ou un numéro sur la ligne suivante.
+        ("clé :\nUSB", "clé :\n#*"),
+        ("numéro\n4C4C-4544", "numéro\n#*"),
+        ("vu le numéro\n06 00 00 00 00", "vu le numéro\n#*"),
+        ("ProductKey=\nAAAA1-BBBB2", "ProductKey=\n#*"),
+        // Pas seul : son champ est sur sa ligne.
+        ("série AB12\nCD34", "série #*\nCD34"),
+        // La ligne suivante commence par un annonceur : elle est à lui.
+        ("série\nS/N : AB12", "série\nS/N : #*"),
+    ]);
+    for reste in [
+        "la clé\nUSB 3.0",
+        "le numéro\nsuivant",
+        "série",
+        "série\n\n \n",
+        "série :\r\n",
+        "série, \nAB12",
+    ] {
+        assert_eq!(propre(reste), reste);
+    }
+}
+
+/// Un annonceur collé derrière un mot compte quand un signe le suit.
+#[test]
+fn un_annonceur_colle_suivi_d_un_signe_compte() {
+    verifier(&[
+        ("ProductKey=AAAA1-BBBB2-CCCC3-DDDD4-EEEE5", "ProductKey=#*"),
+        ("licenseKey: ABCD-1234", "licenseKey: #*"),
+        ("phoneNumber: 0600000000", "phoneNumber: #*"),
+        ("deviceNumber=AB12XY", "deviceNumber=#*"),
+        ("phoneNumber : 0600000000 ; fin", "phoneNumber : #* ; fin"),
+        ("apiKey -> ABCD-1234", "apiKey -> #*"),
+    ]);
+    for reste in [
+        "keyboard=k1",
+        "monkey 1234 bananes",
+        "phoneNumber 0600000000",
+        "oncle : 1234",
+        "article: 12",
+        "anumero : 1234",
+    ] {
+        assert_eq!(propre(reste), reste);
+    }
+}
+
+/// Jusqu'à `MOTS_MAX` mots entre l'annonceur et son signe.
+#[test]
+fn des_mots_entre_l_annonceur_et_son_signe() {
+    verifier(&[
+        ("clé de produit : AAAA1-BBBB2-CCCC3-DDDD4-EEEE5", "clé #*"),
+        ("numéro de téléphone : 0600000000", "numéro #*"),
+        ("clé d'activation = ABCD", "clé #*"),
+        ("Product Key Windows -> ABCD", "Product Key #*"),
+        ("vu le numéro de la carte : 1234 ; fin", "vu le numéro #* ; fin"),
+        // Un annonceur qui annonce toujours parmi ces mots : la valeur est à lui.
+        ("numéro de série : XYZ12", "numéro de série : #*"),
+        ("clé série : XYZ12", "clé série : #*"),
+    ]);
+    for reste in [
+        "la clé de la porte du fond : 3",
+        "la clé de voûte",
+        "numéro de version",
+    ] {
+        assert_eq!(propre(reste), reste);
+    }
+}
+
+/// D'autres mots qui annoncent un numéro.
+#[test]
+fn les_autres_annonceurs() {
+    verifier(&[
+        ("Service Tag: 7XYZ123", "Service Tag: #*"),
+        ("Asset Tag: ABC123", "Asset Tag: #*"),
+        ("Product ID: 00000-00000-00000-AA123", "Product ID: #*"),
+        ("N° ABC123", "N° #*"),
+        ("Nº ABC123", "Nº #*"),
+        ("S.N.: ABC123", "S.N.: #*"),
+        ("SN. ABC123", "SN. #*"),
+        ("Ser. No. ABC123", "Ser. No. #*"),
+        ("Seriennummer: ABC123", "Seriennummer: #*"),
+        // Collés, ou écrits autrement.
+        ("serviceTag=7XYZ123", "serviceTag=#*"),
+        (r#"{"productId":"00000-AA123"}"#, r##"{"productId":"#*"}"##),
+        ("asset_tag ABC123", "asset_tag #*"),
+        ("Service Tag\r\n7XYZ123", "Service Tag\r\n#*"),
+    ]);
+    for reste in [
+        "le tag : v1.2.3",
+        "S-1 et N° 4 sur 12",
+        "un service tag",
+        "Product ID inconnu",
+    ] {
+        assert_eq!(propre(reste), reste);
+    }
+}
+
+/// Un annonceur échappé ou mal lu se reconnaît, comme un nom.
+#[test]
+fn un_annonceur_echappe_ou_mal_lu_annonce() {
+    verifier(&[
+        ("SÃ©rie : ABC123", "SÃ©rie : #*"),
+        ("s%C3%A9rie=ABC123", "s%C3%A9rie=#*"),
+        (r"s\u00e9rie : ABC123", r"s\u00e9rie : #*"),
+        (r"num\u{e9}ro : 0600000000", r"num\u{e9}ro : #*"),
+        ("num?ro : 0600000000", "num?ro : #*"),
+        ("cl\u{FFFD} : ABCD-1234", "cl\u{FFFD} : #*"),
+        ("NUMÃ‰RO DE TÃ‰LÃ‰PHONE : 0600000000", "NUMÃ‰RO #*"),
+    ]);
+    for reste in ["s?n : 12", "?ey : 12", "cl? de voûte"] {
+        assert_eq!(propre(reste), reste);
+    }
 }
