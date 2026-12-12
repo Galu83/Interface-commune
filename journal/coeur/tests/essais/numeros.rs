@@ -180,6 +180,9 @@ fn une_phrase_derriere_un_annonceur_est_cachee() {
         ("serial channel: sent 01 02", "serial #*"),
         ("série > AB1", "série > #*"),
         ("série du casque : A1", "série #*"),
+        // Derrière un point, comme derrière un blanc : une fin de phrase aussi.
+        ("fin de la série. Ensuite", "fin de la série. #*"),
+        ("fin de la série.\nDémarrage", "fin de la série.\n#*"),
     ]);
 }
 
@@ -190,7 +193,6 @@ fn ce_qui_n_est_pas_vraiment_annonce_reste() {
     for dit in [
         "aSN=XYZ12 et SNx=XYZ12",
         "S-1 et SN, n° 4 sur 12",
-        "fin de la série. Ensuite",
         "séries : 3 essais",
         "la clé USB 3.0 et le numéro 3 sur 12",
         "clés : 3, numéros : 4, keyboard=k1",
@@ -491,12 +493,17 @@ fn un_chiffre_colle_a_un_annonceur_se_pese() {
     }
 }
 
-/// Un point, un tiret ou un souligné juste derrière un annonceur qui n'annonce qu'avec un signe
-/// valent un blanc : la valeur se pèse comme derrière un blanc. Derrière un point, un annonceur
-/// qui annonce toujours pèse aussi la sienne.
+/// Un point, un tiret ou un souligné juste derrière un annonceur valent un blanc : un mot
+/// ordinaire pèse sa valeur comme derrière un blanc ; un annonceur qui annonce toujours cache
+/// tout, comme derrière un blanc, sans exception pour le point.
 #[test]
 fn un_point_ou_un_tiret_derriere_l_annonceur_vaut_un_blanc() {
     verifier(&[
+        ("S/N. ABCDEFGH", "S/N. #*"),
+        ("S/N. 123", "S/N. #*"),
+        ("Serial. 123", "Serial. #*"),
+        // « SN » suivi d'un point, et non « SN. » suivi d'un chiffre collé.
+        ("SN.7", "SN.#*"),
         ("S/N. 7XYZ1234", "S/N. #*"),
         ("N°. 12345678", "N°. #*"),
         ("numéro-12345678", "numéro-#*"),
@@ -510,9 +517,6 @@ fn un_point_ou_un_tiret_derriere_l_annonceur_vaut_un_blanc() {
         ("SN.ABC123", "SN.#*"),
     ]);
     for reste in [
-        // Une fin de phrase.
-        "fin de la série. Ensuite",
-        "fin de la série.\nDémarrage",
         // Rien qui ressemble à un numéro.
         "la clé-de-voûte",
         "le numéro. Puis 3 essais",
@@ -520,10 +524,54 @@ fn un_point_ou_un_tiret_derriere_l_annonceur_vaut_un_blanc() {
         "N°. 3 sur 12",
         // Une virgule n'annonce rien.
         "SN, n° 4",
-        // Une lettre collée prolonge le mot : ce n'est plus l'annonceur.
-        "N°ABC123",
-        "S/NABC123",
     ] {
+        assert_eq!(propre(reste), reste);
+    }
+}
+
+/// Ce qui ouvre une valeur (guillemet, parenthèse), collé derrière un mot ordinaire de la table,
+/// vaut un blanc : la valeur se pèse comme derrière un blanc.
+#[test]
+fn une_ouverture_collee_vaut_un_blanc() {
+    verifier(&[
+        ("n°(12345678)", "n°#*"),
+        ("numéro\"12345678\"", "numéro#*"),
+        ("N°«12345678»", "N°#*"),
+        ("clé[ABCD-1234] ; fin", "clé#* ; fin"),
+    ]);
+    for reste in ["n°(3)", "numéro\"2\"", "la clé(s) USB 3.0"] {
+        assert_eq!(propre(reste), reste);
+    }
+}
+
+/// Un chiffre collé derrière un mot fermé (par `)`, `]`, `»`…) se pèse comme collé derrière le
+/// mot lui-même.
+#[test]
+fn un_chiffre_colle_derriere_un_mot_ferme_se_pese() {
+    verifier(&[
+        ("(n°)12345678", "(n°)#*"),
+        ("[SN]7XYZ1234", "[SN]#*"),
+        ("«série»12345678", "«série»#*"),
+        ("vu (SN)7XYZ1234 hier ; fin", "vu (SN)#* ; fin"),
+    ]);
+    for reste in ["(n°)2", "[SN]7", "«série»2", "(série)suite"] {
+        assert_eq!(propre(reste), reste);
+    }
+}
+
+/// Une lettre collée derrière un annonceur écrit avec un signe (« N° », « S/N », « S.N. ») se
+/// pèse comme un chiffre collé : aucune lettre ne le prolonge en un autre mot. Derrière un mot
+/// fait de lettres seules (« SN », « serial »), une lettre collée le prolonge (« SNMP ») : ce
+/// n'est plus lui.
+#[test]
+fn une_lettre_collee_derriere_une_abreviation_a_signe_se_pese() {
+    verifier(&[
+        ("N°ABC123", "N°#*"),
+        ("S/NABC123", "S/N#*"),
+        ("S.N.ABC123", "S.N.#*"),
+        ("Nºabc12345", "Nº#*"),
+    ]);
+    for reste in ["N°ABC", "S/NABC", "SNABC123", "SerialABC123", "numéroABC123", "SNMP 3"] {
         assert_eq!(propre(reste), reste);
     }
 }

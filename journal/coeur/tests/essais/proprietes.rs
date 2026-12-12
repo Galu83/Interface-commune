@@ -494,10 +494,23 @@ fn ecritures(mot: &str) -> Vec<String> {
     toutes
 }
 
+/// Ce qui ouvre une valeur, collé derrière un mot ordinaire de la table : vaut un blanc.
+const OUVERTURES: [&str; 9] = ["(", "[", "\"", "'", "`", "«", "“", "‘", "‹"];
+
+/// Le mot de l'annonceur a-t-il un signe (« s/n », « n° », « s n. ») ? Une lettre collée derrière
+/// lui se pèse alors comme un chiffre collé.
+fn ecrit_avec_un_signe(annonceur: &Annonceur) -> bool {
+    annonceur
+        .mot
+        .chars()
+        .any(|x| !x.is_ascii_alphabetic() && x != ' ')
+}
+
 /// Les formes d'annonce d'un annonceur de la table, d'après sa forme : seul et suivi d'un signe,
 /// d'un blanc, d'un point ou d'un tiret ; suivi de mots puis d'un signe ; entre guillemets ou
-/// parenthèses ; seul au bout de sa ligne ; suivi d'un chiffre collé ; collé derrière un mot s'il
-/// le permet.
+/// parenthèses ; fermé et suivi d'un chiffre collé ; seul au bout de sa ligne ; suivi d'un
+/// chiffre collé ; d'une ouverture collée, s'il est un mot ordinaire ; d'une lettre collée, s'il
+/// est écrit avec un signe ; collé derrière un mot s'il le permet.
 fn formes(annonceur: &Annonceur) -> Vec<Annonce> {
     let mut formes: Vec<Annonce> = Vec::new();
     let mut ajouter = |annonce: String, garde: Option<String>, numero: bool| {
@@ -511,12 +524,24 @@ fn formes(annonceur: &Annonceur) -> Vec<Annonce> {
         for blanc in [" ", "\u{a0}", "  \t", "-", "_"] {
             ajouter(format!("{e}{blanc}"), None, annonceur.signe);
         }
-        // Derrière un point, tout annonceur pèse sa valeur.
-        ajouter(format!("{e}. "), None, true);
+        // Derrière un point comme derrière un blanc : un mot ordinaire pèse sa valeur.
+        ajouter(format!("{e}. "), None, annonceur.signe);
         ajouter(format!("{e} de la carte : "), Some(format!("{e} ")), false);
         for (ouvre, ferme) in ENTOURES {
             let sans_signe = !ferme.contains(':');
             ajouter(format!("{ouvre}{e}{ferme}"), None, annonceur.signe && sans_signe);
+            // Fermé, puis un chiffre collé (`[SN]7XYZ1234`) ; un guillemet droit ouvre aussi.
+            if let Some(fermant) = ferme.chars().next().filter(|x| *x != '"') {
+                ajouter(format!("{ouvre}{e}{fermant}"), None, true);
+            }
+        }
+        if annonceur.signe {
+            for ouvre in OUVERTURES {
+                ajouter(format!("{e}{ouvre}"), Some(e.clone()), true);
+            }
+        }
+        if ecrit_avec_un_signe(annonceur) {
+            ajouter(format!("{e}A"), Some(e.clone()), true);
         }
         ajouter(format!("{e}\r\n"), None, annonceur.signe);
         ajouter(format!("{e} :\n"), None, false);
@@ -575,9 +600,23 @@ fn mots_ordinaires() -> Vec<String> {
 }
 
 /// Tous les mots de la table, sous toutes leurs écritures : un chiffre collé derrière chacun se
-/// pèse.
+/// pèse. Sauf une écriture qui est aussi un annonceur qui annonce toujours suivi d'un point
+/// (« SN. ») : c'est lui, suivi d'un point, qui l'emporte, et il cache tout.
 fn annonceurs_ecrits() -> Vec<String> {
-    ANNONCEURS.iter().flat_map(|a| ecritures(a.mot)).collect()
+    let toujours: Vec<String> = ANNONCEURS
+        .iter()
+        .filter(|a| !a.signe)
+        .flat_map(|a| ecritures(a.mot))
+        .collect();
+    let ambigu = |e: &String| {
+        e.strip_suffix('.')
+            .is_some_and(|mot| toujours.iter().any(|t| t == mot))
+    };
+    ANNONCEURS
+        .iter()
+        .flat_map(|a| ecritures(a.mot))
+        .filter(|e| !ambigu(e))
+        .collect()
 }
 
 /// Chaque annonceur de la table a ses formes, et chacune annonce : une valeur derrière elle part,
@@ -595,7 +634,7 @@ fn chaque_annonceur_a_ses_formes() {
 }
 
 /// Des phrases où « clé », « numéro »… sont des mots ordinaires : elles restent lisibles.
-const LISIBLES: [&str; 14] = [
+const LISIBLES: [&str; 20] = [
     "la clé USB 3.0",
     "le numéro 3 sur 12",
     "numéro 2",
@@ -610,4 +649,10 @@ const LISIBLES: [&str; 14] = [
     "key1",
     "la clé-de-voûte",
     "le numéro. Puis 3 essais",
+    "N°ABC",
+    "S/NABC",
+    "SNABC123",
+    "n°(3)",
+    "[SN]7",
+    "(série)suite",
 ];

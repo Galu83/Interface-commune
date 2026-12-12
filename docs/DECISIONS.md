@@ -298,6 +298,9 @@ par `verifier-branche`.
       un tiret ou un souligné juste derrière l'annonceur valent un blanc (`SEPARE_LA_VALEUR`) ;
       derrière un point, même un annonceur qui annonce toujours pèse sa valeur, pour qu'une fin
       de phrase reste lisible (« la série. Ensuite »). `’` et `›` rejoignent `FERMANTS`.
+    - **Remplacé** (cinquième audit de suivi, A12f-1) : l'exception du point n'était pas de
+      l'Atelier Master, dont la règle disait seulement qu'un point vaut un blanc ; elle venait de
+      la passe de correction. Décision de l'Atelier Master : pas d'exception (n° 25).
     - **Les fermants à part des guillemets droits** : `”`, `»`, `)`, `]` ne font que fermer un
       mot (`FERMANTS`), l'annonce continue derrière eux ; un guillemet droit ouvre aussi bien
       qu'il ferme, et garde sa règle (`GUILLEMETS`).
@@ -335,3 +338,30 @@ par `verifier-branche`.
     - Ni état global neuf, ni dérogation neuve ; un essai de plus
       (`un_fil_d_essai_se_dit_fini_avant_de_lire_l_heure`). `Partage::vider_selon` (le vidage
       mesuré à une montre donnée) s'ajoute au paquet, pour `vider`.
+
+25. **Les annonceurs après le cinquième audit de suivi** (13 déc.) :
+    - **Pas d'exception pour le point** (A12f-1, décision de l'Atelier Master) : un point juste
+      derrière l'annonceur vaut un blanc, aussi pour un annonceur qui annonce toujours, qui cache
+      donc tout (`S/N. ABCDEFGH`, `S/N. 123`, `Serial. 123`). Le prix, assumé et écrit comme
+      celui d'« une série de 3 essais » : « la série. Ensuite » devient « la série. #numéro-… ».
+    - **Une ouverture collée vaut un blanc** (A12f-2) : un guillemet, une parenthèse ou un
+      crochet qui ouvre, collé derrière un mot ordinaire de la table, vaut un blanc
+      (`SEPARE_LA_VALEUR`) : `n°(12345678)`, `numéro"12345678"`, `N°«12345678»` sont cachés,
+      `n°(3)` reste. `‘` et `‹` rejoignent `DERRIERE_LA_CLE`, comme les autres ouvertures.
+    - **Ce qui est collé derrière un mot fermé se pèse comme collé au mot** (A12f-2) :
+      `(n°)12345678`, `[SN]7XYZ1234`, `«série»12345678` sont cachés ; `(n°)2`, `«série»2`
+      restent (`annonce_derriere`).
+    - **Une lettre collée derrière un annonceur écrit avec un signe se pèse** (A12f-3, choix de
+      la passe de correction, que le brief de l'Atelier permettait, plutôt qu'écrire la
+      limite) : « S/N », « N° », « Nº », « S.N. », « Ser. No. » ne se prolongent en aucun autre
+      mot, donc une lettre collée se pèse comme un chiffre collé (`N°ABC123`, `S/NABC123`
+      cachés ; `N°ABC` reste ; `ecrit_avec_un_signe`). Derrière un mot fait de lettres seules,
+      une lettre collée le prolonge (« SNMP », « serialize ») : ce n'est plus l'annonceur. La
+      raison écrite dans `docs/SECURITE.md` (« Ce qui n'est pas couvert ») est corrigée en même
+      temps.
+    - **Le premier mot de la table qui annonce l'emporte** : quand deux mots sont écrits au même
+      endroit (« S.N. », ou « SN » suivi d'un point), `cle_valable` essaie chacun dans l'ordre
+      de la table (`apres_la_cle` les donne tous) ; `SN.7` est « SN » suivi d'un point, et il est
+      caché, comme `SN 7`.
+    - Ni état global neuf, ni dérogation neuve ; aucun essai retiré : trois essais exacts
+      s'ajoutent, et `formes` tire les nouvelles formes.
