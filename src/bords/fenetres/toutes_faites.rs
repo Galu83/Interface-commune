@@ -5,11 +5,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use eframe::egui::{self, Ui, ViewportCommand, vec2};
+use ic_coeur::gestes::simple::HAUTEUR_A_L_OUVERTURE;
+use ic_coeur::gestes::toutes_faites::{Echap, apres_echap};
 
 use super::autres::{AutresFenetres, Cadre, Contenu, Jeton, Ouverture};
 use crate::Textes;
 use crate::bords::verrou::verrou;
 use crate::dessin::couleur::couleur;
+use crate::mesures::LECTURE_BARRE_MARGES;
 use crate::place::Place;
 use crate::theme::Palette;
 
@@ -177,8 +180,11 @@ impl Contenu for ContenuSimple {
         egui::Frame::new().fill(couleur(p.fond)).show(ui, |ui| {
             clic = dessiner_simple(ui, p, &self.textes, &donnees, &mut self.etat);
         });
-        if echap && !self.etat.abandonner() {
-            cadre.fermer();
+        if echap {
+            match apres_echap(self.etat.confirmation_en_attente()) {
+                Echap::AbandonnerLaConfirmation => self.etat.abandonner(),
+                Echap::Fermer => cadre.fermer(),
+            }
         }
         let h = self.etat.hauteur;
         if h > 0.0 && (h - self.hauteur_posee).abs() > 1.0 {
@@ -213,7 +219,7 @@ pub fn ouvrir_simple(
     rappel: impl FnMut(Reponse) + Send + 'static,
 ) -> Option<FenetreSimple> {
     let mut o = ouverture.fixe();
-    o.taille = [simple.largeur_fenetre(), 160.0];
+    o.taille = [simple.largeur_fenetre(), HAUTEUR_A_L_OUVERTURE];
     ouvrir(autres, cle, o, simple, |partage| ContenuSimple {
         partage,
         textes: textes.clone(),
@@ -252,7 +258,8 @@ struct ContenuLecture {
 impl Contenu for ContenuLecture {
     fn dessiner(&mut self, ui: &mut Ui, cadre: &mut Cadre<'_>) {
         let p = cadre.palette;
-        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        // La lecture n'a pas de confirmation : Échap la ferme.
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) && apres_echap(false) == Echap::Fermer {
             cadre.fermer();
         }
         let mut clic = None;
@@ -260,7 +267,10 @@ impl Contenu for ContenuLecture {
             ui.set_min_size(ui.available_size());
             if let Some(b) = self.barre.as_mut() {
                 egui::Frame::new()
-                    .inner_margin(egui::Margin::symmetric(12, 8))
+                    .inner_margin(egui::Margin::symmetric(
+                        LECTURE_BARRE_MARGES[0],
+                        LECTURE_BARRE_MARGES[1],
+                    ))
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.horizontal_centered(|ui| b(ui, p));

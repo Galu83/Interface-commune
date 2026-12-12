@@ -224,9 +224,14 @@ impl EtatSimple {
         self.choix.as_ref().map(|c| c.1.as_str())
     }
 
-    /// Échap : abandonne la confirmation qui attend ; vrai s'il y en avait une.
-    pub(crate) fn abandonner(&mut self) -> bool {
-        self.confirmer.take().is_some()
+    /// Une confirmation attend-elle (le premier clic d'un bouton qui en demande une) ?
+    pub(crate) fn confirmation_en_attente(&self) -> bool {
+        self.confirmer.is_some()
+    }
+
+    /// Abandonne la confirmation qui attend (Échap, selon le cœur).
+    pub(crate) fn abandonner(&mut self) {
+        self.confirmer = None;
     }
 
     fn clic(&self, cle: String) -> ClicSimple {

@@ -161,7 +161,10 @@ complète, bloc par bloc, est au §13.
   - les attentes des fenêtres (`gestes::attentes`, A12-8) : avant de créer ou de redessiner une
     fenêtre après un réveil de Windows (`ReveilDeWindows`, `attente_avant_creation`), après une
     destruction, les nouveaux essais d'une création ratée ; la fenêtre simple (`gestes::simple` :
-    largeur bornée, bouton validé) ; le second lancement (`gestes::lancement`, bloc N : noms,
+    largeur bornée, hauteur à l'ouverture, bouton validé) ; Échap dans la fenêtre simple et la
+    lecture (`gestes::toutes_faites::apres_echap`) ; la coupe du message d'une panique au journal
+    (`secours::message_de_panique`) ; le battement d'un fil qui attend
+    (`sonde::BATTEMENT_EN_ATTENTE`) ; le second lancement (`gestes::lancement`, bloc N : noms,
     arguments bornés et marqués, décisions, erreurs nommées) ;
   - les nombres qui décident de l'ouverture du volet et du petit menu, que les bords lisent sans
     les recopier : le focus redemandé (`ouverture::redemander_le_focus`,
@@ -170,7 +173,9 @@ complète, bloc par bloc, est au §13.
     (`IMAGE_BLOQUEE`), l'écart du petit menu (`placement::ECART_MENU`), l'icône supposée autour
     de la souris (`placement::icone_de_repli`), le coin d'arrivée sur l'écran de l'icône
     (`placement::coin_d_arrivee`), la taille atteinte au pixel près (`placement::a_sa_taille`),
-    la cadence des fondus (`theme::IMAGE_DE_FONDU`). Restent dans les bords les seuls nombres
+    la cadence des fondus (`theme::IMAGE_DE_FONDU`), la fermeture sans choix (Échap, focus perdu,
+    fermeture demandée : `ouverture::fermer_sans_choix`), la hauteur avant mesure
+    (`mesures::VOLET_HAUTEUR_AVANT_MESURE`, `MENU_HAUTEUR_AVANT_MESURE`). Restent dans les bords les seuls nombres
     de la mécanique de Windows (attentes entre deux essais, regards d'un fil :
     `docs/DECISIONS.md`) ;
   - le découpage d'une info-bulle trop longue sans couper un caractère (C-07), « même image →

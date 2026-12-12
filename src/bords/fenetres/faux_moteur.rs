@@ -216,6 +216,8 @@ thread_local! {
     pub(super) static REDUITE: Cell<bool> = const { Cell::new(false) };
     /// Les ordres que les fenêtres ont donnés (taille, titre…), depuis le début.
     pub(super) static ORDRES: RefCell<Vec<(ViewportId, ViewportCommand)>> = const { RefCell::new(Vec::new()) };
+    /// Les touches pressées dans ces fenêtres à la prochaine image.
+    pub(super) static TOUCHES: RefCell<Vec<(ViewportId, egui::Key)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Un faux moteur de fenêtres : egui croit avoir de vraies fenêtres, rien ne s'ouvre.
@@ -239,6 +241,17 @@ pub(super) fn contexte() -> egui::Context {
             info.events.push(egui::ViewportEvent::Close);
         }
         input.viewports.insert(vp.ids.this, info);
+        TOUCHES.with(|t| {
+            let touches = t.borrow();
+            let ici = touches.iter().filter(|(id, _)| *id == vp.ids.this);
+            input.events.extend(ici.map(|(_, key)| egui::Event::Key {
+                key: *key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }));
+        });
         let mut sortie = ctx.run_ui(input, |ui| (vp.viewport_ui_cb)(ui));
         sortie.textures_delta.clear();
     });

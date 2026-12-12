@@ -30,11 +30,8 @@ use sortie::{Bord, BordWindows, Destination};
 
 /// La clé de la fenêtre : une seule à la fois par logiciel.
 pub const CLE: &str = "signaler-un-probleme";
-/// Sa taille d'ouverture et sa plus petite taille (points) : en entier sur un écran de
-/// 1366 × 768 à 150 %, ou de 1920 × 1080 à 200 %.
-pub const TAILLE: [f32; 2] = [600.0, 440.0];
-/// La plus petite taille intérieure (points).
-pub const TAILLE_MIN: [f32; 2] = [360.0, 320.0];
+/// Sa taille d'ouverture et sa plus petite taille (points), décidées par le cœur.
+pub use ic_coeur::gestes::signaler::{TAILLE, TAILLE_MIN};
 
 /// Ce que le logiciel fournit : la description donne le rapport, ou la raison de l'échec, montrée
 /// telle quelle (vide : aucune).

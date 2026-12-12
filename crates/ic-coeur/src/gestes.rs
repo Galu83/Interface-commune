@@ -25,6 +25,7 @@
 //! - [`signaler`] : la fenêtre « Signaler un problème », ce qui s'y décide et ce qui en sort (C-136
 //!   à C-140) ;
 //! - [`simple`] : la fenêtre « simple », sa largeur et la validation de ses boutons (bloc H) ;
+//! - [`toutes_faites`] : ce que fait Échap dans la fenêtre simple et la fenêtre de lecture ;
 //! - [`sonde`] : la décision « bloqué », la veille du PC, les créations longues (bloc O) ; la
 //!   cause des images au repos du volet (C-125).
 
@@ -48,5 +49,6 @@ pub mod signaler;
 pub mod simple;
 pub mod sonde;
 mod temps;
+pub mod toutes_faites;
 
 pub use temps::Horodatage;

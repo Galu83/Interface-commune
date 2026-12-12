@@ -14,6 +14,11 @@ use crate::theme::Ton;
 
 /// Ce que l'utilisateur peut décrire, au plus (caractères).
 pub const DESCRIPTION_MAX: usize = 4_000;
+/// La taille d'ouverture de la fenêtre (points) : en entier sur un écran de 1366 × 768 à 150 %,
+/// ou de 1920 × 1080 à 200 %.
+pub const TAILLE: [f32; 2] = [600.0, 440.0];
+/// La plus petite taille intérieure de la fenêtre (points).
+pub const TAILLE_MIN: [f32; 2] = [360.0, 320.0];
 
 /// L'écran montré.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

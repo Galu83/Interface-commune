@@ -398,3 +398,12 @@ fn lieu_de_panique_sans_le_chemin_du_pc() {
     assert_eq!(lieu_court("lib.rs", 1), "lib.rs:1");
     assert_eq!(lieu_court("", 3), ":3");
 }
+
+/// Un fil qui attend bat plus souvent que la surveillance ne lit, avec les délais par défaut :
+/// il n'est jamais vu sans battement entre deux lectures.
+#[test]
+fn un_fil_qui_attend_bat_entre_deux_lectures() {
+    let d = Delais::default();
+    assert!(BATTEMENT_EN_ATTENTE < d.pas, "{d:?}");
+    assert!(BATTEMENT_EN_ATTENTE < d.blocage, "{d:?}");
+}

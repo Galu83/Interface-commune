@@ -27,7 +27,8 @@ use crate::surface::Choisi;
 use crate::systeme;
 use crate::theme::{self, Surface};
 use ic_coeur::gestes::ouverture::{
-    IMAGE_BLOQUEE, IMAGES_DE_MISE_EN_PLACE_MAX, IMAGES_DE_PREPARATION, nom_au_journal, redemander_le_focus,
+    IMAGE_BLOQUEE, IMAGES_DE_MISE_EN_PLACE_MAX, IMAGES_DE_PREPARATION, fermer_sans_choix, nom_au_journal,
+    redemander_le_focus,
 };
 
 pub(super) struct Volet<'a> {
@@ -521,8 +522,8 @@ impl Volet<'_> {
     /// Le clavier (Échap ferme), le focus, la garde des premiers instants et la fermeture.
     fn clavier(&mut self, ui: &egui::Ui, h: isize, debut: Instant, garde: Garde, action: Option<Choisi>) {
         let ctx = ui.ctx();
-        // Clavier : Échap pour fermer ; les flèches passent d'une ligne à l'autre (elles sont
-        // changées en Tab avant egui : `raw_input_hook`).
+        // Clavier : Échap pour fermer (la règle est dans le cœur) ; les flèches passent d'une ligne
+        // à l'autre (elles sont changées en Tab avant egui : `raw_input_hook`).
         let echap = ui.input(|i| i.key_pressed(Key::Escape));
         let focus = ui.input(|i| i.viewport().focused);
         if focus == Some(true) {
@@ -550,7 +551,7 @@ impl Volet<'_> {
             let prochaine = if depuis < GARDE { GARDE } else { GARDE_MAX };
             ctx.request_repaint_after(prochaine.saturating_sub(depuis));
         }
-        if echap || perdu || demande {
+        if fermer_sans_choix(echap, perdu, demande) {
             self.commencer_fermeture(ctx, None);
         } else if action.is_some() {
             self.commencer_fermeture(ctx, action);

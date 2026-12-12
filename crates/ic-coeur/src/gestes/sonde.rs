@@ -35,6 +35,10 @@ impl Default for Delais {
     }
 }
 
+/// Un fil qui attend son prochain message se réveille au moins aussi souvent pour battre : plus
+/// souvent que la surveillance ne lit les compteurs ([`Delais::pas`]).
+pub const BATTEMENT_EN_ATTENTE: Duration = Duration::from_secs(1);
+
 /// Un écart entre deux tours d'une boucle de surveillance qui dépasse largement son `pas`
 /// (plus de trois pas, et plus de 3 s) : la boucle elle-même n'a pas tourné, le PC dormait. Les
 /// horloges de Windows continuent de compter pendant la veille : sans cela, au réveil, chaque

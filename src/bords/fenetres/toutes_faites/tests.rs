@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::bords::fenetres::autres::id_de;
-use crate::bords::fenetres::faux_moteur::{CROIX, ORDRES, REDUITE, contexte, image};
+use crate::bords::fenetres::faux_moteur::{CROIX, ORDRES, REDUITE, TOUCHES, contexte, image};
 use crate::dessin::toutes_faites::essais::simple;
 use crate::dessin::toutes_faites::simple::HAUTEUR_MAX;
 use crate::textes::FRANCAIS;
@@ -323,4 +323,54 @@ fn la_fonction_du_logiciel_peut_rappeler_la_poignee() {
     assert_eq!(p.lire(|s| s.titre.clone()), "Changé");
     p.lire(|_| q.fermer());
     assert!(!p.ouverte());
+}
+
+/// Échap, comme le décide le cœur (`apres_echap`) : sans confirmation qui attend, il ferme la
+/// fenêtre simple et la fenêtre de lecture ; le rappel l'apprend. La barre du logiciel, au-dessus
+/// du texte lu, a les marges du cœur (`LECTURE_BARRE_MARGES`).
+#[test]
+fn echap_ferme_et_la_barre_a_les_marges_du_coeur() {
+    let ctx = contexte();
+    let f = AutresFenetres::default();
+    let recu = Arc::new(Mutex::new(Vec::<String>::new()));
+    let r1 = recu.clone();
+    let o = Ouverture::new("Démo", [0.0, 0.0]);
+    let simple = ouvrir_simple(&f, "simple", o, &FRANCAIS, simple(), move |r| {
+        r1.lock().unwrap().push(format!("{r:?}"))
+    })
+    .expect("ouverte");
+    let r2 = recu.clone();
+    let barre = Arc::new(Mutex::new(None::<(egui::Pos2, egui::Pos2)>));
+    let b = barre.clone();
+    let lecture = ouvrir_lecture(
+        &f,
+        "lecture",
+        Ouverture::new("Lecture", [500.0, 400.0]),
+        Lecture::de("Un texte inventé."),
+        Some(Box::new(move |ui: &mut Ui, _: &Palette| {
+            *b.lock().unwrap() = Some((ui.ctx().content_rect().min, ui.max_rect().min));
+        })),
+        move |r| r2.lock().unwrap().push(format!("{r:?}")),
+    )
+    .expect("ouverte");
+    let _ = image(&ctx, &f);
+    let _ = image(&ctx, &f);
+    let (fenetre, dedans) = barre.lock().unwrap().expect("la barre est dessinée");
+    assert_eq!(dedans.x - fenetre.x, f32::from(LECTURE_BARRE_MARGES[0]));
+    assert!(
+        dedans.y - fenetre.y >= f32::from(LECTURE_BARRE_MARGES[1]),
+        "{fenetre:?} {dedans:?}"
+    );
+    assert!(simple.ouverte() && lecture.ouverte());
+    TOUCHES.with(|t| {
+        let mut t = t.borrow_mut();
+        t.push((id_de("simple"), egui::Key::Escape));
+        t.push((id_de("lecture"), egui::Key::Escape));
+    });
+    let _ = image(&ctx, &f);
+    TOUCHES.with(|t| t.borrow_mut().clear());
+    let _ = image(&ctx, &f);
+    assert!(!simple.ouverte() && !lecture.ouverte());
+    assert!(f.cles().is_empty());
+    assert_eq!(*recu.lock().unwrap(), vec!["Fermee", "Fermee"]);
 }

@@ -66,6 +66,12 @@ pub const SEPARATEUR: f32 = 9.0;
 
 /// Largeur du volet, au moins.
 pub const VOLET_LARGEUR: f32 = 320.0;
+/// La hauteur du volet avant que son contenu ne soit mesuré (sa fenêtre, cachée, est créée à
+/// cette taille) ; il prend ensuite la hauteur de son contenu.
+pub const VOLET_HAUTEUR_AVANT_MESURE: f32 = 300.0;
+/// La hauteur du petit menu avant que ses lignes ne soient mesurées, comme
+/// [`VOLET_HAUTEUR_AVANT_MESURE`].
+pub const MENU_HAUTEUR_AVANT_MESURE: f32 = 200.0;
 /// Largeur du volet et du petit menu, au plus.
 pub const LARGEUR_MAX: f32 = 400.0;
 /// Marge autour du contenu du volet.
@@ -152,6 +158,9 @@ pub const NAVIGATION_MARGES: [i8; 4] = [10, 6, 18, 12];
 /// Les marges des fenêtres simples et de « Signaler un problème » (gauche et droite, haut et
 /// bas).
 pub const FENETRE_MARGES: [i8; 2] = [24, 20];
+/// Les marges de la barre que le logiciel dessine au-dessus du texte de la fenêtre de lecture
+/// (gauche et droite, haut et bas).
+pub const LECTURE_BARRE_MARGES: [i8; 2] = [12, 8];
 /// Hauteur d'un bouton ; aussi la largeur d'un bouton sans texte (carré).
 pub const BOUTON_HAUTEUR: f32 = 32.0;
 /// Largeur minimale d'un bouton qui a un texte.

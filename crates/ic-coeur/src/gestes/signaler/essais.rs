@@ -327,3 +327,16 @@ fn le_nom_propose_est_un_nom_de_fichier() {
     );
     assert_eq!(sortie::nom_propose(&FRANCAIS, ""), "Signalement.txt");
 }
+
+/// La fenêtre s'ouvre en entier sur les petits écrans visés (1366 × 768 à 150 %, 1920 × 1080 à
+/// 200 %), sa barre de titre comprise (32 points, celle de Windows 11), et sa plus petite taille
+/// ne dépasse pas sa taille d'ouverture.
+#[test]
+fn la_fenetre_tient_sur_les_petits_ecrans() {
+    for (ecran, echelle) in [([1366.0, 768.0], 1.5), ([1920.0, 1080.0], 2.0)] {
+        let [l, h] = [ecran[0] / echelle, ecran[1] / echelle];
+        assert!(TAILLE[0] <= l, "{ecran:?}");
+        assert!(TAILLE[1] + 32.0 <= h, "{ecran:?}");
+    }
+    assert!(TAILLE_MIN[0] <= TAILLE[0] && TAILLE_MIN[1] <= TAILLE[1]);
+}

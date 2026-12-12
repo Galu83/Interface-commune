@@ -6,7 +6,9 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Instant;
 
-use ic_coeur::gestes::secours::{EvenementPerte, Fin, Perte, Reprise, decider_la_reprise};
+use ic_coeur::gestes::secours::{
+    EvenementPerte, Fin, Perte, Reprise, decider_la_reprise, message_de_panique,
+};
 
 use super::Pertes;
 
@@ -75,11 +77,11 @@ pub fn superviser_les_fenetres(s: &mut impl Supervise, horloge: impl Fn() -> Ins
 }
 
 /// Le texte d'une panique attrapée, pour le journal : son message s'il est fixe (composé pendant la
-/// marche, il peut contenir un texte de l'utilisateur), son lieu et la dernière étape du fil.
+/// marche, il peut contenir un texte de l'utilisateur), coupé et mis sur une ligne par le cœur
+/// ([`message_de_panique`]), son lieu et la dernière étape du fil.
 pub(crate) fn cause_de_panique(p: &(dyn std::any::Any + Send)) -> String {
     let message = p.downcast_ref::<&'static str>().unwrap_or(&"message non noté");
-    let mut message: String = message.chars().take(300).collect();
-    message = message.replace(['\r', '\n'], " ");
+    let message = message_de_panique(message);
     let mut t = format!("panique : {message}");
     if let Some(lieu) = crate::sonde::lieu_de_la_derniere_panique() {
         t.push_str(&format!(", à {lieu}"));

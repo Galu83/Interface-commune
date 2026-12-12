@@ -17,6 +17,7 @@ use crate::menu::Choix;
 use crate::place::{Rect, centre_de};
 use crate::surface::{Choisi, LARGEUR, LARGEUR_MENU};
 use crate::theme::Surface;
+use ic_coeur::theme::mesures::{MENU_HAUTEUR_AVANT_MESURE, VOLET_HAUTEUR_AVANT_MESURE};
 
 /// Une valeur pour le volet et une pour le petit menu.
 struct ParSurface<T> {
@@ -352,7 +353,7 @@ pub fn veiller(
     let creee_a = Instant::now();
     let viewport = egui::ViewportBuilder::default()
         .with_title(format!("Volet de {}", logiciel.identite().nom))
-        .with_inner_size([LARGEUR, 300.0])
+        .with_inner_size([LARGEUR, VOLET_HAUTEUR_AVANT_MESURE])
         .with_decorations(false)
         .with_resizable(false)
         .with_always_on_top()
@@ -387,8 +388,8 @@ pub fn veiller(
                 voilee: None,
                 etape: Etape::Preparation(0),
                 tailles: ParSurface {
-                    volet: egui::vec2(LARGEUR, 300.0),
-                    menu: egui::vec2(LARGEUR_MENU, 200.0),
+                    volet: egui::vec2(LARGEUR, VOLET_HAUTEUR_AVANT_MESURE),
+                    menu: egui::vec2(LARGEUR_MENU, MENU_HAUTEUR_AVANT_MESURE),
                 },
                 borne: None,
                 effets: true,

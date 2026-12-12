@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use ic_coeur::gestes::demandes::phrase_demande_oubliee;
+use ic_coeur::gestes::sonde::BATTEMENT_EN_ATTENTE;
 
 use super::NonLues;
 use super::liens::Demande;
@@ -145,7 +146,7 @@ impl Reception {
                 Err(TryRecvError::Disconnected) => return None,
                 Err(TryRecvError::Empty) => {
                     crate::sonde::battement();
-                    self.reveil.attendre(1_000);
+                    self.reveil.attendre(BATTEMENT_EN_ATTENTE.as_millis() as u32);
                 }
             }
         }

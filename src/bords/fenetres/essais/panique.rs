@@ -6,7 +6,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
-use ic_coeur::gestes::secours::{EvenementPerte, Fin, Perte};
+use ic_coeur::gestes::secours::{EvenementPerte, Fin, PANIQUE_SIGNES, Perte, message_de_panique};
 
 use crate::bords::fenetres::boucle::{Ouvreur, boucle_des_fenetres};
 use crate::bords::fenetres::canal::{Reception, canal};
@@ -147,4 +147,17 @@ fn un_message_fixe_est_note() {
         cause.starts_with("panique : contexte OpenGL perdu (essai), à "),
         "{cause}"
     );
+}
+
+/// Un message fixe trop long, ou sur plusieurs lignes, est coupé et mis sur une ligne par le cœur
+/// (`message_de_panique`) : la bibliothèque n'a pas sa propre longueur.
+#[test]
+fn un_message_fixe_long_est_coupe_par_le_coeur() {
+    retenir_les_paniques();
+    let long: &'static str = String::leak("fenêtre perdue (essai)\n".repeat(PANIQUE_SIGNES));
+    let p = catch_unwind(|| std::panic::panic_any(long)).expect_err("une panique");
+    let cause = cause_de_panique(&*p);
+    let attendu = format!("panique : {}, à ", message_de_panique(long));
+    assert!(cause.starts_with(&attendu), "{cause}");
+    assert!(!cause.contains('\n'), "{cause}");
 }

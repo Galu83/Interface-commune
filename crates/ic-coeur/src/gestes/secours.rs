@@ -19,6 +19,18 @@ pub const RAFALE: Duration = Duration::from_secs(60);
 pub const ATTENTE_FERMETURE: Duration = Duration::from_secs(5);
 /// Pendant cette attente, le temps entre deux regards sur le fil des fenêtres.
 pub const REGARD_SUR_LA_FIN: Duration = Duration::from_millis(10);
+/// Le message d'une panique, au journal, ne garde que ce nombre de signes.
+pub const PANIQUE_SIGNES: usize = 300;
+
+/// Le message d'une panique tel que le journal le garde : ses [`PANIQUE_SIGNES`] premiers signes,
+/// sur une seule ligne (chaque retour à la ligne devient une espace).
+pub fn message_de_panique(message: &str) -> String {
+    message
+        .chars()
+        .take(PANIQUE_SIGNES)
+        .map(|c| if matches!(c, '\r' | '\n') { ' ' } else { c })
+        .collect()
+}
 
 /// Où en est la fermeture du logiciel, qui attend la fin du fil des fenêtres.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -283,6 +295,18 @@ mod essais {
 
     fn s(n: u64) -> Duration {
         Duration::from_secs(1_000 + n)
+    }
+
+    /// Le message d'une panique est coupé à [`PANIQUE_SIGNES`] signes (pas octets), sur une seule
+    /// ligne ; un message court reste entier.
+    #[test]
+    fn le_message_d_une_panique_est_coupe_et_sur_une_ligne() {
+        assert_eq!(message_de_panique("court"), "court");
+        assert_eq!(message_de_panique("a\r\nb\nc"), "a  b c");
+        let long = "é".repeat(PANIQUE_SIGNES + 5);
+        let coupe = message_de_panique(&long);
+        assert_eq!(coupe.chars().count(), PANIQUE_SIGNES);
+        assert_eq!(coupe, "é".repeat(PANIQUE_SIGNES));
     }
 
     /// La fermeture d'un logiciel dont le fil des fenêtres ne finit jamais, à l'horloge

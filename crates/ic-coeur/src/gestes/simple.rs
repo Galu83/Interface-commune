@@ -8,6 +8,9 @@ pub const LARGEUR: f32 = 440.0;
 pub const LARGEUR_MIN: f32 = 240.0;
 /// La largeur du contenu d'une fenêtre simple, au plus (points).
 pub const LARGEUR_MAX: f32 = 900.0;
+/// La hauteur d'une fenêtre simple à son ouverture, avant que son contenu ne soit mesuré
+/// (points) : elle prend ensuite la hauteur de son contenu.
+pub const HAUTEUR_A_L_OUVERTURE: f32 = 160.0;
 
 /// La largeur du contenu (points, sans les marges) pour la largeur voulue par le logiciel :
 /// bornée entre [`LARGEUR_MIN`] et [`LARGEUR_MAX`] ; 0 (ou moins) : [`LARGEUR`].

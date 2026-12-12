@@ -84,6 +84,14 @@ pub fn redemander_le_focus(a_eu_le_focus: bool, deja_redemande: bool, depuis: Du
     !a_eu_le_focus && !deja_redemande && depuis > REDEMANDE_DU_FOCUS
 }
 
+/// Le volet ou le petit menu se ferme sans rien choisir : sur Échap, quand il perd le focus après
+/// l'avoir eu (un clic ailleurs, une autre fenêtre passée devant), ou quand sa fermeture est
+/// demandée (un autre clic sur l'icône). Échap ferme même pendant la garde des premiers instants
+/// ([`Garde`], qui ne retient que les choix).
+pub fn fermer_sans_choix(echap: bool, focus_perdu: bool, demandee: bool) -> bool {
+    echap || focus_perdu || demandee
+}
+
 /// Le nom de la surface dans les lignes du journal.
 pub fn nom_au_journal(surface: Surface) -> &'static str {
     match surface {
@@ -205,6 +213,15 @@ impl Mesure {
 #[cfg(test)]
 mod essais {
     use super::*;
+
+    /// Chacune des trois raisons ferme seule ; sans aucune, rien ne se ferme.
+    #[test]
+    fn fermer_sans_choix_pour_chaque_raison() {
+        assert!(!fermer_sans_choix(false, false, false));
+        assert!(fermer_sans_choix(true, false, false), "Échap");
+        assert!(fermer_sans_choix(false, true, false), "focus perdu");
+        assert!(fermer_sans_choix(false, false, true), "demandée");
+    }
 
     /// Le filet « clic en dehors » : un appui dedans ne ferme jamais, un appui dehors ferme
     /// (même sur les Paramètres, ou sur la barre où est l'icône), sauf pendant la garde des

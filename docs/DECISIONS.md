@@ -184,3 +184,33 @@ par `verifier-branche`.
         argument est une donnée distincte du dessin, et celle de `couleurs.rs` est prise telle
         quelle par les logiciels.
     `main` en comptait 16 ; la hausse vient des exemples, la baisse des façades de `src` (n° 8).
+
+## Les corrections du deuxième audit de suivi
+
+18. **Les dernières règles du produit dans les bords** (A12-8, 12 déc.) : passent au cœur, avec
+    leur essai, ce que les bords décidaient encore de ce que voit l'utilisateur :
+    - Échap dans les fenêtres toutes faites (`gestes::toutes_faites::apres_echap`) et dans le
+      volet et le petit menu (`gestes::ouverture::fermer_sans_choix`) ;
+    - les marges de la barre de la lecture (`mesures::LECTURE_BARRE_MARGES`), la hauteur d'une
+      fenêtre simple à son ouverture (`gestes::simple::HAUTEUR_A_L_OUVERTURE`), celles du volet
+      et du petit menu avant leur mesure (`mesures::VOLET_HAUTEUR_AVANT_MESURE`,
+      `MENU_HAUTEUR_AVANT_MESURE`) et la taille de « Signaler un problème »
+      (`gestes::signaler::TAILLE`, `TAILLE_MIN`, repris à leur chemin `signaler::TAILLE`) ;
+    - la coupe du message d'une panique au journal (`gestes::secours::message_de_panique`,
+      `PANIQUE_SIGNES`) ;
+    - le battement d'un fil qui attend ses demandes (`gestes::sonde::BATTEMENT_EN_ATTENTE`).
+    Restent dans les bords, en plus de la liste du n° 13, les bornes de la mécanique de Windows
+    et d'egui, qui ne décident rien de ce que voit l'utilisateur :
+    - les images dessinées cachées avant de montrer une fenêtre (`autres_fenetres::IMAGES_CACHEES`,
+      publique : Vocalis la prend) : ce qu'il faut à egui pour mettre en page puis dessiner ;
+    - la cadence de la mesure de la mémoire d'egui (`MESURE_EGUI_TOUTES_LES`,
+      `src/bords/fenetres/volet/memoire.rs`) ;
+    - l'écart d'un point sous lequel la hauteur d'une fenêtre simple n'est pas redemandée à
+      Windows (un arrondi, pas une mesure) ;
+    - les tailles d'icône de Windows bornées (`src/bords/icone/image.rs`), la minuterie d'au moins
+      une milliseconde (`src/bords/icone/horloge/principal.rs`), la file des messages du poste
+      (`CAPACITE`, `src/bords/poste.rs`) et les tampons des noms de Windows
+      (`src/bords/systeme/fenetre.rs`, `registre.rs`) ;
+    - le logo de 32 pixels des Paramètres (`src/bords/fenetres/parametres.rs`), déjà au n° 16.
+    Ni dérogation ni essai retiré ; le faux moteur des essais apprend à presser une touche
+    (`TOUCHES`, dans son bloc d'état global d'essai déjà compté).
