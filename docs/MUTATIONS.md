@@ -98,7 +98,8 @@ chacun) :
 --timeout 60 --no-shuffle`, puis `-f crates/ic-coeur/src/parametres/pages.rs` (le fichier
 entier).
 
-Puis, sur le commit des essais et de la règle de taille de « Signaler un problème » (2015c1d),
+Puis, sur le commit des essais et de la règle de taille de « Signaler un problème » (d182007 ;
+passé avant le recalage sur `refonte`, sous le nom 2015c1d, au même code du cœur),
 la même chose pour le code neuf de ce commit (`--in-diff`, `taille_d_ouverture`), et
 `theme/mesures.rs` et `theme/animation.rs` en entier (`-f`), pour les trois mutations qui
 restaient.
@@ -109,12 +110,12 @@ restaient.
 | `gestes/secours.rs` (`message_de_panique`) | 2 | 2 | 0 | 0 | 0 |
 | `gestes/toutes_faites.rs` | 2 | 2 | 0 | 0 | 1 |
 | `parametres/pages.rs` (entier) | 38 | 38 | 0 | 0 | 17 |
-| `gestes/signaler.rs` (`taille_d_ouverture`, 2015c1d) | 9 | 9 | 0 | 0 | 0 |
-| `theme/mesures.rs` (entier, 2015c1d) | 10 | 10 | 0 | 0 | 0 |
-| `theme/animation.rs` (entier, 2015c1d) | 37 | 37 | 0 | 0 | 3 |
+| `gestes/signaler.rs` (`taille_d_ouverture`, d182007) | 9 | 9 | 0 | 0 | 0 |
+| `theme/mesures.rs` (entier, d182007) | 10 | 10 | 0 | 0 | 0 |
+| `theme/animation.rs` (entier, d182007) | 37 | 37 | 0 | 0 | 3 |
 | **Total** | **102** | **102 (100 %)** | **0** | **0** | **21** |
 
-Le code neuf de `gestes/signaler.rs` (avant 2015c1d), `gestes/simple.rs`, `gestes/sonde.rs` et
+Le code neuf de `gestes/signaler.rs` (avant d182007), `gestes/simple.rs`, `gestes/sonde.rs` et
 `theme/mesures.rs` n'est que des constantes écrites telles quelles : cargo-mutants n'y trouve
 rien à changer. Aucune trop lente.
 
