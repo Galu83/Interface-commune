@@ -155,13 +155,46 @@ fn materielle(c: &[char], i: usize) -> Option<usize> {
 /// suivent). Des blancs de la ligne, de toutes sortes et autant qu'il y en a, comptent pour un
 /// même signe : `AA BB`, `AA\tBB`, `AA  BB`.
 fn paires(c: &[char], i: usize) -> Option<usize> {
+    let signe = depart_de_paires(c, i)?;
+    let (fin, lues) = suite_de_paires(c, i, signe);
+    if lues < OCTETS {
+        return None;
+    }
+    let en_mot = !lettre(avant(c, i));
+    let avec_lettre = entre(c, i, fin).iter().any(|x| x.is_ascii_alphabetic());
+    let sur = match signe {
+        ':' | '-' => true,
+        _ if blanc_de_ligne(signe) => en_mot && avec_lettre,
+        _ => en_mot,
+    };
+    sur.then_some(fin)
+}
+
+/// Le signe qui suit la paire écrite à `i`, si une suite de paires peut commencer là. En blancs,
+/// pas derrière une paire toute en chiffres elle-même derrière un blanc : la suite qui commence à
+/// cette paire-là contient celle-ci, et n'a rien trouvé (sans quoi elle l'aurait remplacée) ;
+/// recommencer ici relirait toute la suite, à chaque paire d'un vidage d'octets (`00 00 00 …`).
+fn depart_de_paires(c: &[char], i: usize) -> Option<char> {
     let signe = a(c, i + 2);
     let blanc = blanc_de_ligne(signe);
     if !(blanc || matches!(signe, ':' | '-' | '.' | '_')) || !(hexa(a(c, i)) && hexa(a(c, i + 1))) {
         return None;
     }
+    let mut paire = i;
+    while blanc_de_ligne(avant(c, paire)) {
+        paire -= 1;
+    }
+    let deja_lue = paire < i
+        && avant(c, paire).is_ascii_digit()
+        && avant(c, paire - 1).is_ascii_digit()
+        && blanc_de_ligne(avant(c, paire - 2));
+    (!(blanc && deja_lue)).then_some(signe)
+}
+
+/// Où finit la suite de paires qui commence à `i`, séparées par `signe`, et combien elle en compte.
+fn suite_de_paires(c: &[char], i: usize, signe: char) -> (usize, usize) {
     let apres_le_signe = |j: usize| {
-        if blanc {
+        if blanc_de_ligne(signe) {
             tant_que(c, j, blanc_de_ligne)
         } else {
             j + usize::from(a(c, j) == signe)
@@ -175,17 +208,7 @@ fn paires(c: &[char], i: usize) -> Option<usize> {
         }
         (fin, lues) = (paire + 2, lues + 1);
     }
-    if lues < OCTETS {
-        return None;
-    }
-    let en_mot = !lettre(avant(c, i));
-    let avec_lettre = entre(c, i, fin).iter().any(|x| x.is_ascii_alphabetic());
-    let sur = match signe {
-        ':' | '-' => true,
-        _ if blanc => en_mot && avec_lettre,
-        _ => en_mot,
-    };
-    sur.then_some(fin)
+    (fin, lues)
 }
 
 /// Une paire suivie d'une lettre n'en est pas une, sauf entre `:` ou `-`.
@@ -277,4 +300,44 @@ fn ipv6(c: &[char], i: usize) -> Option<usize> {
         return ipv4(c, dernier).or(Some(fin));
     }
     Some(suite_d_ip(c, fin))
+}
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+
+    /// Une ligne de paires toutes en chiffres, séparées par des blancs (un vidage d'octets, sans
+    /// lettre : jamais une adresse) : la suite n'est lue en entier que depuis ses deux premières
+    /// paires, pas depuis chacune. Le nombre de paires lues croît comme la ligne, pas comme son
+    /// carré.
+    #[test]
+    fn un_vidage_d_octets_n_est_lu_que_deux_fois() {
+        for motif in ["00 ", "12  ", "00\t", "99\u{a0}"] {
+            let combien = 4000;
+            let c: Vec<char> = motif.repeat(combien).chars().collect();
+            let lues: usize = (0..c.len())
+                .filter_map(|i| depart_de_paires(&c, i).map(|signe| suite_de_paires(&c, i, signe).1))
+                .sum();
+            assert_eq!(lues, 2 * combien - 1, "{motif:?}");
+            assert!((0..c.len()).all(|i| paires(&c, i).is_none()));
+        }
+    }
+
+    /// Derrière une paire qui a une lettre, ou qui n'est pas derrière un blanc, on recommence :
+    /// la suite d'avant n'a pas été lue (elle est collée à un mot) ou elle aurait été remplacée.
+    #[test]
+    fn un_depart_n_est_saute_que_derriere_une_paire_de_chiffres_lue() {
+        let c: Vec<char> = "x00 11 22 33 44 55 66 a0 b1 c2 d3 e4 f5".chars().collect();
+        assert_eq!(depart_de_paires(&c, 1), Some(' '));
+        assert_eq!(depart_de_paires(&c, 4), Some(' '));
+        assert_eq!(depart_de_paires(&c, 7), None);
+        assert_eq!(depart_de_paires(&c, 22), None);
+        assert_eq!(depart_de_paires(&c, 25), Some(' '));
+        assert_eq!(depart_de_paires(&c, 28), Some(' '));
+        assert_eq!(paires(&c, 4), Some(c.len()));
+        assert_eq!(paires(&c, 28), None);
+        // Sans blanc, toujours.
+        let c: Vec<char> = " 00:11:22".chars().collect();
+        assert_eq!(depart_de_paires(&c, 4), Some(':'));
+    }
 }

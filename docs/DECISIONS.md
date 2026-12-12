@@ -252,3 +252,18 @@ par `verifier-branche`.
       nombre de lectures.
     - Ni état global neuf, ni essai retiré : le nombre d'essais monte (treize de plus dans le
       journal et son cœur).
+
+22. **Le nettoyage du journal après sa relecture de sécurité** (12 déc.) :
+    - **Une suite de paires lue une fois, prouvée par un compte** : `adresses::paires` ne repart
+      plus de chaque paire d'un vidage d'octets sans lettre (`00 00 00 …`). La preuve qu'elle ne
+      traîne plus est un compte, pas une durée : l'essai
+      `un_vidage_d_octets_n_est_lu_que_deux_fois` (`src/nettoyage/adresses.rs`) compte les
+      paires lues sur une ligne de 4 000 paires (deux fois la ligne, au lieu de huit millions).
+      La borne de temps reste, en filet : le motif `00 ` dans `PIEGES` (sous le seuil commun de
+      20 s) et `un_vidage_d_octets_ne_traine_pas` (`tests/essais/bornes.rs`), plus serrée
+      (`VIDAGE_MAX`, 2 s, pour environ 0,4 s mesurées en mise au point), qui ne peut échouer que
+      sur un PC des dizaines de fois plus lent.
+    - **Un module d'essais dans `adresses.rs`** : le compte des paires lues a besoin des
+      fonctions privées `depart_de_paires` et `suite_de_paires` ; comme pour `caches.rs`, ces
+      essais sont dans le fichier, sous `#[cfg(test)]`.
+    - Ni état global neuf, ni dérogation neuve, ni essai retiré.

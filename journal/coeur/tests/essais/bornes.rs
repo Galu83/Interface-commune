@@ -95,6 +95,8 @@ const PIEGES: &[&str] = &[
     "série",
     "série ",
     "serial number ",
+    "00 ",
+    "00  ",
     "s-1-",
     "s-1-5",
     "exemple",
@@ -150,6 +152,26 @@ fn une_ligne_piege_ne_fait_pas_trainer() {
         assert!(duree < Duration::from_secs(20), "{motif:?} : {duree:?}");
     }
 }
+
+/// Un vidage d'octets sans lettre (`00 00 00 …`) sur toute la longueur permise : chaque paire
+/// n'est plus le départ d'une relecture de toute la suite. Le compte des paires lues, qui prouve
+/// que le travail croît comme la ligne, est dans `src/nettoyage/adresses.rs` ; cette borne, plus
+/// serrée que celle des autres pièges, n'est qu'un filet.
+#[test]
+fn un_vidage_d_octets_ne_traine_pas() {
+    for motif in ["00 ", "00\t", "12  "] {
+        let texte = motif.repeat(ENTREE_MAX / motif.len());
+        let depart = Instant::now();
+        let lu = propre(&texte);
+        let duree = depart.elapsed();
+        // Rien n'y est caché : ce n'est pas une adresse.
+        assert!(!lu.contains(['<', '#']), "{motif:?}");
+        assert!(duree < Duration::from_secs(VIDAGE_MAX), "{motif:?} : {duree:?}");
+    }
+}
+
+/// La borne de [`un_vidage_d_octets_ne_traine_pas`], en secondes.
+const VIDAGE_MAX: u64 = 2;
 
 #[test]
 fn un_plantage_au_texte_sans_fin_ne_traine_pas() {
