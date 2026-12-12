@@ -188,6 +188,62 @@ pub fn ouvrir(noms: &Noms, etat: Ouverture) -> Vec<Operation> {
     gestes
 }
 
+/// Ce que l'écrivain retient du journal, d'une ouverture ([`ouvert`]) ou d'un effacement
+/// ([`efface`]) à l'autre.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct EtatDuJournal {
+    /// Toutes ses lignes ont été nettoyées : il peut être déclaré.
+    pub a_nous: bool,
+    /// Il n'a pas pu être lu : il est rouvert chaque minute.
+    pub a_rouvrir: bool,
+}
+
+impl EtatDuJournal {
+    /// Ce lancement peut-il faire tourner le journal ? Le principal seul, et pas un journal qu'il
+    /// n'a pas pu lire : il n'est peut-être pas à nous.
+    pub fn peut_tourner(self, principal: bool) -> bool {
+        principal && !self.a_rouvrir
+    }
+}
+
+/// Ce qui suit l'ouverture.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ApresOuverture {
+    /// Ce qu'on retient du journal.
+    pub journal: EtatDuJournal,
+    /// Le journal détaillé reste à effacer : à refaire chaque minute.
+    pub detaille_a_effacer: bool,
+    /// Les copies d'avant l'adoption sont effacées : le noter, pour ne plus y revenir.
+    pub adopter: bool,
+}
+
+/// Ce qu'on sait une fois faites les opérations d'[`ouvrir`] (`etat`, ce qu'on lui a donné) ;
+/// `fait` : toutes ont réussi.
+pub fn ouvert(etat: Ouverture, fait: bool) -> ApresOuverture {
+    let a_rouvrir = etat.principal && etat.journal == Contenu::Illisible;
+    let a_nous = match etat.journal {
+        Contenu::Rien | Contenu::ANous => true,
+        // Mis de côté, un neuf commence à sa place ; sinon, on y ajoute à des lignes inconnues.
+        Contenu::Inconnu => etat.principal && fait,
+        Contenu::Illisible => false,
+    };
+    ApresOuverture {
+        journal: EtatDuJournal { a_nous, a_rouvrir },
+        detaille_a_effacer: etat.principal && !fait && !etat.detaille,
+        // Refusé ou pas lu, on y reviendra : rien d'avant l'adoption ne doit rester.
+        adopter: etat.premiere && etat.principal && fait && !a_rouvrir,
+    }
+}
+
+/// Ce qu'on sait après « Effacer » ([`effacer`]) ; `fait` : tout est effacé, un journal neuf
+/// commencé.
+pub fn efface(avant: EtatDuJournal, fait: bool) -> EtatDuJournal {
+    EtatDuJournal {
+        a_nous: avant.a_nous || fait,
+        a_rouvrir: avant.a_rouvrir && !fait,
+    }
+}
+
 /// Que faire d'une ligne.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ecriture {
@@ -242,7 +298,10 @@ pub fn tourner(noms: &Noms) -> Vec<Operation> {
 
 /// Tourner le journal détaillé : sans copie.
 pub fn tourner_detaille(noms: &Noms) -> Vec<Operation> {
-    vec![Operation::Effacer(noms.detaille()), Operation::Commencer(noms.detaille())]
+    vec![
+        Operation::Effacer(noms.detaille()),
+        Operation::Commencer(noms.detaille()),
+    ]
 }
 
 /// Éteindre le mode détaillé.
