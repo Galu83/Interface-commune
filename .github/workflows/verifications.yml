@@ -119,9 +119,12 @@ jobs:
         run: cargo build --examples
 
   coeur:
-    name: Le cœur pur sous Linux (ic-coeur)
-    # Le cœur ne dépend ni de Windows ni d'egui (ORGANIGRAMME.md, §10 et §11) : il se compile
-    # et s'essaie sur tout système. Le faire sous Linux le prouve, pour peu de minutes.
+    name: Les cœurs purs sous Linux (ic-coeur, journal)
+    # Les deux cœurs ne dépendent ni de Windows ni d'egui (ORGANIGRAMME.md, §10 et §11 ;
+    # ORGANIGRAMME-JOURNAL.md, §9) : ils se compilent et s'essaient sur tout système. Le faire
+    # sous Linux le prouve, pour peu de minutes. Le journal lui-même (`journal-commun`) n'existe
+    # que sous Windows (`#![cfg(windows)]`) : ailleurs, il se compile vide, essais compris, et
+    # c'est ce que ce passage garde (DECISIONS.md, n° 14).
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -134,9 +137,9 @@ jobs:
           rustup toolchain install stable --profile minimal --component clippy
           rustup default stable
       - name: Contrôle du code
-        run: cargo clippy -p ic-coeur --all-targets -- -D warnings
+        run: cargo clippy -p ic-coeur -p journal-commun-coeur -p journal-commun --all-targets -- -D warnings
       - name: Tests
-        run: cargo test -p ic-coeur
+        run: cargo test -p ic-coeur -p journal-commun-coeur -p journal-commun
 
   dependances:
     name: Failles connues et licences des dépendances (cargo-deny)
