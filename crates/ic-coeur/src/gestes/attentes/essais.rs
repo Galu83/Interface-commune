@@ -26,18 +26,24 @@ fn nouvel_essai_puis_abandon() {
 }
 
 /// L'attente avant la création d'une fenêtre : après un changement d'affichage, jusqu'à la
-/// fin de la reprise ; après une création ratée, jusqu'au nouvel essai ; le plus long des
+/// fin de l'attente qui le suit ; après une création ratée, jusqu'au nouvel essai ; le plus long des
 /// trois ; rien sinon (dessiner tout de suite).
 #[test]
 fn attendre_ou_dessiner() {
     // Aucun changement d'affichage, aucun échec : dessiner.
     assert_eq!(attente_avant_creation(None, None, None), None);
-    // Un changement d'affichage tout juste arrivé : attendre la reprise entière.
-    assert_eq!(attente_avant_creation(Some(D::ZERO), None, None), Some(REPRISE));
+    // Un changement d'affichage tout juste arrivé : attendre tout le temps prévu.
+    assert_eq!(
+        attente_avant_creation(Some(D::ZERO), None, None),
+        Some(APRES_CHANGEMENT_D_AFFICHAGE)
+    );
     // À mi-chemin : attendre le reste.
     assert_eq!(attente_avant_creation(Some(ms(400)), None, None), Some(ms(600)));
-    // Reprise finie (pile, ou bien après) : dessiner.
-    assert_eq!(attente_avant_creation(Some(REPRISE), None, None), None);
+    // Attente finie (pile, ou bien après) : dessiner.
+    assert_eq!(
+        attente_avant_creation(Some(APRES_CHANGEMENT_D_AFFICHAGE), None, None),
+        None
+    );
     assert_eq!(attente_avant_creation(Some(D::from_secs(30)), None, None), None);
     // Une création ratée attend son nouvel essai ; avec un changement d'affichage : le plus
     // long des deux.
@@ -60,8 +66,8 @@ fn attendre_ou_dessiner() {
     assert_eq!(attente_avant_creation(None, Some(D::ZERO), None), None);
     assert_eq!(attente_avant_creation(None, None, Some(D::ZERO)), None);
     // Jamais plus d'une seconde d'attente pour un changement d'affichage.
-    assert_eq!(REPRISE, D::from_secs(1));
-    assert!(SUIVI_DE_LA_REPRISE > REPRISE);
+    assert_eq!(APRES_CHANGEMENT_D_AFFICHAGE, D::from_secs(1));
+    assert!(SUIVI_APRES_CHANGEMENT_D_AFFICHAGE > APRES_CHANGEMENT_D_AFFICHAGE);
 }
 
 /// La décision pure : rien ne se crée tant qu'une fenêtre retirée existe, ni pendant 100 ms
@@ -165,9 +171,9 @@ fn au_repos_on_dessine() {
     assert_eq!(r.retenue(D::from_secs(5)), None);
 }
 
-/// La veille, puis la reprise : rien pendant la veille, puis encore `APRES_REVEIL`.
+/// La veille, puis le réveil : rien pendant la veille, puis encore `APRES_REVEIL`.
 #[test]
-fn veille_puis_reprise() {
+fn veille_puis_reveil() {
     let t = D::from_secs(100);
     let mut r = ReveilDeWindows::default();
     r.veille();
@@ -175,11 +181,11 @@ fn veille_puis_reprise() {
     r.reveil(t + ms(10_000));
     assert_eq!(
         r.retenue(t + ms(10_000)),
-        Some((APRES_REVEIL, CauseDAttente::Reprise))
+        Some((APRES_REVEIL, CauseDAttente::Reveil))
     );
     assert_eq!(
         r.retenue(t + ms(10_500)),
-        Some((APRES_REVEIL - ms(500), CauseDAttente::Reprise))
+        Some((APRES_REVEIL - ms(500), CauseDAttente::Reveil))
     );
     assert_eq!(r.retenue(t + ms(10_000) + APRES_REVEIL), None);
     assert_eq!((APRES_REVEIL, REVUE), (D::from_secs(2), D::from_secs(1)));
@@ -201,7 +207,7 @@ fn ecran_eteint_au_reveil() {
     r.ecran(true, t + ms(65_000));
     assert_eq!(
         r.retenue(t + ms(65_000)),
-        Some((APRES_REVEIL, CauseDAttente::Reprise))
+        Some((APRES_REVEIL, CauseDAttente::Reveil))
     );
     assert_eq!(r.retenue(t + ms(65_000) + APRES_REVEIL), None);
 }
@@ -216,7 +222,7 @@ fn ecran_deja_allume() {
     assert_eq!(r.retenue(t), None);
 }
 
-/// Un écran qui s'éteint sans veille retient le dessin, puis compte comme une reprise quand il
+/// Un écran qui s'éteint sans veille retient le dessin, puis compte comme un réveil quand il
 /// se rallume.
 #[test]
 fn ecran_eteint_puis_rallume_sans_veille() {
@@ -229,7 +235,7 @@ fn ecran_eteint_puis_rallume_sans_veille() {
     r.ecran(true, t + ms(900));
     assert_eq!(
         r.retenue(t + ms(1_000)),
-        Some((APRES_REVEIL - ms(100), CauseDAttente::Reprise))
+        Some((APRES_REVEIL - ms(100), CauseDAttente::Reveil))
     );
 }
 
@@ -295,5 +301,5 @@ fn pas_de_ligne_sans_attente() {
 fn les_causes_se_disent() {
     assert_eq!(CauseDAttente::Veille.texte(), "le PC se met en veille");
     assert_eq!(CauseDAttente::EcranEteint.texte(), "l'écran est éteint");
-    assert_eq!(CauseDAttente::Reprise.texte(), "Windows sort de veille");
+    assert_eq!(CauseDAttente::Reveil.texte(), "Windows sort de veille");
 }

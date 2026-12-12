@@ -37,7 +37,10 @@ mod essais;
 pub(crate) use delais::affichage_change;
 pub use delais::depuis_le_changement;
 pub use fenetre::{IMAGES_CACHEES, garder_cachees};
-pub use ic_coeur::gestes::attentes::{REPRISE, attente_avant_creation};
+pub use ic_coeur::gestes::attentes::{APRES_CHANGEMENT_D_AFFICHAGE, attente_avant_creation};
+// L'ancien nom, gardé pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant ») : « reprise »
+// désigne aussi la reprise des fenêtres perdues (`fenetres::Reprise`).
+pub use ic_coeur::gestes::attentes::APRES_CHANGEMENT_D_AFFICHAGE as REPRISE;
 pub use ic_coeur::gestes::garage::GARAGE_MAX;
 pub use ouverture::{Cadre, Contenu, Ouverture};
 pub(crate) use registre::Jeton;

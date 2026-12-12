@@ -44,10 +44,10 @@ pub const fn abandonner_la_creation(ratees: u32) -> bool {
 /// refait alors son travail, et créer une fenêtre OpenGL au même moment a fait échouer la
 /// création, ou bloqué le fil dans SwapBuffers pendant des dizaines de secondes. Une fenêtre
 /// déjà créée n'attend jamais (egui détruit celle qu'on ne dessine pas).
-pub const REPRISE: Duration = Duration::from_secs(1);
+pub const APRES_CHANGEMENT_D_AFFICHAGE: Duration = Duration::from_secs(1);
 
 /// Un premier dessin après un changement d'affichage est mesuré au journal pendant ce temps.
-pub const SUIVI_DE_LA_REPRISE: Duration = Duration::from_secs(10);
+pub const SUIVI_APRES_CHANGEMENT_D_AFFICHAGE: Duration = Duration::from_secs(10);
 
 /// Combien de temps une fenêtre pas encore créée attend avant d'être dessinée (`None` :
 /// maintenant). `depuis` : le temps écoulé depuis le dernier changement d'affichage ;
@@ -59,8 +59,8 @@ pub fn attente_avant_creation(
     essai: Option<Duration>,
     destruction: Option<Duration>,
 ) -> Option<Duration> {
-    let reprise = depuis.and_then(|d| REPRISE.checked_sub(d));
-    [reprise, essai, destruction]
+    let affichage = depuis.and_then(|d| APRES_CHANGEMENT_D_AFFICHAGE.checked_sub(d));
+    [affichage, essai, destruction]
         .into_iter()
         .flatten()
         .filter(|d| !d.is_zero())
@@ -154,7 +154,7 @@ impl<T: Horodatage> Destructions<T> {
 
 // ---- Le réveil de Windows --------------------------------------------------------------
 
-/// Après la reprise ou le retour de l'écran, le temps laissé à Windows et au pilote graphique
+/// Après le réveil de Windows ou le retour de l'écran, le temps laissé à Windows et au pilote graphique
 /// avant la première image.
 pub const APRES_REVEIL: Duration = Duration::from_secs(2);
 
@@ -169,7 +169,7 @@ pub enum CauseDAttente {
     /// L'écran est éteint.
     EcranEteint,
     /// Windows sort de veille, ou l'écran vient de se rallumer.
-    Reprise,
+    Reveil,
 }
 
 impl CauseDAttente {
@@ -178,7 +178,7 @@ impl CauseDAttente {
         match self {
             CauseDAttente::Veille => "le PC se met en veille",
             CauseDAttente::EcranEteint => "l'écran est éteint",
-            CauseDAttente::Reprise => "Windows sort de veille",
+            CauseDAttente::Reveil => "Windows sort de veille",
         }
     }
 }
@@ -186,20 +186,20 @@ impl CauseDAttente {
 /// Le dessin des fenêtres attend la fin d'un réveil de Windows. Au sortir d'une veille, une
 /// image OpenGL faite pendant que le pilote graphique se remet en route a bloqué le fil des
 /// fenêtres plus d'une minute. Pendant la veille et tant que l'écran est éteint, aucune image
-/// complète n'est demandée ; à la reprise (ou quand l'écran se rallume), le dessin attend encore
+/// complète n'est demandée ; au réveil (ou quand l'écran se rallume), le dessin attend encore
 /// [`APRES_REVEIL`]. `T` : l'instant ([`Horodatage`]), toujours donné par l'appelant.
 #[derive(Debug, Clone)]
 pub struct ReveilDeWindows<T> {
     en_veille: bool,
     ecran_eteint: bool,
-    /// L'instant de la dernière reprise (ou du dernier retour de l'écran).
+    /// L'instant du dernier réveil (ou du dernier retour de l'écran).
     reveil: Option<T>,
     /// Le dessin attend depuis cet instant, pour cette cause (la première demande retenue).
     attente: Option<(T, CauseDAttente)>,
 }
 
 impl<T> ReveilDeWindows<T> {
-    /// Au repos : ni veille, ni écran éteint, ni reprise.
+    /// Au repos : ni veille, ni écran éteint, ni réveil.
     pub const fn new() -> Self {
         ReveilDeWindows {
             en_veille: false,
@@ -230,7 +230,7 @@ impl<T: Horodatage> ReveilDeWindows<T> {
     }
 
     /// L'écran s'allume ou s'éteint (l'écran assombri compte pour allumé). Un écran qui se
-    /// rallume compte comme une reprise.
+    /// rallume compte comme un réveil.
     pub fn ecran(&mut self, allume: bool, maintenant: T) {
         if allume && self.ecran_eteint {
             self.reveil = Some(maintenant);
@@ -250,7 +250,7 @@ impl<T: Horodatage> ReveilDeWindows<T> {
         self.reveil
             .and_then(|t| APRES_REVEIL.checked_sub(maintenant.depuis_ou_zero(t)))
             .filter(|d| !d.is_zero())
-            .map(|d| (d, CauseDAttente::Reprise))
+            .map(|d| (d, CauseDAttente::Reveil))
     }
 
     /// Une image complète est demandée maintenant : `Ok(())` pour la faire, `Err(d)` pour la

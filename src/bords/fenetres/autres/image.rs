@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use egui::ViewportId;
 
 use ic_coeur::gestes::attentes::{
-    CREATIONS_MAX, SUIVI_DE_LA_REPRISE, abandonner_la_creation, attente_du_nouvel_essai,
+    CREATIONS_MAX, SUIVI_APRES_CHANGEMENT_D_AFFICHAGE, abandonner_la_creation, attente_du_nouvel_essai,
 };
 
 use super::delais::depuis_le_changement;
@@ -113,7 +113,7 @@ impl AutresFenetres {
         // bien passée, ou non).
         if premiere
             && let Some(depuis) = depuis_le_changement()
-            && depuis < SUIVI_DE_LA_REPRISE
+            && depuis < SUIVI_APRES_CHANGEMENT_D_AFFICHAGE
             && f.avec(|g| g.images > 0) == Some(true)
         {
             crate::sonde::noter(format!(

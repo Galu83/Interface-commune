@@ -12,8 +12,8 @@ use crate::bords::verrou::verrou;
 static AFFICHAGE_CHANGE: Mutex<Option<std::time::Instant>> = Mutex::new(None);
 
 /// Windows vient de changer l'affichage (`WM_DISPLAYCHANGE`) : les fenêtres pas encore créées
-/// attendent [`REPRISE`](ic_coeur::gestes::attentes::REPRISE). À appeler depuis le fil de
-/// l'icône.
+/// attendent [`APRES_CHANGEMENT_D_AFFICHAGE`](ic_coeur::gestes::attentes::APRES_CHANGEMENT_D_AFFICHAGE).
+/// À appeler depuis le fil de l'icône.
 pub(crate) fn affichage_change() {
     *verrou(&AFFICHAGE_CHANGE) = Some(std::time::Instant::now());
 }

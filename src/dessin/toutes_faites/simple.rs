@@ -5,7 +5,7 @@
 
 use egui::text_edit::TextEditState;
 use egui::{Align, RichText, Sense, TextureHandle, Ui, vec2};
-use ic_coeur::gestes::simple::{self as regles, BoutonVu};
+use ic_coeur::gestes::simple::{self as regles, BoutonClique, BoutonVu};
 
 use crate::dessin::couleur::couleur;
 use crate::dessin::{self, Genre};
@@ -265,8 +265,8 @@ fn texte_long(ui: &mut Ui, texte: RichText) {
     ui.add(egui::Label::new(texte).wrap());
 }
 
-/// Un clic attendu : (clé du bouton, question de confirmation).
-type ClicBrut = Option<(String, String)>;
+/// Le bouton cliqué à cette image, s'il y en a un.
+type ClicBrut = Option<BoutonClique>;
 
 /// Dessine une fenêtre simple dans ce `Ui` ; rend le bouton cliqué (au plus un par image).
 /// Entrée valide le bouton d'accent actif.
@@ -444,7 +444,10 @@ fn boutons(ui: &mut Ui, p: &Palette, t: &Textes, s: &Simple, e: &mut EtatSimple)
                     .inner;
                 e.boutons_dessines.push((b.cle.clone(), r.rect));
                 if r.clicked() {
-                    clic = Some((b.cle.clone(), b.confirmer.clone()));
+                    clic = Some(BoutonClique {
+                        cle: b.cle.clone(),
+                        question: b.confirmer.clone(),
+                    });
                 }
             }
         },

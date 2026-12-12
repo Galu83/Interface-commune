@@ -30,25 +30,36 @@ pub struct BoutonVu<'a> {
     pub question: &'a str,
 }
 
-/// Ce que valide un geste sur les boutons : `clic`, le bouton cliqué (sa clé et sa question) ;
+/// Le bouton cliqué, tel que le dessin le rend à [`valider`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BoutonClique {
+    /// Sa clé : ce que le rappel reçoit s'il est validé.
+    pub cle: String,
+    /// Sa question de confirmation ; vide : il valide au premier clic.
+    pub question: String,
+}
+
+/// Ce que valide un geste sur les boutons : `clic`, le bouton cliqué ;
 /// `entree`, Entrée pressée. Sans clic ni confirmation en attente, Entrée vaut un clic sur le
 /// premier bouton que [`BoutonVu::par_entree`] désigne. Un bouton qui a une question ne valide
 /// qu'au second geste : le premier le met en attente (`confirmer`). Rend la clé validée.
 pub fn valider<'a>(
     confirmer: &mut Option<String>,
-    clic: Option<(String, String)>,
+    clic: Option<BoutonClique>,
     entree: bool,
     boutons: impl IntoIterator<Item = BoutonVu<'a>>,
 ) -> Option<String> {
     let clic = match clic {
         Some(c) => Some(c),
-        None if entree && confirmer.is_none() => boutons
-            .into_iter()
-            .find(|b| b.par_entree)
-            .map(|b| (b.cle.to_string(), b.question.to_string())),
+        None if entree && confirmer.is_none() => {
+            boutons.into_iter().find(|b| b.par_entree).map(|b| BoutonClique {
+                cle: b.cle.to_string(),
+                question: b.question.to_string(),
+            })
+        }
         None => None,
     };
-    let (cle, question) = clic?;
+    let BoutonClique { cle, question } = clic?;
     if !question.is_empty() && confirmer.as_deref() != Some(cle.as_str()) {
         *confirmer = Some(cle);
         None
@@ -95,8 +106,11 @@ mod essais {
         ]
     }
 
-    fn clic(cle: &str, question: &str) -> Option<(String, String)> {
-        Some((cle.into(), question.into()))
+    fn clic(cle: &str, question: &str) -> Option<BoutonClique> {
+        Some(BoutonClique {
+            cle: cle.into(),
+            question: question.into(),
+        })
     }
 
     /// Rien de cliqué, pas d'Entrée : rien.

@@ -140,6 +140,7 @@ préférer dans le code neuf.
 | `menu::Ligne` | `LignePetitMenu` |
 | `menu_choix::Ligne` | `LigneMenuChoix` |
 | `fenetres::Reveil` (hors de Windows seulement) | `ReveilDuFil` |
+| `autres_fenetres::REPRISE` | `APRES_CHANGEMENT_D_AFFICHAGE` (« reprise » désignait aussi `fenetres::Reprise`) |
 
 Gardent leur nom : `zone::Zone`, `fenetres::Reprise`, `menu::Choix`, `menu_choix::Touche`,
 `toutes_faites::Reponse`, `horloge::Reveil`, `parametres::modele::Confirmation`, `clics::Suite`.
