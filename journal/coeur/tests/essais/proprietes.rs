@@ -445,7 +445,7 @@ proptest! {
 
 /// Une forme d'annonce : ce qui annonce, ce qui en reste, et s'il faut un numéro devant la valeur
 /// (un mot qui n'annonce qu'avec un signe, sans signe : son premier morceau doit ressembler à un
-/// numéro ; un chiffre collé : le morceau collé doit ressembler à un numéro).
+/// numéro ; un chiffre collé ou un point, derrière tout annonceur : de même).
 type Annonce = (String, String, bool);
 
 /// Les signes qui annoncent une valeur, avec les blancs autour.

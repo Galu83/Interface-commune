@@ -290,6 +290,14 @@ par `verifier-branche`.
       (« n°12345 ») ; un mot entier suivi d'un chiffre est le plus souvent un nom du code
       (`serial0`, `key1`, `Number2`). Ce qui reste est écrit dans `docs/SECURITE.md`, « Ce qui
       n'est pas couvert ».
+    - **Ce choix est remplacé** (quatrième audit de suivi, décision de l'Atelier Master) : un
+      chiffre collé derrière **tout** annonceur, mot entier ou abréviation, se pèse exactement
+      comme derrière un blanc, par la seule règle des morceaux (`ressemble_a_un_numero` :
+      `MORCEAUX`, `MORCEAU_MIN`, `CHIFFRES_MIN`) ; la colonne `chiffre` disparaît. `n°2`,
+      `serial0`, `key1` restent lisibles ; `key2048`, `serial8250` sont cachés (le prix). Un point,
+      un tiret ou un souligné juste derrière l'annonceur valent un blanc (`SEPARE_LA_VALEUR`) ;
+      derrière un point, même un annonceur qui annonce toujours pèse sa valeur, pour qu'une fin
+      de phrase reste lisible (« la série. Ensuite »). `’` et `›` rejoignent `FERMANTS`.
     - **Les fermants à part des guillemets droits** : `”`, `»`, `)`, `]` ne font que fermer un
       mot (`FERMANTS`), l'annonce continue derrière eux ; un guillemet droit ouvre aussi bien
       qu'il ferme, et garde sa règle (`GUILLEMETS`).

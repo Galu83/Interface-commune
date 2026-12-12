@@ -294,6 +294,10 @@ fn trois_morceaux_sont_regardes() {
         ("numéro ０６ ００ ００", "numéro #*"),
         // « is » n'est pas un signe : c'est un morceau, et le suivant ressemble à un numéro.
         ("product key is AAAA1-BBBB2-CCCC3-DDDD4-EEEE5", "product key #*"),
+        // Un mot ordinaire de la table, ou un annonceur suivi d'un chiffre collé, n'arrête pas
+        // le compte : son morceau compte comme les autres.
+        ("clé 12 numéro 34", "clé #*"),
+        ("clé 12 SN3 4", "clé #*"),
     ]);
     for reste in [
         "la clé USB 3.0",
@@ -503,6 +507,7 @@ fn un_point_ou_un_tiret_derriere_l_annonceur_vaut_un_blanc() {
         ("SerialNo.12345678", "SerialNo.#*"),
         ("clé. ABCD-1234 ; fin", "clé. #* ; fin"),
         ("S/N.\n7XYZ1234", "S/N.\n#*"),
+        ("SN.ABC123", "SN.#*"),
     ]);
     for reste in [
         // Une fin de phrase.
@@ -513,6 +518,11 @@ fn un_point_ou_un_tiret_derriere_l_annonceur_vaut_un_blanc() {
         "le numéro. Puis 3 essais",
         "numéro-ABCD",
         "N°. 3 sur 12",
+        // Une virgule n'annonce rien.
+        "SN, n° 4",
+        // Une lettre collée prolonge le mot : ce n'est plus l'annonceur.
+        "N°ABC123",
+        "S/NABC123",
     ] {
         assert_eq!(propre(reste), reste);
     }

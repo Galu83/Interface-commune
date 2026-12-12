@@ -146,9 +146,9 @@ tableau rendu par `pages_communes`, qui change son type).
 - **`placement/pixels.rs`, `sature`, `>` en `>=` et `<` en `<=`** : à `i32::MAX` tout juste (ou
   `i32::MIN`), la branche rend la même valeur que la conversion. (Ce sont les deux mutations du
   repli de `vers_i32` d'avant : une seule fonction pour tout le placement.)
-- **`theme/couleurs.rs:41`, `>` en `>=` dans `contraste`** : à luminances égales, même paire
+- **`theme/couleurs.rs`, `>` en `>=` dans `contraste`** : à luminances égales, même paire
   (passage complet ; fichier pas repassé, inchangé).
-- **`gestes/temps.rs:23`, 2 mutations de `<impl Horodatage for Instant>::depuis`** : pas
+- **`gestes/temps.rs`, 2 mutations de `<impl Horodatage for Instant>::depuis`** : pas
   équivalentes, mais impossibles à essayer dans le cœur (un `Instant` ne se crée que par
   `Instant::now`, interdit au cœur par `tests/etages.rs`) ; la logique pure passe par la fausse
   horloge.
@@ -377,7 +377,7 @@ demandées par l'audit (`numeros::fin_du_numero`, `chiffre`, `serie`, `marques::
 
 Les 15 autres sont vues par un essai neuf : une empreinte de nom imitée dans une valeur annoncée
 de loin reste telle quelle, et ce qui ressemble à la fin d'une empreinte sans en être une ne
-cache pas un chiffre (`marques.rs:76-80`, 11 ; `numeros::le_sel_ne_change_pas_le_nombre_d_empreintes`,
+cache pas un chiffre (`marques.rs`, `empreinte`, 11 ; `numeros::le_sel_ne_change_pas_le_nombre_d_empreintes`,
 `une_fausse_empreinte_ne_cache_pas_un_chiffre`, `un_numero_en_morceaux_ne_laisse_rien_lisible`) ;
 le chiffre qui suit une empreinte est vu (`numeros.rs`, `chiffre`, `+=` en `*=`) ; un dossier du
 profil écrit sans ses séparateurs n'est pas lui (`texte.rs`, la garde `separe` de `tel_quel` ;
@@ -475,10 +475,10 @@ relancées (`--re`) avec l'essai ajouté.
 | Vues (trop lentes comptées vues : 5) | 179 (98,9 %) | 4 |
 | Non vues | 2 | 1, équivalente |
 
-- **`numeros.rs:200`, `!` retiré dans `valeur_annoncee`** : la suite d'un annonceur qui annonce
+- **`numeros.rs`, `!` retiré dans `valeur_annoncee`** : la suite d'un annonceur qui annonce
   toujours (« série n° … ») n'était sautée par aucun essai où la suite, seule, n'annonce rien.
   Vu par `numeros::la_suite_d_un_annonceur_reste_avec_lui` (`série n° AB`).
-- **`numeros.rs:402`, `>` en `>=` dans `fin_du_champ`**, équivalente : la même que celle des
+- **`numeros.rs`, `>` en `>=` dans `fin_du_champ`**, équivalente : la même que celle des
   relances précédentes (le recul derrière les blancs de la fin).
 
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
@@ -574,14 +574,14 @@ fige ne passerait que sur un PC.
 - **Corrigé le 12 déc. (`8388ddd`)** : le temps du PC imité est arrêté, et l'essai attend que
   la perte soit écrite avant le message suivant.
 - **Vu à la relance du 12 déc., corrigé au deuxième audit de suivi (`9a09b58`)** :
-  `plantage.rs:85`, `==` en `!=` (le crochet croit que le fil qui plante est le fil « journal »,
+  `plantage.rs`, `==` en `!=` dans `poser` (le crochet croit que le fil qui plante est le fil « journal »,
   et inversement) n'était vue par aucun essai : seuls les essais du programme d'essai posent le
   vrai crochet, et aucun ne fait planter un fil pendant que le fil « journal » écrit. Le choix
   passe dans `plantage::a_noter`, un `match` sur les trois fils, figé par
   `plantage::le_crochet_sait_qui_plante`. Relancé le 12 déc. sur `45b5cfd` (`a_noter`, et ce que
   la correction du sel a touché : `Ecrivain::sel`, `sel_lu`, `VraiDisque::creer_sel`) : 10
   mutations, 7 vues, 2 qui ne compilent pas, une non vue hors de ces fonctions, prise par le
-  filtre (`bord/appels.rs:64`, déjà dite plus haut).
+  filtre (`bord/appels.rs`, `construction`, déjà dite plus haut).
 - Avant la correction : **`reprise::une_fin_abimee_tenue_ailleurs_ne_retient_pas_chaque_ligne` échouait parfois** sur le
   code non muté, quand le PC est chargé : `[ATTENTION] journal : 1 ligne perdue` arrive avant
   `[INFO] essai : neuf`, et non après (3 fois sur 4 au premier lancement de la vérification ;
