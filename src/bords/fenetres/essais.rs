@@ -122,7 +122,7 @@ fn pertes_en_rafale_menu_de_secours_puis_recreee_au_clic_suivant() {
 
 /// La boucle d'un logiciel perdue (panique) est recréée tout de suite,
 /// [`RECREATIONS_EN_RAFALE`] fois dans `RAFALE` ; la perte suivante fait une rafale : le menu
-/// de Windows pour ce clic, puis la supervision attend le clic suivant et la recrée (jamais
+/// de secours pour ce clic, puis la supervision attend le clic suivant et la recrée (jamais
 /// bloquée jusqu'au prochain lancement). La cause de la panique est dans le journal.
 #[test]
 fn supervision_rafale_puis_reprise_au_clic_suivant() {
@@ -159,7 +159,7 @@ fn supervision_rafale_puis_reprise_au_clic_suivant() {
     assert!(s.evenements[0].phrase().ends_with(": recréées."));
 }
 
-/// Après une rafale, une nouvelle perte dans la même `RAFALE` redonne le menu de Windows et
+/// Après une rafale, une nouvelle perte dans la même `RAFALE` redonne le menu de secours et
 /// attend encore le clic suivant (jamais de boucle folle) ; une `RAFALE` plus tard, les
 /// vieilles pertes sont oubliées et la boucle est de nouveau recréée tout de suite.
 #[test]
@@ -210,7 +210,7 @@ fn supervision_pertes_espacees_toujours_recreees() {
 }
 
 /// Un échec au tout premier tour (ni OpenGL ni fenêtre) : le menu de Windows pour de bon.
-/// Un échec après un premier tour est passager : le menu de Windows pour ce clic, un
+/// Un échec après un premier tour est passager : le menu de secours pour ce clic, un
 /// nouvel essai au clic suivant, sans compter comme une perte.
 #[test]
 fn supervision_echec_premier_tour_ou_passager() {
