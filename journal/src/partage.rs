@@ -227,9 +227,15 @@ impl Partage {
 
     /// Attend que tout ce qui est déposé soit écrit, `au_plus` ce temps ; l'est-il ?
     pub(crate) fn vider(&self, au_plus: Duration) -> bool {
+        self.vider_selon(au_plus, self.bord())
+    }
+
+    /// [`Partage::vider`], `au_plus` ce temps mesuré à cette `montre` : un essai au temps arrêté
+    /// borne son attente à une vraie montre.
+    pub(crate) fn vider_selon(&self, au_plus: Duration, montre: &dyn Bord) -> bool {
         let f = verrou(&self.file);
         let occupe = |f: &mut File| f.secours > 0 || !f.finie && (f.en_cours || !f.attente.is_empty());
-        let f = attendre(&self.calme, f, au_plus, self.bord(), occupe);
+        let f = attendre(&self.calme, f, au_plus, montre, occupe);
         f.attente.is_empty() && !f.en_cours && f.secours == 0
     }
 

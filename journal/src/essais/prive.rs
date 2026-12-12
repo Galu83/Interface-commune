@@ -2,7 +2,6 @@
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::thread::spawn;
 
 use super::outils::*;
 use crate::partage::Savoir;
@@ -64,11 +63,11 @@ fn rien_de_prive_par_aucun_chemin() {
         b.disque.porte.attendre();
         tout_noter(&j);
         let (partage, accident) = (Arc::clone(j.partage()), plantage());
-        let secours = spawn(move || secourir(&partage, &accident));
+        let secours = lancer(move || secourir(&partage, &accident));
         // Le secours a repris la file, et l'écrit : il arrive à la porte, après le fil.
         b.disque.porte.attendre_les(2);
         b.disque.porte.ouvrir();
-        secours.join().unwrap();
+        secours.finir("le secours");
         // L'arrêt.
         tout_noter(&j);
         j.arreter();
@@ -112,11 +111,11 @@ fn le_rapport_sait_quoi_cacher() {
     j.cacher("Casque Zoé").unwrap();
     b.bord.0.noms.attendre();
     let autre = j.clone();
-    let rapport = spawn(move || autre.rapport(PRIVE));
+    let rapport = lancer(move || autre.rapport(PRIVE));
     // Lui et le fil « journal » : aucun des deux ne sait encore.
     b.bord.0.noms.attendre_les(2);
     b.bord.0.noms.ouvrir();
-    rien_de_prive(&rapport.join().unwrap());
+    rien_de_prive(&rapport.finir("le rapport"));
 }
 
 /// Un nom ajouté en route est caché dans ce qui attend encore.

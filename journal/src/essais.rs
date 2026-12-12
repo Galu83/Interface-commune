@@ -4,6 +4,7 @@
 mod detaille;
 mod fichiers;
 mod file;
+mod fils;
 mod outils;
 mod plantage;
 mod prive;

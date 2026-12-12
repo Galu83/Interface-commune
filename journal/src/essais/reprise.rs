@@ -1,10 +1,8 @@
 //! Reprendre un journal abîmé ou tenu par un autre programme, et le relire pour un rapport.
 
 use std::sync::atomic::Ordering;
-use std::thread::spawn;
 
 use super::outils::*;
-use crate::bord::Bord;
 use crate::journal::RELECTURE;
 
 /// Une ligne à nous, et une fin de ligne.
@@ -210,30 +208,45 @@ fn le_rapport_attend_un_instant() {
     // disque répond.
     let lu = b.bord.lectures();
     let autre = j.clone();
-    let rapport = spawn(move || autre.rapport(""));
+    let rapport = lancer(move || autre.rapport(""));
     b.bord.attendre_les_lectures(lu + 1);
     b.disque.porte.ouvrir();
-    assert!(rapport.join().unwrap().contains("celui qui bloque"));
+    assert!(rapport.finir("le rapport").contains("celui qui bloque"));
 
-    // Le disque ne répond plus : à son terme, il rend la main sans la ligne. Le fil du rapport
-    // lit l'heure en finissant : l'essai l'apprend sans délai.
+    // Le disque ne répond plus : à son terme, il rend la main sans la ligne. Le fil du rapport se
+    // dit fini, puis lit l'heure : l'essai l'apprend sans délai.
     b.disque.porte.fermer();
     j.info("essai", "le second qui bloque");
     b.disque.porte.attendre();
-    let (autre, montre) = (j.clone(), b.bord.clone());
-    let rapport = spawn(move || {
-        let texte = autre.rapport("");
-        montre.ecoule();
-        texte
-    });
+    let autre = j.clone();
+    let rapport = b.bord.lancer(move || autre.rapport(""));
     b.bord
-        .avancer_jusqu_a(RELECTURE, "la fin du rapport", || rapport.is_finished());
-    let texte = rapport.join().unwrap();
+        .avancer_jusqu_a(RELECTURE, "la fin du rapport", || rapport.fini());
+    let texte = rapport.finir("le second rapport");
     assert!(
         texte.contains("celui qui bloque") && !texte.contains("le second"),
         "{texte}"
     );
     b.disque.porte.ouvrir();
+}
+
+/// Un fil de l'essai se dit fini avant de lire l'heure en finissant : qui avance le temps jusqu'à
+/// sa fin ne voit jamais la lecture sans la fin, et n'attend pas une lecture qui ne viendra plus.
+#[test]
+fn un_fil_d_essai_se_dit_fini_avant_de_lire_l_heure() {
+    let montre = BordImpose::new();
+    montre.arreter_le_temps();
+    let porte = std::sync::Arc::new(Porte::ouverte());
+    porte.fermer();
+    let sienne = std::sync::Arc::clone(&porte);
+    let fil = montre.lancer(move || sienne.passer());
+    porte.attendre();
+    let lu = montre.lectures();
+    assert!(!fil.fini(), "fini avant d'avoir passé la porte");
+    porte.ouvrir();
+    montre.attendre_les_lectures(lu + 1);
+    assert!(fil.fini(), "l'heure lue avant la fin dite");
+    fil.finir("le fil");
 }
 
 /// Le journal vient de tourner : la copie complète le rapport.

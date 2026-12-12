@@ -8,13 +8,12 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Barrier};
-use std::thread::{scope, spawn};
 
 use journal_commun_coeur::nettoyage::{Caches, nettoyer};
 use journal_commun_coeur::tenue::{Noms, TAILLE_LIMITE, declaration, tourner};
 use journal_commun_coeur::{Heure, NiveauDeLigne, Sel};
 
-use super::outils::{ANCIEN, COPIES, EN_TETE, JOURNAL, LOGICIEL};
+use super::outils::{ANCIEN, COPIES, EN_TETE, JOURNAL, LOGICIEL, lancer};
 use crate::bord::{Bord, BordWindows, formes};
 use crate::disque::{Disque, Lu, VraiDisque};
 use crate::plume::{Cahier, Note, Plume, RAFALE};
@@ -108,17 +107,19 @@ fn lien(lien: &Path, cible: &Path) -> bool {
 #[test]
 fn une_seule_premiere_ligne() {
     for tour in 0..20 {
-        let d = Dossier::new(&format!("premiere-{tour}"));
-        let depart = Barrier::new(4);
-        scope(|s| {
-            for _ in 0..4 {
-                s.spawn(|| {
-                    let mut p = plume(&d);
-                    depart.wait();
-                    assert!(ecrire(&mut p, "un"));
-                });
-            }
+        let d = Arc::new(Dossier::new(&format!("premiere-{tour}")));
+        let depart = Arc::new(Barrier::new(4));
+        let fils = [(); 4].map(|()| {
+            let (d, depart) = (Arc::clone(&d), Arc::clone(&depart));
+            lancer(move || {
+                let mut p = plume(&d);
+                depart.wait();
+                assert!(ecrire(&mut p, "un"));
+            })
         });
+        for fil in fils {
+            fil.finir("une première ligne");
+        }
         let texte = d.texte(JOURNAL).unwrap();
         assert!(texte.starts_with(EN_TETE) && texte.matches("format 1").count() == 1);
         assert_eq!(texte.lines().count(), 5);
@@ -186,12 +187,12 @@ fn un_fichier_tenu_seul_un_instant_s_attend() {
     assert!(ecrire(&mut plume(&d), "un"));
     let chemin = d.0.join(JOURNAL);
     let seul = OpenOptions::new().read(true).share_mode(0).open(&chemin).unwrap();
-    let fil = spawn(move || {
+    let fil = lancer(move || {
         std::thread::sleep(std::time::Duration::from_millis(30));
         drop(seul);
     });
     assert!(ecrire(&mut plume(&d), "deux"));
-    fil.join().unwrap();
+    fil.finir("le fichier lâché");
 }
 
 /// Aucun nom hors de la liste, quoi qu'on demande.
@@ -325,18 +326,16 @@ fn deux_lancements_creent_le_meme_sel() {
     };
     for tour in 0..50 {
         fs::remove_file(d.0.join("journal-sel")).unwrap_or_default();
-        let depart = Barrier::new(2);
-        let lus: Vec<(bool, Option<String>)> = scope(|s| {
-            let fils = ["un", "deux"].map(|qui| {
-                let (depart, disque) = (&depart, d.disque());
-                s.spawn(move || {
-                    depart.wait();
-                    let cree = disque.creer_sel(&format!("{qui} {tour}")).is_ok();
-                    (cree, lu(disque.lire_sel()))
-                })
-            });
-            fils.map(|f| f.join().unwrap()).to_vec()
+        let depart = Arc::new(Barrier::new(2));
+        let fils = ["un", "deux"].map(|qui| {
+            let (depart, disque) = (Arc::clone(&depart), d.disque());
+            lancer(move || {
+                depart.wait();
+                let cree = disque.creer_sel(&format!("{qui} {tour}")).is_ok();
+                (cree, lu(disque.lire_sel()))
+            })
         });
+        let lus: Vec<(bool, Option<String>)> = fils.map(|f| f.finir("un lancement")).to_vec();
         assert_eq!(lus.iter().filter(|(cree, _)| *cree).count(), 1, "tour {tour}");
         assert_eq!(lus[0].1, lus[1].1, "tour {tour}");
         assert!(

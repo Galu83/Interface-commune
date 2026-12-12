@@ -5,6 +5,7 @@ use std::io::{self, ErrorKind};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use journal_commun_coeur::forme::{Heure, en_tete};
@@ -12,6 +13,7 @@ use journal_commun_coeur::nettoyage::DossierDuProfil;
 use journal_commun_coeur::rapport::Windows;
 use journal_commun_coeur::tenue::{Raccord, reprendre};
 
+pub use super::fils::lancer;
 use crate::bord::{Bord, Compte};
 use crate::disque::{Disque, Lu, Ouvert};
 use crate::journal::Journal;
@@ -31,6 +33,9 @@ pub struct Porte {
     /// Ouverte, et le nombre de ceux arrivés depuis qu'elle est fermée.
     etat: Mutex<(bool, u32)>,
     change: Condvar,
+    /// Un fil y a attendu `LONGTEMPS` en vain. Son échec, sur un fil que le journal rattrape
+    /// (le fil « journal »), ne se voit pas : le banc le dit à la fin de l'essai.
+    delaissee: AtomicBool,
 }
 
 impl Porte {
@@ -38,6 +43,7 @@ impl Porte {
         Self {
             etat: Mutex::new((true, 0)),
             change: Condvar::new(),
+            delaissee: AtomicBool::new(false),
         }
     }
 
@@ -50,11 +56,18 @@ impl Porte {
         self.change.notify_all();
     }
 
+    /// Arrive, et attend qu'elle s'ouvre : `LONGTEMPS` au plus, puis échoue en le disant.
     pub fn passer(&self) {
         let mut e = self.etat.lock().unwrap();
         e.1 += 1;
         self.change.notify_all();
-        drop(self.change.wait_while(e, |e| !e.0).unwrap());
+        let (e, attente) = self.change.wait_timeout_while(e, LONGTEMPS, |e| !e.0).unwrap();
+        // Le verrou rendu avant d'échouer : la porte sert encore aux autres fils.
+        drop(e);
+        if attente.timed_out() {
+            self.delaissee.store(true, Ordering::SeqCst);
+            panic!("la porte ne s'est jamais rouverte");
+        }
     }
 
     /// Attend que quelqu'un soit arrivé.
@@ -65,8 +78,12 @@ impl Porte {
     /// Attend qu'ils soient tant à être arrivés.
     pub fn attendre_les(&self, combien: u32) {
         let e = self.etat.lock().unwrap();
-        let attente = self.change.wait_timeout_while(e, LONGTEMPS, |e| e.1 < combien);
-        assert!(!attente.unwrap().1.timed_out(), "personne n'est arrivé");
+        let (e, attente) = self
+            .change
+            .wait_timeout_while(e, LONGTEMPS, |e| e.1 < combien)
+            .unwrap();
+        drop(e);
+        assert!(!attente.timed_out(), "personne n'est arrivé");
     }
 }
 
@@ -80,6 +97,12 @@ pub struct Pc {
     depart: Instant,
     avance: AtomicU64,
     arrete: AtomicBool,
+    /// Quand le temps a été arrêté ou avancé la dernière fois (millisecondes de vrai temps depuis
+    /// `depart`) : arrêté et immobile depuis `LONGTEMPS`, l'essai est pris (`Pc::pris`).
+    touche: AtomicU64,
+    /// L'essai a été pris (`Pc::pris`) : le banc le dit à la fin de l'essai, même si l'échec est
+    /// tombé sur un fil que le journal rattrape.
+    pris: AtomicBool,
     /// Combien de fois le temps écoulé a été lu : qui le lit est en train d'attendre ou de
     /// compter, et l'essai peut l'attendre.
     lectures: Mutex<u64>,
@@ -103,6 +126,32 @@ pub struct Pc {
 #[derive(Clone)]
 pub struct BordImpose(pub Arc<Pc>);
 
+impl Pc {
+    /// Le temps vient d'être arrêté ou avancé.
+    fn toucher(&self) {
+        let ms = u64::try_from(self.depart.elapsed().as_millis()).unwrap();
+        self.touche.store(ms, Ordering::SeqCst);
+    }
+
+    /// Le temps arrêté n'a ni avancé ni été arrêté de nouveau depuis `LONGTEMPS` : l'essai est
+    /// pris dans une attente qui ne finira qu'avec une avance qui ne viendra plus. Qui lit l'heure
+    /// échoue en le disant ; s'il échoue déjà (l'essai se déroule, et son journal s'arrête en
+    /// mesurant `ARRET` à cette montre), le temps repart pour lui : l'arrêt finit à son terme,
+    /// l'essai sort et dit pourquoi, au lieu d'attendre sans fin.
+    fn pris(&self) -> bool {
+        let touche = Duration::from_millis(self.touche.load(Ordering::SeqCst));
+        if self.depart.elapsed().saturating_sub(touche) < LONGTEMPS {
+            return false;
+        }
+        self.pris.store(true, Ordering::SeqCst);
+        assert!(
+            thread::panicking(),
+            "le temps arrêté n'a pas bougé depuis {LONGTEMPS:?} : l'essai est pris"
+        );
+        true
+    }
+}
+
 /// L'heure d'allumage du mode détaillé dans ces essais, et celle où démarre le PC imité (assez
 /// loin de 1970 pour qu'un fichier y date de plusieurs mois).
 pub const ALLUME: u64 = 1_000_000_000;
@@ -119,6 +168,8 @@ impl BordImpose {
             depart: Instant::now(),
             avance: AtomicU64::new(0),
             arrete: AtomicBool::new(false),
+            touche: AtomicU64::new(0),
+            pris: AtomicBool::new(false),
             lectures: Mutex::new(0),
             lu: Condvar::new(),
             heure: Porte::ouverte(),
@@ -140,11 +191,13 @@ impl BordImpose {
         self.0.secondes.fetch_add(temps.as_secs(), Ordering::SeqCst);
         let ms = u64::try_from(temps.as_millis()).unwrap();
         self.0.avance.fetch_add(ms, Ordering::SeqCst);
+        self.0.toucher();
     }
 
     /// Le temps ne passe plus que quand l'essai l'avance.
     pub fn arreter_le_temps(&self) {
         let ecoule = self.ecoule();
+        self.0.toucher();
         self.0.arrete.store(true, Ordering::SeqCst);
         // Il reprend où il en était, sans sauter en arrière.
         let ms = u64::try_from(ecoule.as_millis()).unwrap();
@@ -159,15 +212,24 @@ impl BordImpose {
     /// Attend qu'il ait été lu tant de fois en tout.
     pub fn attendre_les_lectures(&self, combien: u64) {
         let n = self.0.lectures.lock().unwrap();
-        let attente = self.0.lu.wait_timeout_while(n, LONGTEMPS, |n| *n < combien);
-        assert!(!attente.unwrap().1.timed_out(), "le temps n'a pas été lu");
+        let (n, attente) = self
+            .0
+            .lu
+            .wait_timeout_while(n, LONGTEMPS, |n| *n < combien)
+            .unwrap();
+        drop(n);
+        assert!(!attente.timed_out(), "le temps n'a pas été lu");
     }
 
     /// Avance le temps arrêté de `pas`, autant de fois qu'il le faut, jusqu'à ce que `fait` soit
     /// vrai : une attente qui a lu son départ après une avance attend la suivante, et l'essai n'a
     /// pas à savoir combien de fois l'heure est lue avant. Entre deux avances, il attend une
-    /// lecture de plus (celle de qui se réveille, ou qui a fini : un fil de l'essai le dit en
-    /// lisant l'heure) : un événement, jamais un délai.
+    /// lecture de plus (celle de qui se réveille, ou qui a fini) : un événement, jamais un délai.
+    ///
+    /// `fait` doit être devenu vrai **avant** la lecture qui suit : sinon, l'essai la voit, trouve
+    /// `fait` encore faux, avance, et attend une lecture qui ne vient plus. Un fil qui doit finir se
+    /// lance donc par [`BordImpose::lancer`], qui se dit fini, puis lit l'heure ; jamais
+    /// `JoinHandle::is_finished`, vrai seulement un peu après sa dernière lecture.
     pub fn avancer_jusqu_a(&self, pas: Duration, quoi: &str, fait: impl Fn() -> bool) {
         for _ in 0..AVANCES_MAX {
             let lu = self.lectures();
@@ -193,14 +255,16 @@ impl Bord for BordImpose {
         self.0.secondes.load(Ordering::SeqCst)
     }
     fn ecoule(&self) -> Duration {
-        *self.0.lectures.lock().unwrap() += 1;
-        self.0.lu.notify_all();
-        let avance = Duration::from_millis(self.0.avance.load(Ordering::SeqCst));
-        if self.0.arrete.load(Ordering::SeqCst) {
+        let pc = &self.0;
+        let avance = Duration::from_millis(pc.avance.load(Ordering::SeqCst));
+        let temps = if pc.arrete.load(Ordering::SeqCst) && !pc.pris() {
             avance
         } else {
-            self.0.depart.elapsed() + avance
-        }
+            pc.depart.elapsed() + avance
+        };
+        *pc.lectures.lock().unwrap() += 1;
+        pc.lu.notify_all();
+        temps
     }
     fn dossiers(&self) -> Vec<(PathBuf, DossierDuProfil)> {
         vec![(PathBuf::from(r"C:\Users\exemple"), DossierDuProfil::Profil)]
@@ -596,9 +660,35 @@ impl Banc {
     }
 }
 
-/// Attend que tout soit écrit.
+/// À la fin de l'essai, ce qui a échoué sur un fil que le journal rattrape échoue ici.
+impl Drop for Banc {
+    fn drop(&mut self) {
+        if thread::panicking() {
+            return;
+        }
+        let pc = &self.bord.0;
+        for (porte, nom) in [
+            (&self.disque.porte, "du disque"),
+            (&pc.heure, "de l'heure"),
+            (&pc.noms, "des noms"),
+            (&pc.lents, "des noms lents"),
+        ] {
+            let delaissee = porte.delaissee.load(Ordering::SeqCst);
+            assert!(!delaissee, "un fil a attendu en vain à la porte {nom}");
+        }
+        let pris = pc.pris.load(Ordering::SeqCst);
+        assert!(!pris, "le temps arrêté n'a pas bougé depuis {LONGTEMPS:?}");
+    }
+}
+
+/// Attend que tout soit écrit. Mesuré à une vraie montre : `LONGTEMPS`, même si le temps du PC
+/// imité est arrêté.
 pub fn vider(j: &Journal) {
-    assert!(j.vider(LONGTEMPS), "le journal ne se vide pas");
+    let montre = BordImpose::new();
+    assert!(
+        j.partage().vider_selon(LONGTEMPS, &montre),
+        "le journal ne se vide pas"
+    );
 }
 
 /// Attend, chaque fois que le journal se calme (plus rien à faire, ou plus personne pour le faire),

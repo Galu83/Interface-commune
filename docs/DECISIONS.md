@@ -296,3 +296,34 @@ par `verifier-branche`.
     - Ni état global neuf, ni dérogation neuve ; aucun essai retiré : les formes écrites à la
       main (`ANNONCES`, 43) sont remplacées par celles que la table donne (plus de mille), et
       deux essais exacts et une garde (`chaque_annonceur_a_ses_formes`) s'ajoutent.
+
+24. **Aucune attente des essais du journal sans fin** (12 déc.) : l'essai
+    `le_rapport_attend_un_instant` (`journal/src/essais/reprise.rs`) bloquait de temps en temps
+    pour toujours. Son fil de rapport lisait l'heure en finissant, et l'essai le croyait fini sur
+    `JoinHandle::is_finished`, qui ne devient vrai qu'un peu après : l'essai voyait la lecture,
+    trouvait le fil pas encore fini, avançait le temps et attendait une lecture qui ne venait plus ;
+    il échouait au bout de `LONGTEMPS`, puis l'arrêt de son journal, mesuré au temps arrêté avec
+    le disque imité encore fermé, attendait sans fin. La règle, pour les outils d'essai du journal
+    (`journal/src/essais/outils.rs`, `journal/src/essais/fils.rs`) et les essais qui s'en
+    servent :
+    - **Un fil d'essai se lance par `lancer`** (ou `BordImpose::lancer`, qui lit l'heure en
+      finissant) et s'attend par `FilDEssai::finir` ou `FilDEssai::issue` : `LONGTEMPS` au plus,
+      puis un échec qui le dit ; jamais `spawn` et `join` nus. Il se dit fini (`FilDEssai::fini`)
+      **avant** sa dernière lecture de l'heure : `BordImpose::avancer_jusqu_a` ne s'arrête que
+      sur une condition devenue vraie avant la lecture qui la suit.
+    - **`Porte::passer`** attend `LONGTEMPS` au plus, puis échoue.
+    - **`vider`** se mesure à une vraie montre, comme `attendre_le_calme` : borné même au temps
+      arrêté.
+    - **Le temps arrêté qui ne bouge plus depuis `LONGTEMPS`** (`Pc::pris`) : l'essai est pris.
+      Qui lit l'heure échoue en le disant ; s'il échoue déjà (l'essai se déroule, et son journal
+      s'arrête), le temps repart pour lui, et l'arrêt finit à son terme (`ARRET`).
+    - **Un échec rattrapé se dit quand même** : celui d'une porte ou du temps pris peut tomber
+      sur le fil « journal », qui rattrape ses plantages ; le banc (`Banc`, en disparaissant à la
+      fin de l'essai) le dit alors, et l'essai échoue au lieu de passer avec deux minutes de
+      retard.
+    - Les fils des essais du vrai disque (`vrai_disque.rs`) passent aussi par `lancer` : si l'un
+      plante avant leur départ commun (`Barrier`), l'essai n'attend plus sans fin les autres,
+      restés bloqués.
+    - Ni état global neuf, ni dérogation neuve ; un essai de plus
+      (`un_fil_d_essai_se_dit_fini_avant_de_lire_l_heure`). `Partage::vider_selon` (le vidage
+      mesuré à une montre donnée) s'ajoute au paquet, pour `vider`.
