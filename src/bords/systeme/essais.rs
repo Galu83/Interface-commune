@@ -291,7 +291,10 @@ fn la_zone_de_travail_de_la_souris_se_lit() {
     // inventée (1366 × 768 à 150 %, barre des tâches ôtée), la taille bornée.
     assert_eq!(taille_choisie(None), TAILLE);
     let petite = ([1366, 768 - 72], 1.5);
-    assert_eq!(taille_choisie(Some(petite)), [600.0, 432.0]);
+    assert_eq!(
+        taille_choisie(Some(petite)),
+        taille_d_ouverture(petite.0, petite.1)
+    );
 }
 
 proptest::proptest! {
