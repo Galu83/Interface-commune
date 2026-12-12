@@ -46,11 +46,11 @@ pub(crate) fn longueur(c: &[char], i: usize) -> Option<usize> {
     match a(c, i) {
         '<' => MARQUES.into_iter().find(|m| ecrit(c, i, m)).map(l).or_else(|| {
             let fin = l(NOM) + EMPREINTE;
-            (ecrit(c, i, NOM) && empreinte(c, i + l(NOM)) && a(c, i + fin) == '>').then_some(fin + 1)
+            (ecrit(c, i, NOM) && chiffres(c, i + l(NOM)) && a(c, i + fin) == '>').then_some(fin + 1)
         }),
         '#' => {
             let fin = l(NUMERO) + EMPREINTE;
-            (ecrit(c, i, NUMERO) && empreinte(c, i + l(NUMERO)) && !lettre(a(c, i + fin))).then_some(fin)
+            (ecrit(c, i, NUMERO) && chiffres(c, i + l(NUMERO)) && !lettre(a(c, i + fin))).then_some(fin)
         }
         '%' => DossierDuProfil::TOUS
             .into_iter()
@@ -68,6 +68,18 @@ pub(crate) fn longueur(c: &[char], i: usize) -> Option<usize> {
     }
 }
 
+/// La longueur de l'empreinte (`#numéro-1a2b3c`, `<nom#1a2b3c>`) qui commence à `i`, quoi qui la
+/// suive : ses six chiffres changent avec le sel, et une règle qui les lirait rendrait une autre
+/// forme selon le sel.
+pub(crate) fn empreinte(c: &[char], i: usize) -> Option<usize> {
+    let l = |t: &str| t.chars().count();
+    if ecrit(c, i, NUMERO) && chiffres(c, i + l(NUMERO)) {
+        return Some(l(NUMERO) + EMPREINTE);
+    }
+    let fin = l(NOM) + EMPREINTE;
+    (ecrit(c, i, NOM) && chiffres(c, i + l(NOM)) && a(c, i + fin) == '>').then_some(fin + 1)
+}
+
 /// `\…`, rien d'autre derrière : la fin d'un chemin déjà raccourci.
 fn suite(c: &[char], i: usize) -> Option<usize> {
     let n = SUITE.chars().count();
@@ -76,6 +88,6 @@ fn suite(c: &[char], i: usize) -> Option<usize> {
 }
 
 /// Les chiffres d'une empreinte : en minuscules, comme nous les écrivons.
-fn empreinte(c: &[char], i: usize) -> bool {
+fn chiffres(c: &[char], i: usize) -> bool {
     (i..i + EMPREINTE).all(|j| matches!(a(c, j), '0'..='9' | 'a'..='f'))
 }

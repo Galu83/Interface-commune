@@ -82,6 +82,10 @@ Les captures (`interface_commune::capture`) ne servent qu'à la documentation : 
 |---|---|---|
 | Une ligne non nettoyée ne peut pas s'écrire : le type `Nettoye` ne se fabrique que dans le nettoyage | `journal/coeur/src/nettoyage.rs:42` | `journal/coeur/src/nettoyage.rs:38` (essai `compile_fail`) |
 | Le nettoyage retire noms (compte, PC, domaine, ceux du logiciel), chemins du profil, adresses, numéros de série ; il ne plante sur aucun texte ; une entrée est bornée à 64 Kio, un message à 16 000 caractères | `journal/coeur/src/nettoyage.rs` | au hasard : `journal/coeur/tests/essais/proprietes.rs:92` à `:204` ; `journal/coeur/tests/essais/bornes.rs:132` |
+| Un numéro de série n'est pas coupé par un signe collé (`,` `;` `|` `)` `]` `'` `»` `` ` ``) : `série : AB12,34` est caché en entier ; une empreinte déjà posée suivie d'un signe et de chiffres est refaite, et la forme du résultat (le nombre de codes) ne dépend pas du sel | `journal/coeur/src/nettoyage/numeros.rs:53` (`serie`), `:96` (`fin_du_numero`), `:85` | `journal/coeur/tests/essais/numeros.rs:52`, `:81` ; au hasard `journal/coeur/tests/essais/proprietes.rs:252`, `:298` |
+| Un nom reste caché quand une lettre illisible (`�`, ou le `?` que Windows met pour une lettre que sa page de code n'a pas) s'y glisse en plus, ou un signe qui ne s'affiche pas (les « ignorables » d'Unicode : U+200B, U+FE0F, U+3164…), ou un signe posé sur une lettre | `journal/coeur/src/texte/mal_lu.rs:47`, `:116`, `:118` ; `journal/coeur/src/texte.rs:25`, `:39` | `journal/coeur/tests/essais/noms.rs:47`, `:96` à `:105` ; au hasard `journal/coeur/tests/essais/proprietes.rs:264` |
+| `\\?\UNC` seul (sans serveur derrière) n'est ni un chemin réseau ni un appareil : il reste tel quel | `journal/coeur/src/nettoyage/appareils.rs:49`, `journal/coeur/src/nettoyage/reseau.rs:43` | `journal/coeur/tests/essais/chemins.rs:105` ; au hasard `journal/coeur/tests/essais/proprietes.rs:285` |
+| Chaque règle du nettoyage est tirée au hasard par les propriétés : une règle de `REGLES` sans ses déclencheurs fait échouer l'essai | `journal/coeur/tests/essais/proprietes.rs:14` (`DECLENCHEURS`), `:64` (`piege`) | `journal/coeur/tests/essais/proprietes.rs:104` (`chaque_regle_est_tiree`) |
 | Rien n'est écrit tant que les noms à cacher ne sont pas connus, pas même un plantage ; aucun chemin ne laisse passer une donnée privée | `journal/src/ecrivain.rs:185` | `journal/src/essais/prive.rs:45`, `:88`, `:122`, `:157` |
 | Un plantage n'écrit son message que s'il est tout entier dans le code (sinon, fichier et ligne seulement) | `journal/src/plantage.rs:1` | `journal/coeur/tests/essais/plantage.rs` ; `journal/tests/essais/plantages.rs` |
 | Les noms sont remplacés par un code (SipHash-2-4 à clé, la clé tirée par Windows et gardée dans `journal-sel`) ; un sel abîmé est refait | `journal/coeur/src/nettoyage/caches.rs:77`, `journal/src/sel.rs:22` | `journal/coeur/src/nettoyage/caches.rs:217` ; `journal/src/sel.rs:42` ; `journal/src/essais/fichiers.rs:291` |
@@ -140,6 +144,10 @@ Dit franchement :
 - **La déclaration du journal** contient le chemin complet du journal (donc le dossier du
   profil). Elle reste sur le PC ; le programme qui la lit (aujourd'hui KVMSoft) doit vérifier que
   le chemin déclaré est bien un journal attendu avant de le lire ou de l'envoyer ailleurs.
+- **Un nom écrit avec un signe visible au milieu** n'est pas reconnu : une espace insécable
+  (`Hél ène`), un saut de paragraphe (U+2028), un signe braille vide (U+2800). Ils s'affichent
+  (ou coupent la ligne) : ce n'est plus le même mot à l'écran, comme `Hél-ène`. Seuls les signes
+  qu'Unicode dit « à ignorer », et ceux d'annotation (U+FFF9 à U+FFFB), sont sautés.
 - **Le rapport enregistré** : entre le choix du fichier et son écriture, un programme de la
   session pourrait remplacer le fichier choisi par un lien ; l'écriture suivrait ce lien. Même
   cas que le premier point.

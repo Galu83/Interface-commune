@@ -1,10 +1,16 @@
 //! Un nom dont les accents ont été mal lus, ou écrits autrement : `\u00e9`, `\u{e9}`, `\xc3\xa9`,
 //! `%C3%A9`, de l'UTF-8 lu comme du Windows 1252 (`Ã©`), ou `�` à la place de la lettre.
 
-use super::{JOINTURE, SEPARATEUR, a, accent_a_part, entre, jointure, lettre, plier, separe, tant_que};
+use super::{
+    JOINTURE, SEPARATEUR, a, accent_a_part, avant, entre, jointure, lettre, plier, separe, tant_que,
+};
 
 /// La lettre que personne n'a su lire.
 pub(super) const INCONNUE: char = '\u{FFFD}';
+
+/// Ce que Windows écrit à la place d'une lettre que sa page de code n'a pas (`H?l?ne`) : lu
+/// comme une lettre que personne n'a su lire.
+const REMPLACEE: char = '?';
 
 /// Ce que Windows 1252 met entre 0x80 et 0x9F, dans l'ordre ; `\0` : rien.
 const MILIEU_1252: [char; 32] = [
@@ -34,10 +40,14 @@ pub(super) fn suit(c: &[char], i: usize, modele: &[char]) -> Option<usize> {
         let mut suivantes: Vec<(usize, usize)> = Vec::new();
         for (place, inconnues) in places {
             let inconnues = inconnues + usize::from(lue.is_none());
-            // Une lettre mal lue laisse un ou deux signes ; pas davantage, pour ne jamais relire
-            // une longue suite à chaque lettre.
-            if lue.is_none() && suite % 2 == 1 {
-                ajouter(&mut suivantes, place, inconnues - 1);
+            // Une lettre illisible peut n'en remplacer aucune : la seconde moitié de la lettre
+            // d'avant (une lettre mal lue laisse un ou deux signes, et ne compte qu'une fois), ou
+            // glissée en plus dans le nom (`Hél�ène`), et comptée comme inconnue.
+            if lue.is_none() {
+                let sans = if suite % 2 == 1 { inconnues - 1 } else { inconnues };
+                if sans <= permis {
+                    ajouter(&mut suivantes, place, sans);
+                }
             }
             if inconnues <= permis
                 && let Some(apres) = avancer(modele, place, lue)
@@ -104,10 +114,11 @@ fn unite(c: &[char], i: usize) -> (Option<char>, usize) {
     let x = a(c, i);
     let lue = match x {
         INCONNUE => return (None, i + 1),
+        // Pas celui des préfixes `\\?\` et `\??\`, derrière une barre.
+        REMPLACEE if !separe(avant(c, i)) => return (None, i + 1),
         '\\' => echappee(c, i),
         '%' => en_octets(c, i, |c, i| octet(c, i, '%')),
-        x if lu_en_1252(x).is_some_and(|o| o >= 0xC2) => lue_en_1252(c, i),
-        _ => None,
+        _ => lue_en_1252(c, i),
     };
     match lue {
         Some((lue, fin)) => (Some(lue), fin),

@@ -100,6 +100,22 @@ fn un_chemin_reseau_disparait() {
     ]);
 }
 
+/// `\\?\UNC` seul, sans serveur derrière, ne dit rien de privé : ni chemin réseau, ni appareil.
+#[test]
+fn un_prefixe_reseau_seul_reste() {
+    for dit in [
+        r"\\?\UNC",
+        r"lu \\?\UNC, vu",
+        r"(\\.\unc)",
+        r"\??\UNC vu",
+        r"\\\\?\\UNC",
+    ] {
+        assert_eq!(propre(dit), dit);
+    }
+    // Un appareil qui commence pareil, lui, devient son empreinte.
+    verifier(&[(r"\\?\UNCX vu", "#* vu"), (r"\\?\UNC_x2", "#*")]);
+}
+
 #[test]
 fn un_dossier_du_profil_ne_garde_que_son_nom_commun() {
     verifier(&[

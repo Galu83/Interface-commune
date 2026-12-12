@@ -41,6 +41,31 @@ fn un_nom_cache_en_mot_entier() {
     ]);
 }
 
+/// Une lettre qui ne s'affiche pas, ou un signe posé sur une lettre, glissés dans le nom : il
+/// reste caché.
+#[test]
+fn un_signe_invisible_ne_coupe_pas_un_nom() {
+    for signe in [
+        '\u{200B}',
+        '\u{FE0F}',
+        '\u{3164}',
+        '\u{115F}',
+        '\u{FFA0}',
+        '\u{17B4}',
+        '\u{180B}',
+        '\u{1D173}',
+        '\u{E0100}',
+        '\u{20D0}',
+        '\u{1DC0}',
+        '\u{1AB0}',
+        '\u{FE20}',
+        '\u{FFF9}',
+    ] {
+        let dit = format!("vu Hél{signe}ène Inventée et Exem{signe}ple");
+        assert_eq!(sans_codes(&propre(&dit)), "vu <nom#*> et <nom#*>", "{signe:?}");
+    }
+}
+
 /// Un accent mal lu ou écrit autrement ne fait pas passer le nom.
 #[test]
 fn un_nom_accentue_mal_lu_est_cache() {
@@ -69,6 +94,16 @@ fn un_nom_accentue_mal_lu_est_cache() {
         ),
         ("casque de zo�", "<nom#*>"),
         ("casque de zo�� vu", "<nom#*> vu"),
+        // Une lettre illisible glissée en plus, sans en remplacer une.
+        ("Hél�ène Inventée", "<nom#*>"),
+        ("Exe�mple vu", "<nom#*> vu"),
+        ("Hélène� Inventée", "<nom#*>"),
+        ("Hél��ène Inventée", "<nom#*>"),
+        ("He�l�e�ne Inventée", "<nom#*>"),
+        // Le `?` que Windows met à la place d'une lettre que sa page de code n'a pas.
+        ("H?l?ne Invent?e vu", "<nom#*> vu"),
+        ("Exem?le vu", "<nom#*> vu"),
+        ("Exemple? oui", "<nom#*>? oui"),
     ]);
     // Le nom commence par la lettre mal lue.
     let mut c = Caches::default();

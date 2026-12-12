@@ -71,23 +71,50 @@ fn serie(c: &[char], i: usize) -> Option<(usize, usize)> {
     let guillemet = avant(c, debut);
     let mut fin = match guillemet {
         '"' => tant_que(c, debut, |x| x != '"' && x != '\n'),
-        _ => fin_de_valeur(c, debut),
+        _ => fin_du_numero(c, debut),
     };
-    let valeur = entre(c, debut, fin);
-    let chiffre = valeur.iter().any(char::is_ascii_digit);
-    let deja = marques::longueur(c, debut).is_some_and(|n| fin_de_valeur(c, debut + n) == debut + n);
-    if deja || fin <= debut || !(proche || (chiffre && fin - debut >= VALEUR_MIN)) {
+    // Une marque déjà posée, et rien d'autre : elle reste.
+    let deja = marques::longueur(c, debut) == Some(fin - debut);
+    if deja || fin <= debut || !(proche || (chiffre(c, debut, fin) && fin - debut >= VALEUR_MIN)) {
         return None;
     }
-    // Un numéro écrit en plusieurs morceaux (`AB 1234 56`).
+    // Un numéro écrit en plusieurs morceaux (`AB 1234 56`) ; une empreinte déjà posée n'en est
+    // pas un, quels que soient ses chiffres.
     while guillemet != '"' && a(c, fin) == ' ' {
-        let morceau = fin_de_valeur(c, fin + 1);
-        if !entre(c, fin + 1, morceau).iter().any(char::is_ascii_digit) {
+        let morceau = fin_du_numero(c, fin + 1);
+        if marques::empreinte(c, fin + 1).is_some() || !chiffre(c, fin + 1, morceau) {
             break;
         }
         fin = morceau;
     }
     Some((debut, fin))
+}
+
+/// Où finit un numéro qui commence à `i` : comme une valeur, sauf qu'un signe collé entre deux
+/// lettres ou chiffres (`AB12,34`, `AB12;34`, `AB12)34`) ne le coupe pas. Sans cela, la fin du
+/// numéro resterait lisible.
+fn fin_du_numero(c: &[char], i: usize) -> usize {
+    let mut fin = fin_de_valeur(c, i);
+    while lettre(avant(c, fin)) && !a(c, fin).is_whitespace() && lettre(a(c, fin + 1)) {
+        fin = fin_de_valeur(c, fin + 1);
+    }
+    fin
+}
+
+/// Un chiffre entre `debut` et `fin`, hors des empreintes déjà posées : leurs chiffres changent
+/// avec le sel, et la forme du message n'en dépend jamais.
+fn chiffre(c: &[char], debut: usize, fin: usize) -> bool {
+    let mut j = debut;
+    while j < fin {
+        if let Some(n) = marques::empreinte(c, j) {
+            j += n;
+        } else if a(c, j).is_ascii_digit() {
+            return true;
+        } else {
+            j += 1;
+        }
+    }
+    false
 }
 
 /// Où commence vraiment la valeur annoncée à `i` : derrière ses signes, ses guillemets et ses

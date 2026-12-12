@@ -45,7 +45,8 @@ fn apres_le_prefixe(c: &[char], i: usize) -> Option<usize> {
     let long = chemins::prefixe(c, i);
     let debut = i + long;
     let dans_un_chemin = avant(c, i) == ':' && i >= 2 && chemins::lecteur(c, i - 2);
-    let reseau = suit_mot(c, debut, "unc").is_some_and(|f| separe(a(c, f)));
+    // `\\?\UNC\…` est un chemin réseau, et `\\?\UNC` seul n'est rien de privé.
+    let reseau = suit_mot(c, debut, "unc").is_some_and(|f| separe(a(c, f)) || fin_de_valeur(c, debut) == f);
     let fichier = dans_un_chemin || reseau || chemins::lecteur(c, debut) || a(c, debut) == '%';
     if long == 0 || fichier || ecran(c, debut) {
         return None;

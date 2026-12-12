@@ -8,6 +8,57 @@ use proptest::prelude::*;
 
 use super::{caches, propre, sans_codes, sel};
 
+/// Pour chaque règle de `REGLES` (`src/nettoyage.rs`), son module, et des morceaux du générateur
+/// qui, mis bout à bout, la font jouer. Une règle neuve sans sa ligne ici n'est pas tirée au
+/// hasard : `chaque_regle_est_tiree` le dit.
+const DECLENCHEURS: [(&str, &[&str]); 6] = [
+    ("appareils", &[r"\\?\", "hid", "#", "vid_1b1c"]),
+    ("reseau", &[r"\\", "serveur", r"\", "partage"]),
+    ("chemins", &[r"C:\", "users", r"\", "autre"]),
+    ("adresses", &["192.0.2.1"]),
+    ("numeros", &["serial", "=", "a1b2c3"]),
+    ("noms", &["Exemple"]),
+];
+
+/// D'autres morceaux, que les règles reconnaissent en partie.
+const MOTS: [&str; 35] = [
+    "exemple",
+    "POSTE",
+    "poste-invente",
+    "helene",
+    "exempl~1",
+    "nom",
+    "adresse",
+    "a",
+    "x",
+    "n",
+    "0",
+    "12",
+    "f0",
+    "abcd",
+    "0123456789ab",
+    "com",
+    "local",
+    "www.",
+    "http",
+    "home",
+    "device",
+    "unc",
+    "usb",
+    "pid_0a51",
+    "série",
+    "sn",
+    "s/n",
+    "number",
+    "s-1",
+    "-5",
+    "fe80::1",
+    "02:00:00:aa:bb:cc",
+    "?",
+    "\u{FFFD}",
+    "\u{FE0F}",
+];
+
 /// De quoi composer des messages pièges : des morceaux que les règles reconnaissent, en entier ou
 /// en partie, collés de toutes les façons.
 fn piege() -> impl Strategy<Value = String> {
@@ -16,47 +67,10 @@ fn piege() -> impl Strategy<Value = String> {
         "\"", "`", " ", "\n", "\t", ",", ";", "=", "~", "(", ")", "é", "e\u{301}", "\u{200B}", "\u{7}", "😀",
         "İ", "ß",
     ]);
-    let mots = prop::sample::select(vec![
-        "exemple",
-        "Exemple",
-        "POSTE",
-        "poste-invente",
-        "helene",
-        "exempl~1",
-        "nom",
-        "adresse",
-        "a",
-        "x",
-        "n",
-        "0",
-        "12",
-        "f0",
-        "abcd",
-        "0123456789ab",
-        "a1b2c3",
-        "com",
-        "local",
-        "www.",
-        "http",
-        "users",
-        "home",
-        "device",
-        "unc",
-        "hid",
-        "usb",
-        "vid_1b1c",
-        "pid_0a51",
-        "série",
-        "sn",
-        "s/n",
-        "serial",
-        "number",
-        "s-1",
-        "-5",
-        "192.0.2.1",
-        "fe80::1",
-        "02:00:00:aa:bb:cc",
-    ]);
+    let declencheurs = DECLENCHEURS
+        .iter()
+        .flat_map(|(_, morceaux)| morceaux.iter().copied());
+    let mots = prop::sample::select(declencheurs.chain(MOTS).collect::<Vec<_>>());
     let marques = prop::sample::select(vec![
         "<adresse>",
         "<réseau>",
@@ -84,8 +98,51 @@ fn piege() -> impl Strategy<Value = String> {
 /// Ce qui n'est ni une lettre, ni un chiffre, ni un accent.
 const PAS_UNE_LETTRE: &str = "[^\\p{L}\\p{N}\\p{M}]{0,6}";
 
+/// Chaque règle de `REGLES` a ses déclencheurs, et ils la font jouer : une règle neuve oubliée
+/// dans le générateur ne serait jamais tirée au hasard.
+#[test]
+fn chaque_regle_est_tiree() {
+    let dossier = std::env::var_os("CARGO_MANIFEST_DIR").unwrap();
+    let source = std::fs::read_to_string(std::path::Path::new(&dossier).join("src/nettoyage.rs")).unwrap();
+    let debut = source.find("const REGLES").unwrap();
+    let liste = &source[debut..debut + source[debut..].find("];").unwrap()];
+    let mut regles: Vec<&str> = liste
+        .match_indices("::")
+        .filter_map(|(n, _)| {
+            let avant = &liste[..n];
+            let mot = avant
+                .rfind(|x: char| !x.is_alphanumeric() && x != '_')
+                .map_or(avant, |d| &avant[d + 1..]);
+            (!mot.is_empty()).then_some(mot)
+        })
+        .collect();
+    regles.dedup();
+    let tirees: Vec<&str> = DECLENCHEURS.iter().map(|(regle, _)| *regle).collect();
+    assert_eq!(regles, tirees, "les règles de REGLES et celles du générateur");
+    for (regle, morceaux) in DECLENCHEURS {
+        let texte = morceaux.concat();
+        assert_ne!(
+            propre(&texte),
+            texte,
+            "les déclencheurs de « {regle} » ne la font pas jouer"
+        );
+    }
+}
+
+/// Les tirages par propriété : `PROPTEST_CASES` en demande davantage (jamais moins de 2 048), et
+/// les tirages écartés suivent (un sur huit au plus).
+fn tirages() -> ProptestConfig {
+    let defaut = ProptestConfig::default();
+    let cases = defaut.cases.max(2048);
+    ProptestConfig {
+        cases,
+        max_global_rejects: defaut.max_global_rejects.max(cases / 8),
+        ..defaut
+    }
+}
+
 proptest! {
-    #![proptest_config(ProptestConfig { cases: 2048, ..ProptestConfig::default() })]
+    #![proptest_config(tirages())]
 
     /// Nettoyer deux fois ne change plus rien, même un message fait de morceaux pièges.
     #[test]
@@ -188,6 +245,51 @@ proptest! {
         let texte = format!("{cle}{signe}{numero}, vu");
         let lu = propre(&texte);
         prop_assert!(!lu.contains(&numero) && lu.contains('#'), "{:?} → {:?}", texte, lu);
+    }
+
+    /// Un numéro de série coupé par un signe collé ne laisse pas sa fin lisible.
+    #[test]
+    fn un_numero_coupe_par_un_signe_ne_survit_pas(
+        numero in "[G-Z]{2}[0-9]{3}",
+        signe in prop::sample::select(vec![",", ";", "|", ")", "]", "'", "\"", "<", ">", "»", "«", "`"]),
+        fin in "[0-9]{1,4}[G-Z]{0,3}",
+    ) {
+        let texte = format!("série : {numero}{signe}{fin} vu");
+        let lu = propre(&texte);
+        prop_assert_eq!(sans_codes(&lu), "série : #* vu", "{:?} → {:?}", texte, lu);
+    }
+
+    /// Un nom où s'est glissée une lettre illisible, ou qui ne s'affiche pas, ne survit pas.
+    #[test]
+    fn un_nom_ou_s_est_glisse_un_signe_ne_survit_pas(
+        nom in prop::sample::select(vec![
+            "Exemple", "EXEMPLE", "Poste-Invente", "Helene Inventee", "HÉLÈNE_INVENTÉE", "Casque de Zoé",
+        ]),
+        signe in prop::sample::select(vec![
+            '\u{FFFD}', '?', '\u{200B}', '\u{FE0F}', '\u{3164}', '\u{20D0}', '\u{E0100}',
+        ]),
+        place in any::<prop::sample::Index>(),
+        avant in prop::sample::select(vec!["", "vu ", "(", "« ", "\""]),
+        apres in prop::sample::select(vec!["", " vu", ")", " »", "\"", ", "]),
+    ) {
+        let lettres: Vec<char> = nom.chars().collect();
+        let n = 1 + place.index(lettres.len() - 1);
+        let glisse: String = lettres[..n].iter().chain([&signe]).chain(&lettres[n..]).collect();
+        let texte = format!("{avant}{glisse}{apres}");
+        let lu = propre(&texte);
+        prop_assert_eq!(sans_codes(&lu), format!("{avant}<nom#*>{apres}"), "{:?} → {:?}", texte, lu);
+    }
+
+    /// `\\?\UNC` seul, sans serveur derrière, reste tel quel : rien de privé, ni un appareil.
+    #[test]
+    fn un_prefixe_reseau_seul_reste(
+        prefixe in prop::sample::select(vec![r"\\?\", r"\\.\", r"\??\", r"\\\\?\\"]),
+        unc in prop::sample::select(vec!["UNC", "unc", "Unc"]),
+        avant in prop::sample::select(vec!["", "lu ", "(", "\"", "« "]),
+        apres in prop::sample::select(vec!["", " vu", ",", ")", "\"", ";", "\n", " »"]),
+    ) {
+        let texte = format!("{avant}{prefixe}{unc}{apres}");
+        prop_assert_eq!(propre(&texte), texte);
     }
 
     /// Le sel change les codes, jamais le reste : les codes ramenés à `#*`, les deux textes sont

@@ -20,9 +20,43 @@ pub(crate) fn entre(c: &[char], debut: usize, fin: usize) -> &[char] {
     c.get(debut..fin).unwrap_or_default()
 }
 
-/// Un accent écrit à part de sa lettre (`e` puis l'accent).
+/// Un accent écrit à part de sa lettre (`e` puis l'accent) : les cinq blocs de signes qui se
+/// posent sur la lettre d'avant, celui des accents et ses compléments.
 fn accent_a_part(x: char) -> bool {
-    ('\u{300}'..='\u{36F}').contains(&x)
+    matches!(
+        x,
+        '\u{300}'..='\u{36F}'
+            | '\u{1AB0}'..='\u{1AFF}'
+            | '\u{1DC0}'..='\u{1DFF}'
+            | '\u{20D0}'..='\u{20FF}'
+            | '\u{FE20}'..='\u{FE2F}'
+    )
+}
+
+/// Une lettre qui ne s'affiche pas (« ignorable » pour Unicode : marques de sens, sélecteurs de
+/// variante, lettres de remplissage…, et les signes d'annotation, qu'un texte affiché ne montre
+/// pas) : glissée dans un nom, elle le couperait en deux sans que rien ne se voie.
+fn invisible(x: char) -> bool {
+    matches!(
+        x,
+        '\u{AD}'
+            | '\u{34F}'
+            | '\u{61C}'
+            | '\u{115F}'..='\u{1160}'
+            | '\u{17B4}'..='\u{17B5}'
+            | '\u{180B}'..='\u{180F}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{202A}'..='\u{202E}'
+            | '\u{2060}'..='\u{206F}'
+            | '\u{3164}'
+            | '\u{FE00}'..='\u{FE0F}'
+            | '\u{FEFF}'
+            | '\u{FFA0}'
+            | '\u{FFF0}'..='\u{FFFB}'
+            | '\u{1BCA0}'..='\u{1BCA3}'
+            | '\u{1D173}'..='\u{1D17A}'
+            | '\u{E0000}'..='\u{E0FFF}'
+    )
 }
 
 /// Une lettre ou un chiffre : ce qui fait un mot.
@@ -52,20 +86,14 @@ pub(crate) fn ecrit(c: &[char], i: usize, modele: &str) -> bool {
     modele.chars().enumerate().all(|(n, m)| c.get(i + n) == Some(&m))
 }
 
-/// Les lettres qu'on ne voit pas (caractères de contrôle, marques invisibles qui couperaient un
-/// nom en deux) retirées ; les retours à la ligne et les tabulations restent. Et une suite de `�`
+/// Les lettres qu'on ne voit pas (caractères de contrôle, et les [`invisible`]s, qui couperaient
+/// un nom en deux) retirées ; les retours à la ligne et les tabulations restent. Et une suite de `�`
 /// ramenée à deux : y chercher des noms traînerait, et elle ne dit rien de plus.
 pub(crate) fn visibles(texte: &str) -> String {
     let mut illisibles = 0;
     texte
         .chars()
-        .filter(|x| match x {
-            '\n' | '\r' | '\t' => true,
-            '\u{AD}' | '\u{34F}' | '\u{61C}' | '\u{180E}' | '\u{FEFF}' => false,
-            '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{206F}' => false,
-            '\u{E0000}'..='\u{E007F}' => false,
-            x => !x.is_control(),
-        })
+        .filter(|x| matches!(x, '\n' | '\r' | '\t') || !(x.is_control() || invisible(*x)))
         .filter(|x| {
             illisibles = if *x == mal_lu::INCONNUE { illisibles + 1 } else { 0 };
             illisibles <= 2

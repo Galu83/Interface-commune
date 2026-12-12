@@ -1,6 +1,8 @@
 //! Les numéros de série, de compte et les longues suites hexadécimales.
 
-use super::{propre, rien_ne_reste, sans_codes, verifier};
+use journal_commun_coeur::{Sel, nettoyer};
+
+use super::{caches, propre, rien_ne_reste, sans_codes, verifier};
 
 #[test]
 fn un_numero_de_serie_devient_son_empreinte() {
@@ -22,8 +24,8 @@ fn un_numero_de_serie_devient_son_empreinte() {
         ("série XYZ12 AB34 vue", "série #* vue"),
         ("série n° XYZ12", "série n° #*"),
         ("série number : abc", "série number : #*"),
-        // Une virgule finit la valeur.
-        ("série : AB12,34 vu", "série : #*,34 vu"),
+        // Une virgule suivie d'un blanc finit la valeur.
+        ("série : AB12, 34 vu", "série : #*, 34 vu"),
         // Ce qu'écrit Rust autour d'une valeur ; d'autres façons de l'annoncer.
         (r#"serial: Some("XYZ12"), vu"#, r##"serial: Some("#*"), vu"##),
         ("serial=Ok(XYZ12)", "serial=Ok(#*)"),
@@ -43,6 +45,51 @@ fn un_numero_de_serie_devient_son_empreinte() {
     ]);
     rien_ne_reste("série : #1a2b3c-secret ; serial=#1a2b3c'secret", &["-secret"]);
     rien_ne_reste("série : #SECRET123 ; serial=#1a2b3csecret", &["secret"]);
+}
+
+/// Un signe collé entre deux lettres ou chiffres ne coupe pas le numéro : sa fin resterait lisible.
+#[test]
+fn un_signe_colle_ne_coupe_pas_un_numero() {
+    verifier(&[
+        ("série : AB12,34 vu", "série : #* vu"),
+        ("série : AB12;34 vu", "série : #* vu"),
+        ("série : AB12|34 vu", "série : #* vu"),
+        ("série : AB12)34 vu", "série : #* vu"),
+        ("série : AB12]34 vu", "série : #* vu"),
+        ("série : AB12'34 vu", "série : #* vu"),
+        ("série : AB12»34 vu", "série : #* vu"),
+        ("série : AB12`34 vu", "série : #* vu"),
+        ("série : AB12,34,56 vu", "série : #* vu"),
+        ("série AB12,34 vu", "série #* vu"),
+        ("série : AB 12,34 vu", "série : #* vu"),
+        ("SN=XYZ12;", "SN=#*;"),
+        ("SN=XYZ12;x=1", "SN=#*"),
+    ]);
+    rien_ne_reste("série : AB12<34 vu ; série : AB12\"34 vu", &["34"]);
+    // Entre guillemets, la valeur finit au guillemet : l'empreinte reste, et ce qui suit aussi.
+    let entre = "série\"0123456789ab\"partage";
+    let lu = propre(entre);
+    assert_eq!(sans_codes(&lu), "série\"#*\"partage");
+    assert_eq!(propre(&lu), lu);
+    // Une empreinte imitée, suivie de la fin du numéro : le tout.
+    rien_ne_reste("série : #numéro-1a2b3c,34 vu", &["34"]);
+}
+
+/// Le nombre d'empreintes ne dépend pas du sel : une empreinte déjà posée n'est jamais lue comme
+/// un morceau du numéro, quels que soient ses chiffres.
+#[test]
+fn le_sel_ne_change_pas_le_nombre_d_empreintes() {
+    let texte = r"série#a1b2c3 \\?\vid_1b1c<adresse>";
+    let mut octets = [0; 16];
+    octets[5] = 20;
+    let autre = nettoyer(texte, &caches(), &Sel::new(octets));
+    assert_eq!(sans_codes(autre.texte()), sans_codes(&propre(texte)));
+    assert_eq!(sans_codes(&propre(texte)), "série#* #*<adresse>");
+    // Un morceau qui n'a de chiffre que dans une empreinte n'en a pas.
+    let morceau = "série du casque : x#numéro-a1b2c3";
+    let toutes_en_lettres = "série du casque : x#numéro-abcdef";
+    assert_eq!(propre(morceau), morceau);
+    assert_eq!(propre(toutes_en_lettres), toutes_en_lettres);
 }
 
 /// Une valeur annoncée de loin, trop courte ou sans vrai signe ; une clé collée à un mot.
