@@ -5,6 +5,7 @@
 //! - `fenetres` : les boucles des fenêtres, le volet, les Paramètres, les autres fenêtres
 //!   (bloc J) ;
 //! - `icone` : les icônes près de l'horloge, `horloge::Horloge` et `zone::Zone` (bloc M) ;
+//! - `garde` : une panique ne traverse jamais une procédure que Windows appelle ;
 //! - `ignorer` : un résultat lâché exprès, avec la raison ;
 //! - `lanceur` : le seul lanceur de fils, qui note au journal un lancement refusé ;
 //! - `poste` : le guichet des messages de Windows (`horloge::Poste`, bloc K) ;
@@ -18,6 +19,8 @@
 //! - `verrou` : le seul mécanisme de verrou, qui reprend un verrou empoisonné.
 
 pub(crate) mod fenetres;
+#[cfg(windows)]
+pub(crate) mod garde;
 #[cfg(windows)]
 pub(crate) mod icone;
 pub(crate) mod ignorer;

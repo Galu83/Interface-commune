@@ -127,8 +127,9 @@ Dit franchement :
   comme une ligne de commande tapée par n'importe qui (liste de ce qui est permis, aucun chemin
   ni commande exécutés tels quels). Un `WM_COPYDATA` capturé peut être rejoué : il n'est ni signé
   ni daté.
-- **Un plantage dans le code du logiciel appelé par la fenêtre cachée arrête tout le
-  processus** (voir la relecture du 12 décembre 2026, constat 1).
+- **Un plantage dans le code du logiciel appelé par la fenêtre cachée arrêtait tout le
+  processus** (relecture du 12 décembre 2026, constat 1) : corrigé, et toutes les procédures
+  que Windows appelle sont désormais gardées (voir plus bas).
 - **Un `WM_POWERBROADCAST` fabriqué** par un programme de la même session, avec une adresse
   fausse, ferait lire une adresse invalide (`src/bords/icone/horloge/principal.rs:44`) : le
   logiciel s'arrêterait. Windows ne le permet pas à un programme aux droits plus faibles ; un
@@ -265,4 +266,18 @@ Projets d'inspiration à surveiller : aucun pour l'instant.
   (l'adresse envoyée n'est jamais nulle), essayé entre deux processus.
 - **Reste à faire** : d'autres procédures `extern "system"` (`src/bords/signe.rs`,
   `src/bords/systeme/echelle.rs`) n'ont pas cette garde ; elles n'appellent pas le code du
-  logiciel, à revoir à la prochaine relecture.
+  logiciel, à revoir à la prochaine relecture (fait : voir plus bas).
+
+### 12 décembre 2026 — toutes les procédures que Windows appelle sont gardées
+
+- **Par** : Claude Opus, dans la session de l'audit de suivi (racine).
+- **Corrigé** : une seule garde, `sans_panique` (`src/bords/garde.rs`), pour les procédures
+  `extern "system"` qui ne l'avaient pas : la sous-classe du signe de vie
+  (`src/bords/signe.rs`), celle du changement d'échelle (`src/bords/systeme/echelle.rs`) et la
+  recherche d'une fenêtre par son titre (`src/bords/systeme/fenetre.rs`, `fenetre_du_fil`). Une
+  panique y est notée au journal de la sonde ; Windows reçoit une réponse sûre : 0 (message
+  traité) pour les deux sous-classes, « arrêter » pour la recherche (rien trouvé).
+- **Relu** : la procédure de la fenêtre cachée (`src/bords/icone/zone.rs`) garde sa propre
+  garde, plus fine (le code du logiciel reste en place) ; les autres `extern "system"` du code
+  sont dans les essais seulement (`src/bords/systeme/essais.rs`).
+- **Essai** : `une_panique_ne_traverse_pas_la_garde` (`src/bords/garde.rs`).

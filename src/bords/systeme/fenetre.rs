@@ -19,6 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::BOOL;
 
+use crate::bords::garde::sans_panique;
 use crate::bords::ignorer::ignorer;
 use crate::place::{Place, Rect};
 
@@ -335,7 +336,16 @@ pub fn fenetre_du_fil(titre: &str, prises: &[isize]) -> Option<isize> {
         prises: &'a [isize],
         trouvee: isize,
     }
+    /// Appelée par Windows pour chaque fenêtre du fil : une panique ne la traverse jamais
+    /// ([`sans_panique`]) ; notée, elle arrête la recherche (rien trouvé).
     extern "system" fn chaque(h: HWND, lp: LPARAM) -> BOOL {
+        sans_panique(
+            "recherche d'une fenêtre par son titre",
+            BOOL::from(false),
+            || voir(h, lp),
+        )
+    }
+    fn voir(h: HWND, lp: LPARAM) -> BOOL {
         // SAFETY: `lp` est le `&mut Recherche` donné à EnumThreadWindows plus bas, vivant et
         // utilisé nulle part ailleurs pendant l'appel ; le titre est lu dans un tampon local.
         let r = unsafe { &mut *(lp.0 as *mut Recherche<'_>) };

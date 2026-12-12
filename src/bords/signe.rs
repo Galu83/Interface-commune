@@ -12,6 +12,7 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_NCDESTROY, WM_NULL};
 
+use crate::bords::garde::sans_panique;
 use crate::bords::ignorer::ignorer;
 
 /// Le numéro de notre sous-classe (une fenêtre peut en avoir plusieurs).
@@ -32,7 +33,8 @@ pub(crate) fn demander(h: isize) -> bool {
     unsafe { PostMessageW(Some(HWND(h as *mut _)), WM_NULL, WPARAM(0), LPARAM(0)) }.is_ok()
 }
 
-/// Notre procédure, appelée avant celle de winit pour chaque message de la fenêtre.
+/// Notre procédure, appelée avant celle de winit pour chaque message de la fenêtre. Une
+/// panique ne la traverse jamais ([`sans_panique`]) : notée, et le message est dit traité (0).
 unsafe extern "system" fn procedure(
     h: HWND,
     message: u32,
@@ -41,6 +43,17 @@ unsafe extern "system" fn procedure(
     _id: usize,
     _donnees: usize,
 ) -> LRESULT {
+    // SAFETY: les arguments sont ceux que Windows vient de donner à la procédure.
+    sans_panique("signe de vie", LRESULT(0), || unsafe {
+        traiter(h, message, wparam, lparam)
+    })
+}
+
+/// Ce que fait [`procedure`].
+///
+/// # Safety
+/// Les arguments sont ceux d'un message que Windows donne à la sous-classe de `h`.
+unsafe fn traiter(h: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     match message {
         WM_NULL => crate::bords::sonde::signe_de_vie(),
         WM_NCDESTROY => {

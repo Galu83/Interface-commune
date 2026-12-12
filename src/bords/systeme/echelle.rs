@@ -22,6 +22,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SWP_NOMOVE, SWP_NOSIZE, WINDOWPOS, WM_DPICHANGED, WM_NCDESTROY, WM_WINDOWPOSCHANGING,
 };
 
+use crate::bords::garde::sans_panique;
 use crate::bords::ignorer::ignorer;
 use crate::place::{Rect, place_au_changement_d_echelle};
 
@@ -54,7 +55,8 @@ pub fn suivre_windows(h: isize) -> bool {
     unsafe { SetWindowSubclass(HWND(h as *mut _), Some(procedure), ID, 0) }.as_bool()
 }
 
-/// Notre procédure, appelée avant celle de winit pour chaque message de la fenêtre.
+/// Notre procédure, appelée avant celle de winit pour chaque message de la fenêtre. Une
+/// panique ne la traverse jamais ([`sans_panique`]) : notée, et le message est dit traité (0).
 unsafe extern "system" fn procedure(
     h: HWND,
     message: u32,
@@ -63,6 +65,18 @@ unsafe extern "system" fn procedure(
     _id: usize,
     _donnees: usize,
 ) -> LRESULT {
+    // SAFETY: les arguments sont ceux que Windows vient de donner à la procédure.
+    sans_panique("changement d'échelle", LRESULT(0), || unsafe {
+        traiter(h, message, wparam, lparam)
+    })
+}
+
+/// Ce que fait [`procedure`].
+///
+/// # Safety
+/// Les arguments sont ceux d'un message que Windows donne à la sous-classe de `h` : pour
+/// `WM_DPICHANGED` et `WM_WINDOWPOSCHANGING`, `lparam` pointe sur la structure du message.
+unsafe fn traiter(h: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     match message {
         WM_DPICHANGED if lparam.0 != 0 => {
             // SAFETY: pour WM_DPICHANGED, `lparam` pointe sur le RECT suggéré par Windows,
