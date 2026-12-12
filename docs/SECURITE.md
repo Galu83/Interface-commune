@@ -145,6 +145,12 @@ Dit franchement :
 - **La déclaration du journal** contient le chemin complet du journal (donc le dossier du
   profil). Elle reste sur le PC ; le programme qui la lit (aujourd'hui KVMSoft) doit vérifier que
   le chemin déclaré est bien un journal attendu avant de le lire ou de l'envoyer ailleurs.
+- **Les mots qui annoncent un numéro** ne sont reconnus qu'en français et en anglais, écrits en
+  lettres latines ordinaires (ni pleine chasse `ＳＮ`, ni lettre d'un autre alphabet qui lui
+  ressemble, ni `：` pleine chasse), et seulement s'ils sont dans la liste de
+  `journal/coeur/src/nettoyage/numeros.rs`. Un numéro que rien d'elle n'annonce n'est caché que
+  s'il a la forme d'un compte, d'une longue suite hexadécimale ou d'un identifiant unique :
+  `Service Tag: 7XYZ123` reste (relecture du nettoyage, plus bas, constats 5 et 7).
 - **Un nom écrit avec un signe visible au milieu** n'est pas reconnu : une espace insécable
   (`Hél ène`), un saut de paragraphe (U+2028), un signe braille vide (U+2800). Ils s'affichent
   (ou coupent la ligne) : ce n'est plus le même mot à l'écran, comme `Hél-ène`. Seuls les signes
@@ -292,3 +298,115 @@ Projets d'inspiration à surveiller : aucun pour l'instant.
 - **Essai** : `une_panique_ne_traverse_pas_la_garde` (`src/bords/garde.rs`) ;
   `chaque_procedure_de_windows_passe_par_la_garde` (`tests/etages.rs`) exige la garde dans
   chaque `extern "system" fn` de `src/`.
+
+### 12 décembre 2026 — relecture de sécurité du nettoyage du journal
+
+- **Par** : Claude Opus, une session neuve, qui n'a pas écrit ce code (relecture « attaquant »).
+- **Relu**, en entier : tous les changements du nettoyage depuis `0fece72` jusqu'à `ec7b119`
+  (`journal/coeur/src`, `journal/coeur/tests`), surtout `d119499` (signe collé, invisibles, mal
+  lu), `8d57f8d` (les blancs d'Unicode : numéros, noms, chemins, adresses), `1d641de`
+  (guillemets) et `72973e3` (le principe des annonceurs) ; le code tel qu'il est à `ec7b119`, puis la règle des quatre mots de `5d5e0e1` (recalée à `dcc2723`) :
+  `journal/coeur/src/nettoyage.rs`, chaque règle de `journal/coeur/src/nettoyage/`,
+  `journal/coeur/src/texte.rs` et `texte/mal_lu.rs` ; ce document (« Journal ») et
+  `docs/ORGANIGRAMME-JOURNAL.md` §11.
+- **Méthode** (`securite.md`, points 12 et 17) : pour chaque règle, chercher en attaquant une
+  donnée inventée qui survit (séparateurs, Unicode : pleine chasse, lettres d'un autre
+  alphabet, signes posés ; casse ; annonceurs écrits autrement ; fin de champ trompeuse ; valeur
+  très longue ; nettoyage passé deux fois) et une entrée qui fait planter, boucler ou traîner.
+  Une sonde de plus de soixante messages inventés, lancée par la file (en version optimisée et
+  en mise au point), chaque résultat nettoyé une seconde fois ; des lignes pièges de 64 Kio
+  chronométrées. Aucun plantage, aucune boucle ; tous les messages essayés restent stables au
+  second nettoyage.
+- **Constats** :
+  1. *Moyen, corrigé* (`0ca24cd`). Un identifiant unique (GUID) ne perdait que ses douze
+     derniers chiffres, et ses trois groupes du milieu passaient pour une adresse :
+     `MachineGuid 6f1c2b3a-1234-4abc-9def-0123456789ab` devenait
+     `MachineGuid 6f1c2b3a-<adresse>-#numéro-…`. Les 32 bits du premier groupe, tirés au hasard,
+     suffisent à reconnaître une machine. La règle des suites hexadécimales le reconnaît
+     désormais en entier (`8-4-4-4-12`), même collé à un mot. Essai :
+     `journal/coeur/tests/essais/numeros.rs:256`
+     (`une_longue_suite_hexadecimale_devient_son_empreinte`).
+  2. *Moyen à élevé, ouvert.* Un annonceur seul au bout de sa ligne n'annonce rien : la valeur
+     écrite sur la ligne suivante reste. C'est la forme même de la sortie des commandes qui
+     lisent le numéro de série du PC, citée dans un message : `SerialNumber\r\n7XYZ123`,
+     `SerialNumber  \nABC1234` restent tels quels. L'essai `la_fin_du_champ_arrete_la_valeur`
+     (`série\nAB12` reste) le fixe exprès : c'est un choix, que l'Atelier Master tranche.
+     Recommandé : un annonceur qui n'a rien derrière lui sur sa ligne (blancs et signes
+     seulement) prend pour champ la première ligne non vide qui suit.
+  3. *Moyen, ouvert.* « key », « number », « clé », « numéro » collés derrière un autre mot
+     n'annoncent rien (seuls « serial » et « série » se reconnaissent collés) :
+     `ProductKey=AAAA1-BBBB2-CCCC3-DDDD4-EEEE5`, `licenseKey: ABCD-1234`,
+     `phoneNumber: 0612345678`, `deviceNumber=AB12XY` restent. Pas corrigé : c'est la condition
+     des annonceurs, que la règle des quatre mots (ci-dessous) vient de changer. Recommandé : les accepter collés
+     quand un signe les suit (`:` `=` `#` `→` `->`), comme `serialNumber=`.
+  4. *Moyen, ouvert.* Un signe qui arrive après des mots d'entre deux n'annonce rien pour
+     « clé », « key », « numéro », « number » : `clé de produit : AAAA1-BBBB2-CCCC3-DDDD4-EEEE5`,
+     `numéro de téléphone : 0612345678`, `product key is AAAA1-BBBB2-CCCC3-DDDD4-EEEE5` restent
+     (la règle des quatre mots, ci-dessous, n'y change rien). « série du casque : X » est
+     déjà annoncé de loin ; recommandé : de même pour ces quatre mots, jusqu'à trois mots avant
+     le signe.
+  5. *Faible, ouvert.* Des numéros qu'aucun mot de la liste n'annonce, et qui n'ont pas la forme
+     d'un numéro : `Service Tag: 7XYZ123`, `Asset Tag: ABC123`,
+     `Product ID: 00330-80000-00000-AA123`, `N° ABC123`, `S.N.: ABC123`, `SN. ABC123`,
+     `Ser. No. ABC123`, `Seriennummer: ABC123`. La liste est un choix ; recommandé d'y ajouter au
+     moins « tag » et « product id » suivis d'un signe, et « S.N. ». Écrit dans « Ce qui n'est
+     pas couvert ».
+  6. *Faible, ouvert.* Un annonceur écrit échappé ou mal lu n'est pas reconnu, alors qu'un nom
+     l'est : `s\u00e9rie : ABC123`, `SÃ©rie : ABC123`, `s%C3%A9rie=ABC123` restent (« serial »
+     n'a pas d'accent et n'est pas touché). Recommandé : chercher « série », « numéro », « clé »
+     comme les noms, accents mal lus compris (`texte::suit`).
+  7. *Sans suite.* Annonceurs en pleine chasse ou en lettres d'un autre alphabet (`ＳＮ: ABC123`,
+     `ѕerial: ABC123` avec un s cyrillique, `serial：ABC123`, `S∕N: ABC123`) : les messages sont
+     écrits par le logiciel et par Windows, pas par un adversaire, et un message traduit dans
+     une autre écriture n'emploie de toute façon aucun mot de la liste. Écrit dans « Ce qui
+     n'est pas couvert ».
+  8. *Sans suite.* Ce qui suit la fin d'un champ reste : `serial: AB12 ;CD34`,
+     `serial: (AB12) 3456`, `serial: 'AB12' CD34`, `serial = AB12\u{2029}CD34`. C'est la fin du
+     champ telle que la parade la décrit (un autre champ) ; un signe collé entre deux morceaux,
+     lui, ne la finit pas.
+  9. *Moyen (lenteur), ouvert.* Une ligne de nombres de deux chiffres séparés par des blancs
+     (`00 00 00 …`, un vidage d'octets sans lettre, sur les 64 Kio que permet `ENTREE_MAX`) fait
+     relire à `paires` (`journal/coeur/src/nettoyage/adresses.rs:157`) toute la suite à chaque
+     paire : mesuré 0,9 s en version optimisée, 14 s en mise au point (12 ms quand une lettre
+     précède). Ni plantage ni boucle, mais quadratique, et sous le seuil de 20 s de
+     `une_ligne_piege_ne_fait_pas_trainer`. Pas une fuite, donc pas corrigé ici. Correction
+     proposée, étroite : en blancs, ne pas recommencer sur une paire précédée de blancs et d'une
+     paire toute en chiffres elle-même précédée d'un blanc (ce départ-là, qui la contenait, a
+     déjà échoué) ; et le motif `00 ` dans `PIEGES`, avec un seuil plus serré.
+- **La règle des quatre mots « clé », « key », « numéro », « number ».** Le choix d'origine (un
+  signe juste derrière, pour garder « la clé USB ») laissait fuir des cas plausibles :
+  `numéro 4C4C4544-0047`, `clé WXYZ-1234-ABCD`, `clé AAAA1-BBBB2-CCCC3-DDDD4-EEEE5` restaient
+  tels quels. La règle décidée par l'Atelier Master le 12 déc., jugée telle qu'elle est écrite
+  à `dcc2723` (`ressemble_a_un_numero`, `journal/coeur/src/nettoyage/numeros.rs:121`, et
+  `MORCEAU_MIN`) : suivis d'un blanc juste derrière eux, ils annoncent aussi quand le premier
+  morceau (jusqu'au blanc suivant) a un chiffre ASCII et au moins `MORCEAU_MIN` signes (lettres
+  ou chiffres d'Unicode, et `-`). Elle ferme ces trois cas, et tient sur ce qu'on craignait :
+  le morceau va jusqu'au blanc suivant, de toute sorte, et compte sans s'arrêter à `/`, `.` ou
+  `_` (`clé AB1/CD2/EF3` est caché) ; un guillemet devant ne la trompe pas (`clé "AB12-CD"`) ;
+  le blanc est exigé juste derrière le mot, si bien que notre propre marque `#numéro-1a2b3c`
+  (« numéro », un `-`, six signes) n'annonce rien au milieu d'un champ, et le second nettoyage
+  ne change rien (`série : x #numéro-1a2b3c 3456` essayé). Ses trous, essayés sur le code
+  recalé :
+  - un premier morceau de 3 signes, ou sans chiffre, avant le vrai numéro :
+    `clé USB 4C4C4544-0047`, `numéro BIOS 7XYZ123` restent ;
+  - le chiffre seulement dans le second morceau : `clé ABCD EFGH-1234`, une clé de produit tapée
+    avec des espaces dont le premier groupe n'a que des lettres (`clé BCDFG HJKMP Q2RTV`)
+    restent ;
+  - des groupes courts, un numéro de téléphone : `numéro 06 12 34 56 78`,
+    `numéro +33 6 12 34 56 78` (premier morceau `06`, `+33` : 2 signes),
+    `numéro (555) 123-4567` (`(555)` : 3 signes) restent ;
+  - un chiffre d'une autre écriture : le chiffre est cherché en ASCII seulement,
+    `key ４Ｃ４Ｃ-４５` (pleine chasse) reste (faible, comme le constat 7) ;
+  - un séparateur collé qui n'est ni un blanc ni un signe : `numéro-AB12CD` reste (faible) ;
+  - restent hors de la règle : les constats 3 et 4 (`ProductKey=…`, `clé de produit : …`).
+
+  Recommandé : regarder les trois premiers morceaux, et annoncer si l'un compte au moins
+  `MORCEAU_MIN` signes dont un chiffre, **ou** s'ils comptent ensemble au moins 4 chiffres
+  (`char::is_numeric`). Les trois premiers trous et le quatrième se ferment ; « la clé USB 3.0 »
+  (2 chiffres) et « le numéro 3 sur 12 » (3) restent lisibles.
+- **Verdict** : rien ne donne la main sur le PC, rien ne plante ni ne boucle ; une fuite
+  étroite corrigée (constat 1). Les constats 2, 3 et 4 sont des fuites plausibles, ouvertes
+  parce qu'elles demandent un choix : à trancher avant la prochaine étape, avec les trous de la
+  règle des quatre mots. Le principe « un mot annonceur cache tout son champ » tient : aucune
+  valeur annoncée sur sa ligne n'a survécu, quels que soient ses blancs, ses signes ou sa
+  longueur.
