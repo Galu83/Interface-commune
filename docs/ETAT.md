@@ -14,8 +14,7 @@
 ## Points ouverts
 
 - **L'audit complet du 12 déc.** (cc3c646, « pas à la hauteur », 38 défauts,
-  `docs/audits/2026-12-12.md`) : 36 corrigés, 1 en partie (A12-35), 1 en cours (A12-37, la
-  mutation du journal) ; l'état de chacun, avec son commit, dans `docs/audits/SUIVI.md`. Seul
+  `docs/audits/2026-12-12.md`) : les 38 corrigés ; l'état de chacun, avec son commit, dans `docs/audits/SUIVI.md`. Seul
   l'audit de suivi les ferme. Vu en passant, pas corrigé : le code hors de Windows ne compile
   pas (`cargo check --target x86_64-unknown-linux-gnu`), et aucun contrôle ne le demande.
 - **Sobriété** (A12-3, 12 déc.) : méthode, budgets et chiffres côte à côte avec l'ancienne version

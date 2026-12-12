@@ -44,7 +44,7 @@ Rapport : `docs/audits/2026-12-12.md`. 38 défauts ; bloquants : A12-1, A12-2, A
 | A12-32 | moyen, critère 2 | `journal` | Des décisions dans le bord | corrigé (29d5da4), à confirmer |
 | A12-33 | moyen, critère 3 | `journal` | Code jamais exécuté en production, non marqué | corrigé (e54750a), à confirmer |
 | A12-34 | moyen, critère 5a | `journal` | L'heure lue hors de la couture | corrigé (87d9e3f), à confirmer |
-| A12-35 | mineur | `journal` | Commentaire faux, refus d'écrire le sel sans trace, essais avec `sleep`, « trois crates », pas de mutation | en partie (461adaf : commentaire, sel, essai) ; la mutation suit |
+| A12-35 | mineur | `journal` | Commentaire faux, refus d'écrire le sel sans trace, essais avec `sleep`, « trois crates », pas de mutation | corrigé (461adaf, 27b3767), à confirmer |
 | A12-36 | moyen, critère 4 | `journal/coeur` | Oublis silencieux à l'ajout d'une règle de nettoyage | corrigé (10e5180), à confirmer |
-| A12-37 | moyen, critère 5b | `journal/coeur` | Aucun résultat de mutation pour ce paquet, qui porte le nettoyage des données privées | ouvert |
+| A12-37 | moyen, critère 5b | `journal/coeur` | Aucun résultat de mutation pour ce paquet, qui porte le nettoyage des données privées | corrigé (27b3767), à confirmer |
 | A12-38 | mineur | `journal/coeur` | `"version":1` et `16_000` en dur ; homonymes `Geste` et `Reprise` avec `ic-coeur` ; un essai qui ne compare que des longueurs | corrigé (0d05d59, a4d7cd1), à confirmer |
