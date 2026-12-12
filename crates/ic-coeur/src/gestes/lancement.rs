@@ -15,6 +15,8 @@ mod essais;
 pub const ARGUMENTS_MAX: usize = 16;
 /// La taille de ce qu'un second lancement peut transmettre (octets, tous arguments ensemble).
 pub const ARGUMENTS_OCTETS_MAX: usize = 4096;
+/// Des octets par kilo-octet, pour dire la borne en Ko.
+const OCTETS_PAR_KO: usize = 1024;
 /// Le `dwData` d'un `WM_COPYDATA` d'arguments : tout autre est ignoré. Les quatre lettres
 /// « ICAR » (Interface Commune, ARguments) ; c'est un format entre deux versions du même
 /// logiciel : il ne change pas.
@@ -92,22 +94,28 @@ pub enum ErreurUnique {
     PasDeReponse,
     /// Elle a répondu, mais n'a pas pris les arguments (marque ou contenu refusés).
     ArgumentsNonPris,
-    /// Les arguments dépassent les bornes (16, 4 Ko) ou contiennent un zéro : rien n'est
-    /// envoyé.
+    /// Les arguments dépassent les bornes ([`ARGUMENTS_MAX`] arguments,
+    /// [`ARGUMENTS_OCTETS_MAX`] octets) ou contiennent un zéro : rien n'est envoyé.
     ArgumentsRefuses,
 }
 
 impl fmt::Display for ErreurUnique {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
+        let texte = match self {
             ErreurUnique::FenetreIntrouvable => "la fenêtre de la copie déjà lancée est introuvable",
             ErreurUnique::MessageNonParti => "Windows n'a pas pris la demande d'ouverture",
             ErreurUnique::PasDeReponse => "la copie déjà lancée n'a pas répondu à temps",
             ErreurUnique::ArgumentsNonPris => "la copie déjà lancée n'a pas pris les arguments",
+            // Les bornes se disent à partir des constantes : elles ne mentent jamais.
             ErreurUnique::ArgumentsRefuses => {
-                "les arguments dépassent les bornes (16, 4 Ko) ou contiennent un zéro"
+                return write!(
+                    f,
+                    "les arguments dépassent les bornes ({ARGUMENTS_MAX}, {} Ko) ou contiennent un zéro",
+                    ARGUMENTS_OCTETS_MAX / OCTETS_PAR_KO
+                );
             }
-        })
+        };
+        f.write_str(texte)
     }
 }
 
