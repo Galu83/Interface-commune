@@ -6,7 +6,7 @@
 //!
 //! Refonte, bloc E : tout vit dans le cœur (`ic_coeur::parametres`), avec ses essais sur une
 //! fausse horloge ; repris ici aux mêmes chemins. Les types qui gardent un instant
-//! (`Annulation`, `Confirmation`…) y sont génériques ; ici, ils gardent un `Instant`, comme
+//! (`Annulation`, `Conservation`…) y sont génériques ; ici, ils gardent un `Instant`, comme
 //! avant.
 
 use std::time::Instant;
@@ -28,7 +28,6 @@ pub type Annulation = ic_coeur::parametres::Annulation<Instant>;
 /// Le changement à conserver ([`ic_coeur::parametres::AConfirmer`]).
 pub type AConfirmer = ic_coeur::parametres::AConfirmer<Instant>;
 
-/// « Conserver ces modifications ? » ([`ic_coeur::parametres::Confirmation`]), compté en
-/// `Instant`. Nommée `Conservation` pour ne pas se confondre avec l'alerte du volet
-/// (`briques::Alerte`, aussi nommée `Confirmation`).
-pub type Conservation = ic_coeur::parametres::Confirmation<Instant>;
+/// « Conserver ces modifications ? » ([`ic_coeur::parametres::Conservation`]), compté en
+/// `Instant`.
+pub type Conservation = ic_coeur::parametres::Conservation<Instant>;

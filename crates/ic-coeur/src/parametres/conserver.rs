@@ -49,17 +49,17 @@ impl Retour {
 
 /// « Conserver ces modifications ? » : ce qui attend la réponse, une seule à la fois.
 #[derive(Debug)]
-pub struct Confirmation<T = Instant> {
+pub struct Conservation<T = Instant> {
     attente: Option<AConfirmer<T>>,
 }
 
-impl<T> Default for Confirmation<T> {
+impl<T> Default for Conservation<T> {
     fn default() -> Self {
-        Confirmation { attente: None }
+        Conservation { attente: None }
     }
 }
 
-impl<T: Horodatage> Confirmation<T> {
+impl<T: Horodatage> Conservation<T> {
     /// Ouvre la confirmation, ou la continue (le titre du dernier changement ; compte à
     /// rebours remis à [`DUREE_CONSERVER`]).
     fn continuer(&mut self, titre: &str, maintenant: T) -> &mut AConfirmer<T> {
@@ -103,7 +103,7 @@ impl<T: Horodatage> Confirmation<T> {
     }
 
     /// Le réglage `cle` vient de passer de `avant` à `apres`, et doit être confirmé.
-    /// Appeler [`Confirmation::echu`] avant (la bibliothèque le fait).
+    /// Appeler [`Conservation::echu`] avant (la bibliothèque le fait).
     pub fn changer(&mut self, cle: &str, titre: &str, avant: Valeur, apres: &Valeur, maintenant: T) {
         if avant == *apres {
             return;
@@ -169,7 +169,7 @@ impl<T: Horodatage> Confirmation<T> {
     }
 
     /// « Conserver » : les changements restent. `false` si rien n'attendait, ou si le délai
-    /// était déjà écoulé (le retour automatique l'emporte : voir [`Confirmation::echu`]).
+    /// était déjà écoulé (le retour automatique l'emporte : voir [`Conservation::echu`]).
     pub fn conserver(&mut self, maintenant: T) -> bool {
         if self.en_attente(maintenant).is_none() {
             return false;

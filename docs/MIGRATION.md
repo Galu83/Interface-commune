@@ -145,6 +145,11 @@ préférer dans le code neuf.
 Gardent leur nom : `zone::Zone`, `fenetres::Reprise`, `menu::Choix`, `menu_choix::Touche`,
 `toutes_faites::Reponse`, `horloge::Reveil`, `clics::Suite`. `parametres::modele::Confirmation`,
 que nul logiciel ne prend, devient `parametres::modele::Conservation`, sans ancien nom (plus bas).
+Le cœur suit : `ic_coeur::parametres::Confirmation` devient `ic_coeur::parametres::Conservation`,
+sans ancien nom (le cœur n'est pas pris par les logiciels). `Confirmation` ne désigne donc plus
+que l'ancien nom de l'`Alerte` du volet. De même, `ic_coeur::gestes::ouverture::Clic` (ce que
+fait un clic sur l'icône) devient `DecisionDuClic`, pour ne plus porter le nom de
+`toutes_faites::Clic`.
 
 Dans le journal commun, quatre noms changent **sans ancien nom gardé** : aucun logiciel ne les
 emploie (KVMSoft, Vocalis et PowerPeek relus) ; seul le code de la bibliothèque y touche.
@@ -977,16 +982,16 @@ Les pièces :
    `Ton::Attention`, la sous-ligne est écrite dans l'orange (le jaune foncé de Windows en clair,
    le jaune en sombre), précédée du petit triangle ; `Ton::Probleme` : en rouge avec son glyphe.
    `Bon` et `EnCours` colorent sans glyphe ; `None` ou `Normal` : comme avant.
-5. **La confirmation dans le volet** : `Brique::ChoixIllustre::confirmer: Option<Confirmation>`
-   (`Confirmation { titre, phrase, confirmer, annuler }`). Le clic sur ce choix ne rend rien : le
-   volet montre l'alerte **à la place de ses briques** (triangle, titre, phrase, puis
-   [confirmer] [annuler]). « Annuler » est le principal (en accent) ; Entrée, Échap et le bouton
-   annuler retirent l'alerte, les briques reviennent, le volet reste ouvert ; un clic hors du volet
-   le ferme. **Seul le bouton « confirmer » rend la clé du choix** (`Reglages::action`, volet
-   fermé, comme un choix ordinaire). Les boutons ne sont jamais sous la souris du clic qui ouvre
-   l'alerte (l'alerte garde la hauteur des briques, les boutons vont en bas, ou sous le texte, ou
-   plus bas que le point) et ne répondent pas pendant 0,5 s (le second clic d'un double-clic ne
-   confirme jamais).
+5. **La confirmation dans le volet** : `Brique::ChoixIllustre::confirmer: Option<Alerte>`
+   (`Alerte { titre, phrase, confirmer, annuler }` ; son ancien nom `Confirmation` reste
+   valable). Le clic sur ce choix ne rend rien : le volet montre l'alerte **à la place de ses
+   briques** (triangle, titre, phrase, puis [confirmer] [annuler]). « Annuler » est le principal
+   (en accent) ; Entrée, Échap et le bouton annuler retirent l'alerte, les briques reviennent, le
+   volet reste ouvert ; un clic hors du volet le ferme. **Seul le bouton « confirmer » rend la
+   clé du choix** (`Reglages::action`, volet fermé, comme un choix ordinaire). Les boutons ne
+   sont jamais sous la souris du clic qui ouvre l'alerte (l'alerte garde la hauteur des briques,
+   les boutons vont en bas, ou sous le texte, ou plus bas que le point) et ne répondent pas
+   pendant 0,5 s (le second clic d'un double-clic ne confirme jamais).
 6. **Ouvrir le volet depuis le logiciel** : `Poste::ouvrir_volet(Some(cle))` ouvre le volet près
    de l'horloge et y montre l'alerte du choix `cle` ; `None` : le volet seul. Déjà ouvert, il
    reste ouvert (jamais refermé ainsi). Sans fenêtres modernes : rien ne s'ouvre, le journal du
@@ -1019,7 +1024,7 @@ qui dit « … ne voit pas … », la `mention` de la pastille, `debranche: true
 - les cases des écrans pas vus passent de `debranche: true` à `etat: EtatCase::PasVue` (garder
   `Debranche` pour un écran vraiment débranché) ;
 - le choix qui les utilise reçoit `ton_sous_ligne: Some(Ton::Attention)` et
-  `confirmer: Some(Confirmation { … })` ; son action ne change pas (elle n'arrive qu'après
+  `confirmer: Some(Alerte { … })` ; son action ne change pas (elle n'arrive qu'après
   « confirmer ») ;
 - le raccourci clavier d'un tel choix peut appeler `poste.ouvrir_volet(Some(cle))` au lieu d'agir
   aussitôt ; une fenêtre ouverte à cause d'un clic prend `.loin_de(systeme::position_souris())`.

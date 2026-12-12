@@ -7,7 +7,7 @@
 use std::sync::Mutex;
 
 use interface_commune::bandeau::Bandeau;
-use interface_commune::briques::{Badge, Brique, Case, Confirmation, EtatCase, Pastille, PlusAppareil, Ton};
+use interface_commune::briques::{Alerte, Badge, Brique, Case, EtatCase, Pastille, PlusAppareil, Ton};
 use interface_commune::parametres::Contexte;
 use interface_commune::{
     Communs, Credit, Etat, EtatMiseAJour, GenreEtat, Identite, Logiciel, Page, Reglages, Rgb, Valeur,
@@ -312,7 +312,7 @@ fn briques_pas_vues() -> Vec<Brique> {
             actif: false,
             etiquette_active: None,
             ton_sous_ligne: Some(Ton::Attention),
-            confirmer: Some(Confirmation {
+            confirmer: Some(Alerte {
                 titre: "Écran 1 et Écran 2 resteront noirs".into(),
                 phrase:
                     "Le Portable ne les voit pas. Vérifie qu'ils sont bien branchés à lui, puis réessaie."

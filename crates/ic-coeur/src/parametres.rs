@@ -37,7 +37,7 @@ pub mod recherche;
 
 pub use annuler::{Annulable, Annulation, Changement, DUREE_ANNULER};
 pub use colonne::{LigneNavigation, largeur_navigation, lignes_de_navigation};
-pub use conserver::{AConfirmer, Confirmation, DUREE_CONSERVER, Retour};
+pub use conserver::{AConfirmer, Conservation, DUREE_CONSERVER, Retour};
 pub use envois::{Envoi, noter_redemarrage};
 pub use mise_a_jour::{
     BoutonMiseAJour, CarteDossier, TonMiseAJour, bouton_mise_a_jour, carte_dossier, explication_recherches,

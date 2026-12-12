@@ -795,7 +795,7 @@ français sans accent ; ceux imposés par Windows, egui et winit restent.
 | page | `Page`, `PageCommune` | une entrée de la navigation | une page des Paramètres : commune (Accueil, Général, Mise à jour, À propos) ou propre au logiciel |
 | changement | `Changement`, `Parametres::changer` | — | un réglage modifié, rendu au logiciel aussitôt |
 | bulle « Annuler » | `Annulation` | « « … » modifié. » et « Annuler » | défaire le dernier changement, quelques secondes |
-| carte « Conserver » | `parametres::Confirmation` | « Conserver ces modifications ? » | un changement à confirmer, qui revient seul après le délai |
+| carte « Conserver » | `Conservation` (`ic_coeur::parametres`, repris par `parametres::modele`) | « Conserver ces modifications ? » | un changement à confirmer, qui revient seul après le délai |
 | limites, emplacement | `Limites` (gauche, haut, droite, bas), `Emplacement` (gauche, haut, largeur, hauteur), `placement::pixels` ; `place::Rect` et `place::Place` à l'API | — | un rectangle de l'écran en pixels, et la place d'une fenêtre : deux types que le compilateur ne confond pas |
 | pastille | `dessin::pastilles` | le carré d'un appareil | un appareil du logiciel dans le volet |
 | perte | `Perte`, `Pertes`, `EvenementPerte` (ce que la supervision en dit au logiciel) | — | une fenêtre du volet détruite (panique, contexte OpenGL perdu) |
@@ -837,7 +837,8 @@ Rien dans les bords : la fenêtre des Paramètres ne connaît pas ses pages.
 
 - Chez le logiciel seulement, pour un **choix illustré** (`Brique::ChoixIllustre`) : dans
   `Logiciel::briques_du_pied`, il porte `confirmer: Some(Alerte { … })` (le texte de la
-  question et des deux boutons ; `briques::Alerte`, aussi nommée `briques::Confirmation`).
+  question et des deux boutons ; `briques::Alerte`, dont l'ancien nom `briques::Confirmation`
+  reste valable pour les logiciels).
 - Dans la bibliothèque, rien pour ce cas : le milieu et le pied du volet passent par la même
   fonction (`confirmation_de` et `geste_ou_alerte`, `src/dessin/volet.rs`), et l'alerte se
   décide dans `crates/ic-coeur/src/gestes/alerte.rs`. Les essais

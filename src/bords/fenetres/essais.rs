@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use ic_coeur::gestes::ouverture::{Clic, Ouvert, decider_le_clic};
+use ic_coeur::gestes::ouverture::{DecisionDuClic, Ouvert, decider_le_clic};
 use ic_coeur::gestes::secours::{Fin, Perte, RECREATIONS_EN_RAFALE, Reprise};
 
 use super::boucle::{GardeDuFil, SuiteDeLaDemande, boucle_des_fenetres, suite};
@@ -318,7 +318,7 @@ fn surface_devant_les_parametres_puis_retour() {
     );
     assert_eq!(liens.ouvert(), Ouvert::Parametres);
     let clic = decider_le_clic(liens.ouvert(), Surface::Menu, liens.juste_fermee(Surface::Menu));
-    assert_eq!(clic, Clic::Ouvrir);
+    assert_eq!(clic, DecisionDuClic::Ouvrir);
     liens.mettre(Ouvert::Surface(Surface::Menu));
     assert_eq!(liens.ouvert(), Ouvert::Surface(Surface::Menu));
     assert!(liens.autres.ouverte(crate::parametres::CLE_FENETRE));

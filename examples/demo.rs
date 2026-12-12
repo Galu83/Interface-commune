@@ -28,7 +28,7 @@ mod demo {
     use interface_commune::apparence::couleur;
     use interface_commune::autres_fenetres::{Cadre, Contenu, Ouverture};
     use interface_commune::bandeau::Bandeau;
-    use interface_commune::briques::{Brique, Case, Confirmation, EtatCase};
+    use interface_commune::briques::{Alerte, Brique, Case, EtatCase};
     use interface_commune::horloge::{Horloge, Poste, Reveil, instance_unique_avec};
     use interface_commune::parametres::Contexte;
     use interface_commune::textes;
@@ -157,7 +157,7 @@ mod demo {
                     actif: false,
                     etiquette_active: None,
                     ton_sous_ligne: Some(Ton::Attention),
-                    confirmer: Some(Confirmation {
+                    confirmer: Some(Alerte {
                         titre: "Écran 2 restera noir".into(),
                         phrase:
                             "Le Portable ne le voit pas. Vérifie qu'il est bien branché à lui, puis réessaie."

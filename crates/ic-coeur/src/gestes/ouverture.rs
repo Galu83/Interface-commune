@@ -23,7 +23,7 @@ pub enum Ouvert {
 
 /// Ce que fait un clic sur l'icône (volet ou petit menu).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Clic {
+pub enum DecisionDuClic {
     /// Ouvrir la surface demandée (la précédente, s'il y en a une, laisse la place).
     Ouvrir,
     /// La surface demandée est déjà montrée : la fermer.
@@ -36,13 +36,13 @@ pub enum Clic {
 /// ouverts ne bloquent pas le clic : il se comporte comme si rien n'était ouvert (le volet ou
 /// le petit menu s'ouvre devant eux, qui restent ouverts derrière). `juste_fermee` : cette
 /// surface vient de se fermer ([`juste_fermee`]).
-pub fn decider_le_clic(ouvert: Ouvert, surface: Surface, juste_fermee: bool) -> Clic {
+pub fn decider_le_clic(ouvert: Ouvert, surface: Surface, juste_fermee: bool) -> DecisionDuClic {
     match ouvert {
-        Ouvert::Surface(s) if s == surface => Clic::Fermer,
-        Ouvert::Surface(_) => Clic::Ouvrir,
+        Ouvert::Surface(s) if s == surface => DecisionDuClic::Fermer,
+        Ouvert::Surface(_) => DecisionDuClic::Ouvrir,
         // Le clic sur l'icône vient de la fermer (perte du focus) : ne pas la rouvrir.
-        Ouvert::Rien | Ouvert::Parametres if juste_fermee => Clic::Ignorer,
-        Ouvert::Rien | Ouvert::Parametres => Clic::Ouvrir,
+        Ouvert::Rien | Ouvert::Parametres if juste_fermee => DecisionDuClic::Ignorer,
+        Ouvert::Rien | Ouvert::Parametres => DecisionDuClic::Ouvrir,
     }
 }
 
@@ -268,16 +268,16 @@ mod essais {
             };
             // Rien d'ouvert, ou seulement les Paramètres : même décision.
             for ouvert in [Ouvert::Rien, Ouvert::Parametres] {
-                assert_eq!(decider_le_clic(ouvert, surface, false), Clic::Ouvrir);
-                assert_eq!(decider_le_clic(ouvert, surface, true), Clic::Ignorer);
+                assert_eq!(decider_le_clic(ouvert, surface, false), DecisionDuClic::Ouvrir);
+                assert_eq!(decider_le_clic(ouvert, surface, true), DecisionDuClic::Ignorer);
             }
             assert_eq!(
                 decider_le_clic(Ouvert::Surface(surface), surface, false),
-                Clic::Fermer
+                DecisionDuClic::Fermer
             );
             assert_eq!(
                 decider_le_clic(Ouvert::Surface(autre), surface, false),
-                Clic::Ouvrir
+                DecisionDuClic::Ouvrir
             );
         }
     }

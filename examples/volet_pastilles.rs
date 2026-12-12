@@ -20,7 +20,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use interface_commune::apparence::couleurs_pastilles;
 use interface_commune::bandeau::Bandeau;
-use interface_commune::briques::{Badge, Brique, Case, Confirmation, EtatCase, Pastille, Ton};
+use interface_commune::briques::{Alerte, Badge, Brique, Case, EtatCase, Pastille, Ton};
 use interface_commune::capture::{self, Options};
 use interface_commune::{Communs, Etat, GenreEtat, Identite, Logiciel, Reglages, Valeur};
 
@@ -243,7 +243,7 @@ fn a_confirmer(b: &mut Brique) {
     {
         *sous_ligne = Some("Écran 1 et Écran 2 : pas vus par le Portable".into());
         *ton_sous_ligne = Some(Ton::Attention);
-        *confirmer = Some(Confirmation {
+        *confirmer = Some(Alerte {
             titre: "Écran 1 et Écran 2 resteront noirs".into(),
             phrase: "Le Portable ne les voit pas. Vérifie qu'ils sont bien branchés à lui, puis réessaie."
                 .into(),

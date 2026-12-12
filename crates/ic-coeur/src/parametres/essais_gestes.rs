@@ -117,7 +117,7 @@ fn la_bulle_disparait_apres_six_secondes() {
 #[test]
 fn conserver_compte_a_rebours() {
     let t = a(0);
-    let mut c = Confirmation::default();
+    let mut c = Conservation::default();
     assert_eq!(DUREE_CONSERVER, Duration::from_secs(15));
     assert!(c.en_attente(t).is_none());
     assert_eq!(c.secondes(t), None);
@@ -147,7 +147,7 @@ fn conserver_compte_a_rebours() {
 #[test]
 fn conserver_garde_les_changements() {
     let t = a(0);
-    let mut c = Confirmation::default();
+    let mut c = Conservation::default();
     c.changer("x", "X", b(false), &b(true), t);
     assert!(c.conserver(a(3_000)));
     assert!(c.en_attente(a(3_000)).is_none());
@@ -165,7 +165,7 @@ fn conserver_garde_les_changements() {
 #[test]
 fn revenir_rend_la_valeur_d_avant() {
     let t = a(0);
-    let mut c = Confirmation::default();
+    let mut c = Conservation::default();
     c.changer("mode", "Mode", n(1.0), &n(2.0), t);
     let r = c.revenir();
     assert_eq!(r.valeurs, vec![("mode".to_string(), n(1.0))]);
@@ -178,7 +178,7 @@ fn revenir_rend_la_valeur_d_avant() {
 #[test]
 fn delai_ecoule_retour_automatique() {
     let t = a(0);
-    let mut c = Confirmation::default();
+    let mut c = Conservation::default();
     c.changer("mode", "Mode", n(1.0), &n(2.0), t);
     assert!(c.echu(a(14_999)).is_none());
     assert!(c.en_attente(a(14_999)).is_some());
@@ -196,7 +196,7 @@ fn delai_ecoule_retour_automatique() {
 #[test]
 fn deux_changements_gardent_l_avant_du_premier() {
     let t = a(0);
-    let mut c = Confirmation::default();
+    let mut c = Conservation::default();
     c.changer("mode", "Mode", n(1.0), &n(2.0), t);
     c.changer("mode", "Mode", n(2.0), &n(3.0), a(10_000));
     // Le compte à rebours est reparti : 15 s après le second.
@@ -240,7 +240,7 @@ fn deux_changements_gardent_l_avant_du_premier() {
 #[test]
 fn brouillon_a_confirmer() {
     let t = a(0);
-    let mut c = Confirmation::default();
+    let mut c = Conservation::default();
     c.changer_brouillon("Réglages", Instantane::new(vec![1, 2]), t);
     c.changer_brouillon("Réglages", Instantane::new(vec![9]), a(2_000));
     c.changer("mode", "Mode", b(false), &b(true), a(3_000));
@@ -306,7 +306,7 @@ fn envois_d_un_changement_et_d_annuler() {
 #[test]
 fn echu_rend_le_brouillon_d_abord() {
     let mut an = Annulation::default();
-    let mut co = Confirmation::default();
+    let mut co = Conservation::default();
     let avant = Instantane::new("brouillon d'avant".to_string());
     assert!(envois::brouillon_a_confirmer(&mut an, &mut co, "Réglages", avant.clone(), a(0)).is_empty());
     let v = envois::changer_a_confirmer(&mut an, &mut co, "mode", "Mode", n(1.0), n(2.0), a(1_000));
@@ -327,7 +327,7 @@ fn echu_rend_le_brouillon_d_abord() {
 #[test]
 fn changer_a_confirmer_pendant_et_apres_le_delai() {
     let mut an = Annulation::default();
-    let mut co = Confirmation::default();
+    let mut co = Conservation::default();
     an.changer("theme", "Thème", b(false), &b(true), a(0));
     envois::changer_a_confirmer(&mut an, &mut co, "mode", "Mode", n(1.0), n(2.0), a(0));
     assert!(an.a_annuler(a(0)).is_none());
@@ -356,7 +356,7 @@ fn changer_a_confirmer_pendant_et_apres_le_delai() {
 #[test]
 fn groupe_a_confirmer() {
     let mut an = Annulation::default();
-    let mut co = Confirmation::default();
+    let mut co = Conservation::default();
     an.changer("theme", "Thème", b(false), &b(true), a(0));
     let rien = vec![("x".into(), n(1.0), n(1.0))];
     assert!(envois::changer_groupe_a_confirmer(&mut an, &mut co, "Rien", rien, a(0)).is_empty());

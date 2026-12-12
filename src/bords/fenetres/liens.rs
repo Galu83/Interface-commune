@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use ic_coeur::gestes::ouverture::{Clic, Ouvert, decider_le_clic};
+use ic_coeur::gestes::ouverture::{DecisionDuClic, Ouvert, decider_le_clic};
 
 use super::autres::AutresFenetres;
 use super::canal::{Demandes, Reception};
@@ -74,12 +74,12 @@ pub fn envoyer_le_clic(
         return Aiguillage::Secours;
     }
     match decider_le_clic(liens.ouvert(), surface, liens.juste_fermee(surface)) {
-        Clic::Fermer => {
+        DecisionDuClic::Fermer => {
             liens.fermer_la_fenetre();
             Aiguillage::Rien
         }
-        Clic::Ignorer => Aiguillage::Rien,
-        Clic::Ouvrir => {
+        DecisionDuClic::Ignorer => Aiguillage::Rien,
+        DecisionDuClic::Ouvrir => {
             let d = match (surface, ancre) {
                 (Surface::Menu, Some(ancre)) => Demande::Menu { icone, ancre, clic },
                 (Surface::Menu, None) => Demande::Menu {

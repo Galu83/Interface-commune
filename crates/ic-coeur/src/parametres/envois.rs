@@ -8,7 +8,7 @@
 //! telle quelle.
 
 use super::annuler::{Annulation, Changement};
-use super::conserver::{Confirmation, Retour};
+use super::conserver::{Conservation, Retour};
 use crate::contrat::{Instantane, Valeur};
 use crate::gestes::Horodatage;
 
@@ -85,10 +85,10 @@ pub fn annuler<T: Horodatage>(annulation: &mut Annulation<T>, maintenant: T) -> 
 /// et la bulle se ferme. `None` si rien ne vient d'arriver.
 pub fn echu<T: Horodatage>(
     annulation: &mut Annulation<T>,
-    confirmation: &mut Confirmation<T>,
+    conservation: &mut Conservation<T>,
     maintenant: T,
 ) -> Option<Vec<Envoi>> {
-    let retour = confirmation.echu(maintenant)?;
+    let retour = conservation.echu(maintenant)?;
     annulation.oublier();
     Some(du_retour(retour))
 }
@@ -97,9 +97,9 @@ pub fn echu<T: Horodatage>(
 /// changement à confirmer, et la bulle se ferme.
 pub fn revenir<T: Horodatage>(
     annulation: &mut Annulation<T>,
-    confirmation: &mut Confirmation<T>,
+    conservation: &mut Conservation<T>,
 ) -> Vec<Envoi> {
-    let v = du_retour(confirmation.revenir());
+    let v = du_retour(conservation.revenir());
     annulation.oublier();
     v
 }
@@ -109,19 +109,19 @@ pub fn revenir<T: Horodatage>(
 /// continue), et le changement est rendu au logiciel tout de suite.
 pub fn changer_a_confirmer<T: Horodatage>(
     annulation: &mut Annulation<T>,
-    confirmation: &mut Confirmation<T>,
+    conservation: &mut Conservation<T>,
     cle: &str,
     titre: &str,
     avant: Valeur,
     apres: Valeur,
     maintenant: T,
 ) -> Vec<Envoi> {
-    let mut v = echu(annulation, confirmation, maintenant).unwrap_or_default();
+    let mut v = echu(annulation, conservation, maintenant).unwrap_or_default();
     if avant == apres {
         return v;
     }
     annulation.oublier();
-    confirmation.changer(cle, titre, avant, &apres, maintenant);
+    conservation.changer(cle, titre, avant, &apres, maintenant);
     v.push(Envoi::Changer(cle.to_string(), apres));
     v
 }
@@ -129,18 +129,18 @@ pub fn changer_a_confirmer<T: Horodatage>(
 /// Un groupe de changements **à confirmer**, d'un seul coup ([`changer_a_confirmer`]).
 pub fn changer_groupe_a_confirmer<T: Horodatage>(
     annulation: &mut Annulation<T>,
-    confirmation: &mut Confirmation<T>,
+    conservation: &mut Conservation<T>,
     titre: &str,
     changements: Vec<Changement>,
     maintenant: T,
 ) -> Vec<Envoi> {
-    let mut v = echu(annulation, confirmation, maintenant).unwrap_or_default();
+    let mut v = echu(annulation, conservation, maintenant).unwrap_or_default();
     if changements.iter().all(|(_, avant, apres)| avant == apres) {
         return v;
     }
     annulation.oublier();
     v.extend(effets(&changements));
-    confirmation.changer_groupe(titre, changements, maintenant);
+    conservation.changer_groupe(titre, changements, maintenant);
     v
 }
 
@@ -148,14 +148,14 @@ pub fn changer_groupe_a_confirmer<T: Horodatage>(
 /// logiciel l'a déjà modifié ; rien de plus à lui rendre, sauf un délai écoulé).
 pub fn brouillon_a_confirmer<T: Horodatage>(
     annulation: &mut Annulation<T>,
-    confirmation: &mut Confirmation<T>,
+    conservation: &mut Conservation<T>,
     titre: &str,
     avant: Instantane,
     maintenant: T,
 ) -> Vec<Envoi> {
-    let v = echu(annulation, confirmation, maintenant).unwrap_or_default();
+    let v = echu(annulation, conservation, maintenant).unwrap_or_default();
     annulation.oublier();
-    confirmation.changer_brouillon(titre, avant, maintenant);
+    conservation.changer_brouillon(titre, avant, maintenant);
     v
 }
 
