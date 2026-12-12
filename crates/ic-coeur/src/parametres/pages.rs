@@ -20,11 +20,11 @@ pub const A_PROPOS: &str = "a_propos";
 /// est une page du logiciel.
 ///
 /// Une page commune nouvelle : sa variante et sa place dans [`PageCommune::TOUTES`]. Le
-/// compilateur demande alors sa clé ([`PageCommune::cle`]), son entrée dans la navigation
-/// ([`PageCommune::page`] : titre, icône, mots de recherche), son dessin (le `match` des
-/// Paramètres est complet) et son rang dans l'essai `chaque_page_commune_a_sa_cle`, qui
-/// vérifie `TOUTES`. [`pages_communes`] et [`navigation`] en découlent : elles ne peuvent pas
-/// l'oublier.
+/// compilateur demande alors son rang ([`PageCommune::rang`], qui ne compile pas tant qu'elle
+/// manque à `TOUTES`), sa clé ([`PageCommune::cle`]), son entrée dans la navigation
+/// ([`PageCommune::page`] : titre, icône, mots de recherche) et son dessin (le `match` des
+/// Paramètres est complet). [`pages_communes`] et [`navigation`] découlent de `TOUTES` : elles
+/// ne peuvent pas l'oublier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PageCommune {
     /// L'Accueil ([`ACCUEIL`]).
@@ -46,6 +46,19 @@ impl PageCommune {
         PageCommune::MiseAJour,
         PageCommune::APropos,
     ];
+
+    /// Le rang de cette page dans [`PageCommune::TOUTES`], l'ordre de la navigation. Le `match`
+    /// est complet : une variante nouvelle ne compile pas sans son bras ; et chaque bras cherche
+    /// sa page dans `TOUTES` **à la compilation** (`const`) : une page qui y manque ne compile
+    /// pas.
+    pub const fn rang(self) -> usize {
+        match self {
+            PageCommune::Accueil => const { rang_dans_toutes(PageCommune::Accueil) },
+            PageCommune::General => const { rang_dans_toutes(PageCommune::General) },
+            PageCommune::MiseAJour => const { rang_dans_toutes(PageCommune::MiseAJour) },
+            PageCommune::APropos => const { rang_dans_toutes(PageCommune::APropos) },
+        }
+    }
 
     /// La clé de cette page.
     pub const fn cle(self) -> &'static str {
@@ -96,6 +109,39 @@ impl PageCommune {
         }
     }
 }
+
+/// La place de `p` dans [`PageCommune::TOUTES`]. Appelée à la compilation par
+/// [`PageCommune::rang`] : une page absente de `TOUTES` arrête la compilation.
+const fn rang_dans_toutes(p: PageCommune) -> usize {
+    let mut reste: &[PageCommune] = &PageCommune::TOUTES;
+    let mut rang = 0;
+    while let [premiere, suite @ ..] = reste {
+        if *premiere as u8 == p as u8 {
+            break;
+        }
+        rang += 1;
+        reste = suite;
+    }
+    assert!(
+        rang < PageCommune::TOUTES.len(),
+        "une variante de PageCommune manque à PageCommune::TOUTES"
+    );
+    rang
+}
+
+// Pas de doublon dans `TOUTES` : chaque page y est à son rang (vérifié à la compilation).
+const _: () = {
+    let mut reste: &[PageCommune] = &PageCommune::TOUTES;
+    let mut i = 0;
+    while let [premiere, suite @ ..] = reste {
+        assert!(
+            premiere.rang() == i,
+            "une page commune est deux fois dans PageCommune::TOUTES"
+        );
+        i += 1;
+        reste = suite;
+    }
+};
 
 /// Les pages communes toujours en bas de la navigation : toutes celles de
 /// [`PageCommune::TOUTES`] sauf la première, l'Accueil (facultatif, en premier :

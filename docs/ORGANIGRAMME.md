@@ -819,9 +819,12 @@ tous dans le même bloc). L'audit de suivi les donne à un nouveau venu, qui doi
 
 - `crates/ic-coeur/src/parametres/pages.rs` : la clé (`pub const`), la variante de
   `PageCommune` et sa place dans `PageCommune::TOUTES`. Le compilateur demande alors sa branche
-  dans `cle()` et dans `page()` (son titre, son icône, ses mots de recherche) ; `pages_communes`
-  et la navigation découlent de `TOUTES` et ne peuvent pas l'oublier. L'essai
-  `chaque_page_commune_a_sa_cle` vérifie `TOUTES` et que la navigation les a toutes.
+  dans `rang()`, `cle()` et `page()` (son titre, son icône, ses mots de recherche). **Une
+  variante oubliée dans `TOUTES` ne compile pas** : chaque branche de `rang()` cherche sa page
+  dans `TOUTES` à la compilation, et une constante vérifie qu'aucune n'y est deux fois.
+  `pages_communes` et la navigation découlent de `TOUTES` et ne peuvent pas l'oublier. Les
+  essais `les_rangs_couvrent_exactement_0_a_n` et `chaque_page_commune_a_sa_cle` vérifient les
+  rangs et que la navigation les a toutes.
 - `tests/compatibilite/api/les_parametres.rs` : la longueur du tableau que rend
   `pages_communes` (**le compilateur la demande** : elle suit `TOUTES`), et une ligne dans
   `docs/MIGRATION.md`.

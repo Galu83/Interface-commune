@@ -38,8 +38,8 @@ pub trait Reglages: Send + Sync + 'static {
     }
 
     /// Les mots qui font trouver, par « Rechercher un paramètre », ce que le logiciel montre à lui
-    /// dans la page commune de cette clé : l'Accueil, Général, Mise à jour, À propos
-    /// (`parametres::modele::{ACCUEIL, GENERAL, MISE_A_JOUR, A_PROPOS}`). Facultatif : aucun par
+    /// dans la page commune de cette clé (une de `parametres::modele::PageCommune::TOUTES` : par
+    /// exemple `parametres::modele::GENERAL`). Facultatif : aucun par
     /// défaut. Demandés quand la navigation est faite, pas à chaque image. Les pages propres
     /// portent les leurs ([`Page::avec_mots`]).
     fn mots_communs(&self, _cle: &str) -> Vec<String> {

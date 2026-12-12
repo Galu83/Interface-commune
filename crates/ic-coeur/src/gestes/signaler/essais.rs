@@ -338,5 +338,5 @@ fn la_fenetre_tient_sur_les_petits_ecrans() {
         assert!(TAILLE[0] <= l, "{ecran:?}");
         assert!(TAILLE[1] + 32.0 <= h, "{ecran:?}");
     }
-    assert!(TAILLE_MIN[0] <= TAILLE[0] && TAILLE_MIN[1] <= TAILLE[1]);
+    const { assert!(TAILLE_MIN[0] <= TAILLE[0] && TAILLE_MIN[1] <= TAILLE[1]) };
 }

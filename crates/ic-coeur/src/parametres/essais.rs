@@ -216,6 +216,19 @@ fn page_gardee_quand_les_pages_changent() {
     assert_eq!(page_suivie(&apres, A_PROPOS), PageSuivie::Gardee(4));
 }
 
+/// Les rangs des pages communes (`PageCommune::rang`, un `match` complet vérifié à la
+/// compilation contre `TOUTES`) couvrent exactement 0..n, chacun une fois, dans l'ordre de
+/// `TOUTES`.
+#[test]
+fn les_rangs_couvrent_exactement_0_a_n() {
+    let rangs: Vec<usize> = PageCommune::TOUTES.iter().map(|p| p.rang()).collect();
+    let attendus: Vec<usize> = (0..PageCommune::TOUTES.len()).collect();
+    assert_eq!(rangs, attendus);
+    for p in PageCommune::TOUTES {
+        assert_eq!(PageCommune::TOUTES.get(p.rang()), Some(&p));
+    }
+}
+
 /// Chaque page commune a sa clé et se retrouve par elle ; toute autre clé est une page du
 /// logiciel. L'Accueil est la première de `TOUTES`, les autres sont toutes en bas de la
 /// navigation, dans l'ordre de `TOUTES` : aucune ne peut y manquer.
@@ -223,17 +236,7 @@ fn page_gardee_quand_les_pages_changent() {
 fn chaque_page_commune_a_sa_cle() {
     for p in PageCommune::TOUTES {
         assert_eq!(PageCommune::de_cle(p.cle()), Some(p));
-        // Une variante nouvelle ne compile pas tant qu'elle n'a pas son rang ici, qui rappelle
-        // sa place dans `TOUTES` et le compte plus bas.
-        let rang = match p {
-            PageCommune::Accueil => 0,
-            PageCommune::General => 1,
-            PageCommune::MiseAJour => 2,
-            PageCommune::APropos => 3,
-        };
-        assert_eq!(PageCommune::TOUTES[rang], p);
     }
-    assert_eq!(PageCommune::TOUTES.len(), 4);
     for t in [&FRANCAIS, &ANGLAIS] {
         let communes: Vec<String> = std::iter::once(page_accueil(t))
             .chain(pages_communes(t))
