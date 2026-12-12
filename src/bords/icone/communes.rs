@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use super::decodage::{Evenement, Message};
+use super::decodage::{EvenementZone, Message};
 use super::fil::{Secours, attendre_la_fin, lancer_le_fil_des_fenetres};
 use crate::Logiciel;
 use crate::bords::ignorer::ignorer;
@@ -69,7 +69,7 @@ impl Aiguilleur {
     }
 
     /// Le geste `e`, reçu à `maintenant` ; `double` : le temps d'un double-clic de Windows.
-    pub fn recevoir(&mut self, e: &Evenement, maintenant: Instant, double: Duration) -> SuiteDuGeste {
+    pub fn recevoir(&mut self, e: &EvenementZone, maintenant: Instant, double: Duration) -> SuiteDuGeste {
         if e.message == Message::Notification {
             return SuiteDuGeste::Notification(e.icone.clone());
         }
@@ -182,7 +182,7 @@ impl FenetresCommunes {
 
     /// Un geste lu par [`Zone::evenements`] : le volet, le petit menu ou les Paramètres
     /// s'ouvrent (ou se ferment) par les mécanismes communs ; rend ce qui reste au logiciel.
-    pub fn geste(&mut self, e: &Evenement) -> SuiteDuGeste {
+    pub fn geste(&mut self, e: &EvenementZone) -> SuiteDuGeste {
         self.aiguilleur
             .recevoir(e, Instant::now(), crate::systeme::temps_double_clic())
     }

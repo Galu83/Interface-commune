@@ -15,7 +15,7 @@ use crate::contrat::FenetrePrincipale;
 
 /// Ce que Windows dit d'un geste sur l'icône (`NOTIFYICON_VERSION_4`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Evenement {
+pub enum EvenementIcone {
     /// Clic gauche relâché (`NIN_SELECT`).
     Selection,
     /// Entrée ou Espace sur l'icône (`NIN_KEYSELECT`).
@@ -30,13 +30,13 @@ pub enum Evenement {
 
 // Une fonction libre : une méthode se verrait dans l'API de la bibliothèque, à travers sa façade.
 /// Le nom du geste pour la sonde des fils et le journal.
-pub fn nom(evenement: Evenement) -> &'static str {
+pub fn nom(evenement: EvenementIcone) -> &'static str {
     match evenement {
-        Evenement::Selection => "gauche",
-        Evenement::Clavier => "clavier",
-        Evenement::MenuContextuel => "droit",
-        Evenement::DoubleClic => "double",
-        Evenement::Relache => "relâché",
+        EvenementIcone::Selection => "gauche",
+        EvenementIcone::Clavier => "clavier",
+        EvenementIcone::MenuContextuel => "droit",
+        EvenementIcone::DoubleClic => "double",
+        EvenementIcone::Relache => "relâché",
     }
 }
 
@@ -114,27 +114,27 @@ const MEME_TOUCHE: Duration = Duration::from_millis(300);
 impl<T: Horodatage> Clics<T> {
     /// Le geste que fait l'événement `e`, reçu à `maintenant`. `double` : le temps du double-clic de
     /// Windows ; un clic gauche reçu moins de ce temps après un double-clic ne compte pas.
-    pub fn recevoir(&mut self, e: Evenement, maintenant: T, double: Duration) -> GesteIcone {
+    pub fn recevoir(&mut self, e: EvenementIcone, maintenant: T, double: Duration) -> GesteIcone {
         let recent = |t: Option<T>, d: Duration| t.is_some_and(|t| maintenant.depuis_ou_zero(t) < d);
         match e {
-            Evenement::DoubleClic => {
+            EvenementIcone::DoubleClic => {
                 self.double_en_attente = true;
                 GesteIcone::Rien
             }
-            Evenement::Relache | Evenement::Selection if self.double_en_attente => {
+            EvenementIcone::Relache | EvenementIcone::Selection if self.double_en_attente => {
                 self.double_en_attente = false;
                 self.double_fait = Some(maintenant);
                 GesteIcone::Ouvrir
             }
-            Evenement::Relache => GesteIcone::Rien,
-            Evenement::Selection if recent(self.double_fait, double) => GesteIcone::Rien,
-            Evenement::Selection => GesteIcone::Volet,
-            Evenement::Clavier if recent(self.clavier, MEME_TOUCHE) => GesteIcone::Rien,
-            Evenement::Clavier => {
+            EvenementIcone::Relache => GesteIcone::Rien,
+            EvenementIcone::Selection if recent(self.double_fait, double) => GesteIcone::Rien,
+            EvenementIcone::Selection => GesteIcone::Volet,
+            EvenementIcone::Clavier if recent(self.clavier, MEME_TOUCHE) => GesteIcone::Rien,
+            EvenementIcone::Clavier => {
                 self.clavier = Some(maintenant);
                 GesteIcone::Volet
             }
-            Evenement::MenuContextuel => GesteIcone::Menu,
+            EvenementIcone::MenuContextuel => GesteIcone::Menu,
         }
     }
 }
@@ -167,20 +167,20 @@ mod essais {
         let mut c = Faux::default();
         let t = Duration::from_secs(1_000);
         let d = Duration::from_millis(500);
-        assert_eq!(c.recevoir(Evenement::Relache, t, d), GesteIcone::Rien);
-        assert_eq!(c.recevoir(Evenement::Selection, t, d), GesteIcone::Volet);
-        assert_eq!(c.recevoir(Evenement::MenuContextuel, t, d), GesteIcone::Menu);
+        assert_eq!(c.recevoir(EvenementIcone::Relache, t, d), GesteIcone::Rien);
+        assert_eq!(c.recevoir(EvenementIcone::Selection, t, d), GesteIcone::Volet);
+        assert_eq!(c.recevoir(EvenementIcone::MenuContextuel, t, d), GesteIcone::Menu);
         let t2 = t + Duration::from_secs(2);
-        assert_eq!(c.recevoir(Evenement::Selection, t2, d), GesteIcone::Volet);
+        assert_eq!(c.recevoir(EvenementIcone::Selection, t2, d), GesteIcone::Volet);
         // Entrée : Windows peut envoyer deux NIN_KEYSELECT ; un seul volet.
         let t3 = t + Duration::from_secs(4);
-        assert_eq!(c.recevoir(Evenement::Clavier, t3, d), GesteIcone::Volet);
+        assert_eq!(c.recevoir(EvenementIcone::Clavier, t3, d), GesteIcone::Volet);
         assert_eq!(
-            c.recevoir(Evenement::Clavier, t3 + Duration::from_millis(20), d),
+            c.recevoir(EvenementIcone::Clavier, t3 + Duration::from_millis(20), d),
             GesteIcone::Rien
         );
         assert_eq!(
-            c.recevoir(Evenement::Clavier, t3 + Duration::from_secs(1), d),
+            c.recevoir(EvenementIcone::Clavier, t3 + Duration::from_secs(1), d),
             GesteIcone::Volet
         );
     }
@@ -194,16 +194,31 @@ mod essais {
             let mut c = Faux::default();
             let t = Duration::from_secs(1_000);
             let ms = |n| t + Duration::from_millis(n);
-            assert_eq!(c.recevoir(Evenement::Selection, t, d), GesteIcone::Volet);
-            assert_eq!(c.recevoir(Evenement::DoubleClic, ms(150), d), GesteIcone::Rien);
+            assert_eq!(c.recevoir(EvenementIcone::Selection, t, d), GesteIcone::Volet);
+            assert_eq!(
+                c.recevoir(EvenementIcone::DoubleClic, ms(150), d),
+                GesteIcone::Rien
+            );
             if avec_relache {
-                assert_eq!(c.recevoir(Evenement::Relache, ms(200), d), GesteIcone::Ouvrir);
-                assert_eq!(c.recevoir(Evenement::Selection, ms(201), d), GesteIcone::Rien);
+                assert_eq!(
+                    c.recevoir(EvenementIcone::Relache, ms(200), d),
+                    GesteIcone::Ouvrir
+                );
+                assert_eq!(
+                    c.recevoir(EvenementIcone::Selection, ms(201), d),
+                    GesteIcone::Rien
+                );
             } else {
-                assert_eq!(c.recevoir(Evenement::Selection, ms(201), d), GesteIcone::Ouvrir);
+                assert_eq!(
+                    c.recevoir(EvenementIcone::Selection, ms(201), d),
+                    GesteIcone::Ouvrir
+                );
             }
             // Plus tard, un clic simple ouvre de nouveau le volet.
-            assert_eq!(c.recevoir(Evenement::Selection, ms(2_000), d), GesteIcone::Volet);
+            assert_eq!(
+                c.recevoir(EvenementIcone::Selection, ms(2_000), d),
+                GesteIcone::Volet
+            );
         }
     }
 
@@ -232,14 +247,17 @@ mod essais {
         let mut c = Faux::default();
         let t = Duration::from_secs(1_000);
         let d = Duration::from_millis(500);
-        assert_eq!(c.recevoir(Evenement::Clavier, t, d), GesteIcone::Volet);
+        assert_eq!(c.recevoir(EvenementIcone::Clavier, t, d), GesteIcone::Volet);
         let pile = t + MEME_TOUCHE;
-        assert_eq!(c.recevoir(Evenement::Clavier, pile, d), GesteIcone::Volet);
-        assert_eq!(c.recevoir(Evenement::DoubleClic, t, d), GesteIcone::Rien);
-        assert_eq!(c.recevoir(Evenement::Relache, t, d), GesteIcone::Ouvrir);
+        assert_eq!(c.recevoir(EvenementIcone::Clavier, pile, d), GesteIcone::Volet);
+        assert_eq!(c.recevoir(EvenementIcone::DoubleClic, t, d), GesteIcone::Rien);
+        assert_eq!(c.recevoir(EvenementIcone::Relache, t, d), GesteIcone::Ouvrir);
         let juste_avant = t + d - Duration::from_millis(1);
-        assert_eq!(c.recevoir(Evenement::Selection, juste_avant, d), GesteIcone::Rien);
-        assert_eq!(c.recevoir(Evenement::Selection, t + d, d), GesteIcone::Volet);
+        assert_eq!(
+            c.recevoir(EvenementIcone::Selection, juste_avant, d),
+            GesteIcone::Rien
+        );
+        assert_eq!(c.recevoir(EvenementIcone::Selection, t + d, d), GesteIcone::Volet);
     }
 
     /// Le temps du double-clic de Windows est pris tel quel entre 100 ms et 5 s, ramené
@@ -257,11 +275,11 @@ mod essais {
     #[test]
     fn nom_des_gestes_pour_la_sonde() {
         let noms: Vec<_> = [
-            Evenement::Selection,
-            Evenement::Clavier,
-            Evenement::MenuContextuel,
-            Evenement::DoubleClic,
-            Evenement::Relache,
+            EvenementIcone::Selection,
+            EvenementIcone::Clavier,
+            EvenementIcone::MenuContextuel,
+            EvenementIcone::DoubleClic,
+            EvenementIcone::Relache,
         ]
         .map(nom)
         .into();

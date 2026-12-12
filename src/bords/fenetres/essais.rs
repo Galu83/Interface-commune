@@ -9,7 +9,7 @@ use std::time::Instant;
 use ic_coeur::gestes::ouverture::{Clic, Ouvert, decider_le_clic};
 use ic_coeur::gestes::secours::{Fin, Perte, RECREATIONS_EN_RAFALE, Reprise};
 
-use super::boucle::{GardeDuFil, Suite, boucle_des_fenetres, suite};
+use super::boucle::{GardeDuFil, SuiteDeLaDemande, boucle_des_fenetres, suite};
 use super::canal::canal;
 use super::faux_moteur::{Faux, Supervisee, Tour, menu, volet};
 use super::liens::{Aiguillage, Demande, Liens, envoyer_le_clic, ouvrir_le_volet};
@@ -405,14 +405,20 @@ fn le_canal_compte_les_demandes_pas_lues() {
 /// main. Un deuxième clic pendant l'ouverture ne rouvre rien.
 #[test]
 fn suite_des_demandes() {
-    assert_eq!(suite(&volet(), None), Suite::Montrer(Surface::Volet));
-    assert_eq!(suite(&menu(), None), Suite::Montrer(Surface::Menu));
-    assert_eq!(suite(&volet(), Some(Surface::Volet)), Suite::Ignorer);
+    assert_eq!(suite(&volet(), None), SuiteDeLaDemande::Montrer(Surface::Volet));
+    assert_eq!(suite(&menu(), None), SuiteDeLaDemande::Montrer(Surface::Menu));
+    assert_eq!(suite(&volet(), Some(Surface::Volet)), SuiteDeLaDemande::Ignorer);
     assert_eq!(
         suite(&menu(), Some(Surface::Volet)),
-        Suite::Montrer(Surface::Menu)
+        SuiteDeLaDemande::Montrer(Surface::Menu)
     );
-    assert_eq!(suite(&Demande::Parametres(None), None), Suite::Parametres);
+    assert_eq!(
+        suite(&Demande::Parametres(None), None),
+        SuiteDeLaDemande::Parametres
+    );
 
-    assert_eq!(suite(&Demande::Quitter, Some(Surface::Menu)), Suite::Sortir);
+    assert_eq!(
+        suite(&Demande::Quitter, Some(Surface::Menu)),
+        SuiteDeLaDemande::Sortir
+    );
 }

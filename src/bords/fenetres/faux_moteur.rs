@@ -16,7 +16,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-use ic_coeur::gestes::secours::{Evenement, Fin, Reprise};
+use ic_coeur::gestes::secours::{EvenementPerte, Fin, Reprise};
 
 use egui::{ViewportCommand, ViewportId};
 
@@ -136,7 +136,7 @@ pub(super) struct Supervisee {
     pub(super) script: std::collections::VecDeque<(u64, Tour)>,
     pub(super) horloge: Arc<std::sync::atomic::AtomicU64>,
     pub(super) tours: usize,
-    pub(super) evenements: Vec<Evenement>,
+    pub(super) evenements: Vec<EvenementPerte>,
     pub(super) attentes: usize,
     /// `attendre_un_clic` rend faux (le logiciel se ferme pendant la pause).
     pub(super) ferme_en_pause: bool,
@@ -185,7 +185,7 @@ impl Supervise for Supervisee {
         }
     }
 
-    fn perdues(&mut self, e: &Evenement) {
+    fn perdues(&mut self, e: &EvenementPerte) {
         self.evenements.push(e.clone());
     }
 

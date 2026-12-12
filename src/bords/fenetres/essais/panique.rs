@@ -6,7 +6,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
-use ic_coeur::gestes::secours::{Evenement, Fin, Perte};
+use ic_coeur::gestes::secours::{EvenementPerte, Fin, Perte};
 
 use crate::bords::fenetres::boucle::{Ouvreur, boucle_des_fenetres};
 use crate::bords::fenetres::canal::{Reception, canal};
@@ -104,12 +104,12 @@ fn la_fenetre_impossible_a_ouvrir() {
 #[test]
 fn les_fenetres_supervisees() {
     #[derive(Default)]
-    struct Logiciel(Vec<Evenement>);
+    struct Logiciel(Vec<EvenementPerte>);
     impl Supervise for Logiciel {
         fn boucle(&mut self) -> Result<(), String> {
             dessiner(DICTE)
         }
-        fn perdues(&mut self, e: &Evenement) {
+        fn perdues(&mut self, e: &EvenementPerte) {
             self.0.push(e.clone());
         }
         fn attendre_un_clic(&mut self) -> bool {

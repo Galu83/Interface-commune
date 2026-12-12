@@ -10,7 +10,7 @@ use std::sync::atomic::Ordering;
 use std::time::Instant;
 
 use ic_coeur::gestes::ouverture::Ouvert;
-use ic_coeur::gestes::secours::{Evenement, Perte, Reprise, decider_la_reprise};
+use ic_coeur::gestes::secours::{EvenementPerte, Perte, Reprise, decider_la_reprise};
 
 use super::Pertes;
 use super::canal::Reception;
@@ -40,10 +40,10 @@ pub(crate) trait Ouvreur {
     fn secours(&mut self, d: &Demande);
     /// Une ligne pour le journal du logiciel.
     fn noter(&mut self, ligne: String);
-    /// La fenêtre du volet est perdue : ce que le cœur a décidé (le même [`Evenement`] que
+    /// La fenêtre du volet est perdue : ce que le cœur a décidé (le même [`EvenementPerte`] que
     /// reçoit `Supervise::perdues`), après sa ligne au journal (`noter`). Rien par défaut ;
     /// les essais le gardent pour comparer les deux boucles.
-    fn perdue(&mut self, _e: &Evenement) {}
+    fn perdue(&mut self, _e: &EvenementPerte) {}
 }
 
 fn nom_du_clic(d: &Demande) -> &'static str {
@@ -194,7 +194,7 @@ impl<'h> Etat<'h> {
     /// secours pour le clic en cours, et la fenêtre attend le prochain clic.
     fn reprendre(&mut self, ouvreur: &mut impl Ouvreur, perte: Perte, en_cours: Option<Demande>) -> Pas {
         let (nombre, reprise) = decider_la_reprise(&perte, &mut self.pertes, self.horloge);
-        let e = Evenement {
+        let e = EvenementPerte {
             perte,
             nombre,
             reprise,
@@ -320,7 +320,7 @@ impl Drop for GardeDuFil {
 /// Ce que la fenêtre du volet fait d'une demande reçue (sa garde et la mesure de son
 /// ouverture : `ic_coeur::gestes::ouverture`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Suite {
+pub(crate) enum SuiteDeLaDemande {
     /// La montrer avec cette surface (mise à jour, jamais reconstruite).
     Montrer(Surface),
     /// Déjà montrée avec cette surface : rien.
@@ -332,16 +332,16 @@ pub(crate) enum Suite {
 }
 
 /// La suite d'une demande, quand `montree` est la surface montrée (ou en train de l'être).
-pub(crate) fn suite(d: &Demande, montree: Option<Surface>) -> Suite {
+pub(crate) fn suite(d: &Demande, montree: Option<Surface>) -> SuiteDeLaDemande {
     let voulue = match d {
         Demande::Volet { .. } => Surface::Volet,
         Demande::Menu { .. } => Surface::Menu,
-        Demande::Parametres(_) => return Suite::Parametres,
-        Demande::Quitter => return Suite::Sortir,
+        Demande::Parametres(_) => return SuiteDeLaDemande::Parametres,
+        Demande::Quitter => return SuiteDeLaDemande::Sortir,
     };
     if montree == Some(voulue) {
-        Suite::Ignorer
+        SuiteDeLaDemande::Ignorer
     } else {
-        Suite::Montrer(voulue)
+        SuiteDeLaDemande::Montrer(voulue)
     }
 }

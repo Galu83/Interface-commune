@@ -6,7 +6,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Instant;
 
-use ic_coeur::gestes::secours::{Evenement, Fin, Perte, Reprise, decider_la_reprise};
+use ic_coeur::gestes::secours::{EvenementPerte, Fin, Perte, Reprise, decider_la_reprise};
 
 use super::Pertes;
 
@@ -23,7 +23,7 @@ pub trait Supervise {
     /// était ouvert. [`Reprise::Maintenant`] : il refait le clic qui s'ouvrait, pour les
     /// fenêtres recréées. [`Reprise::AuClicSuivant`] : il ouvre le menu de Windows pour ce
     /// clic ; le clic suivant revient aux fenêtres.
-    fn perdues(&mut self, e: &Evenement);
+    fn perdues(&mut self, e: &EvenementPerte);
     /// Après [`Reprise::AuClicSuivant`] : attend le clic suivant (ou toute autre demande aux
     /// fenêtres), puis rend `true` pour les recréer ; `false` : le logiciel se ferme.
     fn attendre_un_clic(&mut self) -> bool;
@@ -63,7 +63,7 @@ pub fn superviser_les_fenetres(s: &mut impl Supervise, horloge: impl Fn() -> Ins
         // La règle de reprise, dans le cœur seulement (la boucle de la bibliothèque la suit
         // aussi) : par exemple, un échec passager n'est pas une perte de plus.
         let (nombre, reprise) = decider_la_reprise(&perte, &mut pertes, &horloge);
-        s.perdues(&Evenement {
+        s.perdues(&EvenementPerte {
             perte,
             nombre,
             reprise,

@@ -8,7 +8,7 @@ use std::sync::atomic::Ordering;
 use std::time::Instant;
 
 use egui::{ViewportBuilder, ViewportCommand, ViewportId};
-use ic_coeur::gestes::garage::{AuDepart, Reprise};
+use ic_coeur::gestes::garage::{AuDepart, SortieDuGarage};
 
 use super::fenetre::{Fenetre, PRISES};
 use super::ouverture::Ouverture;
@@ -161,9 +161,9 @@ impl AutresFenetres {
     pub(super) fn reprendre(&self, cle: &str, ouverture: &Ouverture) -> Option<Gardee> {
         let reprise = verrou(&self.garage).reprendre(cle, |g| g.ouverture.meme_forme(ouverture));
         match reprise {
-            Reprise::Aucune => None,
-            Reprise::Reprendre(g) => Some(g),
-            Reprise::Detruire(g) => {
+            SortieDuGarage::Aucune => None,
+            SortieDuGarage::Reprendre(g) => Some(g),
+            SortieDuGarage::Detruire(g) => {
                 self.detruite(g.hwnd);
                 None
             }

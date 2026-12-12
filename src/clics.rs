@@ -6,10 +6,10 @@
 //! fenêtre ; ce module le reprend à ses chemins, avec l'instant de la bibliothèque
 //! (`std::time::Instant`).
 
-pub use ic_coeur::gestes::clics::{Evenement, GesteIcone, Suite, suite};
+pub use ic_coeur::gestes::clics::{EvenementIcone, GesteIcone, Suite, suite};
 
-// L'ancien nom, gardé pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
-pub use ic_coeur::gestes::clics::GesteIcone as Geste;
+// Les anciens noms, gardés pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
+pub use ic_coeur::gestes::clics::{EvenementIcone as Evenement, GesteIcone as Geste};
 
 /// Le comportement de l'icône ([`ic_coeur::gestes::clics::Clics`]), compté en `Instant`.
 pub type Clics = ic_coeur::gestes::clics::Clics<std::time::Instant>;

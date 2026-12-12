@@ -23,7 +23,7 @@
 //! pour enregistrer : [`Zone::sur_fin_de_session`] lui donne la main **pendant** le message
 //! (voir [`FinDeSession`]).
 //!
-//! Un clic dit **quelle icône** et **où elle est** ([`Evenement`]). Le menu gris de Windows
+//! Un clic dit **quelle icône** et **où elle est** ([`EvenementZone`]). Le menu gris de Windows
 //! ([`Zone::menu_windows`]), avec cases cochées et sous-menus, sert de secours quand les
 //! fenêtres modernes ne peuvent pas s'ouvrir.
 //!
@@ -55,6 +55,11 @@
 //! en reprend les chemins d'aujourd'hui, sans `unsafe`.
 
 pub use crate::bords::icone::communes::{Aiguilleur, FenetresCommunes, SuiteDuGeste};
-pub use crate::bords::icone::decodage::{Bouton, Evenement, FinDeSession, LigneMenu, Message, guid_stable};
+pub use crate::bords::icone::decodage::{
+    Bouton, EvenementZone, FinDeSession, LigneMenu, Message, guid_stable,
+};
 pub use crate::bords::icone::image::Image;
 pub use crate::bords::icone::zone::Zone;
+
+// L'ancien nom, gardé pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
+pub use crate::bords::icone::decodage::EvenementZone as Evenement;

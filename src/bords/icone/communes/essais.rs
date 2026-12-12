@@ -77,8 +77,8 @@ fn gestes_par_les_mecanismes_communs() {
 }
 
 /// Un geste d'essai sur une icône, toujours à la même place.
-fn geste(icone: &str, message: Message) -> Evenement {
-    Evenement {
+fn geste(icone: &str, message: Message) -> EvenementZone {
+    EvenementZone {
         icone: icone.into(),
         message,
         ancre: [1500, 1050],
@@ -183,7 +183,7 @@ fn double_clic_la_fenetre_principale() {
     let t0 = Instant::now();
     let t = |ms: u64| t0 + Duration::from_millis(ms);
     let double = Duration::from_millis(500);
-    let geste = |message: Message| Evenement {
+    let geste = |message: Message| EvenementZone {
         icone: "principale".into(),
         message,
         ancre: [1500, 1050],

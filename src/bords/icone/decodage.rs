@@ -173,13 +173,13 @@ impl Message {
     }
 
     /// Le même geste pour [`clics::Clics`] (volet, petit menu, Paramètres), s'il compte.
-    pub fn geste(self) -> Option<clics::Evenement> {
+    pub fn geste(self) -> Option<clics::EvenementIcone> {
         match self {
-            Message::Selection => Some(clics::Evenement::Selection),
-            Message::Clavier => Some(clics::Evenement::Clavier),
-            Message::MenuContextuel => Some(clics::Evenement::MenuContextuel),
-            Message::DoubleClic(Bouton::Gauche) => Some(clics::Evenement::DoubleClic),
-            Message::Relache(Bouton::Gauche) => Some(clics::Evenement::Relache),
+            Message::Selection => Some(clics::EvenementIcone::Selection),
+            Message::Clavier => Some(clics::EvenementIcone::Clavier),
+            Message::MenuContextuel => Some(clics::EvenementIcone::MenuContextuel),
+            Message::DoubleClic(Bouton::Gauche) => Some(clics::EvenementIcone::DoubleClic),
+            Message::Relache(Bouton::Gauche) => Some(clics::EvenementIcone::Relache),
             Message::DoubleClic(Bouton::Droit | Bouton::Milieu)
             | Message::Relache(Bouton::Droit | Bouton::Milieu)
             | Message::Appui(_)
@@ -190,7 +190,7 @@ impl Message {
 
 /// Un geste sur une icône, ou un clic sur sa notification.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Evenement {
+pub struct EvenementZone {
     /// L'identifiant de l'icône, tel que donné à [`crate::zone::Zone::poser`].
     pub icone: String,
     /// Ce que Windows en dit.

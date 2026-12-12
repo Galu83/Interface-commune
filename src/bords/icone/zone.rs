@@ -25,7 +25,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::HSTRING;
 
-use super::decodage::{Evenement, FinDeSession, Message};
+use super::decodage::{EvenementZone, FinDeSession, Message};
 use crate::bords::fenetres::supervision::cause_de_panique;
 use crate::bords::ignorer::ignorer;
 use crate::bords::systeme::apparence::{EcouteDeWindows, ecouter_windows, message_de_windows};
@@ -44,7 +44,7 @@ pub(crate) type Complement = Box<dyn FnMut(HWND, u32, WPARAM, LPARAM) -> Option<
 /// Ce que partagent la zone et la procédure de sa fenêtre (même fil).
 #[derive(Default)]
 struct Partage {
-    evenements: VecDeque<Evenement>,
+    evenements: VecDeque<EvenementZone>,
     /// Le message de rappel de chaque icône d'une zone → son identifiant et son GUID.
     rappels: BTreeMap<u32, (String, Ident)>,
     taskbar_created: u32,
@@ -147,7 +147,7 @@ impl Zone {
     /// Les gestes et clics de notification reçus depuis le dernier appel, dans l'ordre. À
     /// appeler après chaque `DispatchMessageW` de la boucle du logiciel. Remet aussi les
     /// icônes si l'Explorateur a redémarré.
-    pub fn evenements(&mut self) -> Vec<Evenement> {
+    pub fn evenements(&mut self) -> Vec<EvenementZone> {
         self.remettre_si_besoin();
         match self.partage.try_borrow_mut() {
             Ok(mut p) => p.evenements.drain(..).collect(),
@@ -157,7 +157,7 @@ impl Zone {
 
     /// Le geste reçu par le message de rappel de l'icône `id` (posée par
     /// [`Zone::poser_hicon`]), décodé comme ceux de [`Zone::evenements`].
-    pub(crate) fn lire_rappel(&self, id: &str, wp: WPARAM, lp: LPARAM) -> Option<Evenement> {
+    pub(crate) fn lire_rappel(&self, id: &str, wp: WPARAM, lp: LPARAM) -> Option<EvenementZone> {
         decoder(self.fenetre, id, self.icones.get(id)?.ident, wp, lp)
     }
 
@@ -212,7 +212,7 @@ impl Zone {
 }
 
 /// Le geste d'un message de rappel de l'icône `id` (`ident`, fenêtre `h`), s'il compte.
-fn decoder(h: HWND, id: &str, ident: Ident, wp: WPARAM, lp: LPARAM) -> Option<Evenement> {
+fn decoder(h: HWND, id: &str, ident: Ident, wp: WPARAM, lp: LPARAM) -> Option<EvenementZone> {
     let message = Message::de((lp.0 as u32) & 0xFFFF)?;
     // Avec la version 4, `wparam` porte le point du geste (x, y).
     let ancre = [
@@ -228,7 +228,7 @@ fn decoder(h: HWND, id: &str, ident: Ident, wp: WPARAM, lp: LPARAM) -> Option<Ev
         );
         [s.x - 8, s.y - 8, s.x + 8, s.y + 8]
     });
-    Some(Evenement {
+    Some(EvenementZone {
         icone: id.to_string(),
         message,
         ancre,

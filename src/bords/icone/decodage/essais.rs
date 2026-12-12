@@ -21,19 +21,19 @@ fn messages_de_l_icone() {
 /// Les gestes du volet et du petit menu (`clics`) se tirent des messages.
 #[test]
 fn gestes_pour_les_clics_communs() {
-    assert_eq!(Message::Selection.geste(), Some(clics::Evenement::Selection));
+    assert_eq!(Message::Selection.geste(), Some(clics::EvenementIcone::Selection));
     assert_eq!(
         Message::Relache(Bouton::Gauche).geste(),
-        Some(clics::Evenement::Relache)
+        Some(clics::EvenementIcone::Relache)
     );
     assert_eq!(
         Message::DoubleClic(Bouton::Gauche).geste(),
-        Some(clics::Evenement::DoubleClic)
+        Some(clics::EvenementIcone::DoubleClic)
     );
-    assert_eq!(Message::Clavier.geste(), Some(clics::Evenement::Clavier));
+    assert_eq!(Message::Clavier.geste(), Some(clics::EvenementIcone::Clavier));
     assert_eq!(
         Message::MenuContextuel.geste(),
-        Some(clics::Evenement::MenuContextuel)
+        Some(clics::EvenementIcone::MenuContextuel)
     );
     assert_eq!(Message::Relache(Bouton::Droit).geste(), None);
     // Le clic du milieu ne fait rien.

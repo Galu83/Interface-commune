@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use super::clics::{Clics, Evenement, GesteIcone, Suite, suite};
+use super::clics::{Clics, EvenementIcone, GesteIcone, Suite, suite};
 use super::ouverture::Ouvert;
 use super::temps::Horodatage;
 use crate::contrat::FenetrePrincipale;
@@ -37,7 +37,13 @@ impl<T> Default for SuiviDesIcones<T> {
 impl<T: Horodatage> SuiviDesIcones<T> {
     /// Le geste reconnu pour l'événement `e` sur l'icône `icone`, reçu à `maintenant` ;
     /// `double` : le temps d'un double-clic de Windows.
-    pub fn recevoir(&mut self, icone: &str, e: Evenement, maintenant: T, double: Duration) -> GesteIcone {
+    pub fn recevoir(
+        &mut self,
+        icone: &str,
+        e: EvenementIcone,
+        maintenant: T,
+        double: Duration,
+    ) -> GesteIcone {
         if self.clics.len() >= ICONES_MAX && !self.clics.contains_key(icone) {
             // Des icônes retirées depuis longtemps : leur suivi est oublié.
             self.clics.clear();
@@ -115,27 +121,27 @@ mod essais {
     fn double_clic_par_icone() {
         let mut s = SuiviDesIcones::<Duration>::default();
         assert_eq!(
-            s.recevoir("a", Evenement::Selection, ms(0), DOUBLE),
+            s.recevoir("a", EvenementIcone::Selection, ms(0), DOUBLE),
             GesteIcone::Volet
         );
         assert_eq!(
-            s.recevoir("b", Evenement::DoubleClic, ms(100), DOUBLE),
+            s.recevoir("b", EvenementIcone::DoubleClic, ms(100), DOUBLE),
             GesteIcone::Rien
         );
         assert_eq!(
-            s.recevoir("a", Evenement::Relache, ms(150), DOUBLE),
+            s.recevoir("a", EvenementIcone::Relache, ms(150), DOUBLE),
             GesteIcone::Rien
         );
         assert_eq!(
-            s.recevoir("b", Evenement::Relache, ms(160), DOUBLE),
+            s.recevoir("b", EvenementIcone::Relache, ms(160), DOUBLE),
             GesteIcone::Ouvrir
         );
         assert_eq!(
-            s.recevoir("b", Evenement::Selection, ms(170), DOUBLE),
+            s.recevoir("b", EvenementIcone::Selection, ms(170), DOUBLE),
             GesteIcone::Rien
         );
         assert_eq!(
-            s.recevoir("a", Evenement::Selection, ms(180), DOUBLE),
+            s.recevoir("a", EvenementIcone::Selection, ms(180), DOUBLE),
             GesteIcone::Volet
         );
         assert_eq!(s.clics.len(), 2);
@@ -147,12 +153,12 @@ mod essais {
     fn suivi_borne() {
         let mut s = SuiviDesIcones::<Duration>::default();
         for i in 0..ICONES_MAX {
-            s.recevoir(&format!("i{i}"), Evenement::Relache, ms(0), DOUBLE);
+            s.recevoir(&format!("i{i}"), EvenementIcone::Relache, ms(0), DOUBLE);
         }
         assert_eq!(s.clics.len(), ICONES_MAX);
-        s.recevoir("i0", Evenement::Relache, ms(1), DOUBLE);
+        s.recevoir("i0", EvenementIcone::Relache, ms(1), DOUBLE);
         assert_eq!(s.clics.len(), ICONES_MAX);
-        s.recevoir("nouvelle", Evenement::Relache, ms(2), DOUBLE);
+        s.recevoir("nouvelle", EvenementIcone::Relache, ms(2), DOUBLE);
         assert_eq!(s.clics.len(), 1);
     }
 

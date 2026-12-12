@@ -38,9 +38,13 @@ pub use ic_coeur::gestes::ouverture::Ouvert;
 pub(crate) use ic_coeur::gestes::ouverture::{
     Appuis, GARDE, GARDE_MAX, Garde, LENTE, Mesure, fermer_sur_appui,
 };
-pub use ic_coeur::gestes::secours::{Evenement, Fin, Perte, Reprise};
+pub use ic_coeur::gestes::secours::{EvenementPerte, Fin, Perte, Reprise};
+// L'ancien nom, gardé pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
+pub use ic_coeur::gestes::secours::EvenementPerte as Evenement;
 
-pub(crate) use crate::bords::fenetres::boucle::{GardeDuFil, Ouvreur, Suite, boucle_des_fenetres, suite};
+pub(crate) use crate::bords::fenetres::boucle::{
+    GardeDuFil, Ouvreur, SuiteDeLaDemande, boucle_des_fenetres, suite,
+};
 pub use crate::bords::fenetres::canal::*;
 pub use crate::bords::fenetres::liens::*;
 pub use crate::bords::fenetres::supervision::*;

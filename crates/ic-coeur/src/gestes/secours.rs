@@ -86,7 +86,7 @@ pub enum Reprise {
 /// (`boucle_des_fenetres`) et la supervision d'une boucle du logiciel
 /// (`superviser_les_fenetres`) l'appellent toutes deux, et n'en font que ce qu'elle rend.
 /// Changer la règle, c'est changer cette fonction (et, si les mots changent, les phrases
-/// d'[`Evenement`]) ; l'essai `bords::fenetres::essais::reprise` le vérifie pour les deux.
+/// d'[`EvenementPerte`]) ; l'essai `bords::fenetres::essais::reprise` le vérifie pour les deux.
 pub fn decider_la_reprise<T: Horodatage>(
     perte: &Perte,
     pertes: &mut Pertes<T>,
@@ -106,7 +106,7 @@ pub fn decider_la_reprise<T: Horodatage>(
 
 /// Une perte des fenêtres, telle que la supervision la donne au logiciel.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Evenement {
+pub struct EvenementPerte {
     /// Pourquoi les fenêtres se sont arrêtées.
     pub perte: Perte,
     /// Le nombre de pertes dans la dernière [`RAFALE`], celle-ci comprise.
@@ -115,7 +115,7 @@ pub struct Evenement {
     pub reprise: Reprise,
 }
 
-impl Evenement {
+impl EvenementPerte {
     /// La ligne du journal (avec la cause, pour une panique).
     pub fn phrase(&self) -> String {
         let quoi = match &self.perte {
@@ -300,7 +300,7 @@ mod essais {
     /// Les lignes du journal, mot pour mot.
     #[test]
     fn phrases_des_pertes() {
-        let e = |perte, nombre, reprise| Evenement {
+        let e = |perte, nombre, reprise| EvenementPerte {
             perte,
             nombre,
             reprise,
@@ -322,7 +322,7 @@ mod essais {
     /// Les lignes du journal de la boucle de la bibliothèque, mot pour mot.
     #[test]
     fn phrases_du_volet() {
-        let e = |perte, nombre, reprise| Evenement {
+        let e = |perte, nombre, reprise| EvenementPerte {
             perte,
             nombre,
             reprise,

@@ -8,7 +8,7 @@ use eframe::egui::{self, ViewportCommand};
 use super::fenetre::Volet;
 use super::{Etape, Montrer, discret, noter, ouvrir_parametres};
 use crate::fenetres::{
-    DEMANDE_OUBLIEE, DejaMontree, Demande, Ouvert, Suite, deja_montree, phrase_deja_montree,
+    DEMANDE_OUBLIEE, DejaMontree, Demande, Ouvert, SuiteDeLaDemande, deja_montree, phrase_deja_montree,
     phrase_lue_en_retard, phrase_pas_lues_a_la_sortie, suite,
 };
 use crate::systeme;
@@ -56,12 +56,12 @@ impl Volet<'_> {
 
     pub(super) fn recevoir(&mut self, ctx: &egui::Context, d: Demande) {
         let mut suite = suite(&d, self.montree());
-        if suite == Suite::Ignorer {
+        if suite == SuiteDeLaDemande::Ignorer {
             suite = self.deja_montree(ctx);
         }
         match suite {
-            Suite::Ignorer => {}
-            Suite::Montrer(s) => {
+            SuiteDeLaDemande::Ignorer => {}
+            SuiteDeLaDemande::Montrer(s) => {
                 let Some(m) = Montrer::de(&d) else { return };
                 // Une autre surface montrée, ou en train de se fermer : cachée tout de suite.
                 self.cacher_tout_de_suite(ctx);
@@ -95,7 +95,7 @@ impl Volet<'_> {
                 }
                 ctx.request_repaint();
             }
-            Suite::Parametres => {
+            SuiteDeLaDemande::Parametres => {
                 // Le volet ou le petit menu montré se ferme ; les Paramètres s'ouvrent à côté,
                 // dans la même boucle.
                 if let Etape::Montree { .. } = self.etape {
@@ -109,7 +109,7 @@ impl Volet<'_> {
                 };
                 ouvrir_parametres(&self.liens, &self.logiciel, page);
             }
-            Suite::Sortir => {
+            SuiteDeLaDemande::Sortir => {
                 self.sortie_voulue = Some(d);
                 if let Etape::Montree { .. } = self.etape {
                     self.commencer_fermeture(ctx, None);
@@ -121,24 +121,26 @@ impl Volet<'_> {
         }
     }
 
-    /// Une demande pour la surface déjà montrée ([`Suite::Ignorer`]) : jamais ignorée en
+    /// Une demande pour la surface déjà montrée ([`SuiteDeLaDemande::Ignorer`]) : jamais ignorée en
     /// silence (C-130). Encore en mise en place, elle est relancée : la fenêtre est montrée de
     /// nouveau et une image demandée (une ouverture restée en route, faute d'image, repart au
     /// clic suivant au lieu de l'attendre pour toujours). Dite montrée mais cachée pour Windows,
-    /// elle est rouverte (rend [`Suite::Montrer`]). Montrée et visible, la demande est en double.
+    /// elle est rouverte (rend [`SuiteDeLaDemande::Montrer`]). Montrée et visible, la demande est en double.
     /// Chaque cas est noté au journal.
-    fn deja_montree(&mut self, ctx: &egui::Context) -> Suite {
+    fn deja_montree(&mut self, ctx: &egui::Context) -> SuiteDeLaDemande {
         let (m, mise_en_place) = match &self.etape {
             Etape::MiseEnPlace { m, .. } => (*m, true),
             Etape::Montree { m, .. } => (*m, false),
-            Etape::Preparation(_) | Etape::Cachee | Etape::Fermeture { .. } => return Suite::Ignorer,
+            Etape::Preparation(_) | Etape::Cachee | Etape::Fermeture { .. } => {
+                return SuiteDeLaDemande::Ignorer;
+            }
         };
         let visible = self.hwnd.is_some_and(|h| systeme::visible_et_style(h).0);
         let que_faire = deja_montree(mise_en_place, visible);
         let phrase = phrase_deja_montree(m.surface, que_faire, m.recue.elapsed());
         noter(&self.logiciel, phrase);
         match que_faire {
-            DejaMontree::Rien => Suite::Ignorer,
+            DejaMontree::Rien => SuiteDeLaDemande::Ignorer,
             DejaMontree::Relancer => {
                 if let Some(h) = self.hwnd {
                     systeme::demarquer_reduite(h);
@@ -149,12 +151,12 @@ impl Volet<'_> {
                     }
                 }
                 ctx.request_repaint();
-                Suite::Ignorer
+                SuiteDeLaDemande::Ignorer
             }
             DejaMontree::Rouvrir => {
                 // Cachée sans fondu ; la demande l'ouvre de nouveau, en entier.
                 self.cacher_tout_de_suite(ctx);
-                Suite::Montrer(m.surface)
+                SuiteDeLaDemande::Montrer(m.surface)
             }
         }
     }

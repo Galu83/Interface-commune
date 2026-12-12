@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use ic_coeur::gestes::secours::{Evenement, Fin, Perte, Pertes, Reprise, decider_la_reprise};
+use ic_coeur::gestes::secours::{EvenementPerte, Fin, Perte, Pertes, Reprise, decider_la_reprise};
 
 use crate::bords::fenetres::boucle::{Ouvreur, boucle_des_fenetres};
 use crate::bords::fenetres::canal::{Reception, canal};
@@ -55,7 +55,7 @@ fn cas(perte: &Perte) -> Cas {
 }
 
 /// Ce qu'une boucle a décidé à chaque perte : la perte, le nombre compté, la reprise.
-fn decisions(evenements: &[Evenement]) -> Vec<(Cas, usize, Reprise)> {
+fn decisions(evenements: &[EvenementPerte]) -> Vec<(Cas, usize, Reprise)> {
     evenements
         .iter()
         .map(|e| (cas(&e.perte), e.nombre, e.reprise))
@@ -103,7 +103,7 @@ fn selon_la_supervision() -> Vec<(Cas, usize, Reprise)> {
 struct Rejouee {
     script: VecDeque<(u64, Cas)>,
     heure: Arc<AtomicU64>,
-    evenements: Vec<Evenement>,
+    evenements: Vec<EvenementPerte>,
     secours: usize,
 }
 
@@ -134,7 +134,7 @@ impl Ouvreur for Rejouee {
 
     fn noter(&mut self, _: String) {}
 
-    fn perdue(&mut self, e: &Evenement) {
+    fn perdue(&mut self, e: &EvenementPerte) {
         self.evenements.push(e.clone());
     }
 }

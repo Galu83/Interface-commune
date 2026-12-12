@@ -32,7 +32,7 @@ impl AuDepart {
 
 /// Ce que l'ouverture d'une fenêtre fait de la fenêtre gardée sous sa clé.
 #[derive(Debug, PartialEq, Eq)]
-pub enum Reprise<F> {
+pub enum SortieDuGarage<F> {
     /// Aucune n'est gardée : une neuve est créée.
     Aucune,
     /// Reprise telle quelle.
@@ -66,11 +66,11 @@ impl<F> Garage<F> {
 
     /// Une fenêtre s'ouvre sous cette clé : sort celle qui y est gardée, reprise si elle
     /// `convient`.
-    pub fn reprendre(&mut self, cle: &str, convient: impl FnOnce(&F) -> bool) -> Reprise<F> {
+    pub fn reprendre(&mut self, cle: &str, convient: impl FnOnce(&F) -> bool) -> SortieDuGarage<F> {
         match self.oter(cle) {
-            None => Reprise::Aucune,
-            Some(f) if convient(&f) => Reprise::Reprendre(f),
-            Some(f) => Reprise::Detruire(f),
+            None => SortieDuGarage::Aucune,
+            Some(f) if convient(&f) => SortieDuGarage::Reprendre(f),
+            Some(f) => SortieDuGarage::Detruire(f),
         }
     }
 
@@ -122,10 +122,10 @@ mod essais {
         let mut g = Garage::default();
         assert!(g.garder("a", 1).is_empty());
         assert!(g.garder("b", 2).is_empty());
-        assert_eq!(g.reprendre("c", |_| true), Reprise::Aucune);
-        assert_eq!(g.reprendre("a", |f| *f == 1), Reprise::Reprendre(1));
-        assert_eq!(g.reprendre("a", |_| true), Reprise::Aucune, "sortie");
-        assert_eq!(g.reprendre("b", |_| false), Reprise::Detruire(2));
+        assert_eq!(g.reprendre("c", |_| true), SortieDuGarage::Aucune);
+        assert_eq!(g.reprendre("a", |f| *f == 1), SortieDuGarage::Reprendre(1));
+        assert_eq!(g.reprendre("a", |_| true), SortieDuGarage::Aucune, "sortie");
+        assert_eq!(g.reprendre("b", |_| false), SortieDuGarage::Detruire(2));
         assert!(!g.contient("b") && g.nombre() == 0);
     }
 
