@@ -126,3 +126,19 @@ par `verifier-branche`.
     Windows comme le journal, n'y a pas de `main` (`#![cfg_attr(not(windows), no_main)]`). Les
     branches `cfg(not(windows))` de la racine restent, jamais compilées : les retirer est un
     autre travail. Ni dérogation, ni état global neufs.
+
+15. **Le journal, après l'audit de suivi** (A12b-21 à A12b-33, A12-35, 12 déc.) : aucun
+    `#[allow]` neuf, aucun état global neuf, aucun essai retiré.
+    - **Une seule attente réelle reste dans les essais du journal** :
+      `un_fichier_tenu_seul_un_instant_s_attend` (`journal/src/essais/vrai_disque.rs`) garde le
+      vrai fichier, sans partage, 30 ms, pour que l'écriture d'à côté le trouve tenu et attende.
+      C'est le vrai disque de Windows : aucun signal ne dit que l'autre a essayé et attend. Sans la
+      pause, l'essai passerait encore, mais sans plus rien prouver. Toutes les autres attentes
+      passent par le temps du PC imité, que l'essai arrête et avance.
+    - L'état global du programme d'essai (`RATTRAPE`, `journal/programme-d-essai/main.rs`, déjà
+      là) devient un verrou et son signal, au lieu d'un drapeau relu en boucle.
+    - Des noms deviennent visibles dans le paquet (`pub(crate)`), pour les essais seulement :
+      `Fil` et `ce_fil` (`plantage.rs`), `ARRET` et `RELECTURE` (`journal.rs`), `calme` et
+      `savoir` (`partage.rs`).
+    - `nettoyage::plantage_seul` reste publique, mais passe par les règles : plus aucune porte ne
+      fabrique un `Nettoye` sans elles.

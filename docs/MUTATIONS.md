@@ -180,12 +180,12 @@ Lignes de f336c78.
   de vitesse ; l'atteindre pile demande sept lettres écrites en quatorze signes, que la règle
   des chemins réseau prend avant.
 - **`texte/mal_lu.rs:39`, `==` en `!=` (1)** : ne change que des cas d'école, un `�` ajouté
-  sans remplacer de lettre. Pas équivalente : `Hél�ène` passe tel quel, et la mutation le
-  cacherait ; pas d'essai qui fige ce passage (voir plus bas).
+  sans remplacer de lettre. Pas équivalente : `Hél�ène` passait tel quel (corrigé depuis, voir
+  plus bas).
 - **`texte/mal_lu.rs:54`, `<` en `<=` (1)** : une place complète meurt à la lettre suivante, et
   les `�` qui suivent le nom sont déjà pris avec lui.
 - **`texte/mal_lu.rs:109`, la garde `o >= 0xC2` (1)** : `en_utf8` refuse de toute façon un
-  premier octet plus petit.
+  premier octet plus petit (retirée depuis, voir plus bas).
 - **`texte/mal_lu.rs:139`, `+` en `*` (1)** : `hexa` refuse plus de six chiffres de toute façon.
 - **`nettoyage/adresses.rs:90`, `:113`, `:187`, `:190` (4)** : à `fin == i` dans
   `fin_d_adresse`, la lettre d'avant est un `/` ou une lettre (même fin) ; un domaine vide ne
@@ -209,9 +209,21 @@ Lignes de f336c78.
   qu'une lettre.
 - **`rapport/horaires.rs:282` (2)** : partir du `/` ou de la dernière lettre de la région donne
   la même fin.
-- **`repetitions.rs:135`, `>` en `<` (1)** : voir plus bas.
+- **`repetitions.rs:135`, `>` en `<` (1)** : voir plus bas (le code est retiré).
 
-### Code redondant trouvé (non corrigé, à décider à l'audit)
+### Code redondant trouvé (retiré le 12 déc., `05b8223` et `d119499`)
+
+Retiré à l'audit de suivi (A12b-30). La relance de `cargo mutants` sur les fonctions touchées
+(`Repetitions::bilans`, `chemins::fin`, `chemins::remplace`, `adresses::groupes`,
+`mal_lu::unite`, `mal_lu::suit` : 93 mutations, dont 1 qui ne compile pas, 5 trop lentes) n'en
+laisse aucune non vue dans le code retiré. Restent non vues, toutes déjà dites plus haut ou
+de même sorte : `adresses.rs:187` (huit ou neuf groupes), `chemins.rs:71` (`>` en `>=`),
+`mal_lu.rs:38` et `:64` (`<` en `<=`, les bornes de vitesse d'avant, lignes 32 et 54), et
+`mal_lu.rs:47` (`==` en `!=`) : elle échange la lettre illisible comptée et celle qui ne l'est
+pas, et ne fait qu'admettre un `�` glissé de plus ; aucun essai ne fige un nom qui passe.
+
+Ce qui a été retiré :
+
 
 - `repetitions.rs:135` : le `s.fois > 0 ||` du `retain` de `bilans` ne sert à rien. Une erreur
   comptée et muette depuis 6 h a forcément passé son échéance, et vient d'être remise à zéro.
@@ -224,7 +236,10 @@ Lignes de f336c78.
 - `texte/mal_lu.rs:109` : la garde `o >= 0xC2` ne change pas le résultat (`en_utf8` refuse de
   toute façon) ; elle évite seulement un appel.
 
-### Vu en écrivant les essais (non corrigé)
+### Vu en écrivant les essais (corrigé le 12 déc., `d119499`)
+
+Corrigé à l'audit de suivi (A12b-27, A12b-28), avec un essai exact et une propriété chacun
+(`docs/SECURITE.md`, les parades du journal) :
 
 - `série : AB12,34 vu` devient `série : #numéro-…,34 vu` : une virgule coupe la valeur, et la
   fin d'un numéro écrit avec une virgule reste lisible.
@@ -234,7 +249,9 @@ Lignes de f336c78.
   `série#a1b2c3 \\?\vid_1b1c<adresse>` donne deux codes avec le sel des essais
   (`série#numéro-… #numéro-…<adresse>`), et un seul avec le sel `[0, 0, 0, 0, 0, 20, 0, …]`
   (`série#numéro-…<adresse>`). La forme du résultat dépend donc du sel ; et cette propriété, tirée
-  au hasard, peut échouer un jour sur un code inchangé.
+  au hasard, peut échouer un jour sur un code inchangé. Une empreinte déjà posée n'est plus
+  prise pour un morceau du numéro : la forme ne dépend plus du sel
+  (`le_sel_ne_change_pas_le_nombre_d_empreintes` ; la propriété passe 20 000 tirages).
 
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 
@@ -252,10 +269,8 @@ Comme pour `journal-commun-coeur` (copie propre, `TMP` hors du dépôt,
 Beaucoup de mutations du fil d'écriture bouclent ou attendent sans fin : elles finissent « trop
 lentes » au bout de 60 secondes (comptées vues), d'où des tranches plus longues.
 
-**Un essai déjà là échoue parfois** (`reprise::une_fin_abimee_tenue_ailleurs_ne_retient_pas_chaque_ligne`,
-voir plus bas) : quand le code non muté échoue, `cargo-mutants` s'arrête ; relancer la tranche
-avec `--baseline skip`, puis relire les journaux : une mutation dont le seul essai en échec est
-celui-là n'est pas vue.
+Un essai déjà là échouait parfois (`reprise::une_fin_abimee_tenue_ailleurs_ne_retient_pas_chaque_ligne`,
+voir plus bas) ; il ne dépend plus du moment où le fil voit la perte (`8388ddd`).
 
 ### Le résultat
 
@@ -315,7 +330,8 @@ Lignes de f336c78.
 - **`bord/appels.rs:64` (1)** : `RtlGetVersion` répond sans la taille de la structure.
 - **`plantage.rs:49` (1)** : le crochet n'est posé que par `Journal::ouvrir`, sur le vrai disque,
   où aucune écriture ne peut planter exprès ; les essais du plantage passent par le disque imité,
-  sans crochet. Pas vraiment équivalente : non atteinte par les essais.
+  sans crochet. Vue depuis `8388ddd` : `le_fil_journal_se_fait_connaitre_du_crochet` vérifie
+  que le fil « journal » s'est fait connaître (relance du 12 déc. sur `plantage.rs`).
 - **`bord/appels.rs:152`, la taille du tampon (2)** : seul un nom de plus de 128 signes dans le
   registre changerait.
 
@@ -325,9 +341,16 @@ Windows (`ce_pc.rs:107-108`, 6) ne sont les mêmes d'un PC à l'autre (un PC hor
 serveur d'intégration lancé en service ou en administrateur, Windows 10 ou 11). Un essai qui les
 fige ne passerait que sur un PC.
 
-### Vu en écrivant les essais (non corrigé)
+### Vu en écrivant les essais
 
-- **`reprise::une_fin_abimee_tenue_ailleurs_ne_retient_pas_chaque_ligne` échoue parfois** sur le
+- **Corrigé le 12 déc. (`8388ddd`)** : le temps du PC imité est arrêté, et l'essai attend que
+  la perte soit écrite avant le message suivant.
+- **Vu à la relance du 12 déc., non corrigé** : `plantage.rs:85`, `==` en `!=` (le crochet croit
+  que le fil qui plante est le fil « journal », et inversement) n'est vue par aucun essai, ni
+  avant ni après l'audit de suivi (relancée aussi sur le code d'avant). Seuls les essais du
+  programme d'essai posent le vrai crochet ; aucun ne fait planter un fil pendant que le fil
+  « journal » écrit.
+- Avant la correction : **`reprise::une_fin_abimee_tenue_ailleurs_ne_retient_pas_chaque_ligne` échouait parfois** sur le
   code non muté, quand le PC est chargé : `[ATTENTION] journal : 1 ligne perdue` arrive avant
   `[INFO] essai : neuf`, et non après (3 fois sur 4 au premier lancement de la vérification ;
   jamais en 15 lancements seuls). L'ordre de ces deux lignes dépend du moment où le fil voit la
