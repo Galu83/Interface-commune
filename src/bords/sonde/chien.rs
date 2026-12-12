@@ -105,10 +105,11 @@ pub(super) fn demarrer_la_surveillance() {
 // ---------------------------------------------------------------------------------------
 // Le chien de garde des créations de fenêtre
 
-/// Le seuil en millisecondes (les essais le raccourcissent).
+/// Le seuil en millisecondes : celui du cœur ([`coeur::SEUIL_DE_CREATION`], 3 s, qui tient
+/// dans un `u64`), que les essais raccourcissent.
 // ÉTAT GLOBAL : lu par le fil du chien des créations, qui n'a pas d'autre entrée ; seuls les
 // essais le changent.
-static SEUIL_CREATION_MS: AtomicU64 = AtomicU64::new(3_000);
+static SEUIL_CREATION_MS: AtomicU64 = AtomicU64::new(coeur::SEUIL_DE_CREATION.as_millis() as u64);
 
 #[cfg(test)]
 pub(super) fn regler_le_seuil_de_creation(seuil: Duration) {
@@ -129,11 +130,11 @@ static CREATIONS: Mutex<Vec<coeur::EnCreation<Instant>>> = Mutex::new(Vec::new()
 static PROCHAINE_CREATION: AtomicU64 = AtomicU64::new(1);
 
 /// Une création de fenêtre en cours : à garder pendant tout l'appel qui crée la fenêtre.
-/// Si l'appel dure plus de [`coeur::SEUIL_DE_CREATION`] (il ne rend jamais la main : un
+/// Si l'appel dure plus que le seuil ([`SEUIL_CREATION_MS`] : le [`coeur::SEUIL_DE_CREATION`],
+/// que seuls les essais raccourcissent), sans doute parce qu'il ne rend jamais la main (un
 /// blocage dans la création de la fenêtre ou de son contexte OpenGL, sans panique ni erreur),
 /// un fil à part écrit au journal le nom de la fenêtre et depuis quand elle dure ; puis une ligne
-/// quand l'appel finit, avec la durée. Le nom est la clé de la fenêtre,
-/// jamais son titre.
+/// quand l'appel finit, avec la durée. Le nom est la clé de la fenêtre, jamais son titre.
 pub(crate) struct Creation {
     id: u64,
 }
