@@ -15,8 +15,8 @@ use std::time::Instant;
 pub use ic_coeur::contrat::Instantane;
 pub(crate) use ic_coeur::contrat::{Page, Valeur};
 pub use ic_coeur::parametres::{
-    A_PROPOS, ACCUEIL, Changement, DUREE_ANNULER, DUREE_CONSERVER, GENERAL, MISE_A_JOUR, Retour, chercher,
-    navigation, page_accueil, page_demandee, pages_communes, rang_de_page, section_trouvee,
+    A_PROPOS, ACCUEIL, Changement, DUREE_ANNULER, DUREE_CONSERVER, GENERAL, MISE_A_JOUR, PageCommune, Retour,
+    chercher, navigation, page_accueil, page_demandee, pages_communes, rang_de_page, section_trouvee,
 };
 
 /// Le changement qu'on peut encore annuler ([`ic_coeur::parametres::Annulable`]).

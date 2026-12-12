@@ -15,6 +15,50 @@ pub const MISE_A_JOUR: &str = "mise_a_jour";
 /// La clé de la page « À propos ».
 pub const A_PROPOS: &str = "a_propos";
 
+/// Une page commune des Paramètres : Général, Mise à jour et À propos, dessinées par la
+/// bibliothèque ; l'Accueil, facultatif, dessiné par le logiciel dans son cadre. Toute autre clé
+/// est une page du logiciel.
+///
+/// Une page commune nouvelle : sa variante, sa clé dans [`PageCommune::cle`], sa place dans
+/// [`PageCommune::TOUTES`]. Le compilateur demande alors son dessin (le `match` des Paramètres
+/// est complet) et son rang dans l'essai `chaque_page_commune_a_sa_cle`, qui vérifie `TOUTES`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PageCommune {
+    /// L'Accueil ([`ACCUEIL`]).
+    Accueil,
+    /// Général ([`GENERAL`]).
+    General,
+    /// Mise à jour ([`MISE_A_JOUR`]).
+    MiseAJour,
+    /// À propos ([`A_PROPOS`]).
+    APropos,
+}
+
+impl PageCommune {
+    /// Toutes les pages communes.
+    pub const TOUTES: [PageCommune; 4] = [
+        PageCommune::Accueil,
+        PageCommune::General,
+        PageCommune::MiseAJour,
+        PageCommune::APropos,
+    ];
+
+    /// La clé de cette page.
+    pub const fn cle(self) -> &'static str {
+        match self {
+            PageCommune::Accueil => ACCUEIL,
+            PageCommune::General => GENERAL,
+            PageCommune::MiseAJour => MISE_A_JOUR,
+            PageCommune::APropos => A_PROPOS,
+        }
+    }
+
+    /// La page commune de cette clé ; `None` : une page du logiciel.
+    pub fn de_cle(cle: &str) -> Option<PageCommune> {
+        PageCommune::TOUTES.into_iter().find(|p| p.cle() == cle)
+    }
+}
+
 /// Les trois pages communes, toujours en bas, dans cet ordre, avec ces noms (dans la langue
 /// de `t`) et ces icônes.
 pub fn pages_communes(t: &Textes) -> [Page; 3] {
@@ -55,7 +99,7 @@ pub fn page_accueil(t: &Textes) -> Page {
 /// doublon avec une clé commune), puis Général, Mise à jour, À propos.
 pub fn navigation(t: &Textes, accueil: bool, propres: &[Page]) -> Vec<Page> {
     let communes = pages_communes(t);
-    let reservee = |c: &str| c == ACCUEIL || communes.iter().any(|p| p.cle == c);
+    let reservee = |c: &str| PageCommune::de_cle(c).is_some();
     let mut v = Vec::new();
     if accueil {
         v.push(page_accueil(t));
@@ -73,8 +117,7 @@ pub fn navigation(t: &Textes, accueil: bool, propres: &[Page]) -> Vec<Page> {
 /// donne pour ce qu'il y montre à lui (`mots`, par la clé de la page). Les pages propres portent
 /// déjà les leurs ([`Page::avec_mots`]).
 pub fn ajouter_mots_communs(pages: &mut [Page], mots: impl Fn(&str) -> Vec<String>) {
-    let communes = [ACCUEIL, GENERAL, MISE_A_JOUR, A_PROPOS];
-    for p in pages.iter_mut().filter(|p| communes.contains(&p.cle.as_str())) {
+    for p in pages.iter_mut().filter(|p| PageCommune::de_cle(&p.cle).is_some()) {
         p.mots.extend(mots(&p.cle));
     }
 }

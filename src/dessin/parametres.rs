@@ -250,11 +250,15 @@ impl Parametres {
         self.avant_image = l.instantane();
         self.bulle_annuler(ui, p, l);
         let communs = l.communs();
-        match page.cle.as_str() {
-            modele::GENERAL => self.page_general(ui, p, l, &communs),
-            modele::MISE_A_JOUR => self.page_mise_a_jour(ui, p, l, &communs),
-            modele::A_PROPOS => self.page_a_propos(ui, p, l, &communs),
-            cle => self.avec_contexte(ui, p, l, |l, ui, c| l.dessiner_page(cle, ui, c)),
+        // Complet : une page commune nouvelle ne part pas chez le logiciel sans qu'on le voie.
+        match modele::PageCommune::de_cle(&page.cle) {
+            Some(modele::PageCommune::General) => self.page_general(ui, p, l, &communs),
+            Some(modele::PageCommune::MiseAJour) => self.page_mise_a_jour(ui, p, l, &communs),
+            Some(modele::PageCommune::APropos) => self.page_a_propos(ui, p, l, &communs),
+            // L'Accueil et les pages propres : dessinés par le logiciel, dans le cadre commun.
+            Some(modele::PageCommune::Accueil) | None => {
+                self.avec_contexte(ui, p, l, |l, ui, c| l.dessiner_page(&page.cle, ui, c));
+            }
         }
         // Le bas de la fenêtre, sous toutes les pages.
         self.avec_contexte(ui, p, l, |l, ui, c| l.dessiner_pied(ui, c));

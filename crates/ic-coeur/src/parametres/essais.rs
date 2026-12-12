@@ -215,3 +215,26 @@ fn page_gardee_quand_les_pages_changent() {
     assert_eq!(page_suivie(&apres, "dispositions"), PageSuivie::Gardee(1));
     assert_eq!(page_suivie(&apres, A_PROPOS), PageSuivie::Gardee(4));
 }
+
+/// Chaque page commune a sa clé et se retrouve par elle ; toute autre clé est une page du
+/// logiciel (audit A12-17, A12-29).
+#[test]
+fn chaque_page_commune_a_sa_cle() {
+    for p in PageCommune::TOUTES {
+        assert_eq!(PageCommune::de_cle(p.cle()), Some(p));
+        // Une variante nouvelle ne compile pas tant qu'elle n'a pas son rang ici, qui rappelle
+        // sa place dans `TOUTES` et le compte plus bas.
+        let rang = match p {
+            PageCommune::Accueil => 0,
+            PageCommune::General => 1,
+            PageCommune::MiseAJour => 2,
+            PageCommune::APropos => 3,
+        };
+        assert_eq!(PageCommune::TOUTES[rang], p);
+    }
+    assert_eq!(PageCommune::TOUTES.len(), 4);
+    assert_eq!(PageCommune::de_cle("ecrans"), None);
+    // Une page propre qui prend une clé commune est écartée de la navigation.
+    let n = navigation(&FRANCAIS, true, &[Page::new(GENERAL, "Mon Général", 'x')]);
+    assert_eq!(n.iter().filter(|p| p.cle == GENERAL).count(), 1);
+}
