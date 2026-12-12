@@ -103,7 +103,11 @@ jobs:
           retention-days: 7
       # Sans `--no-fail-fast`, cargo s'arrête au premier programme d'essai rouge : tous ceux
       # d'après, ceux du journal commun compris, ne tourneraient jamais sans qu'on le voie.
+      # Le serveur a d'autres polices que le PC de développement : la comparaison des images de
+      # référence s'y saute, déclarée (sans cette variable, elle échouerait : audit A12-18).
       - name: Tests
+        env:
+          REFERENCES: "ailleurs"
         run: cargo test --workspace --no-fail-fast
       # Le copier-coller avec un vrai presse-papiers, celui d'une station de fenêtres à part.
       # Seulement ici : sans cette variable, l'essai ne fait rien.

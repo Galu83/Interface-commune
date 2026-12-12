@@ -13,10 +13,14 @@
 //!   nouvelle), puis compare toutes les autres.
 //!
 //! Les images dépendent des polices Segoe de Windows : leur empreinte est gardée dans
-//! `tests/references/polices.txt`. Sur un poste dont les polices diffèrent (une autre version
-//! de Windows, le serveur de la CI), la comparaison est sautée avec un message, et les images
-//! rendues vont dans `captures/references-ici/` : la comparaison n'a de sens qu'avec les
-//! mêmes polices.
+//! `tests/references/polices.txt`, qui doit exister. La comparaison n'a de sens qu'avec les
+//! mêmes polices ; **elle ne se saute jamais sans le dire** (audit A12-18) : des polices
+//! absentes ou différentes font échouer l'essai, sauf sur un poste déclaré « ailleurs »
+//! (`REFERENCES=ailleurs`, posé par la CI, dont le serveur a d'autres polices). Là, la
+//! comparaison est sautée avec un message, et les images rendues vont dans
+//! `captures/references-ici/`. Sur le PC de développement, un échec pour polices différentes
+//! veut dire que Windows les a changées : regarder les images rendues, puis refaire les
+//! références sur décision écrite.
 
 #![cfg(windows)]
 #![allow(
@@ -510,10 +514,36 @@ fn ajouter_celles_qui_manquent(images: &[(String, Image)], dossier: &Path) {
     }
 }
 
+/// Les polices d'ici ne sont pas celles des références : les images rendues vont dans
+/// `captures/references-ici/` ; l'essai échoue, sauf sur un poste déclaré ailleurs.
+fn autres_polices(images: &[(String, Image)], attendue: &str, empreinte: &str, ailleurs: bool) {
+    let ici = dossier_des_captures("references-ici");
+    for (nom, image) in images {
+        drop(image.enregistrer(&ici.join(format!("{nom}.png"))));
+    }
+    let pourquoi = format!(
+        "Polices différentes de celles des références (images rendues dans {}).\nAttendu :\n{attendue}Ici :\n{empreinte}",
+        ici.display()
+    );
+    assert!(
+        ailleurs,
+        "{pourquoi}Sur le PC de développement : Windows a changé ses polices ; regarder les \
+         images rendues, puis refaire les références sur décision écrite (REFERENCES=refaire). \
+         Sur un autre poste : le déclarer (REFERENCES=ailleurs)."
+    );
+    eprintln!("{pourquoi}Poste déclaré ailleurs : comparaison sautée.");
+}
+
 #[test]
 fn le_rendu_reste_celui_des_references() {
+    let ailleurs = std::env::var("REFERENCES").as_deref() == Ok("ailleurs");
     if polices::polices().is_err() {
-        eprintln!("Polices Segoe absentes : pas d'images de référence ici.");
+        assert!(
+            ailleurs,
+            "Polices Segoe absentes : la comparaison des images ne peut pas se faire. \
+             Sur un poste où c'est attendu, le déclarer : REFERENCES=ailleurs."
+        );
+        eprintln!("Polices Segoe absentes, poste déclaré ailleurs : comparaison sautée.");
         return;
     }
     let dossier = dossier_des_references();
@@ -534,20 +564,18 @@ fn le_rendu_reste_celui_des_references() {
     }
 
     let attendue = std::fs::read_to_string(dossier.join("polices.txt")).unwrap_or_default();
+    assert!(
+        !attendue.trim().is_empty(),
+        "tests/references/polices.txt manque ou est vide : sans lui, rien ne se compare. \
+         Le reprendre de Git, ou refaire les références sur décision écrite (REFERENCES=refaire)."
+    );
     // Jamais avec d'autres polices que celles des références déjà là.
     if std::env::var("REFERENCES").as_deref() == Ok("ajouter") && attendue.replace("\r\n", "\n") == empreinte
     {
         ajouter_celles_qui_manquent(&images, &images_dossier);
     }
     if attendue.replace("\r\n", "\n") != empreinte {
-        let ici = dossier_des_captures("references-ici");
-        for (nom, image) in &images {
-            drop(image.enregistrer(&ici.join(format!("{nom}.png"))));
-        }
-        eprintln!(
-            "Polices différentes de celles des références : comparaison sautée (images rendues dans {}).\nAttendu :\n{attendue}Ici :\n{empreinte}",
-            ici.display()
-        );
+        autres_polices(&images, &attendue, &empreinte, ailleurs);
         return;
     }
 
