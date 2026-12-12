@@ -167,3 +167,20 @@ par `verifier-branche`.
       (le logo en pixels, l'échelle d'une capture).
     Aucun changement visible : les images de référence ne changent pas. Ni dérogation, ni état
     global neufs.
+
+17. **Le relevé des dérogations** (12 déc., demandé par l'audit de suivi) : `verifier-branche`
+    compte 21 `#[allow]`/`#[expect]` hors des fichiers d'essais. Chacun a sa ligne ici :
+    - 9 dans les exemples, `print_stdout` et `print_stderr` : les huit du n° 8 et
+      `mesure_sobriete.rs` (n° 10) ;
+    - 5 dans le journal (n° 1) : `deprecated` sur `SipHasher` (trois fois,
+      `nettoyage/caches.rs`), `unsafe_code` dans `bord/appels.rs`, et le programme d'essai ;
+    - 7 dans `src`, venus de `main` tels quels :
+      - `unsafe_code` sur le module des bords (`lib.rs`), le seul endroit qui appelle Windows,
+        chaque appel commenté ;
+      - `result_unit_err` dans `bords/fenetres/canal.rs` : la seule erreur possible est que plus
+        personne ne peut envoyer ;
+      - `too_many_arguments` sur cinq fonctions de dessin (`briques/appareil.rs`,
+        `controles/base.rs`, `controles/cartes.rs`, `couleurs.rs`, `pastilles.rs`) : chaque
+        argument est une donnée distincte du dessin, et celle de `couleurs.rs` est prise telle
+        quelle par les logiciels.
+    `main` en comptait 16 ; la hausse vient des exemples, la baisse des façades de `src` (n° 8).

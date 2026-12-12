@@ -13,10 +13,12 @@
 
 ## Points ouverts
 
-- **L'audit complet du 12 déc.** (cc3c646, « pas à la hauteur », 38 défauts,
-  `docs/audits/2026-12-12.md`) : les 38 corrigés ; l'état de chacun, avec son commit, dans `docs/audits/SUIVI.md`. Seul
-  l'audit de suivi les ferme. Vu en passant, pas corrigé : le code hors de Windows ne compile
-  pas (`cargo check --target x86_64-unknown-linux-gnu`), et aucun contrôle ne le demande.
+- **L'audit complet du 12 déc.** (cc3c646, 38 défauts) **et son audit de suivi** (0fece72,
+  « pas à la hauteur » : 10 « en partie », 36 défauts nouveaux A12b, bloquant A12b-27 ;
+  `docs/audits/2026-12-12-suivi.md`) : tout est corrigé, chaque défaut avec son commit dans
+  `docs/audits/SUIVI.md`. Seul l'audit de suivi suivant les ferme ; un « en partie » qui ne
+  serait pas fermé y devient bloquant. Les vérifications à la main attendent son verdict
+  « à la hauteur ».
 - **Sobriété** (A12-3, 12 déc.) : méthode, budgets et chiffres côte à côte avec l'ancienne version
   dans `docs/SOBRIETE.md` ; mesurée sur GitHub seulement (workflow `sobriete.yml`) : **tous les
   budgets tenus** (mémoire au repos 64,4 Mo contre 64,3 ; zéro image au repos ; volet à froid
