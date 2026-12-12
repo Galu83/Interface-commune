@@ -92,28 +92,18 @@ fn touche_nommee(bas: &str) -> Option<&'static str> {
     })
 }
 
-/// Une touche de fonction, de « f1 » à « f35 » (`bas` : en minuscules) ?
-fn touche_de_fonction(bas: &str) -> bool {
-    // Des chiffres seuls : sans ce contrôle, « f+5 » passerait, `parse` acceptant un « + ».
-    bas.strip_prefix('f').is_some_and(|n| {
-        n.chars().all(|d| d.is_ascii_digit()) && n.parse::<u8>().is_ok_and(|n| (1..=35).contains(&n))
-    })
-}
-
-/// Une touche (ni modificateur ni nom connu) : une lettre en majuscule, F1…F35 tel quel, le
-/// reste (chiffre, ponctuation) tel qu'écrit, un mot inconnu avec sa première lettre en
+/// Une touche (ni modificateur ni nom connu) : sa première lettre en majuscule, la suite telle
+/// qu'écrite. Une lettre devient majuscule (« k » : « K »), une touche de fonction aussi
+/// (« f5 » : « F5 »), un chiffre ou une ponctuation ne change pas, un mot inconnu prend une
 /// majuscule.
 fn touche(t: &str) -> String {
-    let bas = t.to_lowercase();
-    if let Some(nom) = touche_nommee(&bas) {
+    if let Some(nom) = touche_nommee(&t.to_lowercase()) {
         return nom.to_string();
     }
-    let mut c = t.chars();
-    match (c.next(), c.next()) {
-        (Some(un), None) => un.to_uppercase().collect(),
-        _ if touche_de_fonction(&bas) => bas.to_uppercase(),
-        (Some(un), _) => un.to_uppercase().chain(t.chars().skip(1)).collect(),
-        (None, _) => String::new(),
+    let mut lettres = t.chars();
+    match lettres.next() {
+        Some(premiere) => premiere.to_uppercase().chain(lettres).collect(),
+        None => String::new(),
     }
 }
 

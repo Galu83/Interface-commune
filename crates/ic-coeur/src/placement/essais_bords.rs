@@ -320,3 +320,16 @@ fn loin_de_sur_les_cotes() {
 fn loin_de_trop_large() {
     assert_eq!(loin_de([1200, 300], [0, 0, 1000, 1040], [500, 600]), [0, 276]);
 }
+
+/// Loin d'un point à droite de la place centrée : à `MARGE_LOIN` près ou plus loin, la place
+/// centrée reste ; un pixel plus près, elle s'en va. Centrée en (710, 370), 500 × 300 : avec la
+/// marge, de 686 à 1234 (exclu) en largeur, de 346 à 694 en hauteur.
+#[test]
+fn loin_de_juste_a_cote_du_centre() {
+    let (taille, travail) = ([500, 300], [0, 0, 1920, 1040]);
+    let centre = centrer(taille, travail);
+    assert_eq!(centre, [710, 370]);
+    assert_eq!(loin_de(taille, travail, [1234, 520]), centre);
+    assert_eq!(loin_de(taille, travail, [1900, 520]), centre);
+    assert_ne!(loin_de(taille, travail, [1233, 520]), centre);
+}

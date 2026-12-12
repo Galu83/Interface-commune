@@ -74,9 +74,85 @@ pub(crate) fn cote_de_la_barre(icone: Limites, ecran: Limites, travail: Limites)
         .map_or(Cote::Bas, |(_, c)| *c)
 }
 
-/// La place d'une fenêtre de `taille` ouverte depuis
-/// `icone`, sur l'écran `ecran` dont la zone de travail est `travail`, à `marge` pixels de la
-/// barre et des bords. Une fenêtre trop grande est rapetissée.
+/// Un nombre ramené aux entiers sur 32 bits : au-delà, le plus grand ou le plus petit.
+fn vers_i32(v: i64) -> i32 {
+    i32::try_from(v).unwrap_or(if v < 0 { i32::MIN } else { i32::MAX })
+}
+
+/// Une fenêtre de taille connue à poser en entier dans une zone de travail, à une marge des
+/// bords : le calcul commun à [`placer`], [`placer_au_point`], [`placer_contre_l_icone`] et
+/// [`garder_visible`], sur 64 bits (rien ne déborde).
+struct Pose {
+    /// Le bord gauche de la zone de travail.
+    gauche: i64,
+    /// Son bord haut.
+    haut: i64,
+    /// Son bord droit, au moins un pixel à droite du gauche : sur une zone vide ou inversée,
+    /// `clamp` planterait.
+    droite: i64,
+    /// Son bord bas, au moins un pixel sous le haut (même raison).
+    bas: i64,
+    /// La marge, de 0 à [`ECART_MAX`].
+    marge: i64,
+    /// La largeur, de 1 à celle de la zone moins les marges : une fenêtre trop grande est
+    /// rapetissée.
+    largeur: i64,
+    /// La hauteur, de même.
+    hauteur: i64,
+}
+
+impl Pose {
+    fn new(travail: Limites, taille: [i32; 2], marge: i32) -> Pose {
+        let (gauche, haut) = (i64::from(travail.gauche), i64::from(travail.haut));
+        let droite = i64::from(travail.droite).max(gauche + 1);
+        let bas = i64::from(travail.bas).max(haut + 1);
+        let marge = i64::from(marge.clamp(0, ECART_MAX));
+        Pose {
+            gauche,
+            haut,
+            droite,
+            bas,
+            marge,
+            largeur: i64::from(taille[0]).clamp(1, (droite - gauche - 2 * marge).max(1)),
+            hauteur: i64::from(taille[1]).clamp(1, (bas - haut - 2 * marge).max(1)),
+        }
+    }
+
+    /// Le bord gauche le plus à gauche permis : à la marge du bord de la zone.
+    fn x_min(&self) -> i64 {
+        self.gauche + self.marge
+    }
+
+    /// Le bord gauche le plus à droite permis : la fenêtre entière, à la marge du bord droit
+    /// (jamais à gauche de [`Pose::x_min`]).
+    fn x_max(&self) -> i64 {
+        (self.droite - self.marge - self.largeur).max(self.x_min())
+    }
+
+    /// Le bord haut le plus haut permis.
+    fn y_min(&self) -> i64 {
+        self.haut + self.marge
+    }
+
+    /// Le bord haut le plus bas permis (jamais au-dessus de [`Pose::y_min`]).
+    fn y_max(&self) -> i64 {
+        (self.bas - self.marge - self.hauteur).max(self.y_min())
+    }
+
+    /// La fenêtre posée au coin (`x`, `y`), ramené entre ces bornes : en entier dans la zone.
+    fn en(&self, x: i64, y: i64) -> Emplacement {
+        Emplacement {
+            gauche: vers_i32(x.clamp(self.x_min(), self.x_max())),
+            haut: vers_i32(y.clamp(self.y_min(), self.y_max())),
+            largeur: vers_i32(self.largeur),
+            hauteur: vers_i32(self.hauteur),
+        }
+    }
+}
+
+/// La place d'une fenêtre de `taille` ouverte depuis `icone`, sur l'écran `ecran` dont la zone
+/// de travail est `travail`, à `marge` pixels de la barre et des bords : collée à la barre, en
+/// face de l'icône. Une fenêtre trop grande est rapetissée.
 pub(crate) fn placer(
     icone: Limites,
     taille: [i32; 2],
@@ -84,36 +160,25 @@ pub(crate) fn placer(
     travail: Limites,
     marge: i32,
 ) -> Emplacement {
-    let z = travail.en_rect().map(i64::from);
-    let (zg, zh) = (z[0], z[1]);
-    let (zd, zb) = (z[2].max(zg + 1), z[3].max(zh + 1));
-    let m = i64::from(marge.clamp(0, ECART_MAX));
-    let largeur = i64::from(taille[0]).clamp(1, (zd - zg - 2 * m).max(1));
-    let hauteur = i64::from(taille[1]).clamp(1, (zb - zh - 2 * m).max(1));
-    let i = icone.en_rect().map(i64::from);
-    let centre_x = i[0] + (i[2] - i[0]) / 2;
+    let p = Pose::new(travail, taille, marge);
+    let (gauche, droite) = (i64::from(icone.gauche), i64::from(icone.droite));
+    let centre_x = gauche + (droite - gauche) / 2;
+    let bas_icone = i64::from(icone.bas);
+    // Collée à la barre : contre la borne de la zone de ce côté.
     let (x, y) = match cote_de_la_barre(icone, ecran, travail) {
-        Cote::Bas => (centre_x - largeur / 2, zb - m - hauteur),
-        Cote::Haut => (centre_x - largeur / 2, zh + m),
-        Cote::Gauche => (zg + m, i[3] - hauteur),
-        Cote::Droite => (zd - m - largeur, i[3] - hauteur),
+        Cote::Bas => (centre_x - p.largeur / 2, p.y_max()),
+        Cote::Haut => (centre_x - p.largeur / 2, p.y_min()),
+        Cote::Gauche => (p.x_min(), bas_icone - p.hauteur),
+        Cote::Droite => (p.x_max(), bas_icone - p.hauteur),
     };
-    let x = x.clamp(zg + m, (zd - m - largeur).max(zg + m));
-    let y = y.clamp(zh + m, (zb - m - hauteur).max(zh + m));
-    let vers_i32 = |v: i64| i32::try_from(v).unwrap_or(if v < 0 { i32::MIN } else { i32::MAX });
-    Emplacement {
-        gauche: vers_i32(x),
-        haut: vers_i32(y),
-        largeur: vers_i32(largeur),
-        hauteur: vers_i32(hauteur),
-    }
+    p.en(x, y)
 }
 
-/// La place du petit menu (clic droit), comme les menus de
-/// Windows : son coin touche le point du clic (`point`), du côté opposé à la barre des
-/// tâches (au-dessus du clic quand la barre est en bas), vers la droite s'il y a la place,
-/// sinon vers la gauche ; toujours en entier dans la zone de travail, à `marge` pixels des
-/// bords. Le côté de la barre se déduit comme pour `placer` (`icone`).
+/// La place du petit menu (clic droit), comme les menus de Windows : son coin touche le point
+/// du clic (`point`), du côté opposé à la barre des tâches (au-dessus du clic quand la barre
+/// est en bas), vers la droite s'il y a la place, sinon vers la gauche ; toujours en entier
+/// dans la zone de travail, à `marge` pixels des bords. Le côté de la barre se déduit comme
+/// pour `placer` (`icone`).
 pub fn placer_au_point(
     point: [i32; 2],
     icone: Limites,
@@ -122,84 +187,63 @@ pub fn placer_au_point(
     travail: Limites,
     marge: i32,
 ) -> Emplacement {
-    let z = travail.en_rect().map(i64::from);
-    let (zg, zh) = (z[0], z[1]);
-    let (zd, zb) = (z[2].max(zg + 1), z[3].max(zh + 1));
-    let m = i64::from(marge.clamp(0, ECART_MAX));
-    let largeur = i64::from(taille[0]).clamp(1, (zd - zg - 2 * m).max(1));
-    let hauteur = i64::from(taille[1]).clamp(1, (zb - zh - 2 * m).max(1));
+    let p = Pose::new(travail, taille, marge);
     // Le point, ramené dans la zone de travail (le clic est sur la barre, hors de la zone).
-    let px = i64::from(point[0]).clamp(zg, zd);
-    let py = i64::from(point[1]).clamp(zh, zb);
-    let x = if px + largeur <= zd - m { px } else { px - largeur };
+    let px = i64::from(point[0]).clamp(p.gauche, p.droite);
+    let py = i64::from(point[1]).clamp(p.haut, p.bas);
+    let x = if px + p.largeur <= p.droite - p.marge {
+        px
+    } else {
+        px - p.largeur
+    };
     let y = match cote_de_la_barre(icone, ecran, travail) {
         Cote::Haut => py,
-        Cote::Bas => py - hauteur,
+        Cote::Bas => py - p.hauteur,
         Cote::Gauche | Cote::Droite => {
-            if py - hauteur >= zh + m {
-                py - hauteur
+            if py - p.hauteur >= p.y_min() {
+                py - p.hauteur
             } else {
                 py
             }
         }
     };
-    let x = x.clamp(zg + m, (zd - m - largeur).max(zg + m));
-    let y = y.clamp(zh + m, (zb - m - hauteur).max(zh + m));
-    let vers_i32 = |v: i64| i32::try_from(v).unwrap_or(if v < 0 { i32::MIN } else { i32::MAX });
-    Emplacement {
-        gauche: vers_i32(x),
-        haut: vers_i32(y),
-        largeur: vers_i32(largeur),
-        hauteur: vers_i32(hauteur),
-    }
+    p.en(x, y)
 }
 
-/// La place d'une fenêtre de `taille` ouverte **contre
-/// l'icône** `icone`, dans la zone de travail `travail`, à `marge` pixels de l'icône et des
-/// bords : en face de l'icône, du côté opposé à la barre des tâches (au-dessus quand elle est
-/// en bas, à droite quand elle est à gauche…). Une icône dans la zone de travail (barre
-/// masquée, icônes cachées sous la flèche) : au-dessus d'elle s'il y a la place, sinon
-/// dessous. Toujours en entier dans la zone ; une fenêtre trop grande est rapetissée.
+/// La place d'une fenêtre de `taille` ouverte **contre l'icône** `icone`, dans la zone de
+/// travail `travail`, à `marge` pixels de l'icône et des bords : en face de l'icône, du côté
+/// opposé à la barre des tâches (au-dessus quand elle est en bas, à droite quand elle est à
+/// gauche…). Une icône dans la zone de travail (barre masquée, icônes cachées sous la flèche) :
+/// au-dessus d'elle s'il y a la place, sinon dessous. Toujours en entier dans la zone ; une
+/// fenêtre trop grande est rapetissée.
 pub(crate) fn placer_contre_l_icone(
     icone: Limites,
     taille: [i32; 2],
     travail: Limites,
     marge: i32,
 ) -> Emplacement {
-    let z = travail.en_rect().map(i64::from);
-    let (zg, zh) = (z[0], z[1]);
-    let (zd, zb) = (z[2].max(zg + 1), z[3].max(zh + 1));
-    let m = i64::from(marge.clamp(0, ECART_MAX));
-    let largeur = i64::from(taille[0]).clamp(1, (zd - zg - 2 * m).max(1));
-    let hauteur = i64::from(taille[1]).clamp(1, (zb - zh - 2 * m).max(1));
+    let p = Pose::new(travail, taille, marge);
+    let (m, largeur, hauteur) = (p.marge, p.largeur, p.hauteur);
     let [ig, ih, id, ib] = icone.en_rect().map(i64::from);
     let (cx, cy) = ((ig + id).div_euclid(2), (ih + ib).div_euclid(2));
-    let (x, y) = if cy >= zb {
+    let (x, y) = if cy >= p.bas {
         // La barre en bas : au-dessus de l'icône, centré sur elle.
         (cx - largeur / 2, ih - m - hauteur)
-    } else if cy < zh {
+    } else if cy < p.haut {
         // En haut : dessous.
         (cx - largeur / 2, ib + m)
-    } else if cx < zg {
+    } else if cx < p.gauche {
         // À gauche : à sa droite, le bas au niveau du bas de l'icône.
         (id + m, ib - hauteur)
-    } else if cx >= zd {
+    } else if cx >= p.droite {
         // À droite : à sa gauche.
         (ig - m - largeur, ib - hauteur)
-    } else if ih - m - hauteur >= zh + m {
+    } else if ih - m - hauteur >= p.y_min() {
         (cx - largeur / 2, ih - m - hauteur)
     } else {
         (cx - largeur / 2, ib + m)
     };
-    let x = x.clamp(zg + m, (zd - m - largeur).max(zg + m));
-    let y = y.clamp(zh + m, (zb - m - hauteur).max(zh + m));
-    let vers_i32 = |v: i64| i32::try_from(v).unwrap_or(if v < 0 { i32::MIN } else { i32::MAX });
-    Emplacement {
-        gauche: vers_i32(x),
-        haut: vers_i32(y),
-        largeur: vers_i32(largeur),
-        hauteur: vers_i32(hauteur),
-    }
+    p.en(x, y)
 }
 
 /// L'écart du volet avec la barre et les bords quand le logiciel n'en choisit pas (pixels,
@@ -348,21 +392,8 @@ pub fn place_valable(f: Place) -> Option<Place> {
 /// n'est jamais plus grande que la zone, ni plus petite que `minimum` (largeur, hauteur) si
 /// la zone le permet.
 pub fn garder_visible(place: Emplacement, travail: Limites, minimum: [i32; 2]) -> Emplacement {
-    let z = travail.en_rect().map(i64::from);
-    let (zg, zh) = (z[0], z[1]);
-    let (zd, zb) = (z[2].max(zg + 1), z[3].max(zh + 1));
-    let p = place.en_place().map(i64::from);
-    let largeur = p[2].max(i64::from(minimum[0])).clamp(1, zd - zg);
-    let hauteur = p[3].max(i64::from(minimum[1])).clamp(1, zb - zh);
-    let x = p[0].clamp(zg, zd - largeur);
-    let y = p[1].clamp(zh, zb - hauteur);
-    let vers_i32 = |v: i64| i32::try_from(v).unwrap_or(if v < 0 { i32::MIN } else { i32::MAX });
-    Emplacement {
-        gauche: vers_i32(x),
-        haut: vers_i32(y),
-        largeur: vers_i32(largeur),
-        hauteur: vers_i32(hauteur),
-    }
+    let taille = [place.largeur.max(minimum[0]), place.hauteur.max(minimum[1])];
+    Pose::new(travail, taille, 0).en(i64::from(place.gauche), i64::from(place.haut))
 }
 
 /// Le centre d'un rectangle (gauche, haut, droite, bas), sans débordement, juste aussi avec
@@ -415,7 +446,6 @@ pub fn place_au_changement_d_echelle(
         // Un rectangle vide : rien de sûr à poser, winit garde la main.
         return demande;
     }
-    let vers_i32 = |v: i64| i32::try_from(v).unwrap_or(if v < 0 { i32::MIN } else { i32::MAX });
     let [x, y] = if sans_place {
         [demande[0], demande[1]]
     } else {
@@ -436,7 +466,6 @@ pub fn centrer(taille: [i32; 2], travail: Rect) -> [i32; 2] {
     let t = taille.map(i64::from);
     let x = (z[0] + (z[2] - z[0] - t[0]) / 2).max(z[0]);
     let y = (z[1] + (z[3] - z[1] - t[1]) / 2).max(z[1]);
-    let vers_i32 = |v: i64| i32::try_from(v).unwrap_or(if v < 0 { i32::MIN } else { i32::MAX });
     [vers_i32(x), vers_i32(y)]
 }
 
@@ -457,11 +486,9 @@ pub fn loin_de(taille: [i32; 2], travail: Rect, point: [i32; 2]) -> [i32; 2] {
     let couvre = |c: [i64; 2]| c[0] - m <= px && px < c[0] + l + m && c[1] - m <= py && py < c[1] + h + m;
     let tient = |c: [i64; 2]| c[0] >= z[0] && c[1] >= z[1] && c[0] + l <= z[2] && c[1] + h <= z[3];
     let ramener = |c: [i64; 2]| [c[0].min(z[2] - l).max(z[0]), c[1].min(z[3] - h).max(z[1])];
-    let vers_i32 =
-        |c: [i64; 2]| c.map(|v| i32::try_from(v).unwrap_or(if v < 0 { i32::MIN } else { i32::MAX }));
     let centre = centrer(taille, travail).map(i64::from);
     if !couvre(centre) {
-        return vers_i32(centre);
+        return centre.map(vers_i32);
     }
     let candidats = [
         [centre[0], py - m - h],
@@ -472,8 +499,9 @@ pub fn loin_de(taille: [i32; 2], travail: Rect, point: [i32; 2]) -> [i32; 2] {
     let choisi = candidats
         .iter()
         .copied()
-        .find(|c| tient(*c) && !couvre(*c))
+        // Une place candidate ne couvre jamais le point : elle est à `MARGE_LOIN` de lui.
+        .find(|c| tient(*c))
         .or_else(|| candidats.iter().map(|c| ramener(*c)).find(|c| !couvre(*c)))
         .unwrap_or_else(|| ramener(candidats[0]));
-    vers_i32(choisi)
+    choisi.map(vers_i32)
 }
