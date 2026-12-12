@@ -154,8 +154,14 @@ complète, bloc par bloc, est au §13.
     la fenêtre fermée gardée cachée puis reprise (C-131), la fenêtre rouverte pendant qu'elle se
     ferme (C-134), la fenêtre fautive fermée (C-143) ; l'alerte du volet (C-122), « Signaler un
     problème » (C-136 à C-140), le presse-papiers des champs (C-142) ;
-  - **les décisions de secours** : « 3 pertes de la fenêtre en 60 s → menu de secours » (C-51),
-    « une fenêtre ne répond plus → la fermeture n'attend pas plus de 5 s » (C-12) ;
+  - **les décisions de secours** : « plus de 3 pertes de la fenêtre en 60 s → menu de secours »
+    (C-51), « une fenêtre ne répond plus → la fermeture n'attend pas plus de 5 s » (C-12,
+    `secours::ATTENTE_FERMETURE`) ;
+  - les attentes des fenêtres (`gestes::attentes`, A12-8) : avant de créer ou de redessiner une
+    fenêtre après un réveil de Windows (`ReveilDeWindows`, `attente_avant_creation`), après une
+    destruction, les nouveaux essais d'une création ratée ; la fenêtre simple (`gestes::simple` :
+    largeur bornée, bouton validé) ; le second lancement (`gestes::lancement`, bloc N : noms,
+    arguments bornés et marqués, décisions, erreurs nommées) ;
   - le découpage d'une info-bulle trop longue sans couper un caractère (C-07), « même image →
     rien à renvoyer à Windows » (C-05).
 - **Ne fait pas** : demander à Windows où est la barre ni l'heure (elles arrivent en paramètre).
@@ -328,7 +334,8 @@ complète, bloc par bloc, est au §13.
 - **Ne fait pas** : interpréter les arguments (le logiciel).
 - **Entrées / sorties** : le nom du logiciel, le `Reveil` → « je suis seul » ou « transmis ».
 - **Touche le système ?** oui (verrou nommé, message entre programmes).
-- **Test sans matériel** : codage et lecture des arguments (pur) ; le verrou dans `Local\` (essai
+- **Test sans matériel** : codage et lecture des arguments (pur, dans le cœur :
+  `ic_coeur::gestes::lancement`) ; le verrou dans `Local\` (essai
   sans fenêtre) ; un essai entre deux vrais programmes en vérification GitHub.
 
 #### O. La sonde, le journal et la vérification
