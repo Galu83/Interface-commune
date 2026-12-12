@@ -86,5 +86,7 @@ fn le_sel_cree_par_un_autre_lancement_sert() {
     k.info("essai", "sur POSTE-INVENTE");
     vider(&k);
     assert_eq!(b.lignes(JOURNAL), deja.lignes(JOURNAL));
-    assert_eq!(b.lignes(JOURNAL).len(), 1);
+    // La ligne attendue, écrite en dur pour ce sel : une erreur partagée par les deux lancements
+    // (le même chemin les écrit) se verrait ici.
+    assert_eq!(b.lignes(JOURNAL), ["[INFO] essai : sur <nom#3a7c78>"]);
 }
