@@ -401,6 +401,27 @@ guillemet qui ferme restait lisible** (`série : "AB12"34`). Le bras `'"'` de `s
 entre guillemets ne prend pas de morceau) n'était vu par aucun essai ; le retirer cachait le
 morceau, mais avalait le guillemet, et le nettoyage suivant prenait le reste de la ligne. Il est
 retiré, et `numeros::ici` remet le guillemet après l'empreinte : `série : "#numéro-…" vu`.
+(Remplacé depuis par le champ entier, ci-dessous : `série : "#numéro-…`.)
+
+### Relance du 12 décembre 2026 : un mot annonceur cache tout son champ
+
+Après la règle neuve des numéros annoncés (`72973e3`) : tout `nettoyage/numeros.rs` repassé, de
+la même façon, en deux tranches de 4 et 6 minutes. Le code d'avant (`serie`, `morceaux`,
+`morceau_suivant`, `fin_du_numero`, `chiffre`, `signe`, et `marques::empreinte`) est retiré : ses
+mutations, et les deux équivalentes de la relance précédente, n'existent plus.
+
+| | Passage |
+|---|---|
+| Mutations essayées | 89 |
+| Vues (5 trop lentes comptées vues) | 88 (98,9 %) |
+| Non vues | 1, équivalente (ci-dessous) |
+
+Équivalente (lignes de `72973e3`) :
+
+- **`numeros.rs:145`, `>` en `>=` dans `fin_du_champ` (1)** : la boucle qui recule derrière les
+  blancs de la fin. Elle ne change le résultat que pour un champ vide (`fin` égale à `debut`), et
+  le recul ne passe alors `debut` que d'une place : `annonce` ne retient pas plus un champ qui
+  finit avant son début qu'un champ vide.
 
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 
