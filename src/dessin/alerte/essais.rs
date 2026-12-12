@@ -309,9 +309,9 @@ fn confirmation_par_la_cle() {
     let _ = GesteBrique::Action("bureau".into());
 }
 
-/// Un choix à confirmer dans le **pied** du volet demande la même confirmation qu'au milieu
-/// (audit A12-5) : son clic ouvre l'alerte, à la place des briques, sans rien rendre ; seul
-/// « confirmer » rend sa clé.
+/// Un choix à confirmer dans le **pied** du volet demande la même confirmation qu'au milieu :
+/// son clic ouvre l'alerte, à la place des briques, sans rien rendre ; seul « confirmer »
+/// rend sa clé.
 #[test]
 fn le_pied_demande_aussi_la_confirmation() {
     let milieu = vec![choix("salon", None), choix("atelier", None)];

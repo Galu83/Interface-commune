@@ -84,7 +84,7 @@ impl Horloge {
     /// ([`crate::horloge::Reveil::Arguments`] de [`crate::horloge::instance_unique_avec`]), par
     /// exemple `--choisir=2`. Sans récepteur, ils sont ignorés. `f` est appelée sur le fil de
     /// l'icône et rend vite (poster un message, noter un ordre) : le second lancement attend
-    /// jusqu'à 3 s.
+    /// au plus `ic_coeur::gestes::lancement::ATTENTE_TRANSMISSION_MS`.
     pub fn recevoir_arguments(mut self, f: impl FnMut(Vec<String>) + 'static) -> Horloge {
         self.arguments = Some(Box::new(f));
         self

@@ -250,8 +250,9 @@ impl ic::fenetres::Supervise for FaussesFenetres {
     }
 }
 
-/// C-50 et C-52 vus du dehors : jusqu'à 3 pertes en une minute, les fenêtres sont
-/// recréées tout de suite ; la 4e attend le clic suivant ; pas de clic, le logiciel se
+/// C-50 et C-52 vus du dehors : jusqu'à `RECREATIONS_EN_RAFALE` pertes dans `RAFALE`
+/// (`ic_coeur::gestes::secours`), les fenêtres sont
+/// recréées tout de suite ; la suivante attend le clic suivant ; pas de clic, le logiciel se
 /// ferme. Une boucle jamais créée arrête tout ; un échec passager ne compte pas.
 #[test]
 fn la_supervision_vue_du_dehors() {

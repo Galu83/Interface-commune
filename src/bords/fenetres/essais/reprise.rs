@@ -1,4 +1,4 @@
-//! A12-4 : la règle de reprise après une fenêtre perdue n'est écrite qu'une fois, dans le cœur
+//! La règle de reprise après une fenêtre perdue n'est écrite qu'une fois, dans le cœur
 //! (`ic_coeur::gestes::secours::decider_la_reprise`), et les deux boucles la suivent : celle de
 //! la bibliothèque (`boucle_des_fenetres`) et la supervision d'une boucle du logiciel
 //! (`superviser_les_fenetres`). L'essai rejoue les mêmes pertes, à la même heure inventée, dans

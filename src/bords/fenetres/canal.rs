@@ -77,7 +77,7 @@ impl Demandes {
             verrou(&self.non_lues).refusee();
         }
         self.reveil.sonner();
-        // Copié, le verrou rendu : egui ne s'appelle jamais en le tenant (A12-14).
+        // Copié, le verrou rendu : egui ne s'appelle jamais en le tenant.
         let lecteur = verrou(&self.lecteur).clone();
         if let Some(c) = lecteur {
             c.request_repaint();

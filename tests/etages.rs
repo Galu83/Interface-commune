@@ -511,7 +511,7 @@ fn l_ecoute_de_la_fenetre_cachee_se_pose_une_seule_fois() {
     }
 }
 
-/// Le seul lanceur de fils (A12-11), relatif à `src/` : chaque fil y prend son nom et un
+/// Le seul lanceur de fils, relatif à `src/` : chaque fil y prend son nom et un
 /// lancement refusé y est noté au journal.
 const LANCEUR: &str = "bords/lanceur.rs";
 
@@ -534,7 +534,7 @@ fn sans_essais(code: &str) -> &str {
         .map_or(code, |(i, _)| code.get(..i).unwrap_or(code))
 }
 
-/// A12-11 : aucun fil n'est lancé dans `src/` hors du lanceur commun (les essais exceptés) :
+/// Aucun fil n'est lancé dans `src/` hors du lanceur commun (les essais exceptés) :
 /// ni `thread::spawn`, ni `Builder::new`, ni `thread::scope`.
 #[test]
 fn les_fils_passent_par_le_lanceur() {

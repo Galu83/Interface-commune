@@ -14,7 +14,7 @@
 //!
 //! Les images dépendent des polices Segoe de Windows : leur empreinte est gardée dans
 //! `tests/references/polices.txt`, qui doit exister. La comparaison n'a de sens qu'avec les
-//! mêmes polices ; **elle ne se saute jamais sans le dire** (audit A12-18) : des polices
+//! mêmes polices ; **elle ne se saute jamais sans le dire** : des polices
 //! absentes ou différentes font échouer l'essai, sauf sur un poste déclaré « ailleurs »
 //! (`REFERENCES=ailleurs`, posé par la CI, dont le serveur a d'autres polices). Là, la
 //! comparaison est sautée avec un message, et les images rendues vont dans

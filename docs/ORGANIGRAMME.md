@@ -154,10 +154,10 @@ complète, bloc par bloc, est au §13.
     la fenêtre fermée gardée cachée puis reprise (C-131), la fenêtre rouverte pendant qu'elle se
     ferme (C-134), la fenêtre fautive fermée (C-143) ; l'alerte du volet (C-122), « Signaler un
     problème » (C-136 à C-140), le presse-papiers des champs (C-142) ;
-  - **les décisions de secours** : « plus de 3 pertes de la fenêtre en 60 s → menu de secours »
-    (C-51), « une fenêtre ne répond plus → la fermeture n'attend pas plus de
-    `secours::ATTENTE_FERMETURE` » (C-12, `secours::attente_de_la_fin`, que le bord appelle à
-    chaque regard sur le fil) ;
+  - **les décisions de secours** : « plus de `secours::RECREATIONS_EN_RAFALE` pertes de la
+    fenêtre dans `secours::RAFALE` → menu de secours » (C-51), « une fenêtre ne répond plus → la
+    fermeture n'attend pas plus de `secours::ATTENTE_FERMETURE` » (C-12,
+    `secours::attente_de_la_fin`, que le bord appelle à chaque regard sur le fil) ;
   - les attentes des fenêtres (`gestes::attentes`, A12-8) : avant de créer ou de redessiner une
     fenêtre après un réveil de Windows (`ReveilDeWindows`, `attente_avant_creation`), après une
     destruction, les nouveaux essais d'une création ratée ; la fenêtre simple (`gestes::simple` :
@@ -290,7 +290,8 @@ complète, bloc par bloc, est au §13.
   fenêtre seule, notée avec son lieu, et les autres continuent (C-62) ; une création ratée
   n'arrête rien et un nouvel essai suit (C-60) ; une panique d'eframe dans la boucle elle-même
   est attrapée autour du tour de boucle, puis la fenêtre est recréée et le clic en cours refait,
-  **selon la décision du bloc D** (plus de 3 pertes en 60 s → secours).
+  **selon la décision du bloc D** (plus de `RECREATIONS_EN_RAFALE` pertes dans `RAFALE` →
+  secours).
 - **Ne fait pas** : décider quoi montrer ni quand passer au secours (cœur), dessiner le contenu
   (dessin).
 - **Entrées / sorties** : les demandes du guichet (bloc K) → des fenêtres à l'écran, les gestes
@@ -834,15 +835,22 @@ Rien dans les bords : la fenêtre des Paramètres ne connaît pas ses pages.
 
 **2. Une brique à confirmer dans le pied du volet** (par exemple « Quitter ? »).
 
-- Chez le logiciel seulement : dans `Reglages::briques_du_pied`, le bouton porte
-  `confirmer: Some(Confirmation { … })` (le texte de la question et des deux boutons).
-- Dans la bibliothèque, rien : le milieu et le pied du volet passent par la même fonction
-  (`confirmation_de` et `geste_ou_alerte`, `src/dessin/volet.rs`), et l'alerte se décide dans
-  `crates/ic-coeur/src/gestes/alerte.rs`. L'essai `le_pied_demande_aussi_la_confirmation`
-  (`src/dessin/alerte/essais.rs`) le garde.
+- Chez le logiciel seulement, pour un **choix illustré** (`Brique::ChoixIllustre`) : dans
+  `Logiciel::briques_du_pied`, il porte `confirmer: Some(Alerte { … })` (le texte de la
+  question et des deux boutons ; `briques::Alerte`, aussi nommée `briques::Confirmation`).
+- Dans la bibliothèque, rien pour ce cas : le milieu et le pied du volet passent par la même
+  fonction (`confirmation_de` et `geste_ou_alerte`, `src/dessin/volet.rs`), et l'alerte se
+  décide dans `crates/ic-coeur/src/gestes/alerte.rs`. Les essais
+  `le_pied_demande_aussi_la_confirmation` et `le_pied_ne_se_clique_pas_pendant_l_alerte`
+  (`src/dessin/alerte/essais.rs`) le gardent.
+- **Seul `ChoixIllustre` porte `confirmer`.** Un bouton d'action (`Brique::Action`) à
+  confirmer demande de toucher la bibliothèque : le champ `confirmer` dans `Brique::Action`
+  (`src/dessin/briques.rs`, avec une ligne de `tests/compatibilite/` et de `docs/MIGRATION.md`),
+  et sa branche dans `alerte::confirmation_de` (`src/dessin/alerte.rs`). Rien ne s'oublie sans
+  bruit : sans ce champ, le logiciel ne peut pas l'écrire.
 
-**3. Une règle de reprise changée** (par exemple : « 5 pertes en 2 minutes » au lieu de « plus de
-3 en 60 s », ou une reprise toujours différée après une perte au réveil).
+**3. Une règle de reprise changée** (par exemple : d'autres valeurs pour `RECREATIONS_EN_RAFALE`
+et `RAFALE`, ou une reprise toujours différée après une perte au réveil).
 
 - `crates/ic-coeur/src/gestes/secours.rs` seulement : `RECREATIONS_EN_RAFALE`, `RAFALE`, et
   `decider_la_reprise` (la seule fonction qui décide ; `Pertes::en_rafale` est privée), avec ses
@@ -856,7 +864,8 @@ Rien dans les bords : la fenêtre des Paramètres ne connaît pas ses pages.
 
 ## Liste de contrôle (relecteur et Atelier)
 - [x] Le cœur est pur : aucun disque, réseau, heure ni système ; l'instant arrive en paramètre.
-- [x] Les décisions sont au cœur, y compris les secours (plus de 3 pertes en 60 s, fermeture bornée) et
+- [x] Les décisions sont au cœur, y compris les secours (plus de `RECREATIONS_EN_RAFALE` pertes dans
+  `RAFALE`, fermeture bornée par `ATTENTE_FERMETURE`) et
   « bloqué » de la sonde.
 - [x] L'état de l'interface vit dans le fil qui dessine ; ce qui reste à egui et au logiciel est
   dit (§7).

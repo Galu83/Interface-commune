@@ -41,8 +41,9 @@ pub(crate) trait Ouvreur {
     /// Une ligne pour le journal du logiciel.
     fn noter(&mut self, ligne: String);
     /// La fenêtre du volet est perdue : ce que le cœur a décidé (le même [`EvenementPerte`] que
-    /// reçoit `Supervise::perdues`), après sa ligne au journal (`noter`). Rien par défaut ;
-    /// les essais le gardent pour comparer les deux boucles.
+    /// reçoit `Supervise::perdues`), après sa ligne au journal (`noter`). **Seulement aux
+    /// essais**, qui comparent ainsi les deux boucles : hors des essais, la méthode n'existe pas.
+    #[cfg(test)]
     fn perdue(&mut self, _e: &EvenementPerte) {}
 }
 
@@ -213,6 +214,7 @@ impl<'h> Etat<'h> {
                 self.en_pause = true;
             }
         }
+        #[cfg(test)]
         ouvreur.perdue(&e);
         Pas::Recommencer
     }
@@ -232,7 +234,7 @@ impl<'h> Etat<'h> {
                 if liens.quitter.load(Ordering::Acquire) {
                     return Pas::Arreter;
                 }
-                // Fermée par Windows : aucun clic à refaire (comme avant A12-4).
+                // Fermée par Windows : aucun clic à refaire.
                 self.reprendre(ouvreur, Perte::Fermee, None)
             }
             Err((e, en_cours)) if premiere_preparation => {

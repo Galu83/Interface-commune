@@ -93,9 +93,10 @@ fn fenetre_perdue_recreee_et_le_clic_ouvre_quand_meme() {
     assert!(note.contains("le petit menu demandé est rouvert"), "{note}");
 }
 
-/// Des pertes en rafale ne font jamais tourner la boucle à vide : au-delà de trois en une
-/// minute, le clic reçoit le menu de secours, la fenêtre attend le clic suivant pour être
-/// recréée, et ce clic-là ouvre le volet. Chaque perte est notée.
+/// Des pertes en rafale ne font jamais tourner la boucle à vide : au-delà de
+/// [`RECREATIONS_EN_RAFALE`] dans `RAFALE`, le clic reçoit le menu de secours, la fenêtre
+/// attend le clic suivant pour être recréée, et ce clic-là ouvre le volet. Chaque perte est
+/// notée.
 #[test]
 fn pertes_en_rafale_menu_de_secours_puis_recreee_au_clic_suivant() {
     let liens = Arc::new(Liens::default());
@@ -109,7 +110,7 @@ fn pertes_en_rafale_menu_de_secours_puis_recreee_au_clic_suivant() {
         ..Faux::default()
     };
     boucle_des_fenetres(&liens, &mut faux, &reception, Instant::now);
-    // Le menu : perdu, puis refait trois fois (trois recréations), puis le secours.
+    // Le menu : perdu, puis refait `RECREATIONS_EN_RAFALE` fois, puis le secours.
     assert_eq!(faux.secours, 1);
     assert_eq!(faux.notes.len(), RECREATIONS_EN_RAFALE + 1, "{:?}", faux.notes);
     assert!(faux.notes[RECREATIONS_EN_RAFALE].contains("menu de secours pour ce clic"));
@@ -119,10 +120,10 @@ fn pertes_en_rafale_menu_de_secours_puis_recreee_au_clic_suivant() {
     assert!(!liens.egui_impossible.load(Ordering::Acquire));
 }
 
-/// La boucle d'un logiciel perdue (panique) est recréée tout de suite, trois fois en une
-/// minute ; la quatrième perte fait une rafale : le menu de Windows pour ce clic, puis la
-/// supervision attend le clic suivant et la recrée (jamais bloquée jusqu'au prochain
-/// lancement). La cause de la panique est dans le journal.
+/// La boucle d'un logiciel perdue (panique) est recréée tout de suite,
+/// [`RECREATIONS_EN_RAFALE`] fois dans `RAFALE` ; la perte suivante fait une rafale : le menu
+/// de Windows pour ce clic, puis la supervision attend le clic suivant et la recrée (jamais
+/// bloquée jusqu'au prochain lancement). La cause de la panique est dans le journal.
 #[test]
 fn supervision_rafale_puis_reprise_au_clic_suivant() {
     let mut s = Supervisee::new(&[
@@ -158,8 +159,8 @@ fn supervision_rafale_puis_reprise_au_clic_suivant() {
     assert!(s.evenements[0].phrase().ends_with(": recréées."));
 }
 
-/// Après une rafale, une nouvelle perte dans la même minute redonne le menu de Windows et
-/// attend encore le clic suivant (jamais de boucle folle) ; une minute plus tard, les
+/// Après une rafale, une nouvelle perte dans la même `RAFALE` redonne le menu de Windows et
+/// attend encore le clic suivant (jamais de boucle folle) ; une `RAFALE` plus tard, les
 /// vieilles pertes sont oubliées et la boucle est de nouveau recréée tout de suite.
 #[test]
 fn supervision_reprise_apres_rafale() {
@@ -188,7 +189,7 @@ fn supervision_reprise_apres_rafale() {
     assert_eq!(s.evenements[5].nombre, 1);
 }
 
-/// Des pertes espacées de plus d'une minute ne font jamais de rafale : toutes recréées
+/// Des pertes espacées de plus d'une `RAFALE` ne font jamais de rafale : toutes recréées
 /// tout de suite. Une fermeture par Windows compte comme une perte.
 #[test]
 fn supervision_pertes_espacees_toujours_recreees() {

@@ -347,7 +347,7 @@ mod tests {
         assert_eq!(texte_valeur(30, ""), "30");
     }
 
-    /// A12-15 : des seuils qui ne vont pas avec les zones ne font pas tomber la fenêtre.
+    /// Des seuils qui ne vont pas avec les zones ne font pas tomber la fenêtre.
     #[test]
     fn des_seuils_qui_ne_vont_pas_ne_dessinent_rien() {
         let ctx = Context::default();

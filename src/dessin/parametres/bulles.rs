@@ -1,7 +1,7 @@
 //! Ce qui s'ajoute à la page : le bandeau « Redémarrer maintenant » en haut, la bulle
 //! « Annuler » quelques secondes après un changement, et la carte « Conserver ces
-//! modifications ? », devant tout le reste, avec son compte à rebours. Chacune lit l'heure une
-//! fois, à son début, et s'en sert jusqu'au bout (A12-16 : le haut de l'image la donnera).
+//! modifications ? », devant tout le reste, avec son compte à rebours. Chacune prend l'heure
+//! de l'image, donnée au début du dessin, et s'en sert jusqu'au bout.
 
 use egui::{CornerRadius, RichText, Sense, vec2};
 

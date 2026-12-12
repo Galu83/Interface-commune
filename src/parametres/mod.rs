@@ -10,8 +10,9 @@
 //!   Mise à jour et À propos (juste après, jamais collées au bas de la fenêtre) ;
 //! - « Rechercher un paramètre », toujours là ;
 //! - une carte par réglage, effet immédiat, bulle « Annuler », bandeau de redémarrage ;
-//! - « Conserver ces modifications ? » (15 s, retour automatique) pour un réglage qui peut
-//!   couper l'écran, la souris, le clavier ou la liaison ([`Contexte::changer_a_confirmer`]) ;
+//! - « Conserver ces modifications ? » (`DUREE_CONSERVER`, puis retour automatique) pour un
+//!   réglage qui peut couper l'écran, la souris, le clavier ou la liaison
+//!   ([`Contexte::changer_a_confirmer`]) ;
 //! - une sous-page s'ouvre par un chevron « › », avec le chemin « Page › Sous-page » ;
 //! - la fenêtre retient sa taille et sa place (sous Windows, `fenetre`).
 //!

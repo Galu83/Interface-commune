@@ -3,7 +3,7 @@
 //! et la fermeture. Le cœur décide (`ic_coeur::parametres::envois`) ; ici, on passe au
 //! logiciel ce qu'il a décidé, dans l'ordre.
 //!
-//! L'heure arrive en paramètre (`maintenant`, A12-16) : celle de l'image, lue une fois par
+//! L'heure arrive en paramètre (`maintenant`) : celle de l'image, lue une fois par
 //! [`crate::parametres`] (`Parametres::heure`). Seules les deux portes que le logiciel appelle
 //! entre deux images (`changer` et `changer_a_confirmer`) lisent l'horloge : l'image d'avant
 //! peut être loin, le volet ne se redessine pas au repos.

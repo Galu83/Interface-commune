@@ -105,7 +105,7 @@ pub(super) fn demarrer_la_surveillance() {
 // ---------------------------------------------------------------------------------------
 // Le chien de garde des créations de fenêtre
 
-/// Le seuil en millisecondes : celui du cœur ([`coeur::SEUIL_DE_CREATION`], 3 s, qui tient
+/// Le seuil en millisecondes : celui du cœur ([`coeur::SEUIL_DE_CREATION`], qui tient
 /// dans un `u64`), que les essais raccourcissent.
 // ÉTAT GLOBAL : lu par le fil du chien des créations, qui n'a pas d'autre entrée ; seuls les
 // essais le changent.

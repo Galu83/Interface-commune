@@ -92,7 +92,7 @@ fn confirmation_de<'a>((briques, pied): (&'a [Brique], &'a [Brique]), cle: &str)
 
 /// Ce que fait le geste `g` sur une brique du milieu ou du pied ; **la même règle aux deux
 /// endroits** : un choix à confirmer ouvre l'alerte (au milieu du volet, à la place des
-/// briques) au lieu de rendre sa clé (audit A12-5).
+/// briques) au lieu de rendre sa clé.
 fn geste_ou_alerte(
     ui: &egui::Ui,
     l: &dyn Logiciel,

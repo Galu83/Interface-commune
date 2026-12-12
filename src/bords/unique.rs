@@ -69,8 +69,9 @@ pub fn instance_unique(nom: &str) -> Result<Unique, bool> {
 
 /// Comme [`instance_unique`], en disant ce que le second lancement transmet ([`Reveil`]).
 /// `Err(true)` : l'instance en cours est prévenue (ou rien n'était à lui dire) ;
-/// `Err(false)` : sa fenêtre est introuvable ou n'a pas répondu en 3 s (elle démarre, se
-/// ferme ou ne répond plus) : la demande est perdue, ce second lancement s'arrête quand même.
+/// `Err(false)` : sa fenêtre est introuvable ou n'a pas répondu à temps
+/// (`ic_coeur::gestes::lancement::ATTENTE_TRANSMISSION_MS` ; elle démarre, se ferme ou ne
+/// répond plus) : la demande est perdue, ce second lancement s'arrête quand même.
 pub fn instance_unique_avec(nom: &str, reveil: &Reveil) -> Result<Unique, bool> {
     let issue = lancement(nom, reveil);
     if let Some(ligne) = ligne_du_journal(&issue) {
@@ -145,7 +146,8 @@ fn transmettre(fenetre: HWND, octets: &[u8]) -> Result<(), ErreurUnique> {
     let mut reponse = 0usize;
     // SAFETY: `copie` et `octets` vivent pendant tout l'appel (envoi synchrone : Windows
     // copie les octets avant de rendre la main, et ne les modifie pas) ; la fenêtre est celle
-    // d'une autre copie, et l'appel s'arrête au bout de 3 s ou si elle ne répond plus.
+    // d'une autre copie, et l'appel s'arrête au bout de `ATTENTE_TRANSMISSION_MS` ou si elle
+    // ne répond plus.
     let r = unsafe {
         SendMessageTimeoutW(
             fenetre,

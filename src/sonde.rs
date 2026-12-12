@@ -9,10 +9,10 @@
 //!   début (le nom), une à la fin (la durée) ;
 //! - **le chien de garde** : un seul fil de surveillance pour tous les fils inscrits
 //!   ([`inscrire`]). Chaque fil a un compteur de battements ([`battement`]) qui avance à chaque
-//!   tour de SA boucle. Toutes les 5 s, la surveillance lit les compteurs ; un compteur immobile
-//!   depuis 15 s donne une ligne (une seule par blocage), puis une ligne quand le fil repart,
-//!   avec la durée totale. La ligne dit la **dernière étape** du fil ([`etape`]) et, s'il est
-//!   dans une boucle imbriquée, laquelle et depuis combien de temps ;
+//!   tour de SA boucle. À chaque pas ([`Delais::pas`]), la surveillance lit les compteurs ; un
+//!   compteur immobile depuis [`Delais::blocage`] donne une ligne (une seule par blocage), puis
+//!   une ligne quand le fil repart, avec la durée totale. La ligne dit la **dernière étape** du
+//!   fil ([`etape`]) et, s'il est dans une boucle imbriquée, laquelle et depuis combien de temps ;
 //! - **le repos** : un fil qui n'a plus rien à faire jusqu'au prochain message le dit
 //!   ([`au_repos`]) juste avant d'attendre. Un fil au repos n'est pas bloqué : la surveillance
 //!   ne le compte pas et **ne le réveille pas** (ni message, ni image demandée) ; son prochain

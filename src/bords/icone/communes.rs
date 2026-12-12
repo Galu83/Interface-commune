@@ -136,7 +136,7 @@ impl Aiguilleur {
 ///         SuiteDuGeste::Notification(icone) => { /* ce que la bulle annonçait */ }
 ///     }
 /// }
-/// // « Quitter » : les fenêtres se ferment (5 s au plus), puis la zone.
+/// // « Quitter » : les fenêtres se ferment (`ATTENTE_FERMETURE` au plus), puis la zone.
 /// communes.fermer();
 /// # Ok(()) }
 /// ```

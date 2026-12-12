@@ -134,7 +134,7 @@ fn boite_pleine_en_rafale() {
     ));
 }
 
-/// A12-13 : un message refusé est signalé ; seul le premier refus depuis la dernière lecture
+/// Un message refusé est signalé ; seul le premier refus depuis la dernière lecture
 /// est marqué « premier » (le seul que le guichet note au journal).
 #[test]
 fn le_premier_refus_est_signale_une_fois() {

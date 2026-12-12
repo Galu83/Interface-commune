@@ -16,10 +16,6 @@ use crate::{FaireLogo, Textes};
 
 /// Hauteur au plus d'une fenêtre simple (points) : au-delà, le contenu défile.
 pub(crate) const HAUTEUR_MAX: f32 = 640.0;
-/// Largeur du contenu d'une fenêtre simple, par défaut (points) : la règle du cœur, sous son
-/// ancien nom pour les essais des bords.
-#[cfg(test)]
-pub(crate) use ic_coeur::gestes::simple::LARGEUR as LARGEUR_SIMPLE;
 /// Taille du logo d'une fenêtre simple (points).
 const TAILLE_LOGO: f32 = 36.0;
 

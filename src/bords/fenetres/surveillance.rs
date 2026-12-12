@@ -30,7 +30,7 @@ pub fn inscrire_le_fil_des_fenetres(liens: &Arc<Liens>) -> crate::sonde::Inscrip
                 return;
             }
             // Jamais attendu : la fenêtre qui tient ce verrou est en train de travailler. Copié,
-            // le verrou rendu : egui ne s'appelle jamais en le tenant (A12-14).
+            // le verrou rendu : egui ne s'appelle jamais en le tenant.
             let contexte = pour_reveiller.contexte.try_lock().ok().and_then(|c| c.clone());
             if let Some(c) = contexte {
                 c.request_repaint();
