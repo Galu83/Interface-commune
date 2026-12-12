@@ -113,7 +113,7 @@ au vocabulaire).
 |---|---|---|---|---|
 | A12c-1 | **majeur**, bloquant, 5a | `journal/coeur` | Un numéro en morceaux séparés par deux espaces, une tabulation ou une insécable laisse sa fin lisible | fermé (suivi n° 3) |
 | A12c-2 | moyen, 5a | racine | `Poignee::changer` appelé dans `changer` : le changement intérieur est écrasé sans trace | fermé (suivi n° 3) |
-| A12c-3 | moyen, 4 ; bloquant par la baisse | racine | Changer le nombre de pertes oblige à toucher `src/bords/fenetres/essais.rs`, que le plan ne nomme pas | **en partie** (suivi n° 3, 1re fois) : `tests/compatibilite/powerpeek.rs` et le §15.3 ; bloquant à la prochaine fois |
+| A12c-3 | moyen, 4 ; bloquant par la baisse | racine | Changer le nombre de pertes oblige à toucher `src/bords/fenetres/essais.rs`, que le plan ne nomme pas | **en partie** (suivi n° 3, 1re fois) : `tests/compatibilite/powerpeek.rs` et le §15.3 ; bloquant à la prochaine fois ; corrigé (8c149fd), à confirmer |
 | A12c-4 | mineur (oubli silencieux), 4 | `ic-coeur` | Une variante de `PageCommune` oubliée dans `TOUTES` compile sans signal | fermé (suivi n° 3) |
 | A12c-5 | moyen, 5b | `journal/coeur` | Mutations pas refaites sur le code neuf du nettoyage | fermé (suivi n° 3) |
 | A12c-6 | moyen, 5b | `ic-coeur` | Mutations du cœur antérieures aux réécritures du placement, de `secours` et des pages | fermé (suivi n° 3) |
@@ -165,13 +165,23 @@ des corrections du masquage, que le suivi n° 4 lira.
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A12d-1 | moyen, 5a | `journal/coeur` | Un annonceur suivi d'un chiffre collé (`n°12345678`, `SN7XYZ1234`) n'annonce rien | ouvert |
-| A12d-2 | mineur, 5a | `journal/coeur` | Un annonceur fermé par `”`, `»`, `)` ou `]` n'annonce rien | ouvert |
-| A12d-3 | mineur, 4 (sa baisse est bloquante) | `journal/coeur` | Rien ne lie `ANNONCES` des propriétés à la table `ANNONCEURS` (`nº` déjà oublié) | ouvert |
-| A12d-4 | mineur, 4 (sa baisse est bloquante) | racine | La liste fermée des clés de pages (`src/parametres/modele.rs`) ne suit pas `TOUTES` | ouvert |
-| A12d-5 | mineur, 4 | racine | Un essai du bord recopie la taille attendue du cœur | ouvert |
-| A12d-6 | mineur, 5b | racine | Des délais réels dans des essais que DECISIONS n° 20 ne cite pas | ouvert |
-| A12d-7 | mineur, 5b | racine | La garde des procédures accepte le mot `sans_panique` sans appel, et ne lit que `src/` | ouvert |
-| A12d-8 | mineur, 5b | racine | Seul le premier bloc `tokio` du `Cargo.lock` est lu | ouvert |
-| A12d-9 | mineur, 1 | `ic-coeur` | La doc de `taille_d_ouverture` ne dit pas le cas d'une échelle négative | ouvert |
-| A12d-10 | mineur, 5b | `journal` | Un essai du sel compare l'écrivain à lui-même | ouvert |
+| A12d-1 | moyen, 5a | `journal/coeur` | Un annonceur suivi d'un chiffre collé (`n°12345678`, `SN7XYZ1234`) n'annonce rien | corrigé (b871a06), à confirmer |
+| A12d-2 | mineur, 5a | `journal/coeur` | Un annonceur fermé par `”`, `»`, `)` ou `]` n'annonce rien | corrigé (d79d846), à confirmer |
+| A12d-3 | mineur, 4 (sa baisse est bloquante) | `journal/coeur` | Rien ne lie `ANNONCES` des propriétés à la table `ANNONCEURS` (`nº` déjà oublié) | corrigé (c81b169, fb98095), à confirmer |
+| A12d-4 | mineur, 4 (sa baisse est bloquante) | racine | La liste fermée des clés de pages (`src/parametres/modele.rs`) ne suit pas `TOUTES` | corrigé (2c7adf4), à confirmer |
+| A12d-5 | mineur, 4 | racine | Un essai du bord recopie la taille attendue du cœur | corrigé (319c297), à confirmer |
+| A12d-6 | mineur, 5b | racine | Des délais réels dans des essais que DECISIONS n° 20 ne cite pas | corrigé (50b1c28), à confirmer |
+| A12d-7 | mineur, 5b | racine | La garde des procédures accepte le mot `sans_panique` sans appel, et ne lit que `src/` | corrigé (0e01034), à confirmer |
+| A12d-8 | mineur, 5b | racine | Seul le premier bloc `tokio` du `Cargo.lock` est lu | corrigé (0bdcc55), à confirmer |
+| A12d-9 | mineur, 1 | `ic-coeur` | La doc de `taille_d_ouverture` ne dit pas le cas d'une échelle négative | corrigé (01a6923, f909b25), à confirmer |
+| A12d-10 | mineur, 5b | `journal` | Un essai du sel compare l'écrivain à lui-même | corrigé (cc8770c), à confirmer |
+
+### Après le troisième suivi
+
+Les documents suivent : `docs/SECURITE.md` (la parade des annonceurs, la limite « séries : »,
+le prix d'un mot fermé), `docs/ORGANIGRAMME-JOURNAL.md` §2 et §11, `docs/ORGANIGRAMME.md`
+§15 points 1 et 3, `docs/DECISIONS.md` n° 20 et 23, `docs/MUTATIONS.md` (587ff91, 092cb4c,
+8c149fd, 2c7adf4, f909b25). Mutations : `numeros.rs` 179 vues sur 181 (une rattrapée par un
+essai, une équivalente déjà connue) ; `taille_d_ouverture` 11 sur 11. Le code de la boucle de
+rendu n'a pas changé depuis la mesure de sobriété (ec7b119) : seuls `tests/`, des essais, le
+journal et deux fonctions du cœur (les clés des pages, la taille de « Signaler ») ont bougé.
