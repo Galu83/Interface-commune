@@ -39,11 +39,11 @@ Contre qui :
 
 | Parade | Code | Essai |
 |---|---|---|
-| Un seul logiciel par session : verrou dans `Local\` (jamais `Global\`), qu'un second lancement ne garde pas vivant | `src/bords/unique.rs:101` | `src/bords/unique/essais.rs:185` (`verrou_dans_la_session`) |
-| Bornes : 16 arguments, 4 096 octets en tout, aucun zéro dedans ; hors bornes, rien ne part | `src/bords/unique/codage.rs:34` | `src/bords/unique/essais.rs:36`, `:57`, au hasard `:227` |
-| À l'arrivée, rien n'est lu sans la marque `ICAR`, ni au-delà de 4 096 octets, ni à une adresse nulle ; la taille est vérifiée **avant** de toucher aux octets | `src/bords/unique.rs:174`, `src/bords/unique/codage.rs:72` | `src/bords/unique/essais.rs:129`, au hasard `:246` |
-| Des octets quelconques ne font jamais planter le décodage ; ce qui est accepté se recode à l'identique (UTF-8 vérifié, zéro final exigé) | `src/bords/unique/codage.rs:51` | au hasard : `src/bords/unique/essais.rs:212` |
-| Le journal ne note qu'une raison nommée, jamais les arguments | `src/bords/unique/codage.rs:158` | `src/bords/unique/essais.rs:103` (`traduction_pour_l_api`) |
+| Un seul logiciel par session : verrou dans `Local\` (jamais `Global\`), qu'un second lancement ne garde pas vivant | `src/bords/unique.rs:98`, nom : `crates/ic-coeur/src/gestes/lancement.rs:29` | `src/bords/unique/essais.rs:91` (`verrou_dans_la_session`), `crates/ic-coeur/src/gestes/lancement/essais.rs:56` (`noms_du_rendez_vous`) |
+| Bornes : 16 arguments, 4 096 octets en tout, aucun zéro dedans ; hors bornes, rien ne part | `crates/ic-coeur/src/gestes/lancement.rs:15`, `:17`, `:41` (`coder_arguments`) | `crates/ic-coeur/src/gestes/lancement/essais.rs:12`, `:33` (`bornes_exactes`), au hasard `:163` |
+| À l'arrivée, rien n'est lu sans la marque `ICAR`, ni au-delà de 4 096 octets, ni à une adresse nulle ; la taille est vérifiée **avant** de toucher aux octets | `src/bords/unique.rs:171`, `crates/ic-coeur/src/gestes/lancement.rs:79` (`copie_a_lire`) | `crates/ic-coeur/src/gestes/lancement/essais.rs:129`, `src/bords/unique/essais.rs:40`, au hasard `src/bords/unique/essais.rs:118` |
+| Des octets quelconques ne font jamais planter le décodage ; ce qui est accepté se recode à l'identique (UTF-8 vérifié, zéro final exigé) | `crates/ic-coeur/src/gestes/lancement.rs:58` (`decoder_arguments`) | au hasard : `crates/ic-coeur/src/gestes/lancement/essais.rs:148`, `:163` |
+| Le journal ne note qu'une raison nommée, jamais les arguments | `crates/ic-coeur/src/gestes/lancement.rs:165` (`ligne_du_journal`) | `crates/ic-coeur/src/gestes/lancement/essais.rs:84` (`traduction_pour_l_api`), `:110` (`les_erreurs_se_disent`) |
 | Les messages internes de la fenêtre cachée (commande, menu de secours) exigent un jeton tiré au hasard au lancement : posté par un autre programme, ils sont ignorés | `src/bords/icone/decodage.rs:38`, `:52` | `src/bords/icone/decodage/essais.rs:159`, au hasard `:180` |
 | Le filtre des messages de Windows n'est jamais baissé : un programme aux droits plus faibles ne peut pas envoyer `WM_COPYDATA` ni les messages de la fenêtre cachée | (aucun appel à `ChangeWindowMessageFilter…`) | `tests/securite.rs:55` |
 
@@ -158,7 +158,7 @@ Dit franchement :
 
 | Zone | Fichiers | Pourquoi |
 |---|---|---|
-| Arguments d'un autre programme | `src/bords/unique.rs`, `src/bords/unique/codage.rs`, `src/bords/icone/horloge/principal.rs` (réception), `src/bords/icone/decodage.rs` (jeton) | donnée d'un autre processus, lue à une adresse donnée par Windows (`unsafe`) |
+| Arguments d'un autre programme | `src/bords/unique.rs`, `crates/ic-coeur/src/gestes/lancement.rs` (bornes, décodage, ce qui se dit), `src/bords/icone/horloge/principal.rs` (réception), `src/bords/icone/decodage.rs` (jeton) | donnée d'un autre processus, lue à une adresse donnée par Windows (`unsafe`) |
 | Messages Windows de la fenêtre cachée | `src/bords/icone/zone.rs`, `src/bords/icone/horloge/principal.rs` | n'importe quel programme de la session peut poster ou envoyer un message |
 | Presse-papiers | `src/bords/presse_papiers.rs`, `src/bords/systeme/presse_papiers.rs`, `crates/ic-coeur/src/gestes/presse_papiers.rs`, `crates/ic-coeur/src/gestes/signaler/sortie.rs` | contenu écrit par n'importe quel logiciel (aussi celui d'un autre PC, par un KVM) ; texte privé qui sort |
 | Fichiers écrits | `src/bords/fenetres/signaler/sortie.rs`, `src/bords/systeme/enregistrer_sous.rs`, `src/dessin/capture.rs` | écriture sur le disque |
@@ -241,6 +241,14 @@ Projets d'inspiration à surveiller : aucun pour l'instant.
   `src/bords/systeme/essais.rs:266` (au hasard) ; `crates/ic-coeur/src/theme/registre.rs:105` (au
   hasard) ; `tests/securite.rs` (ni programme lancé, ni adresse ouverte, ni filtre des messages
   baissé). Ce document est créé.
+- **Depuis** : le code relu de `src/bords/unique/codage.rs` et ses essais sont passés sans
+  changement de logique dans `crates/ic-coeur/src/gestes/lancement.rs` et `lancement/essais.rs` (`99fc771`, les
+  règles du second lancement au cœur ; `44527ba`, `Decision` renommé `QueDire`). Mêmes bornes,
+  même `copie_a_lire`, même `decoder_arguments` : l'audit de suivi du 12 déc. a relu ce
+  déplacement et n'y voit pas de nouvelle relecture à faire. Les renvois du tableau des parades
+  pointent sur la nouvelle place ; les essais au hasard ajoutés alors (`src/bords/unique/essais.rs:212`,
+  `:227`, `:246`) sont aujourd'hui `crates/ic-coeur/src/gestes/lancement/essais.rs:148`, `:163` et
+  `src/bords/unique/essais.rs:118`.
 - **Reste à faire** : le constat 1 (corrigé plus bas) ; l'essai manuel « Win+V n'a rien gardé » de C-137
   (`docs/COMPORTEMENTS.md`).
 
