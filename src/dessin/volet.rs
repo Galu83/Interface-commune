@@ -201,7 +201,10 @@ pub(crate) fn volet(
     if !pied.is_empty() {
         let avant = ui.cursor().top() - ui.spacing().item_spacing.y;
         dessin::surface::separateur(ui, p);
-        let g = briques::dessiner(ui, p, pied);
+        // Pendant l'alerte, le pied se voit mais ne se clique pas, comme le milieu qu'elle
+        // remplace : on répond d'abord à l'alerte.
+        let actif = alerte::montree(ui.ctx()).is_none();
+        let g = ui.add_enabled_ui(actif, |ui| briques::dessiner(ui, p, pied)).inner;
         if let Some(c) = geste_ou_alerte(ui, l, (briques, pied), g) {
             choisi = Some(c);
         }

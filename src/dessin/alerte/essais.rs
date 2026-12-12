@@ -337,3 +337,29 @@ fn le_pied_demande_aussi_la_confirmation() {
     );
     assert_eq!(v.ouverte(), None, "l'alerte se retire");
 }
+
+/// Pendant l'alerte, le pied se voit mais ne se clique pas, comme le milieu qu'elle remplace :
+/// on répond d'abord à l'alerte.
+#[test]
+fn le_pied_ne_se_clique_pas_pendant_l_alerte() {
+    // Assez de choix au milieu pour que l'alerte y tienne : le pied ne bouge pas.
+    let milieu = ["salon", "cuisine", "garage"].map(|c| choix(c, None)).to_vec();
+    let pied = vec![choix("atelier", None), choix("bureau", Some(confirmation()))];
+    let toutes = (milieu.as_slice(), pied.as_slice());
+    let mut v = Volet::new();
+    let (_, bas) = v.image_du_volet(toutes, vec![]);
+    // Les deux choix du pied, les derniers dessinés : « bureau » en bas, « atelier » au-dessus.
+    assert_eq!(v.clic_dans_le_volet(toutes, pos2(200.0, bas - BUREAU.y)), None);
+    assert_eq!(v.ouverte().as_deref(), Some("bureau"));
+    for _ in 0..6 {
+        v.image_du_volet(toutes, vec![]);
+    }
+    let (_, bas_alerte) = v.image_du_volet(toutes, vec![]);
+    assert!((bas_alerte - bas).abs() < 0.5, "{bas_alerte} != {bas}");
+    assert_eq!(
+        v.clic_dans_le_volet(toutes, pos2(200.0, bas - SALON.y)),
+        None,
+        "un choix du pied ne se clique pas pendant l'alerte"
+    );
+    assert_eq!(v.ouverte().as_deref(), Some("bureau"), "l'alerte reste");
+}
