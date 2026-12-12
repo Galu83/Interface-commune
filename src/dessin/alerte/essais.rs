@@ -4,7 +4,7 @@
 use egui::{Event, PointerButton, Pos2, pos2};
 
 use super::*;
-use crate::briques::{Case, Geste};
+use crate::briques::{Case, GesteBrique};
 use crate::dessin::volet::{milieu_du_volet, volet};
 use crate::surface::Choisi;
 use crate::theme::ChoixWindows;
@@ -306,7 +306,7 @@ fn confirmation_par_la_cle() {
     assert_eq!(confirmation_de(&b, "relire"), None);
     assert_eq!(confirmation_de(&b, "absent"), None);
     // Le geste d'un choix à confirmer reste une action (pour qui dessine les briques seul).
-    let _ = Geste::Action("bureau".into());
+    let _ = GesteBrique::Action("bureau".into());
 }
 
 /// Un choix à confirmer dans le **pied** du volet demande la même confirmation qu'au milieu

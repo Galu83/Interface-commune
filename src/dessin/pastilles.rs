@@ -6,7 +6,7 @@
 
 use egui::{Align2, CornerRadius, FontId, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
-use crate::briques::Geste;
+use crate::briques::GesteBrique;
 use crate::dessin::couleur::couleur;
 use crate::dessin::{self, icone};
 use crate::icones;
@@ -268,7 +268,7 @@ fn fond_de_pastille(ui: &Ui, p: &Palette, rect: Rect, r: &egui::Response, cliqua
     }
 }
 
-fn pastille(ui: &mut Ui, p: &Palette, rect: Rect, num: usize, pa: &Pastille) -> Option<Geste> {
+fn pastille(ui: &mut Ui, p: &Palette, rect: Rect, num: usize, pa: &Pastille) -> Option<GesteBrique> {
     let r = ui.interact(
         rect,
         ui.scope_id().with(("pastille", num)),
@@ -304,7 +304,7 @@ fn pastille(ui: &mut Ui, p: &Palette, rect: Rect, num: usize, pa: &Pastille) -> 
     pa.cle
         .as_ref()
         .filter(|_| r.clicked())
-        .map(|c| Geste::Action(c.clone()))
+        .map(|c| GesteBrique::Action(c.clone()))
 }
 
 /// Le nom de la pastille à partir de `x0`, puis sa mention et son glyphe ; le nom se coupe
@@ -355,7 +355,7 @@ pub(crate) fn dessiner_pastilles(
     p: &Palette,
     titre: Option<&str>,
     pastilles: &[Pastille],
-) -> Option<Geste> {
+) -> Option<GesteBrique> {
     if let Some(t) = titre {
         titre_section(ui, p, t);
     }
@@ -443,7 +443,7 @@ fn coupe(ui: &Ui, texte: &str, taille: f32, c: Rgb, largeur: f32) -> std::sync::
 }
 
 /// Dessine un choix illustré (avec le ton de sa sous-ligne) ; rend l'action de son clic.
-pub(crate) fn dessiner_choix_vu(ui: &mut Ui, p: &Palette, c: &ChoixVu<'_>) -> Option<Geste> {
+pub(crate) fn dessiner_choix_vu(ui: &mut Ui, p: &Palette, c: &ChoixVu<'_>) -> Option<GesteBrique> {
     let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), ILLUSTRE_LIGNE), Sense::click());
     fond_choix(ui, p, rect, &r, c.actif);
     // L'illustration : à gauche, largeur fixe, de 1 à 4 cases.
@@ -452,7 +452,7 @@ pub(crate) fn dessiner_choix_vu(ui: &mut Ui, p: &Palette, c: &ChoixVu<'_>) -> Op
     seconde_ligne(ui, p, rect, c);
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, c.actif, c.texte));
     dessin::focus(ui, p, &r, LIGNE_ARRONDI);
-    r.clicked().then(|| Geste::Action(c.cle.to_string()))
+    r.clicked().then(|| GesteBrique::Action(c.cle.to_string()))
 }
 
 /// Le fond d'un choix illustré : teinté d'accent avec sa barre s'il est actif, sinon au survol.

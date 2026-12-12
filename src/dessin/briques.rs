@@ -169,7 +169,7 @@ pub struct PlusAppareil {
 
 /// Ce que fait un clic sur une brique.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Geste {
+pub enum GesteBrique {
     /// Fermer le volet, puis faire cette action.
     Action(String),
     /// Changer ce réglage tout de suite, le volet reste ouvert.
@@ -259,7 +259,7 @@ pub(crate) fn largeur(ui: &Ui, briques: &[Brique]) -> f32 {
 }
 
 /// Dessine les briques, de haut en bas ; rend le geste de l'utilisateur.
-pub fn dessiner(ui: &mut Ui, p: &Palette, briques: &[Brique]) -> Option<Geste> {
+pub fn dessiner(ui: &mut Ui, p: &Palette, briques: &[Brique]) -> Option<GesteBrique> {
     let mut geste = None;
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = VOLET_ECART;
@@ -296,7 +296,7 @@ fn fond_survol(ui: &Ui, p: &Palette, rect: egui::Rect, r: &egui::Response) {
     }
 }
 
-fn brique(ui: &mut Ui, p: &Palette, b: &Brique) -> Option<Geste> {
+fn brique(ui: &mut Ui, p: &Palette, b: &Brique) -> Option<GesteBrique> {
     match b {
         Brique::Interrupteur {
             cle,
@@ -343,7 +343,7 @@ fn brique(ui: &mut Ui, p: &Palette, b: &Brique) -> Option<Geste> {
         }
         Brique::Action { cle, glyphe, texte } => ligne(ui, p, *glyphe, p.texte, texte, None)
             .clicked()
-            .then(|| Geste::Action(cle.clone())),
+            .then(|| GesteBrique::Action(cle.clone())),
         Brique::Pastilles { titre, pastilles } => {
             pastilles::dessiner_pastilles(ui, p, titre.as_deref(), pastilles)
         }
@@ -382,7 +382,7 @@ fn brique_interrupteur(
     glyphe: Option<char>,
     texte: &str,
     actif: bool,
-) -> Option<Geste> {
+) -> Option<GesteBrique> {
     let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), VOLET_LIGNE), Sense::click());
     fond_survol(ui, p, rect, &r);
     if let Some(g) = glyphe {
@@ -403,7 +403,7 @@ fn brique_interrupteur(
     let bascule = ui.put(place, |ui: &mut Ui| interrupteur(ui, p, &mut v));
     r.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, actif, texte));
     dessin::focus(ui, p, &r, LIGNE_ARRONDI);
-    (r.clicked() || bascule.clicked()).then(|| Geste::Changer(cle.to_string(), Valeur::Booleen(!actif)))
+    (r.clicked() || bascule.clicked()).then(|| GesteBrique::Changer(cle.to_string(), Valeur::Booleen(!actif)))
 }
 
 /// Un choix parmi d'autres : la coche s'il est choisi, sinon son glyphe ; le raccourci à droite.
@@ -415,7 +415,7 @@ fn brique_choix(
     texte: &str,
     coche: bool,
     raccourci: Option<&str>,
-) -> Option<Geste> {
+) -> Option<GesteBrique> {
     let (g, c) = if coche {
         (icones::COCHE, p.accent)
     } else {
@@ -424,7 +424,7 @@ fn brique_choix(
     let raccourci = raccourci.map(touches::lisible);
     ligne(ui, p, g, c, texte, raccourci.as_deref())
         .clicked()
-        .then(|| Geste::Action(cle.to_string()))
+        .then(|| GesteBrique::Action(cle.to_string()))
 }
 
 /// Des segments côte à côte : un clic sur un autre segment le choisit.
@@ -434,7 +434,7 @@ fn brique_segments(
     cle: &str,
     options: &[(String, String)],
     choisie: &str,
-) -> Option<Geste> {
+) -> Option<GesteBrique> {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), VOLET_SEGMENTS), Sense::hover());
     let rect = rect.shrink2(vec2(LIGNE_MARGE_DROITE, 0.0));
     let n = options.len().max(1) as f32;
@@ -466,7 +466,7 @@ fn brique_segments(
         r.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, oui, t));
         dessin::focus(ui, p, &r, LIGNE_ARRONDI);
         if r.clicked() && !oui {
-            geste = Some(Geste::Changer(cle.to_string(), Valeur::Texte(k.clone())));
+            geste = Some(GesteBrique::Changer(cle.to_string(), Valeur::Texte(k.clone())));
         }
     }
     ui.painter().rect_stroke(

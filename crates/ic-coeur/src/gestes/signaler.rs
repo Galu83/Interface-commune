@@ -41,7 +41,7 @@ pub enum BoutonSignaler {
 
 /// Ce que l'utilisateur demande.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Geste {
+pub enum GesteSignaler {
     /// Préparer le rapport avec la description écrite.
     Continuer,
     /// Copier ce texte : tout le rapport (le bouton), ou le morceau choisi (Ctrl+C, Ctrl+X).
@@ -254,12 +254,12 @@ impl Suivi {
 }
 
 /// Ce que demande un clic sur ce bouton ; `rapport` : le texte de l'écran.
-pub fn geste(bouton: BoutonSignaler, rapport: &str) -> Geste {
+pub fn geste(bouton: BoutonSignaler, rapport: &str) -> GesteSignaler {
     match bouton {
-        BoutonSignaler::Continuer => Geste::Continuer,
-        BoutonSignaler::Copier => Geste::Copier(rapport.into()),
-        BoutonSignaler::Enregistrer => Geste::Enregistrer,
-        BoutonSignaler::Annuler | BoutonSignaler::Fermer => Geste::Fermer,
+        BoutonSignaler::Continuer => GesteSignaler::Continuer,
+        BoutonSignaler::Copier => GesteSignaler::Copier(rapport.into()),
+        BoutonSignaler::Enregistrer => GesteSignaler::Enregistrer,
+        BoutonSignaler::Annuler | BoutonSignaler::Fermer => GesteSignaler::Fermer,
     }
 }
 

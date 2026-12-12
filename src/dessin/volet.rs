@@ -16,7 +16,7 @@ use ic_coeur::gestes::alerte::Reponse;
 use ic_coeur::placement::surface as mise_en_page;
 
 use crate::Logiciel;
-use crate::briques::{self, Brique, Geste};
+use crate::briques::{self, Brique, GesteBrique};
 use crate::dessin::couleur::couleur;
 use crate::dessin::{self, alerte, alerte::Confirmation, bandeau, surface::Choisi};
 use crate::mesures::{VOLET_ENTETE_DROITE, VOLET_MARGE_ETAT};
@@ -24,10 +24,10 @@ use crate::theme::{Palette, TAILLE_PETIT};
 
 /// Un geste dans une brique : une action devient le choix rendu, un réglage changé part tout
 /// de suite au logiciel.
-fn geste(l: &dyn Logiciel, g: Option<Geste>) -> Option<Choisi> {
+fn geste(l: &dyn Logiciel, g: Option<GesteBrique>) -> Option<Choisi> {
     match g {
-        Some(Geste::Action(cle)) => Some(Choisi::Rapide(cle)),
-        Some(Geste::Changer(cle, v)) => {
+        Some(GesteBrique::Action(cle)) => Some(Choisi::Rapide(cle)),
+        Some(GesteBrique::Changer(cle, v)) => {
             l.changer(&cle, v);
             None
         }
@@ -97,10 +97,10 @@ fn geste_ou_alerte(
     ui: &egui::Ui,
     l: &dyn Logiciel,
     toutes: (&[Brique], &[Brique]),
-    g: Option<Geste>,
+    g: Option<GesteBrique>,
 ) -> Option<Choisi> {
     match g {
-        Some(Geste::Action(cle)) if confirmation_de(toutes, &cle).is_some() => {
+        Some(GesteBrique::Action(cle)) if confirmation_de(toutes, &cle).is_some() => {
             let souris = ui.input(|i| i.pointer.interact_pos()).map(|s| s.y);
             alerte::ouvrir(ui.ctx(), &cle, souris);
             None

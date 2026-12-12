@@ -128,11 +128,11 @@ fn chaque_bouton_a_son_geste() {
     assert_eq!(s.boutons(), [B::Copier, B::Enregistrer, B::Fermer]);
     let gestes = [B::Continuer, B::Annuler, B::Copier, B::Enregistrer, B::Fermer].map(|b| geste(b, "r"));
     let attendus = [
-        Geste::Continuer,
-        Geste::Fermer,
-        Geste::Copier("r".into()),
-        Geste::Enregistrer,
-        Geste::Fermer,
+        GesteSignaler::Continuer,
+        GesteSignaler::Fermer,
+        GesteSignaler::Copier("r".into()),
+        GesteSignaler::Enregistrer,
+        GesteSignaler::Fermer,
     ];
     assert_eq!(gestes, attendus);
 }

@@ -86,7 +86,7 @@ struct Banc {
     taille: Vec2,
     images: u32,
     /// Ce que l'utilisateur a demandé.
-    gestes: Vec<Geste>,
+    gestes: Vec<GesteSignaler>,
 }
 
 impl Banc {
@@ -183,7 +183,7 @@ fn une_copie_au_clavier_est_rendue() {
     let mut b = Banc::au_rapport("un morceau");
     b.tout_choisir();
     assert_eq!(copies_d_egui(&b.image(vec![Event::Copy])), 0);
-    assert_eq!(b.gestes, [Geste::Copier("un morceau".into())]);
+    assert_eq!(b.gestes, [GesteSignaler::Copier("un morceau".into())]);
     assert_eq!(copies_d_egui(&b.image(vec![Event::Cut])), 0);
     assert_eq!(b.gestes.len(), 2);
     assert_eq!(b.etat.rapport, "");

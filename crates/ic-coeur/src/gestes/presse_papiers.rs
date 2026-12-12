@@ -16,7 +16,7 @@ pub const TEXTE_MAX: usize = 100_000;
 
 /// Ce que demande un raccourci.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Geste {
+pub enum GestePressePapiers {
     /// Copier le texte choisi et le retirer du champ.
     Couper,
     /// Copier le texte choisi.
@@ -28,7 +28,7 @@ pub enum Geste {
 /// Les touches qui servent à copier, couper ou coller. Une lettre est celle que Windows donne, ou
 /// la touche à sa place sur un clavier qui n'a pas nos lettres.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Touche {
+pub enum TouchePressePapiers {
     /// Coupe, avec Ctrl.
     X,
     /// Copie, avec Ctrl.
@@ -65,17 +65,17 @@ impl Tenues {
 }
 
 /// Les raccourcis qu'egui reconnaît lui-même sous Windows, ni plus ni moins.
-pub fn geste(touche: Touche, tenues: Tenues) -> Option<Geste> {
+pub fn geste(touche: TouchePressePapiers, tenues: Tenues) -> Option<GestePressePapiers> {
     match touche {
-        Touche::Couper => Some(Geste::Couper),
-        Touche::Copier => Some(Geste::Copier),
-        Touche::Coller => Some(Geste::Coller),
-        Touche::X => tenues.ctrl_seul().then_some(Geste::Couper),
-        Touche::C => tenues.ctrl_seul().then_some(Geste::Copier),
-        Touche::V => tenues.ctrl_seul().then_some(Geste::Coller),
-        Touche::Suppr => tenues.maj.then_some(Geste::Couper),
-        Touche::Inser if tenues.ctrl => Some(Geste::Copier),
-        Touche::Inser => tenues.maj.then_some(Geste::Coller),
+        TouchePressePapiers::Couper => Some(GestePressePapiers::Couper),
+        TouchePressePapiers::Copier => Some(GestePressePapiers::Copier),
+        TouchePressePapiers::Coller => Some(GestePressePapiers::Coller),
+        TouchePressePapiers::X => tenues.ctrl_seul().then_some(GestePressePapiers::Couper),
+        TouchePressePapiers::C => tenues.ctrl_seul().then_some(GestePressePapiers::Copier),
+        TouchePressePapiers::V => tenues.ctrl_seul().then_some(GestePressePapiers::Coller),
+        TouchePressePapiers::Suppr => tenues.maj.then_some(GestePressePapiers::Couper),
+        TouchePressePapiers::Inser if tenues.ctrl => Some(GestePressePapiers::Copier),
+        TouchePressePapiers::Inser => tenues.maj.then_some(GestePressePapiers::Coller),
     }
 }
 
@@ -142,38 +142,38 @@ mod essais {
     /// Chaque touche, avec chaque combinaison de touches tenues : rien d'autre ne copie ni ne colle.
     #[test]
     fn les_raccourcis_de_windows_ni_plus_ni_moins() {
-        use Geste::{Coller, Copier, Couper};
+        use GestePressePapiers::{Coller, Copier, Couper};
         // Dans l'ordre : sans rien, Ctrl, Maj, Ctrl+Maj, puis de même avec Alt.
         let cas = [
             (
-                Touche::X,
+                TouchePressePapiers::X,
                 [None, Some(Couper), None, None, None, None, None, None],
             ),
             (
-                Touche::C,
+                TouchePressePapiers::C,
                 [None, Some(Copier), None, None, None, None, None, None],
             ),
             (
-                Touche::V,
+                TouchePressePapiers::V,
                 [None, Some(Coller), None, None, None, None, None, None],
             ),
             (
-                Touche::Suppr,
+                TouchePressePapiers::Suppr,
                 [None, None, Some(Couper), Some(Couper)]
                     .repeat(2)
                     .try_into()
                     .unwrap(),
             ),
             (
-                Touche::Inser,
+                TouchePressePapiers::Inser,
                 [None, Some(Copier), Some(Coller), Some(Copier)]
                     .repeat(2)
                     .try_into()
                     .unwrap(),
             ),
-            (Touche::Couper, [Some(Couper); 8]),
-            (Touche::Copier, [Some(Copier); 8]),
-            (Touche::Coller, [Some(Coller); 8]),
+            (TouchePressePapiers::Couper, [Some(Couper); 8]),
+            (TouchePressePapiers::Copier, [Some(Copier); 8]),
+            (TouchePressePapiers::Coller, [Some(Coller); 8]),
         ];
         for (touche, attendus) in cas {
             for (n, attendu) in attendus.into_iter().enumerate() {
@@ -185,8 +185,8 @@ mod essais {
                 assert_eq!(geste(touche, tenues), attendu, "{touche:?} {tenues:?}");
             }
         }
-        assert_eq!(geste(Touche::V, CTRL), Some(Coller));
-        assert_eq!(geste(Touche::Inser, MAJ), Some(Coller));
+        assert_eq!(geste(TouchePressePapiers::V, CTRL), Some(Coller));
+        assert_eq!(geste(TouchePressePapiers::Inser, MAJ), Some(Coller));
     }
 
     /// À 2 s tout juste, c'est trop tard ; une horloge qui recule ne compte pas.

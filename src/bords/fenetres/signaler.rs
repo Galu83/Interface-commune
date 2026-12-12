@@ -23,7 +23,7 @@ use super::autres::{AutresFenetres, Cadre, Contenu, Ouverture};
 use super::parametres::icone_fenetre;
 use crate::apparence::{choix_windows, couleur};
 use crate::bords::ignorer::ignorer;
-use crate::dessin::signaler::{EtatSignaler, Geste, dessiner};
+use crate::dessin::signaler::{EtatSignaler, GesteSignaler, dessiner};
 use crate::place::Place;
 use crate::{Reglages, Textes};
 use sortie::{Bord, BordWindows, Destination};
@@ -127,12 +127,12 @@ impl ContenuSignaler {
         }
     }
 
-    fn faire(&mut self, geste: Geste, cadre: &mut Cadre<'_>) {
+    fn faire(&mut self, geste: GesteSignaler, cadre: &mut Cadre<'_>) {
         match geste {
-            Geste::Continuer => self.preparer(),
-            Geste::Copier(texte) => self.copier(texte),
-            Geste::Enregistrer => self.enregistrer(cadre.hwnd),
-            Geste::Fermer => cadre.fermer(),
+            GesteSignaler::Continuer => self.preparer(),
+            GesteSignaler::Copier(texte) => self.copier(texte),
+            GesteSignaler::Enregistrer => self.enregistrer(cadre.hwnd),
+            GesteSignaler::Fermer => cadre.fermer(),
         }
     }
 

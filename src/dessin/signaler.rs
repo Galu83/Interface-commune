@@ -1,5 +1,5 @@
 //! Le dessin de la fenêtre « Signaler un problème » : ses deux écrans, ce qu'ils retiennent
-//! ([`EtatSignaler`]) et ce que l'utilisateur y fait ([`Geste`]). Ne touche ni au presse-papiers,
+//! ([`EtatSignaler`]) et ce que l'utilisateur y fait ([`GesteSignaler`]). Ne touche ni au presse-papiers,
 //! ni au disque, ni au logiciel : `crate::bords::fenetres::signaler` s'en charge. Ce qui se décide
 //! (les écrans, les boutons, les avis, le morceau coupé) est dans le cœur
 //! (`ic_coeur::gestes::signaler`).
@@ -12,7 +12,7 @@ use egui::{Event, Id, Label, OutputCommand, Rect, RichText, ScrollArea, Stroke, 
 
 use ic_coeur::gestes::signaler::{Suivi, geste, sortie};
 
-pub use ic_coeur::gestes::signaler::{BoutonSignaler, DESCRIPTION_MAX, Ecran, Geste};
+pub use ic_coeur::gestes::signaler::{BoutonSignaler, DESCRIPTION_MAX, Ecran, GesteSignaler};
 
 use crate::dessin::couleur::couleur;
 use crate::dessin::{self, Genre};
@@ -122,8 +122,8 @@ fn id_du_champ(ecran: Ecran) -> Id {
 ///
 /// **Aucune copie ne part d'ici par egui** : Ctrl+C et Ctrl+X, que le champ d'egui enverrait au
 /// presse-papiers ordinaire (historique et presse-papiers en ligne compris), sont retenus et rendus
-/// par [`Geste::Copier`].
-pub fn dessiner(ui: &mut Ui, p: &Palette, t: &Textes, e: &mut EtatSignaler) -> Option<Geste> {
+/// par [`GesteSignaler::Copier`].
+pub fn dessiner(ui: &mut Ui, p: &Palette, t: &Textes, e: &mut EtatSignaler) -> Option<GesteSignaler> {
     let commandes = ui.ctx().output(|o| o.commands.len());
     let coupe = ui.input(|i| i.events.iter().any(|ev| matches!(ev, Event::Cut)));
     let avant = coupe.then(|| e.champ().clone());
@@ -134,7 +134,7 @@ pub fn dessiner(ui: &mut Ui, p: &Palette, t: &Textes, e: &mut EtatSignaler) -> O
     };
     let apres = e.champ().clone();
     e.suivi.copie_du_champ(avant, &apres);
-    Some(Geste::Copier(morceau))
+    Some(GesteSignaler::Copier(morceau))
 }
 
 /// Retire ce qu'egui allait copier depuis que cette fenêtre se dessine (`avant` : le nombre de
@@ -154,7 +154,7 @@ fn retenir_la_copie(ctx: &egui::Context, avant: usize) -> Option<String> {
     })
 }
 
-fn page(ui: &mut Ui, p: &Palette, t: &Textes, e: &mut EtatSignaler) -> Option<Geste> {
+fn page(ui: &mut Ui, p: &Palette, t: &Textes, e: &mut EtatSignaler) -> Option<GesteSignaler> {
     e.boutons_dessines.clear();
     // Le champ prend la hauteur que le reste lui laisse.
     let hauteur = (ui.available_height() - e.autour).max(CHAMP_MIN).floor();
@@ -259,7 +259,7 @@ fn champ(ui: &mut Ui, p: &Palette, t: &Textes, e: &mut EtatSignaler, hauteur: f3
 }
 
 /// Les boutons, à droite, dans l'ordre où Tab les suit.
-fn boutons(ui: &mut Ui, p: &Palette, t: &Textes, e: &mut EtatSignaler) -> Option<Geste> {
+fn boutons(ui: &mut Ui, p: &Palette, t: &Textes, e: &mut EtatSignaler) -> Option<GesteSignaler> {
     let mut clique = None;
     // Côte à côte, à droite ; l'un sous l'autre quand la fenêtre est trop étroite.
     let gauche = ui.available_width() - e.largeur_boutons;

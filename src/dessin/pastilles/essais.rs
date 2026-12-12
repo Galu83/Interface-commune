@@ -56,7 +56,7 @@ fn liste() -> Vec<Brique> {
 }
 
 /// Une image de la liste ; rend le geste et les hauteurs des deux briques.
-fn image(ctx: &egui::Context, evts: Vec<egui::Event>) -> (Option<Geste>, [f32; 2]) {
+fn image(ctx: &egui::Context, evts: Vec<egui::Event>) -> (Option<GesteBrique>, [f32; 2]) {
     let p = Palette::de(&ChoixWindows::default());
     let entree = egui::RawInput {
         screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(320.0, 600.0))),
@@ -77,7 +77,7 @@ fn image(ctx: &egui::Context, evts: Vec<egui::Event>) -> (Option<Geste>, [f32; 2
     rendu
 }
 
-fn clic(ctx: &egui::Context, pos: egui::Pos2) -> Option<Geste> {
+fn clic(ctx: &egui::Context, pos: egui::Pos2) -> Option<GesteBrique> {
     let bouton = |pressed| egui::Event::PointerButton {
         pos,
         button: egui::PointerButton::Primary,
@@ -112,19 +112,22 @@ fn gestes() {
     let ctx = egui::Context::default();
     image(&ctx, vec![]);
     let y = VOLET_SECTION + 2.0 + VOLET_LIGNE / 2.0;
-    assert_eq!(clic(&ctx, pos2(40.0, y)), Some(Geste::Action("fixe".into())));
+    assert_eq!(
+        clic(&ctx, pos2(40.0, y)),
+        Some(GesteBrique::Action("fixe".into()))
+    );
     assert_eq!(clic(&ctx, pos2(200.0, y)), None, "pastille sans clé");
     // Rangée 2, colonne 1 : « Tour ».
     assert_eq!(
         clic(&ctx, pos2(40.0, y + VOLET_LIGNE)),
-        Some(Geste::Action("tour".into()))
+        Some(GesteBrique::Action("tour".into()))
     );
     let (_, h) = image(&ctx, vec![]);
     let y_choix = VOLET_SECTION + 2.0 + 2.0 * VOLET_LIGNE + 2.0 + 20.0;
     assert!(h[0] > 0.0);
     assert_eq!(
         clic(&ctx, pos2(200.0, y_choix)),
-        Some(Geste::Action("bureau".into()))
+        Some(GesteBrique::Action("bureau".into()))
     );
 }
 

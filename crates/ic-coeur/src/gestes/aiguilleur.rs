@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use super::clics::{Clics, Evenement, Geste, Suite, suite};
+use super::clics::{Clics, Evenement, GesteIcone, Suite, suite};
 use super::ouverture::Ouvert;
 use super::temps::Horodatage;
 use crate::contrat::FenetrePrincipale;
@@ -37,7 +37,7 @@ impl<T> Default for SuiviDesIcones<T> {
 impl<T: Horodatage> SuiviDesIcones<T> {
     /// Le geste reconnu pour l'événement `e` sur l'icône `icone`, reçu à `maintenant` ;
     /// `double` : le temps d'un double-clic de Windows.
-    pub fn recevoir(&mut self, icone: &str, e: Evenement, maintenant: T, double: Duration) -> Geste {
+    pub fn recevoir(&mut self, icone: &str, e: Evenement, maintenant: T, double: Duration) -> GesteIcone {
         if self.clics.len() >= ICONES_MAX && !self.clics.contains_key(icone) {
             // Des icônes retirées depuis longtemps : leur suivi est oublié.
             self.clics.clear();
@@ -71,7 +71,7 @@ pub enum Ordre {
 
 /// L'ordre que donne le geste `g`, selon que le logiciel a une fenêtre principale ou non
 /// ([`suite`]) ; `ancre` : le point du geste, où s'ouvre le petit menu.
-pub fn ordre(g: Geste, principale: Option<FenetrePrincipale>, ancre: [i32; 2]) -> Ordre {
+pub fn ordre(g: GesteIcone, principale: Option<FenetrePrincipale>, ancre: [i32; 2]) -> Ordre {
     match suite(g, principale) {
         Suite::Rien => Ordre::Rien,
         Suite::Parametres => Ordre::Parametres,
@@ -114,23 +114,29 @@ mod essais {
     #[test]
     fn double_clic_par_icone() {
         let mut s = SuiviDesIcones::<Duration>::default();
-        assert_eq!(s.recevoir("a", Evenement::Selection, ms(0), DOUBLE), Geste::Volet);
+        assert_eq!(
+            s.recevoir("a", Evenement::Selection, ms(0), DOUBLE),
+            GesteIcone::Volet
+        );
         assert_eq!(
             s.recevoir("b", Evenement::DoubleClic, ms(100), DOUBLE),
-            Geste::Rien
+            GesteIcone::Rien
         );
-        assert_eq!(s.recevoir("a", Evenement::Relache, ms(150), DOUBLE), Geste::Rien);
+        assert_eq!(
+            s.recevoir("a", Evenement::Relache, ms(150), DOUBLE),
+            GesteIcone::Rien
+        );
         assert_eq!(
             s.recevoir("b", Evenement::Relache, ms(160), DOUBLE),
-            Geste::Ouvrir
+            GesteIcone::Ouvrir
         );
         assert_eq!(
             s.recevoir("b", Evenement::Selection, ms(170), DOUBLE),
-            Geste::Rien
+            GesteIcone::Rien
         );
         assert_eq!(
             s.recevoir("a", Evenement::Selection, ms(180), DOUBLE),
-            Geste::Volet
+            GesteIcone::Volet
         );
         assert_eq!(s.clics.len(), 2);
     }
@@ -163,16 +169,16 @@ mod essais {
             surface: Surface::Menu,
             ancre: Some(a),
         };
-        assert_eq!(ordre(Geste::Rien, None, a), Ordre::Rien);
-        assert_eq!(ordre(Geste::Volet, None, a), volet);
-        assert_eq!(ordre(Geste::Menu, None, a), menu);
-        assert_eq!(ordre(Geste::Ouvrir, None, a), Ordre::Parametres);
+        assert_eq!(ordre(GesteIcone::Rien, None, a), Ordre::Rien);
+        assert_eq!(ordre(GesteIcone::Volet, None, a), volet);
+        assert_eq!(ordre(GesteIcone::Menu, None, a), menu);
+        assert_eq!(ordre(GesteIcone::Ouvrir, None, a), Ordre::Parametres);
         let p = Some(FenetrePrincipale::default());
-        assert_eq!(ordre(Geste::Ouvrir, p, a), Ordre::FenetrePrincipale);
-        assert_eq!(ordre(Geste::Volet, p, a), volet);
+        assert_eq!(ordre(GesteIcone::Ouvrir, p, a), Ordre::FenetrePrincipale);
+        assert_eq!(ordre(GesteIcone::Volet, p, a), volet);
         let g = Some(FenetrePrincipale { clic_gauche: true });
-        assert_eq!(ordre(Geste::Volet, g, a), Ordre::FenetrePrincipale);
-        assert_eq!(ordre(Geste::Menu, g, a), menu);
+        assert_eq!(ordre(GesteIcone::Volet, g, a), Ordre::FenetrePrincipale);
+        assert_eq!(ordre(GesteIcone::Menu, g, a), menu);
     }
 
     #[test]

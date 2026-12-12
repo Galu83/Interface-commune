@@ -20,7 +20,9 @@ use std::time::Instant;
 
 use eframe::NativeOptions;
 use egui::{Context, Event, FullOutput, Id, Key, OutputCommand, Ui, ViewportId};
-use ic_coeur::gestes::presse_papiers::{self as coeur, Collage, Geste, TEXTE_MAX, Tenues, Touche};
+use ic_coeur::gestes::presse_papiers::{
+    self as coeur, Collage, GestePressePapiers, TEXTE_MAX, Tenues, TouchePressePapiers,
+};
 
 use super::systeme::presse_papiers as systeme;
 use super::verrou::sans_poison;
@@ -64,7 +66,7 @@ impl Acces for Windows {
 }
 
 /// Ce que demande cet appui, s'il est un de nos raccourcis.
-fn geste(evenement: &Event) -> Option<Geste> {
+fn geste(evenement: &Event) -> Option<GestePressePapiers> {
     let Event::Key {
         key,
         pressed: true,
@@ -75,14 +77,14 @@ fn geste(evenement: &Event) -> Option<Geste> {
         return None;
     };
     let touches = [
-        (Key::X, Touche::X),
-        (Key::C, Touche::C),
-        (Key::V, Touche::V),
-        (Key::Delete, Touche::Suppr),
-        (Key::Insert, Touche::Inser),
-        (Key::Cut, Touche::Couper),
-        (Key::Copy, Touche::Copier),
-        (Key::Paste, Touche::Coller),
+        (Key::X, TouchePressePapiers::X),
+        (Key::C, TouchePressePapiers::C),
+        (Key::V, TouchePressePapiers::V),
+        (Key::Delete, TouchePressePapiers::Suppr),
+        (Key::Insert, TouchePressePapiers::Inser),
+        (Key::Cut, TouchePressePapiers::Couper),
+        (Key::Copy, TouchePressePapiers::Copier),
+        (Key::Paste, TouchePressePapiers::Coller),
     ];
     let (_, touche) = touches.into_iter().find(|(k, _)| k == key)?;
     let tenues = Tenues {
@@ -240,15 +242,15 @@ impl egui::Plugin for Greffon {
         ctx.input_mut(|i| {
             i.events.retain_mut(|evenement| match geste(evenement) {
                 None => true,
-                Some(Geste::Couper) => {
+                Some(GestePressePapiers::Couper) => {
                     *evenement = Event::Cut;
                     true
                 }
-                Some(Geste::Copier) => {
+                Some(GestePressePapiers::Copier) => {
                     *evenement = Event::Copy;
                     true
                 }
-                Some(Geste::Coller) => {
+                Some(GestePressePapiers::Coller) => {
                     coller = true;
                     false
                 }

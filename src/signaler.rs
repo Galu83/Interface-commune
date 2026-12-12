@@ -30,4 +30,9 @@
 //! (`ic_coeur::gestes::signaler`) ; repris ici à son chemin.
 
 pub use crate::bords::fenetres::signaler::{CLE, Preparer, TAILLE, TAILLE_MIN, ouvrir};
-pub use crate::dessin::signaler::{BoutonSignaler, DESCRIPTION_MAX, Ecran, EtatSignaler, Geste, dessiner};
+pub use crate::dessin::signaler::{
+    BoutonSignaler, DESCRIPTION_MAX, Ecran, EtatSignaler, GesteSignaler, dessiner,
+};
+
+// L'ancien nom, gardé pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
+pub use crate::dessin::signaler::GesteSignaler as Geste;

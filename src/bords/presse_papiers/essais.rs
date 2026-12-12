@@ -152,15 +152,15 @@ fn coller() -> Vec<Event> {
 #[test]
 fn les_raccourcis_d_egui_sous_windows() {
     let cas = [
-        (Key::X, CTRL, Some(Geste::Couper)),
-        (Key::C, CTRL, Some(Geste::Copier)),
-        (Key::V, CTRL, Some(Geste::Coller)),
-        (Key::Delete, MAJ, Some(Geste::Couper)),
-        (Key::Insert, CTRL, Some(Geste::Copier)),
-        (Key::Insert, MAJ, Some(Geste::Coller)),
-        (Key::Cut, Modifiers::NONE, Some(Geste::Couper)),
-        (Key::Copy, Modifiers::NONE, Some(Geste::Copier)),
-        (Key::Paste, Modifiers::NONE, Some(Geste::Coller)),
+        (Key::X, CTRL, Some(GestePressePapiers::Couper)),
+        (Key::C, CTRL, Some(GestePressePapiers::Copier)),
+        (Key::V, CTRL, Some(GestePressePapiers::Coller)),
+        (Key::Delete, MAJ, Some(GestePressePapiers::Couper)),
+        (Key::Insert, CTRL, Some(GestePressePapiers::Copier)),
+        (Key::Insert, MAJ, Some(GestePressePapiers::Coller)),
+        (Key::Cut, Modifiers::NONE, Some(GestePressePapiers::Couper)),
+        (Key::Copy, Modifiers::NONE, Some(GestePressePapiers::Copier)),
+        (Key::Paste, Modifiers::NONE, Some(GestePressePapiers::Coller)),
         (Key::V, Modifiers::NONE, None),
         (Key::V, CTRL | MAJ, None),
         (Key::V, CTRL | Modifiers::ALT, None),
@@ -294,7 +294,7 @@ fn un_mot_de_passe_ne_se_copie_pas() {
 #[test]
 fn signaler_ne_passe_jamais_par_la_copie_ordinaire() {
     use crate::dessin::signaler::essais::{clic, contexte, dans_le_champ};
-    use crate::signaler::{EtatSignaler, Geste as Demande, dessiner};
+    use crate::signaler::{EtatSignaler, GesteSignaler as Demande, dessiner};
 
     let (ctx, palette) = contexte();
     let imite = Imite::default();

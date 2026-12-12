@@ -59,7 +59,7 @@ fn toutes() -> Vec<Brique> {
 }
 
 /// Une image des briques ; rend le geste et la hauteur dessinée.
-fn image(ctx: &egui::Context, evts: Vec<egui::Event>) -> (Option<Geste>, f32) {
+fn image(ctx: &egui::Context, evts: Vec<egui::Event>) -> (Option<GesteBrique>, f32) {
     let p = Palette::de(&crate::theme::ChoixWindows::default());
     let entree = egui::RawInput {
         screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(320.0, 800.0))),
@@ -77,7 +77,7 @@ fn image(ctx: &egui::Context, evts: Vec<egui::Event>) -> (Option<Geste>, f32) {
     rendu
 }
 
-fn clic(ctx: &egui::Context, pos: egui::Pos2) -> Option<Geste> {
+fn clic(ctx: &egui::Context, pos: egui::Pos2) -> Option<GesteBrique> {
     let bouton = |pressed| egui::Event::PointerButton {
         pos,
         button: egui::PointerButton::Primary,
@@ -147,17 +147,17 @@ fn gestes() {
     let y_inter = VOLET_SECTION + VOLET_ECART + VOLET_LIGNE / 2.0;
     assert_eq!(
         clic(&ctx, pos2(100.0, y_inter)),
-        Some(Geste::Changer("auto".into(), Valeur::Booleen(true)))
+        Some(GesteBrique::Changer("auto".into(), Valeur::Booleen(true)))
     );
     let y_choix = y_inter + VOLET_LIGNE + VOLET_ECART;
     assert_eq!(
         clic(&ctx, pos2(100.0, y_choix)),
-        Some(Geste::Action("salon".into()))
+        Some(GesteBrique::Action("salon".into()))
     );
     let y_seg = y_choix + VOLET_LIGNE / 2.0 + VOLET_ECART + VOLET_SEGMENTS / 2.0;
     assert_eq!(
         clic(&ctx, pos2(250.0, y_seg)),
-        Some(Geste::Changer("mode".into(), Valeur::Texte("b".into())))
+        Some(GesteBrique::Changer("mode".into(), Valeur::Texte("b".into())))
     );
     assert_eq!(clic(&ctx, pos2(80.0, y_seg)), None, "l'option déjà choisie");
 }

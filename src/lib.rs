@@ -42,6 +42,9 @@ pub mod briques {
     //! Les briques du volet : le logiciel décrit ses réglages rapides, la bibliothèque les
     //! dessine (écrites dans `src/dessin/briques.rs`, bloc F).
     pub use crate::dessin::briques::*;
+
+    // L'ancien nom, gardé pour les logiciels (`docs/MIGRATION.md`, « Les noms d'avant »).
+    pub use crate::dessin::briques::GesteBrique as Geste;
 }
 pub mod capture;
 pub mod clics;

@@ -32,7 +32,7 @@ use crate::fenetres::{self, Aiguillage, Liens};
 use crate::menu::{self, Choix};
 use crate::systeme::{choix_windows, hwnd, position_souris, reveiller, temps_double_clic};
 use ic_coeur::gestes::aiguilleur::fermer_avant_la_fenetre_principale;
-use ic_coeur::gestes::clics::{Geste, Suite, suite};
+use ic_coeur::gestes::clics::{GesteIcone, Suite, suite};
 
 /// L'identifiant de l'icône seule dans sa zone.
 const ICONE: &str = "horloge";
@@ -265,7 +265,7 @@ impl Principal {
     /// Ouvre le logiciel, comme un double-clic sur l'icône : sa fenêtre principale s'il en a
     /// une, sinon ses Paramètres (la décision : `ic_coeur::gestes::clics::suite`).
     fn ouvrir_le_logiciel(&self) {
-        match suite(Geste::Ouvrir, self.logiciel.fenetre_principale()) {
+        match suite(GesteIcone::Ouvrir, self.logiciel.fenetre_principale()) {
             Suite::FenetrePrincipale => self.ouvrir_fenetre_principale(),
             Suite::Parametres => self.ouvrir_parametres(None),
             // Un double-clic n'a pas d'autre suite.

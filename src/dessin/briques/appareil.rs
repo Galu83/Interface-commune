@@ -2,7 +2,7 @@
 
 use egui::{CornerRadius, FontId, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
-use super::{Geste, PlusAppareil, fond_survol, pourcent};
+use super::{GesteBrique, PlusAppareil, fond_survol, pourcent};
 use crate::dessin::couleur::couleur;
 use crate::dessin::{self, icone};
 use crate::icones;
@@ -69,7 +69,7 @@ pub(super) fn appareil(
     pourcentage: Option<f32>,
     sous_ligne: Option<&str>,
     plus: &PlusAppareil,
-) -> Option<Geste> {
+) -> Option<GesteBrique> {
     let h = hauteur_appareil(sous_ligne.is_some(), plus);
     let sens = if cle.is_some() {
         Sense::click()
@@ -119,7 +119,10 @@ pub(super) fn appareil(
         );
     }
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, cle.is_some(), nom));
-    geste.or_else(|| cle.filter(|_| r.clicked()).map(|c| Geste::Action(c.to_string())))
+    geste.or_else(|| {
+        cle.filter(|_| r.clicked())
+            .map(|c| GesteBrique::Action(c.to_string()))
+    })
 }
 
 /// L'image de l'appareil dans sa tuile, calée sur la grille des pixels (nette à toute échelle),
@@ -220,7 +223,7 @@ fn bouton(
     texte_b: &str,
     y2: f32,
     g: &Gabarit,
-) -> (Option<Geste>, f32) {
+) -> (Option<GesteBrique>, f32) {
     let galley = ui.painter().layout_no_wrap(
         texte_b.to_string(),
         FontId::proportional(TAILLE_PETIT),
@@ -251,6 +254,6 @@ fn bouton(
     let geste = rb
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .clicked()
-        .then(|| Geste::Action(cle_b.to_string()));
+        .then(|| GesteBrique::Action(cle_b.to_string()));
     (geste, zone.left() - LIGNE_ECART / 2.0)
 }
