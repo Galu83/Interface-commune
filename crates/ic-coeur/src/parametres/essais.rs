@@ -217,7 +217,8 @@ fn page_gardee_quand_les_pages_changent() {
 }
 
 /// Chaque page commune a sa clé et se retrouve par elle ; toute autre clé est une page du
-/// logiciel (audit A12-17, A12-29).
+/// logiciel. L'Accueil est la première de `TOUTES`, les autres sont toutes en bas de la
+/// navigation, dans l'ordre de `TOUTES` : aucune ne peut y manquer.
 #[test]
 fn chaque_page_commune_a_sa_cle() {
     for p in PageCommune::TOUTES {
@@ -233,6 +234,17 @@ fn chaque_page_commune_a_sa_cle() {
         assert_eq!(PageCommune::TOUTES[rang], p);
     }
     assert_eq!(PageCommune::TOUTES.len(), 4);
+    for t in [&FRANCAIS, &ANGLAIS] {
+        let communes: Vec<String> = std::iter::once(page_accueil(t))
+            .chain(pages_communes(t))
+            .map(|p| p.cle)
+            .collect();
+        let toutes: Vec<&str> = PageCommune::TOUTES.iter().map(|p| p.cle()).collect();
+        assert_eq!(communes, toutes);
+        // Avec l'Accueil et sans page propre, la navigation est exactement `TOUTES`.
+        let n: Vec<String> = navigation(t, true, &[]).into_iter().map(|p| p.cle).collect();
+        assert_eq!(n, toutes);
+    }
     assert_eq!(PageCommune::de_cle("ecrans"), None);
     // Une page propre qui prend une clé commune est écartée de la navigation.
     let n = navigation(&FRANCAIS, true, &[Page::new(GENERAL, "Mon Général", 'x')]);

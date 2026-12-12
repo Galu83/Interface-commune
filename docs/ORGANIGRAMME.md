@@ -792,8 +792,13 @@ tous dans le même bloc). L'audit de suivi les donne à un nouveau venu, qui doi
 **1. Une page commune de plus** (par exemple « Confidentialité », pour les trois logiciels).
 
 - `crates/ic-coeur/src/parametres/pages.rs` : la clé (`pub const`), la variante de
-  `PageCommune`, sa place dans `PageCommune::TOUTES` et dans `cle()` ; son entrée dans la
-  navigation et ses mots de recherche. L'essai `chaque_page_commune_a_sa_cle` la vérifie seul.
+  `PageCommune` et sa place dans `PageCommune::TOUTES`. Le compilateur demande alors sa branche
+  dans `cle()` et dans `page()` (son titre, son icône, ses mots de recherche) ; `pages_communes`
+  et la navigation découlent de `TOUTES` et ne peuvent pas l'oublier. L'essai
+  `chaque_page_commune_a_sa_cle` vérifie `TOUTES` et que la navigation les a toutes.
+- `tests/compatibilite/api/les_parametres.rs` : la longueur du tableau que rend
+  `pages_communes` (**le compilateur la demande** : elle suit `TOUTES`), et une ligne dans
+  `docs/MIGRATION.md`.
 - `crates/ic-coeur/src/textes.rs` et `textes/catalogue.rs` : son titre, en français et en
   anglais ; `crates/ic-coeur/src/theme/icones.rs` : son icône.
 - `src/dessin/parametres.rs` : la branche du `match` de `page_montree` (**le compilateur la

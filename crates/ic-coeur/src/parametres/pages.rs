@@ -19,9 +19,12 @@ pub const A_PROPOS: &str = "a_propos";
 /// bibliothèque ; l'Accueil, facultatif, dessiné par le logiciel dans son cadre. Toute autre clé
 /// est une page du logiciel.
 ///
-/// Une page commune nouvelle : sa variante, sa clé dans [`PageCommune::cle`], sa place dans
-/// [`PageCommune::TOUTES`]. Le compilateur demande alors son dessin (le `match` des Paramètres
-/// est complet) et son rang dans l'essai `chaque_page_commune_a_sa_cle`, qui vérifie `TOUTES`.
+/// Une page commune nouvelle : sa variante et sa place dans [`PageCommune::TOUTES`]. Le
+/// compilateur demande alors sa clé ([`PageCommune::cle`]), son entrée dans la navigation
+/// ([`PageCommune::page`] : titre, icône, mots de recherche), son dessin (le `match` des
+/// Paramètres est complet) et son rang dans l'essai `chaque_page_commune_a_sa_cle`, qui
+/// vérifie `TOUTES`. [`pages_communes`] et [`navigation`] en découlent : elles ne peuvent pas
+/// l'oublier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PageCommune {
     /// L'Accueil ([`ACCUEIL`]).
@@ -35,7 +38,8 @@ pub enum PageCommune {
 }
 
 impl PageCommune {
-    /// Toutes les pages communes.
+    /// Toutes les pages communes, dans l'ordre de la navigation : l'Accueil, facultatif, en
+    /// premier ; les autres, toujours montrées, en bas ([`pages_communes`]).
     pub const TOUTES: [PageCommune; 4] = [
         PageCommune::Accueil,
         PageCommune::General,
@@ -57,42 +61,54 @@ impl PageCommune {
     pub fn de_cle(cle: &str) -> Option<PageCommune> {
         PageCommune::TOUTES.into_iter().find(|p| p.cle() == cle)
     }
+
+    /// Sa page dans la navigation : sa clé, son nom (dans la langue de `t`), son icône et les
+    /// mots de recherche de ce qu'elle montre.
+    pub fn page(self, t: &Textes) -> Page {
+        match self {
+            PageCommune::Accueil => Page::new(ACCUEIL, t.accueil, icones::ACCUEIL),
+            PageCommune::General => Page::new(GENERAL, t.general, icones::REGLAGES).avec_mots(&[
+                t.demarrer_avec_windows,
+                t.langue,
+                t.notifications,
+                t.journal,
+                t.ouvrir_le_journal,
+                t.effacer_le_journal,
+                t.journal_detaille,
+                t.remise_a_zero,
+                t.retablir,
+            ]),
+            PageCommune::MiseAJour => {
+                Page::new(MISE_A_JOUR, t.mise_a_jour, icones::MISE_A_JOUR).avec_mots(&[
+                    t.rechercher_mise_a_jour,
+                    t.chercher_mises_a_jour,
+                    t.dossier_installateurs,
+                    t.installer_maintenant,
+                    t.nouveautes,
+                ])
+            }
+            PageCommune::APropos => Page::new(A_PROPOS, t.a_propos, icones::A_PROPOS).avec_mots(&[
+                t.version.trim_end_matches("{}").trim(),
+                t.licence,
+                t.voir_licences,
+                t.credits,
+            ]),
+        }
+    }
 }
 
-/// Les trois pages communes, toujours en bas, dans cet ordre, avec ces noms (dans la langue
-/// de `t`) et ces icônes.
-pub fn pages_communes(t: &Textes) -> [Page; 3] {
-    [
-        Page::new(GENERAL, t.general, icones::REGLAGES).avec_mots(&[
-            t.demarrer_avec_windows,
-            t.langue,
-            t.notifications,
-            t.journal,
-            t.ouvrir_le_journal,
-            t.effacer_le_journal,
-            t.journal_detaille,
-            t.remise_a_zero,
-            t.retablir,
-        ]),
-        Page::new(MISE_A_JOUR, t.mise_a_jour, icones::MISE_A_JOUR).avec_mots(&[
-            t.rechercher_mise_a_jour,
-            t.chercher_mises_a_jour,
-            t.dossier_installateurs,
-            t.installer_maintenant,
-            t.nouveautes,
-        ]),
-        Page::new(A_PROPOS, t.a_propos, icones::A_PROPOS).avec_mots(&[
-            t.version.trim_end_matches("{}").trim(),
-            t.licence,
-            t.voir_licences,
-            t.credits,
-        ]),
-    ]
+/// Les pages communes toujours en bas de la navigation : toutes celles de
+/// [`PageCommune::TOUTES`] sauf la première, l'Accueil (facultatif, en premier :
+/// [`page_accueil`]), dans cet ordre. Leur nombre suit `TOUTES` ; le tableau rendu fait partie
+/// de l'API (`tests/compatibilite/`).
+pub fn pages_communes(t: &Textes) -> [Page; PageCommune::TOUTES.len() - 1] {
+    let [_accueil, en_bas @ ..] = PageCommune::TOUTES;
+    en_bas.map(|p| p.page(t))
 }
 
 /// La page « Accueil », facultative, en premier.
 pub fn page_accueil(t: &Textes) -> Page {
-    Page::new(ACCUEIL, t.accueil, icones::ACCUEIL)
+    PageCommune::Accueil.page(t)
 }
 
 /// Toute la navigation : l'Accueil s'il est voulu, les pages propres au logiciel (sans
