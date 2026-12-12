@@ -86,8 +86,9 @@ n'est pas caché. Ce qu'il ne voit pas, et qui reste à la discipline de chaque 
 ### Tenue (pur)
 - **Rôle** : décider de ce qu'on fait des fichiers : tourner, continuer, compter les pertes, mettre
   de côté un fichier qui n'est pas à nous, reprendre une dernière ligne abîmée, effacer le détaillé, déclarer ou retirer la déclaration
-  (le contrat `JOURNAUX_PARTAGES` de KVMSoft, version 1, **tel quel** :
-  `{"version":1,"journal":"<chemin complet>"}`).
+  (le contrat `JOURNAUX_PARTAGES` de KVMSoft, dans sa version `VERSION`, **tel quel** :
+  `{"version":…,"journal":"<chemin complet>"}`, dans le dossier `DOSSIER` ; les deux constantes
+  sont dans `journal/coeur/src/tenue/declaration.rs`, et nulle part ailleurs).
 - **Ne fait pas** : toucher au disque ; changer le contrat.
 - **Entrées / sorties** : tailles, lignes reconnues ou non, détaillé ou non, installé ou non,
   déclaration déjà là → ce qu'il faut faire. Après l'ouverture (ou « Effacer »), ce que l'écrivain
@@ -223,8 +224,9 @@ poser le crochet de plantage (§6).
 
 ## 6. Où vit l'état
 
-Dans l'Écrivain seul : la file, les répétitions en cours, les lignes perdues, les noms à cacher. Aucun état global : le logiciel garde son `Journal` et le donne à qui en a
-besoin.
+Dans l'Écrivain seul : la file, les répétitions en cours, les lignes perdues, les noms à cacher.
+Aucun état global : le logiciel garde son `Journal` et le donne à qui en a besoin. Il garde aussi
+l'heure d'allumage du détaillé dans ses réglages, comme aujourd'hui.
 
 **L'exception : le crochet de plantage.** Rust n'en tient qu'un pour tout le programme, et
 l'appelle sans paramètre ; deux états globaux le servent, commentés `// ÉTAT GLOBAL`
@@ -232,7 +234,7 @@ l'appelle sans paramètre ; deux états globaux le servent, commentés `// ÉTAT
 - `UN_A_LA_FOIS`, le verrou qui le pose : deux journaux ouverts en même temps ne doivent pas se
   faire perdre l'un l'autre (prendre l'ancien crochet et poser le neuf ne se font pas d'un coup) ;
 - `CE_FIL`, le rôle de chaque fil, un par fil : le crochet doit savoir si c'est le fil « journal »
-  qui plante (il n'attend pas qu'il finisse) ou celui qui écrit un plantage (il n'insiste pas). Le logiciel garde l'heure d'allumage du détaillé dans ses réglages, comme aujourd'hui.
+  qui plante (il n'attend pas qu'il finisse) ou celui qui écrit un plantage (il n'insiste pas).
 
 ## 7. Les fichiers écrits
 
@@ -246,7 +248,7 @@ Dans le dossier de données du logiciel, aux noms qu'il donne (`log.txt` pour Po
 | `<nom>-detaille` | mode détaillé : 1 Mio, sans copie, 24 h au plus | 1 | Écrivain | effacé à l'extinction, et à l'ouverture si le mode est éteint ; **jamais déclaré, jamais dans un rapport** |
 | `journal-sel` | le sel | 1 | Écrivain | refait au hasard (sauf tenu par un autre programme : un sel d'un jour) |
 | `journal-adopte` | les copies d'avant l'adoption sont effacées | 1 | Écrivain (principal) | jamais lu : seule sa présence compte |
-| `JournauxPartages\<logiciel>.json` | la déclaration, si le logiciel en veut une | 1 (contrat KVMSoft) | Écrivain | remplacée d'un coup |
+| `<DOSSIER>\<logiciel>.json` | la déclaration, si le logiciel en veut une ; `DOSSIER` (`tenue/declaration.rs`) est le seul endroit où le nom du dossier est écrit | `VERSION` (contrat KVMSoft) | Écrivain | remplacée d'un coup |
 | le rapport | là où l'utilisateur le veut | — | Fenêtre | — |
 
 `<nom>-ancien`, et les copies d'avant l'adoption, peuvent contenir des lignes **jamais nettoyées** :
@@ -285,7 +287,7 @@ programme lancé en administrateur (§2).
 |---|---|---|---|
 | journal | `Journal` | « journal » | ce que le logiciel tient pour noter |
 | ligne | `Ligne` | — | une chose notée, sur une seule ligne |
-| niveau | `Niveau` | — | info, attention ou erreur |
+| niveau | `NiveauDeLigne` | — | info, attention ou erreur |
 | auteur | `auteur` | — | la partie du logiciel qui note |
 | détaillé | `detaille` | « journal détaillé » | le mode qui note davantage, dans son fichier à part |
 | principal | `devenir_principal` | — | le seul lancement qui a le droit de tourner et de déclarer |
@@ -302,10 +304,10 @@ programme lancé en administrateur (§2).
 
 | Changement probable | Blocs touchés | Fichiers à toucher | Essai qui le prouve |
 |---|---|---|---|
-| une donnée privée de plus à reconnaître | Nettoyage | sa règle (son fichier, sa place dans `REGLES` de `nettoyage.rs`, sa marque dans `MARQUES` de `marques.rs` si elle en pose une neuve) ; son tableau d'essais (son fichier sous `tests/essais/`, son `mod`) | la ligne inventée (`verifier`), et « rien ne survit ». Un oubli ne passe pas en silence : une règle hors de `REGLES` ne sert à rien, le compilateur le dit ; une marque neuve non déclarée est reprise au second nettoyage, `verifier` le voit ; un fichier d'essais sans son `mod` fait échouer `chaque_fichier_d_essais_est_compile` |
+| une donnée privée de plus à reconnaître | Nettoyage | sa règle (son fichier, sa place dans `REGLES` de `nettoyage.rs`, sa marque dans `MARQUES` de `marques.rs` si elle en pose une neuve) ; son tableau d'essais (son fichier sous `tests/essais/`, son `mod`) | la ligne inventée (`verifier`), et « rien ne survit ». Un oubli ne passe pas en silence : une règle hors de `REGLES` ne sert à rien, le compilateur le dit ; une marque neuve non déclarée est reprise au second nettoyage, `verifier` le voit ; un fichier d'essais sans son `mod` fait échouer `chaque_fichier_d_essais_est_compile` (une garde dans chaque paquet) ; une règle de `REGLES` sans ses déclencheurs dans `DECLENCHEURS` (`tests/essais/proprietes.rs`, ce que le générateur `piege()` tire au hasard) fait échouer `chaque_regle_est_tiree` |
 | un logiciel de plus | aucun | son code seulement | ses essais |
 | l'envoi en ligne, si le propriétaire le décide un jour | Fenêtre (un bouton de plus) | `signaler.rs` ; l'envoi lui-même dans une pièce nouvelle | aucun envoi sans clic |
-| un contrat de déclaration version 2 | Tenue | un fichier | l'essai croisé |
+| un contrat de déclaration version 2 | Tenue | un fichier (`tenue/declaration.rs` : `VERSION`, et `DOSSIER` s'il change) ; le bord Windows, le programme d'essai et les essais prennent `DOSSIER` | l'essai croisé |
 
 ## 12. Les doutes
 
