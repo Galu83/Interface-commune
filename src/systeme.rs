@@ -8,7 +8,7 @@
 pub(crate) use crate::bords::systeme::fenetre::hwnd;
 
 pub use crate::bords::systeme::dossier::{choisir_dossier, disque_local, dossier_de_depart};
-pub(crate) use crate::bords::systeme::ecran::{bouton_enfonce, centree};
+pub(crate) use crate::bords::systeme::ecran::{bouton_enfonce, centree, zone_de_travail_de_la_souris};
 pub use crate::bords::systeme::ecran::{
     ecran_autour, effets_d_animation, position_souris, temps_double_clic, zone_de_travail_pres_de,
 };

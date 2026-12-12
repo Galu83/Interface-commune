@@ -17,7 +17,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use ic_coeur::gestes::signaler::{Attente, Copies, sortie as octets};
+use ic_coeur::gestes::signaler::{Attente, Copies, sortie as octets, taille_d_ouverture};
 
 use super::autres::{AutresFenetres, Cadre, Contenu, Ouverture};
 use super::parametres::icone_fenetre;
@@ -30,7 +30,8 @@ use sortie::{Bord, BordWindows, Destination};
 
 /// La clé de la fenêtre : une seule à la fois par logiciel.
 pub const CLE: &str = "signaler-un-probleme";
-/// Sa taille d'ouverture et sa plus petite taille (points), décidées par le cœur.
+/// Sa taille d'ouverture voulue et sa plus petite taille (points), décidées par le cœur ; sur un
+/// petit écran, la taille d'ouverture est bornée à la zone de travail.
 pub use ic_coeur::gestes::signaler::{TAILLE, TAILLE_MIN};
 
 /// Ce que le logiciel fournit : la description donne le rapport, ou la raison de l'échec, montrée
@@ -49,7 +50,10 @@ pub fn ouvrir(
     preparer: impl Fn(String) -> Result<String, String> + Send + Sync + 'static,
 ) -> bool {
     let textes = reglages.textes();
-    let ouverture = Ouverture::new(textes.signaler_titre, TAILLE)
+    // Centrée sur l'écran de la souris : bornée à sa zone de travail (un petit écran).
+    let taille = crate::systeme::zone_de_travail_de_la_souris()
+        .map_or(TAILLE, |(zone, echelle)| taille_d_ouverture(zone, echelle));
+    let ouverture = Ouverture::new(textes.signaler_titre, taille)
         .taille_min(TAILLE_MIN)
         .icone(icone_fenetre(reglages, choix_windows().sombre));
     let bord = BordWindows {

@@ -8,11 +8,13 @@ use windows::Win32::Foundation::{POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
 };
+use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetDoubleClickTime, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetCursorPos, SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
+    USER_DEFAULT_SCREEN_DPI,
 };
 use windows::core::BOOL;
 
@@ -70,6 +72,22 @@ pub fn position_souris() -> Option<[i32; 2]> {
     // SAFETY: un POINT local.
     unsafe { GetCursorPos(&mut p) }.ok()?;
     Some([p.x, p.y])
+}
+
+/// La zone de travail de l'écran de la souris (largeur et hauteur en pixels, sans la barre des
+/// tâches) et l'échelle de cet écran (1,5 pour 150 %) : là où s'ouvre une fenêtre centrée.
+pub(crate) fn zone_de_travail_de_la_souris() -> Option<([i32; 2], f32)> {
+    let [x, y] = position_souris()?;
+    let (_, [g, h, d, b]) = ecran_autour(x, y)?;
+    let (mut dpi_x, mut dpi_y) = (0, 0);
+    // SAFETY: deux entiers locaux, que GetDpiForMonitor remplit ; l'écran vient de
+    // MonitorFromPoint, qui rend toujours un écran avec MONITOR_DEFAULTTONEAREST.
+    unsafe {
+        let m = MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST);
+        GetDpiForMonitor(m, MDT_EFFECTIVE_DPI, &mut dpi_x, &mut dpi_y)
+    }
+    .ok()?;
+    Some(([d - g, b - h], dpi_y as f32 / USER_DEFAULT_SCREEN_DPI as f32))
 }
 
 /// Un bouton de la souris (gauche, droit ou milieu) est-il enfoncé en ce moment ? État réel

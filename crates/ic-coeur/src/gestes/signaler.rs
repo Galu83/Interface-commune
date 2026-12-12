@@ -14,11 +14,29 @@ use crate::theme::Ton;
 
 /// Ce que l'utilisateur peut décrire, au plus (caractères).
 pub const DESCRIPTION_MAX: usize = 4_000;
-/// La taille d'ouverture de la fenêtre (points) : en entier sur un écran de 1366 × 768 à 150 %,
-/// ou de 1920 × 1080 à 200 %.
+/// La taille d'ouverture voulue de la fenêtre (points, intérieure) ; sur un écran trop petit,
+/// elle est bornée à la zone de travail ([`taille_d_ouverture`]).
 pub const TAILLE: [f32; 2] = [600.0, 440.0];
 /// La plus petite taille intérieure de la fenêtre (points).
 pub const TAILLE_MIN: [f32; 2] = [360.0, 320.0];
+/// La hauteur de la barre de titre de Windows 11 (points), au-dessus de la taille intérieure.
+pub const BARRE_DE_TITRE: f32 = 32.0;
+
+/// La taille d'ouverture (points, intérieure) sur l'écran où la fenêtre s'ouvre : [`TAILLE`],
+/// rapetissée pour que la fenêtre et sa barre de titre tiennent dans la zone de travail (l'écran
+/// sans la barre des tâches), jamais sous [`TAILLE_MIN`]. `zone` : la largeur et la hauteur de la
+/// zone de travail, en pixels ; `echelle` : celle de cet écran (1,5 pour 150 %). Une échelle
+/// nulle ou illisible laisse [`TAILLE`].
+pub fn taille_d_ouverture(zone: [i32; 2], echelle: f32) -> [f32; 2] {
+    let place = [
+        zone[0] as f32 / echelle,
+        zone[1] as f32 / echelle - BARRE_DE_TITRE,
+    ];
+    [
+        TAILLE[0].min(place[0]).max(TAILLE_MIN[0]),
+        TAILLE[1].min(place[1]).max(TAILLE_MIN[1]),
+    ]
+}
 
 /// L'écran montré.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
