@@ -3,6 +3,8 @@
 //! modifications ? », devant tout le reste, avec son compte à rebours. Chacune prend l'heure
 //! de l'image, donnée au début du dessin, et s'en sert jusqu'au bout.
 
+use std::time::Instant;
+
 use egui::{CornerRadius, RichText, Sense, vec2};
 
 use super::Parametres;
@@ -36,10 +38,13 @@ impl Parametres {
     }
 
     /// La bulle « Annuler », quelques secondes après un changement.
-    pub(super) fn bulle_annuler(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages) {
-        let Some(maintenant) = self.heure() else {
-            return;
-        };
+    pub(super) fn bulle_annuler(
+        &mut self,
+        ui: &mut egui::Ui,
+        p: &Palette,
+        l: &dyn Reglages,
+        maintenant: Instant,
+    ) {
         let Some(a) = self.annulation.a_annuler(maintenant).cloned() else {
             return;
         };
@@ -70,11 +75,15 @@ impl Parametres {
     /// La carte « Conserver ces modifications ? », devant les Paramètres (le reste ne répond
     /// plus tant qu'elle est là), avec le compte à rebours. « Revenir » est le bouton par
     /// défaut (Entrée) ; Échap = « Revenir ».
-    pub(super) fn carte_conserver(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages) {
-        let en_attente = self
-            .heure()
-            .and_then(|m| Some((m, self.confirmation.en_attente(m)?.titre.clone())));
-        let Some((maintenant, titre)) = en_attente else {
+    pub(super) fn carte_conserver(
+        &mut self,
+        ui: &mut egui::Ui,
+        p: &Palette,
+        l: &dyn Reglages,
+        maintenant: Instant,
+    ) {
+        let en_attente = self.confirmation.en_attente(maintenant).map(|a| a.titre.clone());
+        let Some(titre) = en_attente else {
             self.focus_conserver = false;
             return;
         };

@@ -1,6 +1,8 @@
 //! La page commune « À propos » : le logo, le nom, la version et ce que fait le logiciel,
 //! la licence, les cartes propres au logiciel, puis les crédits.
 
+use std::time::Instant;
+
 use egui::RichText;
 
 use super::Parametres;
@@ -13,7 +15,15 @@ use crate::theme::{Palette, TAILLE_PETIT};
 use crate::{Communs, Reglages, cles, icones};
 
 impl Parametres {
-    pub(super) fn page_a_propos(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages, c: &Communs) {
+    /// `maintenant` : l'heure de l'image, qui date ce que le logiciel ajoute à la page.
+    pub(super) fn page_a_propos(
+        &mut self,
+        ui: &mut egui::Ui,
+        p: &Palette,
+        l: &dyn Reglages,
+        c: &Communs,
+        maintenant: Instant,
+    ) {
         let id = l.identite();
         let t = self.textes.clone();
         // Le logo, le nom et la version, puis ce que fait le logiciel.
@@ -53,7 +63,7 @@ impl Parametres {
             carte_info(ui, p, icones::LICENCE, t.licence, &sous_licence);
         }
         // Les cartes propres au logiciel, avant les crédits.
-        self.avec_contexte(ui, p, l, |l, ui, c| l.dessiner_a_propos(ui, c));
+        self.avec_contexte(ui, p, l, maintenant, |l, ui, c| l.dessiner_a_propos(ui, c));
         if !c.credits.is_empty() {
             titre_section(ui, t.credits);
             dessin::cadre_carte(p).show(ui, |ui| {

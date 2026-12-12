@@ -2,6 +2,8 @@
 //! propres au logiciel, le journal (et « Effacer » avec confirmation), puis « Rétablir les
 //! réglages par défaut ».
 
+use std::time::Instant;
+
 use super::Parametres;
 use crate::dessin::{
     Genre, bouton, carte, carte_large, interrupteur_ecrit, place_des_boutons, titre_section,
@@ -12,19 +14,34 @@ use crate::{Communs, Reglages, cles, icones};
 
 impl Parametres {
     /// Toute la page, de haut en bas.
-    pub(super) fn page_general(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages, c: &Communs) {
-        self.demarrage(ui, p, l, c);
-        self.langue(ui, p, l, c);
-        self.notifications(ui, p, l, c);
+    /// `maintenant` : l'heure de l'image, qui date chaque réglage changé.
+    pub(super) fn page_general(
+        &mut self,
+        ui: &mut egui::Ui,
+        p: &Palette,
+        l: &dyn Reglages,
+        c: &Communs,
+        maintenant: Instant,
+    ) {
+        self.demarrage(ui, p, l, c, maintenant);
+        self.langue(ui, p, l, c, maintenant);
+        self.notifications(ui, p, l, c, maintenant);
         // Les cartes propres au logiciel, avant le journal.
-        self.avec_contexte(ui, p, l, |l, ui, c| l.dessiner_general(ui, c));
+        self.avec_contexte(ui, p, l, maintenant, |l, ui, c| l.dessiner_general(ui, c));
         self.journal(ui, p, l, c);
-        self.journal_detaille(ui, p, l, c);
+        self.journal_detaille(ui, p, l, c, maintenant);
         self.remise_a_zero(ui, p, l);
     }
 
     /// « Démarrer avec Windows » : grisé, avec la raison, quand c'est interdit.
-    fn demarrage(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages, c: &Communs) {
+    fn demarrage(
+        &mut self,
+        ui: &mut egui::Ui,
+        p: &Palette,
+        l: &dyn Reglages,
+        c: &Communs,
+        maintenant: Instant,
+    ) {
         let Some(actif) = c.demarrage else {
             return;
         };
@@ -43,9 +60,7 @@ impl Parametres {
                 });
             },
         );
-        if v != actif
-            && let Some(maintenant) = self.heure()
-        {
+        if v != actif {
             self.changer_a(
                 l,
                 cles::DEMARRAGE,
@@ -58,7 +73,7 @@ impl Parametres {
     }
 
     /// La langue du logiciel, dans une liste.
-    fn langue(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages, c: &Communs) {
+    fn langue(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages, c: &Communs, maintenant: Instant) {
         let Some((langue, langues)) = &c.langue else {
             return;
         };
@@ -74,9 +89,7 @@ impl Parametres {
                     }
                 });
         });
-        if choix != *langue
-            && let Some(maintenant) = self.heure()
-        {
+        if choix != *langue {
             self.changer_a(
                 l,
                 cles::LANGUE,
@@ -89,7 +102,14 @@ impl Parametres {
     }
 
     /// Les notifications, et « Essayer » si le logiciel le propose.
-    fn notifications(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages, c: &Communs) {
+    fn notifications(
+        &mut self,
+        ui: &mut egui::Ui,
+        p: &Palette,
+        l: &dyn Reglages,
+        c: &Communs,
+        maintenant: Instant,
+    ) {
         let Some(actif) = c.notifications else {
             return;
         };
@@ -108,9 +128,7 @@ impl Parametres {
                 }
             },
         );
-        if v != actif
-            && let Some(maintenant) = self.heure()
-        {
+        if v != actif {
             self.changer_a(
                 l,
                 cles::NOTIFICATIONS,
@@ -173,7 +191,14 @@ impl Parametres {
     }
 
     /// Le journal détaillé, si le logiciel le propose.
-    fn journal_detaille(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages, c: &Communs) {
+    fn journal_detaille(
+        &mut self,
+        ui: &mut egui::Ui,
+        p: &Palette,
+        l: &dyn Reglages,
+        c: &Communs,
+        maintenant: Instant,
+    ) {
         let Some(actif) = c.journal_detaille else {
             return;
         };
@@ -189,9 +214,7 @@ impl Parametres {
                 interrupteur_ecrit(ui, p, &t, &mut v);
             },
         );
-        if v != actif
-            && let Some(maintenant) = self.heure()
-        {
+        if v != actif {
             self.changer_a(
                 l,
                 cles::JOURNAL_DETAILLE,

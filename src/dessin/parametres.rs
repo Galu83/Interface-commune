@@ -76,9 +76,6 @@ pub struct Parametres {
     /// Les « effets d'animation » de Windows, tels qu'ils étaient au début de l'image
     /// (donnés par [`crate::parametres`] : le dessin ne lit pas Windows).
     animations: bool,
-    /// L'heure de l'image en cours, lue une fois par [`crate::parametres`] (le dessin ne lit
-    /// pas l'horloge) ; `None` avant la première image.
-    maintenant: Option<Instant>,
 }
 
 /// Un numéro propre à chaque ouverture des Paramètres, pour que chacune reparte avec des
@@ -123,7 +120,6 @@ impl Parametres {
             session: numero_d_ouverture(),
             recherche_page: String::new(),
             animations: true,
-            maintenant: None,
         }
     }
 
@@ -196,7 +192,6 @@ impl Parametres {
         (animations, maintenant): (bool, Instant),
     ) {
         self.animations = animations;
-        self.maintenant = Some(maintenant);
         self.suivre(l);
         self.tic_a(l, maintenant);
         let largeur = self.largeur_navigation(ui, l);
@@ -240,22 +235,18 @@ impl Parametres {
                             })
                             .show(ui, |ui| {
                                 ui.set_max_width(ui.available_width().max(300.0));
-                                self.page_montree(ui, p, l);
+                                self.page_montree(ui, p, l, maintenant);
                             });
                     });
             });
         // « Conserver ces modifications ? », devant tout le reste.
-        self.carte_conserver(ui, p, l);
+        self.carte_conserver(ui, p, l, maintenant);
     }
 
-    /// L'heure de l'image en cours, donnée par [`Parametres::dessiner`] avant tout dessin : le
-    /// dessin ne lit jamais l'horloge. `None` avant la première image, quand rien n'est encore
-    /// dessiné, donc aucun geste à dater.
-    pub(super) fn heure(&self) -> Option<Instant> {
-        self.maintenant
-    }
-
-    fn page_montree(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages) {
+    /// La page montrée. `maintenant` : l'heure de l'image, donnée par [`Parametres::dessiner`]
+    /// (le dessin ne lit jamais l'horloge) et passée à chaque dessin qui date un geste : aucun
+    /// geste ne se dessine sans elle.
+    fn page_montree(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages, maintenant: Instant) {
         let Some(page) = self.pages.get(self.page).cloned() else {
             return;
         };
@@ -263,19 +254,21 @@ impl Parametres {
         self.bandeau_redemarrer(ui, p, l);
         self.entete(ui, p, &page.titre);
         self.avant_image = l.instantane();
-        self.bulle_annuler(ui, p, l);
+        self.bulle_annuler(ui, p, l, maintenant);
         let communs = l.communs();
         // Complet : une page commune nouvelle ne part pas chez le logiciel sans qu'on le voie.
         match modele::PageCommune::de_cle(&page.cle) {
-            Some(modele::PageCommune::General) => self.page_general(ui, p, l, &communs),
-            Some(modele::PageCommune::MiseAJour) => self.page_mise_a_jour(ui, p, l, &communs),
-            Some(modele::PageCommune::APropos) => self.page_a_propos(ui, p, l, &communs),
+            Some(modele::PageCommune::General) => self.page_general(ui, p, l, &communs, maintenant),
+            Some(modele::PageCommune::MiseAJour) => {
+                self.page_mise_a_jour(ui, p, l, &communs, maintenant);
+            }
+            Some(modele::PageCommune::APropos) => self.page_a_propos(ui, p, l, &communs, maintenant),
             // L'Accueil et les pages propres : dessinés par le logiciel, dans le cadre commun.
             Some(modele::PageCommune::Accueil) | None => {
-                self.avec_contexte(ui, p, l, |l, ui, c| l.dessiner_page(&page.cle, ui, c));
+                self.avec_contexte(ui, p, l, maintenant, |l, ui, c| l.dessiner_page(&page.cle, ui, c));
             }
         }
         // Le bas de la fenêtre, sous toutes les pages.
-        self.avec_contexte(ui, p, l, |l, ui, c| l.dessiner_pied(ui, c));
+        self.avec_contexte(ui, p, l, maintenant, |l, ui, c| l.dessiner_pied(ui, c));
     }
 }

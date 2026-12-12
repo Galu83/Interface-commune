@@ -3,6 +3,8 @@
 //! avec), les nouveautés, puis les recherches automatiques et le dossier des installateurs.
 //! Ce qu'on montre dans chaque état, le cœur le décide (`ic_coeur::parametres`, bloc E).
 
+use std::time::Instant;
+
 use egui::RichText;
 
 use super::Parametres;
@@ -20,18 +22,24 @@ use ic_coeur::parametres::{
 impl Parametres {
     /// Toute la page : ce que la bibliothèque dessine, les changements rendus au logiciel, puis
     /// ce que le logiciel ajoute ([`Reglages::dessiner_mise_a_jour`]).
-    pub(super) fn page_mise_a_jour(&mut self, ui: &mut egui::Ui, p: &Palette, l: &dyn Reglages, c: &Communs) {
+    /// `maintenant` : l'heure de l'image, qui date chaque réglage changé.
+    pub(super) fn page_mise_a_jour(
+        &mut self,
+        ui: &mut egui::Ui,
+        p: &Palette,
+        l: &dyn Reglages,
+        c: &Communs,
+        maintenant: Instant,
+    ) {
         let t = self.textes.clone();
         carte_de_l_etat(ui, p, &t, l, c);
         nouveautes(ui, p, &t, c);
         titre_section(ui, t.reglages);
-        if let Some((cle, titre, avant, apres)) = recherches(ui, p, &t, c)
-            && let Some(maintenant) = self.heure()
-        {
+        if let Some((cle, titre, avant, apres)) = recherches(ui, p, &t, c) {
             self.changer_a(l, cle, titre, avant, apres, maintenant);
         }
         dossier(ui, p, &t, l, c);
-        self.avec_contexte(ui, p, l, |l, ui, c| l.dessiner_mise_a_jour(ui, c));
+        self.avec_contexte(ui, p, l, maintenant, |l, ui, c| l.dessiner_mise_a_jour(ui, c));
     }
 }
 
