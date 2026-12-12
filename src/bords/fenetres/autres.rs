@@ -9,8 +9,9 @@
 //! - `garage` : les fenêtres fermées, gardées cachées et reprises (C-131) ;
 //! - `relance` : la boucle perdue puis relancée, les fenêtres remontrées (C-135) ;
 //! - `reveil` : le réveil de la fenêtre principale, qui les dessine ;
-//! - `delais` : les attentes avant une création (création ratée, affichage changé,
-//!   destruction récente) ;
+//! - `delais` : le signal d'un changement d'affichage ; les attentes avant une création
+//!   (création ratée, affichage changé, destruction récente) se décident dans le cœur
+//!   (`ic_coeur::gestes::attentes`) ;
 //! - `essais` : les essais, sur le faux moteur egui (`super::faux_moteur`).
 
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -34,14 +35,15 @@ mod reveil;
 mod essais;
 
 pub(crate) use delais::affichage_change;
-pub use delais::{REPRISE, attente_avant_creation, depuis_le_changement};
+pub use delais::depuis_le_changement;
 pub use fenetre::{IMAGES_CACHEES, garder_cachees};
+pub use ic_coeur::gestes::attentes::{REPRISE, attente_avant_creation};
 pub use ic_coeur::gestes::garage::GARAGE_MAX;
 pub use ouverture::{Cadre, Contenu, Ouverture};
 pub(crate) use registre::Jeton;
 
-use delais::Destructions;
 use garage::Gardee;
+use ic_coeur::gestes::attentes::Destructions;
 use registre::{Ouverte, Registre};
 
 /// Les autres fenêtres du logiciel. Se clone et s'utilise depuis n'importe quel fil ; la
@@ -54,7 +56,7 @@ pub struct AutresFenetres {
     /// prête : une demande venue d'un autre fil la réveille.
     racine: Arc<AtomicIsize>,
     /// Les fenêtres retirées qui n'ont pas encore disparu (les créations attendent).
-    destructions: Arc<Mutex<Destructions>>,
+    destructions: Arc<Mutex<Destructions<std::time::Instant>>>,
     /// Les fenêtres fermées gardées cachées (C-131).
     garage: Arc<Mutex<Garage<Gardee>>>,
     /// Le contexte egui de la boucle qui a dessiné la dernière fois (C-135).

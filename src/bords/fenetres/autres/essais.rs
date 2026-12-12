@@ -9,13 +9,10 @@ mod relance;
 mod rouverte;
 mod verrous;
 
-use super::delais::{
-    APRES_DESTRUCTION, CREATIONS_MAX, DESTRUCTION_MAX, NOUVEL_ESSAI, PREMIER_NOUVEL_ESSAI, VERIFICATION,
-    attente_apres_destruction,
-};
 use super::*;
 use crate::place::Place;
 use egui::ViewportCommand;
+use ic_coeur::gestes::attentes::{APRES_DESTRUCTION, CREATIONS_MAX, NOUVEL_ESSAI, PREMIER_NOUVEL_ESSAI};
 
 #[derive(Clone, Default)]
 struct Trace(Arc<Mutex<Vec<String>>>);
@@ -98,82 +95,6 @@ fn creation_ratee_sans_panique_puis_nouvel_essai() {
     CREATION_RATEE.with(|c| c.set(false));
     assert!(!f.ouverte("p"), "abandonnée après {CREATIONS_MAX} échecs");
     assert!(trace.0.lock().unwrap().iter().any(|l| l == "p fermée"));
-}
-
-/// L'attente avant la création d'une fenêtre : après un changement d'affichage, jusqu'à la
-/// fin de la reprise ; après une création ratée, jusqu'au nouvel essai ; le plus long des
-/// deux ; rien sinon (dessiner tout de suite).
-#[test]
-fn attendre_ou_dessiner() {
-    use std::time::Duration as D;
-    let ms = D::from_millis;
-    // Aucun changement d'affichage, aucun échec : dessiner.
-    assert_eq!(attente_avant_creation(None, None, None), None);
-    // Un changement d'affichage tout juste arrivé : attendre la reprise entière.
-    assert_eq!(attente_avant_creation(Some(D::ZERO), None, None), Some(REPRISE));
-    // À mi-chemin : attendre le reste.
-    assert_eq!(attente_avant_creation(Some(ms(400)), None, None), Some(ms(600)));
-    // Reprise finie (pile, ou bien après) : dessiner.
-    assert_eq!(attente_avant_creation(Some(REPRISE), None, None), None);
-    assert_eq!(attente_avant_creation(Some(D::from_secs(30)), None, None), None);
-    // Une création ratée attend son nouvel essai ; avec un changement d'affichage : le plus
-    // long des deux.
-    assert_eq!(attente_avant_creation(None, Some(ms(500)), None), Some(ms(500)));
-    assert_eq!(
-        attente_avant_creation(Some(ms(900)), Some(ms(500)), None),
-        Some(ms(500))
-    );
-    assert_eq!(
-        attente_avant_creation(Some(ms(100)), Some(ms(500)), None),
-        Some(ms(900))
-    );
-    // Un reste nul n'est pas une attente.
-    assert_eq!(attente_avant_creation(None, Some(D::ZERO), None), None);
-    // Jamais plus d'une seconde d'attente pour un changement d'affichage.
-    assert!(REPRISE <= D::from_secs(1));
-}
-
-/// La création après destruction : rien ne se crée tant qu'une fenêtre retirée existe,
-/// ni pendant 100 ms après la dernière destruction ; une fenêtre qui ne disparaît pas
-/// n'attend pas plus de 2 s ; une destruction constatée tard date de son retrait.
-#[test]
-fn creation_apres_destruction() {
-    use std::time::{Duration as D, Instant};
-    let t0 = Instant::now();
-    let ms = D::from_millis;
-    // La décision pure.
-    assert_eq!(attente_apres_destruction(false, None), None);
-    assert_eq!(attente_apres_destruction(true, None), Some(VERIFICATION));
-    assert_eq!(attente_apres_destruction(false, Some(ms(30))), Some(ms(70)));
-    assert_eq!(attente_apres_destruction(false, Some(APRES_DESTRUCTION)), None);
-    assert_eq!(attente_apres_destruction(false, Some(D::from_secs(9))), None);
-
-    // Rien de retiré : créer.
-    let mut d = Destructions::default();
-    assert_eq!(d.attente(t0, |_| true), None);
-
-    // Deux fenêtres retirées, encore là : attendre la vérification suivante.
-    d.retiree(10, t0);
-    d.retiree(11, t0);
-    assert_eq!(d.attente(t0 + ms(5), |_| true), Some(VERIFICATION));
-    // L'une détruite, l'autre encore là : toujours attendre.
-    assert_eq!(d.attente(t0 + ms(20), |h| h == 11), Some(VERIFICATION));
-    // Les deux détruites à t0 + 30 ms : encore 100 ms de calme.
-    assert_eq!(d.attente(t0 + ms(30), |_| false), Some(APRES_DESTRUCTION));
-    assert_eq!(d.attente(t0 + ms(80), |_| false), Some(ms(50)));
-    // Le calme passé : créer.
-    assert_eq!(d.attente(t0 + ms(130), |_| false), None);
-
-    // Une fenêtre qui ne disparaît jamais n'arrête pas la création pour toujours.
-    let mut d = Destructions::default();
-    d.retiree(20, t0);
-    assert_eq!(d.attente(t0 + ms(500), |_| true), Some(VERIFICATION));
-    assert_eq!(d.attente(t0 + DESTRUCTION_MAX + ms(1), |_| true), None);
-
-    // Détruite il y a longtemps (personne ne regardait) : pas de calme de plus.
-    let mut d = Destructions::default();
-    d.retiree(30, t0);
-    assert_eq!(d.attente(t0 + D::from_secs(1), |_| false), None);
 }
 
 /// Une création différée (une fenêtre vient d'être retirée) ne montre rien à egui :

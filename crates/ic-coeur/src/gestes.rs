@@ -24,6 +24,7 @@
 
 pub mod aiguilleur;
 pub mod alerte;
+pub mod attentes;
 pub mod choix;
 pub mod clavier;
 pub mod clics;

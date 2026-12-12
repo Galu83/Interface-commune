@@ -6,10 +6,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
+use ic_coeur::gestes::attentes::attente_avant_creation;
 use ic_coeur::gestes::rouverture::Rouverture;
 use ic_coeur::gestes::secours::{Fautes, Relance};
 
-use super::delais::{attente_avant_creation, depuis_le_changement};
+use super::delais::depuis_le_changement;
 use super::fenetre::Fenetre;
 use super::garage::Gardee;
 use super::ouverture::{Contenu, Ouverture};

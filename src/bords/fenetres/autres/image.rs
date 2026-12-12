@@ -7,7 +7,11 @@ use std::time::{Duration, Instant};
 
 use egui::ViewportId;
 
-use super::delais::{CREATIONS_MAX, SUIVI_DE_LA_REPRISE, attente_du_nouvel_essai, depuis_le_changement};
+use ic_coeur::gestes::attentes::{
+    CREATIONS_MAX, SUIVI_DE_LA_REPRISE, abandonner_la_creation, attente_du_nouvel_essai,
+};
+
+use super::delais::depuis_le_changement;
 use super::fenetre::Apres;
 use super::registre::Partagee;
 use super::{AutresFenetres, id_de};
@@ -174,7 +178,7 @@ impl AutresFenetres {
         };
         let attente = attente_du_nouvel_essai(n);
         *verrou(&f.marques.pas_avant) = Some(Instant::now() + attente);
-        if n >= CREATIONS_MAX {
+        if abandonner_la_creation(n) {
             crate::sonde::noter(format!(
                 "Fenêtre « {cle} » : Windows n'a pas pu la créer ({n} essais de suite) ; fermée."
             ));
