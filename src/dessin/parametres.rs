@@ -27,7 +27,7 @@ use ic_coeur::parametres::{self as coeur, PageSuivie, SuiviNavigation};
 
 use crate::parametres::modele;
 pub use contexte::Contexte;
-use modele::{Annulation, Confirmation, Page};
+use modele::{Annulation, Conservation, Page};
 
 /// Le logo dessiné, gardé entre deux images (une texture par taille et par thème).
 struct Logo {
@@ -52,7 +52,7 @@ pub struct Parametres {
     /// Les changements que « Annuler » peut encore défaire.
     pub annulation: Annulation,
     /// « Conserver ces modifications ? » : ce qui attend la réponse.
-    pub confirmation: Confirmation,
+    pub confirmation: Conservation,
     /// Le focus est déjà posé sur « Revenir » (le bouton par défaut) pour cette carte.
     focus_conserver: bool,
     /// Le redémarrage demandé par un réglage (la raison), jusqu'au redémarrage.
@@ -111,7 +111,7 @@ impl Parametres {
             sous_page: None,
             recherche: String::new(),
             annulation: Annulation::default(),
-            confirmation: Confirmation::default(),
+            confirmation: Conservation::default(),
             focus_conserver: false,
             redemarrage: None,
             avant_image: None,

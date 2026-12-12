@@ -29,5 +29,6 @@ pub type Annulation = ic_coeur::parametres::Annulation<Instant>;
 pub type AConfirmer = ic_coeur::parametres::AConfirmer<Instant>;
 
 /// « Conserver ces modifications ? » ([`ic_coeur::parametres::Confirmation`]), compté en
-/// `Instant`.
-pub type Confirmation = ic_coeur::parametres::Confirmation<Instant>;
+/// `Instant`. Nommée `Conservation` pour ne pas se confondre avec l'alerte du volet
+/// (`briques::Alerte`, aussi nommée `Confirmation`).
+pub type Conservation = ic_coeur::parametres::Confirmation<Instant>;

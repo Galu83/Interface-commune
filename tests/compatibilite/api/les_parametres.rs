@@ -63,38 +63,38 @@ mod parametres {
             ic::parametres::modele::Annulation::annuler;
         let _: fn(&mut ic::parametres::modele::Annulation) = ic::parametres::modele::Annulation::oublier;
         let _: fn(&ic::parametres::modele::Retour) -> bool = ic::parametres::modele::Retour::est_vide;
-        let _: fn(&mut ic::parametres::modele::Confirmation, &str, &str, ic::Valeur, &ic::Valeur, Instant) =
-            ic::parametres::modele::Confirmation::changer;
+        let _: fn(&mut ic::parametres::modele::Conservation, &str, &str, ic::Valeur, &ic::Valeur, Instant) =
+            ic::parametres::modele::Conservation::changer;
         let _: fn(
-            &mut ic::parametres::modele::Confirmation,
+            &mut ic::parametres::modele::Conservation,
             &str,
             Vec<ic::parametres::modele::Changement>,
             Instant,
-        ) = ic::parametres::modele::Confirmation::changer_groupe;
-        let _: fn(&mut ic::parametres::modele::Confirmation, &str, ic::Instantane, Instant) =
-            ic::parametres::modele::Confirmation::changer_brouillon;
+        ) = ic::parametres::modele::Conservation::changer_groupe;
+        let _: fn(&mut ic::parametres::modele::Conservation, &str, ic::Instantane, Instant) =
+            ic::parametres::modele::Conservation::changer_brouillon;
         let _: fn(
-            &ic::parametres::modele::Confirmation,
+            &ic::parametres::modele::Conservation,
             Instant,
-        ) -> Option<&ic::parametres::modele::AConfirmer> = ic::parametres::modele::Confirmation::en_attente;
-        let _: fn(&ic::parametres::modele::Confirmation, Instant) -> Option<Duration> =
-            ic::parametres::modele::Confirmation::reste;
-        let _: fn(&ic::parametres::modele::Confirmation, Instant) -> Option<u64> =
-            ic::parametres::modele::Confirmation::secondes;
-        let _: fn(&ic::parametres::modele::Confirmation, Instant) -> Option<Duration> =
-            ic::parametres::modele::Confirmation::prochain_changement;
-        let _: fn(&mut ic::parametres::modele::Confirmation, Instant) -> bool =
-            ic::parametres::modele::Confirmation::conserver;
-        let _: fn(&mut ic::parametres::modele::Confirmation) -> ic::parametres::modele::Retour =
-            ic::parametres::modele::Confirmation::revenir;
+        ) -> Option<&ic::parametres::modele::AConfirmer> = ic::parametres::modele::Conservation::en_attente;
+        let _: fn(&ic::parametres::modele::Conservation, Instant) -> Option<Duration> =
+            ic::parametres::modele::Conservation::reste;
+        let _: fn(&ic::parametres::modele::Conservation, Instant) -> Option<u64> =
+            ic::parametres::modele::Conservation::secondes;
+        let _: fn(&ic::parametres::modele::Conservation, Instant) -> Option<Duration> =
+            ic::parametres::modele::Conservation::prochain_changement;
+        let _: fn(&mut ic::parametres::modele::Conservation, Instant) -> bool =
+            ic::parametres::modele::Conservation::conserver;
+        let _: fn(&mut ic::parametres::modele::Conservation) -> ic::parametres::modele::Retour =
+            ic::parametres::modele::Conservation::revenir;
     }
 
     #[test]
     fn les_fonctions_restent_3() {
         let _: fn(
-            &mut ic::parametres::modele::Confirmation,
+            &mut ic::parametres::modele::Conservation,
             Instant,
-        ) -> Option<ic::parametres::modele::Retour> = ic::parametres::modele::Confirmation::echu;
+        ) -> Option<ic::parametres::modele::Retour> = ic::parametres::modele::Conservation::echu;
         let _: for<'a> fn(&'a ic::parametres::Contexte<'static>) -> &'a str =
             ic::parametres::Contexte::recherche;
         let _: fn(
@@ -255,7 +255,7 @@ mod parametres {
                 &Option<String>,
                 &String,
                 &ic::parametres::modele::Annulation,
-                &ic::parametres::modele::Confirmation,
+                &ic::parametres::modele::Conservation,
                 &Option<String>,
                 &bool,
                 &bool,

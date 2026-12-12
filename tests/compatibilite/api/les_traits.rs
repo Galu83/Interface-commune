@@ -173,7 +173,7 @@ savent!(groupe_19: Default Send Sync UnwindSafe RefUnwindSafe =>
 
 savent!(groupe_20: Debug Default Send Sync =>
     ic::parametres::modele::Annulation,
-    ic::parametres::modele::Confirmation
+    ic::parametres::modele::Conservation
 );
 
 savent!(groupe_21: Send Sync UnwindSafe RefUnwindSafe =>

@@ -143,7 +143,8 @@ préférer dans le code neuf.
 | `autres_fenetres::REPRISE` | `APRES_CHANGEMENT_D_AFFICHAGE` (« reprise » désignait aussi `fenetres::Reprise`) |
 
 Gardent leur nom : `zone::Zone`, `fenetres::Reprise`, `menu::Choix`, `menu_choix::Touche`,
-`toutes_faites::Reponse`, `horloge::Reveil`, `parametres::modele::Confirmation`, `clics::Suite`.
+`toutes_faites::Reponse`, `horloge::Reveil`, `clics::Suite`. `parametres::modele::Confirmation`,
+que nul logiciel ne prend, devient `parametres::modele::Conservation`, sans ancien nom (plus bas).
 
 ## La clé d'une fenêtre va au journal (refonte, pour tous)
 
@@ -739,7 +740,7 @@ ont `Reglages::instantane` et `Reglages::remettre`).
   nombre de secondes, `conserver`, `revenir`), en français et en anglais.
 
 Le délai est la constante publique `parametres::modele::DUREE_CONSERVER` (15 s). Le calcul pur
-(compte à rebours, valeurs d'avant, retour) est `parametres::modele::Confirmation`, testé sans
+(compte à rebours, valeurs d'avant, retour) est `parametres::modele::Conservation`, testé sans
 fenêtre. Pour un logiciel qui dessine les Paramètres dans sa propre boucle : `Parametres::dessiner`
 fait tout (il vérifie le délai à chaque image, et demande lui-même la prochaine image à
 chaque seconde) ; à la fermeture, `Parametres::fermer(l)` doit être appelé **avant** l'enregistrement
@@ -1074,6 +1075,7 @@ ligne :
 | Il prenait | Il prend |
 |---|---|
 | `parametres::modele::Page`, `parametres::modele::Valeur` | `Page`, `Valeur`, à la racine |
+| `parametres::modele::Confirmation` (« Conserver ces modifications ? ») | `parametres::modele::Conservation` |
 | `Parametres::{changer_groupe, changer_groupe_a_confirmer, brouillon_a_confirmer}` | les mêmes de `Contexte`, que reçoit chaque page |
 | `parametres::{TAILLE, TAILLE_MIN}` | `mesures::{PARAMETRES_TAILLE, PARAMETRES_TAILLE_MIN}` |
 | `surface::{dessiner_volet, dessiner_menu}` | `surface::dessiner`, ou `dessiner_borne` |
