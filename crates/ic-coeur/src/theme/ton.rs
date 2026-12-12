@@ -35,8 +35,8 @@ pub fn couleur_du_ton(ton: Ton, p: &Palette) -> Rgb {
     }
 }
 
-/// Le glyphe qui dit ce ton (le même que l'état du volet) : information, coche, flèches en
-/// cercle, triangle, croix.
+/// Le glyphe qui dit ce ton : information, coche, flèches en cercle, triangle, croix. L'état du
+/// volet le prend ici aussi (`contrat::icone_et_couleur`) : une seule table.
 pub fn glyphe_du_ton(ton: Ton) -> char {
     match ton {
         Ton::Normal => icones::A_PROPOS,

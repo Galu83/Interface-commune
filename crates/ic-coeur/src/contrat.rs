@@ -16,7 +16,7 @@ use std::any::Any;
 use std::fmt;
 use std::sync::Arc;
 
-use crate::theme::{Palette, Rgb, icones};
+use crate::theme::{Palette, Rgb, Ton, couleur_du_ton, glyphe_du_ton};
 
 #[cfg(test)]
 mod essais;
@@ -77,16 +77,24 @@ pub enum GenreEtat {
     Probleme,
 }
 
-// Une fonction libre, comme `logo_rvba`.
-/// L'icône et la couleur d'un état, prises dans la palette du moment (bloc G) : coche verte,
-/// flèches orange (en cours), attention orange, problème rouge.
-pub fn icone_et_couleur(genre: GenreEtat, p: &Palette) -> (char, Rgb) {
+/// Le ton d'un état : celui d'un bandeau ou d'un statut qui dit la même chose.
+fn ton_de_l_etat(genre: GenreEtat) -> Ton {
     match genre {
-        GenreEtat::Pret => (icones::COCHE, p.vert),
-        GenreEtat::EnCours => (icones::MISE_A_JOUR, p.orange),
-        GenreEtat::Attention => (icones::ATTENTION, p.orange),
-        GenreEtat::Probleme => (icones::PROBLEME, p.rouge),
+        GenreEtat::Pret => Ton::Bon,
+        GenreEtat::EnCours => Ton::EnCours,
+        GenreEtat::Attention => Ton::Attention,
+        GenreEtat::Probleme => Ton::Probleme,
     }
+}
+
+// Une fonction libre, comme `logo_rvba`.
+/// L'icône et la couleur d'un état, prises dans la palette du moment (bloc G) : celles de son
+/// ton, dans la seule table des glyphes et des couleurs (`theme::glyphe_du_ton`,
+/// `theme::couleur_du_ton`) : coche verte, flèches orange (en cours), attention orange,
+/// problème rouge.
+pub fn icone_et_couleur(genre: GenreEtat, p: &Palette) -> (char, Rgb) {
+    let ton = ton_de_l_etat(genre);
+    (glyphe_du_ton(ton), couleur_du_ton(ton, p))
 }
 
 /// Ce que le logiciel dit de lui en haut du volet (`Logiciel::etat`).
