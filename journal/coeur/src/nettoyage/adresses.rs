@@ -187,7 +187,8 @@ fn groupes(c: &[char], i: usize) -> Option<usize> {
     while tailles.len() < 8 {
         let j = tant_que(c, fin, hexa);
         // Un groupe plus long n'est pas d'une adresse (et une longue suite se relirait sans fin).
-        if j == fin || j - fin > 6 || lettre(a(c, j)) {
+        // Jamais vide : `groupes` commence sur un chiffre, et ne continue que devant un autre.
+        if j - fin > 6 || lettre(a(c, j)) {
             return None;
         }
         tailles.push(j - fin);

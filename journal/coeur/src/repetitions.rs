@@ -131,8 +131,10 @@ impl Repetitions {
             s.fois = 0;
             s.echeance = maintenant.saturating_add(s.pas);
         }
+        // Une erreur muette depuis le plus long écart : oubliée. Si elle a été comptée depuis son
+        // dernier bilan, son échéance est déjà passée, et `fois` vient d'être remis à zéro.
         self.suivies
-            .retain(|s| s.fois > 0 || maintenant.saturating_sub(s.derniere) < BILAN_LE_PLUS_ESPACE);
+            .retain(|s| maintenant.saturating_sub(s.derniere) < BILAN_LE_PLUS_ESPACE);
         dits
     }
 
