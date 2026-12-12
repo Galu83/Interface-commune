@@ -574,10 +574,14 @@ logiciels n'ont rien à migrer.
 - Les bords écrivent l'erreur au journal (bloc O), passent au secours (menu gris de Windows,
   police de repli, menu de secours sans OpenGL) et continuent.
 - **Les paniques** (bibliothèques d'autrui qui gardent des `unwrap`, contenu d'une fenêtre écrit
-  par le logiciel) sont attrapées à **deux sortes** d'endroits, et seulement là :
+  par le logiciel) sont attrapées à **trois sortes** d'endroits, et seulement là :
   - autour du contenu de **chaque** fenêtre et de chaque création de fenêtre (C-62, C-60) : la
     fenêtre fautive est fermée ou recréée, les autres continuent ;
-  - autour d'un tour de la boucle eframe : la fenêtre est recréée, selon la décision du bloc D.
+  - autour d'un tour de la boucle eframe : la fenêtre est recréée, selon la décision du bloc D ;
+  - dans la procédure de la fenêtre cachée (`icone/zone.rs`), qui appelle le code du logiciel
+    (son récepteur des messages, celui des arguments, sa fonction de fin de session) : une
+    panique sortie d'une fonction `extern "system"` arrêterait tout le processus. Windows reçoit
+    0, et le code du logiciel est gardé pour les messages suivants.
 
   Chaque panique attrapée est notée avec son lieu (bloc O).
 - Fatal, au démarrage seulement : aucune boucle de fenêtres possible et aucun secours. Le logiciel

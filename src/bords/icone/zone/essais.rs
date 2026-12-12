@@ -259,3 +259,33 @@ fn procedure_de_plus_avant_la_zone() {
         [WM_APP + 50, WM_ENDSESSION, WM_APP + 51, WM_APP + 50]
     );
 }
+
+/// Sécurité : le code du logiciel appelé par la procédure (son récepteur des messages, celui
+/// des arguments, par la procédure de plus ; sa fonction de fin de session) panique : la
+/// procédure ne tombe pas (sinon le processus entier s'arrête), le message est traité avec la
+/// réponse 0, et ce code est gardé pour les messages suivants.
+#[test]
+fn un_recepteur_qui_panique_ne_fait_pas_tomber_la_procedure() {
+    let mut z = Zone::creer("EssaiZonePanique", "Essai").unwrap();
+    z.completer(Box::new(|_, msg, _, _| {
+        assert_ne!(msg, WM_APP + 60, "panique voulue de l'essai");
+        (msg == WM_APP + 61).then_some(LRESULT(7))
+    }));
+    let appels: Rc<RefCell<usize>> = Rc::default();
+    let compte = appels.clone();
+    z.sur_fin_de_session(move |_| {
+        *compte.borrow_mut() += 1;
+        panic!("panique voulue de l'essai");
+    });
+    let fenetre = z.fenetre;
+    let envoyer = |msg: u32, wp: usize| {
+        // SAFETY: fenêtre de ce fil, message sans pointeur.
+        unsafe { SendMessageW(fenetre, msg, Some(WPARAM(wp)), Some(LPARAM(0))) }.0
+    };
+    assert_eq!(envoyer(WM_APP + 60, 0), 0, "panique : réponse 0");
+    assert_eq!(envoyer(WM_APP + 61, 0), 7, "la procédure de plus est gardée");
+    assert_eq!(envoyer(WM_ENDSESSION, 1), 0);
+    assert_eq!(envoyer(WM_ENDSESSION, 1), 0);
+    assert_eq!(*appels.borrow(), 2, "la fonction de fin de session est gardée");
+    assert!(z.fin_de_session().is_some(), "la fin de session reste lisible");
+}

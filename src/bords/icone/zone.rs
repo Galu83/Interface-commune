@@ -13,8 +13,10 @@
 mod icones;
 mod menu;
 
+use std::any::Any;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -24,6 +26,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::HSTRING;
 
 use super::decodage::{Evenement, FinDeSession, Message};
+use crate::bords::fenetres::supervision::cause_de_panique;
 use crate::bords::ignorer::ignorer;
 use crate::bords::systeme::apparence::{EcouteDeWindows, ecouter_windows, message_de_windows};
 use crate::bords::systeme::cachee::{ClasseDejaLa, fenetre_cachee};
@@ -251,8 +254,11 @@ fn signaler_fin_de_session(partage: Option<&RefCell<Partage>>, fin: FinDeSession
         p.fin_de_session = Some(fin);
         p.sur_fin_de_session.take()
     };
-    if let Some(f) = f.as_mut() {
-        f(&fin);
+    if let Some(f) = f.as_mut()
+        && let Err(p) = catch_unwind(AssertUnwindSafe(|| f(&fin)))
+    {
+        // La fonction du logiciel a paniqué : notée, et gardée pour la fois suivante.
+        noter_la_panique("la fonction de fin de session", &*p);
     }
     if let Ok(mut p) = partage.try_borrow_mut()
         && p.sur_fin_de_session.is_none()
@@ -272,7 +278,12 @@ fn appeler_le_complement(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LR
     // arrivent sur ce même fil.
     let partage = unsafe { (adresse as *const RefCell<Partage>).as_ref() }?;
     let mut f = partage.try_borrow_mut().ok()?.complement.take()?;
-    let r = f(h, msg, wp, lp);
+    // Le code du logiciel (son récepteur des messages, celui des arguments) y est appelé : une
+    // panique s'arrête ici, notée ; le message est traité (0) et la procédure de plus, remise.
+    let r = catch_unwind(AssertUnwindSafe(|| f(h, msg, wp, lp))).unwrap_or_else(|p| {
+        noter_la_panique(&format!("message {msg:#06x}"), &*p);
+        Some(LRESULT(0))
+    });
     // La zone peut avoir été détruite pendant l'appel : `partage` n'est relu que si son
     // adresse est encore rangée dans la fenêtre.
     // SAFETY: comme ci-dessus.
@@ -285,10 +296,28 @@ fn appeler_le_complement(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LR
     r
 }
 
-/// La procédure de la fenêtre cachée, la même pour une zone et pour l'icône seule : l'écoute du
-/// thème et la surveillance d'un message reçu pendant l'attente se posent ici, une seule fois
-/// (`tests/etages.rs` le garde).
+/// Note au journal une panique attrapée dans la procédure de la fenêtre cachée (`ou` : ce qui
+/// était appelé).
+fn noter_la_panique(ou: &str, p: &(dyn Any + Send)) {
+    crate::bords::sonde::noter(format!(
+        "Fenêtre cachée, {ou} : {} ; message traité, réponse 0.",
+        cause_de_panique(p)
+    ));
+}
+
+/// La procédure de la fenêtre cachée, la même pour une zone et pour l'icône seule. Une panique
+/// ne la traverse jamais : sortie d'une fonction `extern "system"`, elle arrêterait tout le
+/// processus. Elle est notée au journal, et Windows reçoit 0 (comme `fenetres/boucle.rs`).
 extern "system" fn procedure(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    catch_unwind(AssertUnwindSafe(|| traiter(h, msg, wp, lp))).unwrap_or_else(|p| {
+        noter_la_panique(&format!("message {msg:#06x}"), &*p);
+        LRESULT(0)
+    })
+}
+
+/// Ce que fait [`procedure`] : l'écoute du thème et la surveillance d'un message reçu pendant
+/// l'attente se posent ici, une seule fois (`tests/etages.rs` le garde).
+fn traiter(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     // Un message envoyé par un autre fil est traité ici pendant l'attente de la boucle (au
     // repos pour la sonde) : surveillé le temps du traitement.
     let _traitement = crate::bords::sonde::traitement();
