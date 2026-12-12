@@ -12,7 +12,7 @@ use crate::bord::ACacher;
 use crate::disque::{Disque, VraiDisque};
 use crate::partage::{Ordre, Partage};
 use crate::plume::Cahier;
-use crate::reglages::{Refus, Reglages};
+use crate::reglages::{Refus, ReglagesDuJournal};
 use crate::{ecrivain, plantage, relecture, sel};
 
 /// Ce que l'arrêt attend, au plus.
@@ -55,7 +55,7 @@ impl Journal {
     ///
     /// Refusé à un service de Windows et à un programme lancé en administrateur ([`Refus`]) : le
     /// logiciel continue sans journal. Un disque qui refuse n'est pas une erreur.
-    pub fn ouvrir(reglages: Reglages) -> Result<Self, Refus> {
+    pub fn ouvrir(reglages: ReglagesDuJournal) -> Result<Self, Refus> {
         let noms = reglages.accepter()?;
         let declaration = reglages
             .declaration
@@ -67,7 +67,7 @@ impl Journal {
     }
 
     /// Le journal sur ce disque, sans crochet de plantage.
-    pub(crate) fn monter(reglages: Reglages, disque: Arc<dyn Disque>) -> Result<Self, Refus> {
+    pub(crate) fn monter(reglages: ReglagesDuJournal, disque: Arc<dyn Disque>) -> Result<Self, Refus> {
         let noms = reglages.accepter()?;
         let partage = Arc::new(Partage::new(reglages, noms, disque));
         ecrivain::lancer(&partage);

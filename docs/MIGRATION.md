@@ -173,7 +173,22 @@ emploie (KVMSoft, Vocalis et PowerPeek relus) ; seul le code de la bibliothèque
 | `journal_commun_coeur::tenue::Contenu` | `ContenuLu` |
 | `journal_commun_coeur::tenue::Pertes` | `PertesDuJournal` |
 
-`journal_commun::Reglages` garde son nom : les trois logiciels l'emploient.
+Deux autres noms du journal changent aussi, **sans ancien nom gardé** (décision de l'Atelier, 12
+déc.) : ils portaient le nom d'un type de la racine (le trait `Reglages`, l'alias `menu::Ligne`).
+
+| Ancien nom | Nouveau nom |
+|---|---|
+| `journal_commun::Reglages` | `ReglagesDuJournal` |
+| `journal_commun::Ligne`, `journal_commun_coeur::Ligne`, `journal_commun_coeur::forme::Ligne` | `LigneDuJournal` |
+
+Aucun logiciel ne prend `Ligne`. Chacun des trois prend `Reglages`, dans un seul fichier : à la
+bascule, `Reglages` y devient `ReglagesDuJournal`, dans l'import et à chaque emploi.
+
+| Logiciel | Fichier | La ligne d'import, après |
+|---|---|---|
+| KVMSoft | `crates/kvmsoft/src/journal.rs` (import ligne 16 ; emploi ligne 96) | `use journal_commun::{Refus, ReglagesDuJournal};` |
+| Vocalis | `interface/src/journal.rs` (import ligne 8 ; emplois lignes 35 et 44) | `use journal_commun::{DETAILLE_SECONDES, Refus, ReglagesDuJournal};` |
+| PowerPeek | `crates/powerpeek/src/journal.rs` (import ligne 15 ; emplois lignes 44 et 50) | `use journal_commun::{Refus, ReglagesDuJournal};` |
 
 ## La clé d'une fenêtre va au journal (refonte, pour tous)
 

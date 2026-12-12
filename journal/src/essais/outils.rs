@@ -18,7 +18,7 @@ use crate::journal::Journal;
 use crate::partage::{File, attendre as attendre_au_plus, verrou};
 use crate::plantage::{Fil, ce_fil};
 use crate::plume::LignePrete;
-use crate::reglages::Reglages;
+use crate::reglages::ReglagesDuJournal;
 use crate::relecture;
 
 /// Le temps laissé à ce qui doit arriver, quelle que soit la vitesse du PC.
@@ -546,8 +546,8 @@ impl Banc {
         }
     }
 
-    pub fn reglages(&self) -> Reglages {
-        Reglages::new(LOGICIEL, "1.2.3", r"C:\Exemple", JOURNAL)
+    pub fn reglages(&self) -> ReglagesDuJournal {
+        ReglagesDuJournal::new(LOGICIEL, "1.2.3", r"C:\Exemple", JOURNAL)
             .copies(COPIES)
             .declarer("essai", true)
             .bord(self.bord.clone())
@@ -557,7 +557,7 @@ impl Banc {
         self.ouvrir_avec(self.reglages())
     }
 
-    pub fn ouvrir_avec(&self, reglages: Reglages) -> Journal {
+    pub fn ouvrir_avec(&self, reglages: ReglagesDuJournal) -> Journal {
         Journal::monter(reglages, Arc::new(Le(Arc::clone(&self.disque)))).unwrap()
     }
 

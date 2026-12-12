@@ -28,7 +28,7 @@ pub(crate) struct Declaration {
 
 /// Les réglages d'un journal.
 #[derive(Clone)]
-pub struct Reglages {
+pub struct ReglagesDuJournal {
     pub(crate) logiciel: &'static str,
     pub(crate) version: &'static str,
     pub(crate) dossier: PathBuf,
@@ -40,9 +40,9 @@ pub struct Reglages {
 }
 
 /// Le dossier contient le nom de l'utilisateur : il ne s'affiche pas.
-impl fmt::Debug for Reglages {
+impl fmt::Debug for ReglagesDuJournal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Reglages")
+        f.debug_struct("ReglagesDuJournal")
             .field("logiciel", &self.logiciel)
             .field("journal", &self.journal)
             .finish_non_exhaustive()
@@ -83,7 +83,7 @@ impl fmt::Display for Refus {
 
 impl std::error::Error for Refus {}
 
-impl Reglages {
+impl ReglagesDuJournal {
     /// Le journal `journal` (un nom de fichier) de ce logiciel, dans son dossier de données.
     /// `version` n'apparaît que dans le rapport.
     pub fn new(
@@ -197,7 +197,7 @@ mod essais {
     use super::*;
 
     fn noms(dossier: &str, journal: &'static str, copies: &'static [&'static str]) -> Result<(), Refus> {
-        Reglages::new("Exemple", "1", dossier, journal)
+        ReglagesDuJournal::new("Exemple", "1", dossier, journal)
             .copies(copies)
             .noms()
             .map(|_| ())
@@ -235,7 +235,7 @@ mod essais {
             let copies: &'static [&'static str] = Box::leak(Box::new([double]));
             assert_eq!(noms(ici, "log.txt", copies), Err(Refus::NomEnDouble(double)));
         }
-        let declare = Reglages::new("Exemple", "1", ici, "log.txt").declarer(r"..\x", true);
+        let declare = ReglagesDuJournal::new("Exemple", "1", ici, "log.txt").declarer(r"..\x", true);
         assert_eq!(declare.noms(), Err(Refus::Nom(r"..\x")));
     }
 }

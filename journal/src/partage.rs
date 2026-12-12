@@ -16,7 +16,7 @@ use crate::bord::{ACacher, Bord};
 use crate::disque::Disque;
 use crate::noms::{GRACE, LENTS};
 use crate::plume::{Cahier, Plume};
-use crate::reglages::Reglages;
+use crate::reglages::ReglagesDuJournal;
 
 /// Le temps entre deux essais d'un verrou qu'on n'attend pas sans fin.
 const ENTRE_DEUX: Duration = Duration::from_millis(1);
@@ -107,7 +107,7 @@ struct Secrets {
 
 /// Ce que tous se partagent.
 pub(crate) struct Partage {
-    pub(crate) reglages: Reglages,
+    pub(crate) reglages: ReglagesDuJournal,
     pub(crate) noms: Noms,
     pub(crate) disque: Arc<dyn Disque>,
     // VERROU : le crochet de plantage doit pouvoir vider la file.
@@ -121,7 +121,7 @@ pub(crate) struct Partage {
 }
 
 impl Partage {
-    pub(crate) fn new(reglages: Reglages, noms: Noms, disque: Arc<dyn Disque>) -> Self {
+    pub(crate) fn new(reglages: ReglagesDuJournal, noms: Noms, disque: Arc<dyn Disque>) -> Self {
         let file = File {
             detaille: reglages.detaille,
             ..File::default()

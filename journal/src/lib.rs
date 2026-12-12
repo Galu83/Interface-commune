@@ -6,10 +6,10 @@
 //!
 //! ```no_run
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {
-//! use journal_commun::{Journal, Reglages};
+//! use journal_commun::{Journal, ReglagesDuJournal};
 //!
 //! let dossier = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default());
-//! let reglages = Reglages::new("Exemple", "1.2.3", dossier.join("Exemple"), "exemple.log")
+//! let reglages = ReglagesDuJournal::new("Exemple", "1.2.3", dossier.join("Exemple"), "exemple.log")
 //!     .copies(&["exemple.log.1"]);
 //! let journal = Journal::ouvrir(reglages)?;
 //! journal.info("demarrage", "version 1.2.3");
@@ -55,9 +55,9 @@ mod essais;
 #[cfg(any(test, feature = "essais"))]
 pub use bord::{Bord, Compte};
 pub use journal::Journal;
-pub use reglages::{Refus, Reglages};
+pub use reglages::{Refus, ReglagesDuJournal};
 
-pub use journal_commun_coeur::forme::{Heure, Ligne, NiveauDeLigne, relire};
+pub use journal_commun_coeur::forme::{Heure, LigneDuJournal, NiveauDeLigne, relire};
 #[cfg(any(test, feature = "essais"))]
 pub use journal_commun_coeur::nettoyage::DossierDuProfil;
 pub use journal_commun_coeur::nettoyage::NomRefuse;

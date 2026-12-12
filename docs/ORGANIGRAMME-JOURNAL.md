@@ -286,7 +286,8 @@ programme lancé en administrateur (§2).
 | Mot | Nom dans le code | Nom à l'écran | Ce que c'est |
 |---|---|---|---|
 | journal | `Journal` | « journal » | ce que le logiciel tient pour noter |
-| ligne | `Ligne` | — | une chose notée, sur une seule ligne |
+| ligne | `LigneDuJournal` | — | une chose notée, sur une seule ligne |
+| réglages | `ReglagesDuJournal` | — | ce que le logiciel donne à l'ouverture : son nom, sa version, le dossier, les fichiers |
 | niveau | `NiveauDeLigne` | — | info, attention ou erreur |
 | auteur | `auteur` | — | la partie du logiciel qui note |
 | détaillé | `detaille` | « journal détaillé » | le mode qui note davantage, dans son fichier à part |
@@ -294,6 +295,7 @@ programme lancé en administrateur (§2).
 | nettoyer | `nettoyer` | — | retirer le privé d'un message |
 | noms à cacher | `Caches` | — | ce que le nettoyage doit remplacer |
 | empreinte, sel | `empreinte`, `Sel` | — | le code à la place d'un nom, et le hasard qu'on y met |
+| marque | `MARQUES`, `marques::numero`, `marques::nom` | — | ce que le nettoyage écrit à la place d'une donnée privée : `<adresse>`, `<réseau>`, `<chemin>`, `%USERPROFILE%`, `C:\…`, ou une empreinte (`#numéro-1a2b3c`, `<nom#1a2b3c>`). Reconnue, elle passe telle quelle au nettoyage suivant |
 | tourner | `tourner` | — | commencer un fichier neuf, garder l'ancien |
 | perdue | `perdues` | — | une ligne qui n'a pas pu être écrite, comptée |
 | répétition | `Repetitions` | — | la même erreur, encore |
@@ -304,10 +306,10 @@ programme lancé en administrateur (§2).
 
 | Changement probable | Blocs touchés | Fichiers à toucher | Essai qui le prouve |
 |---|---|---|---|
-| une donnée privée de plus à reconnaître | Nettoyage | sa règle (son fichier, sa place dans `REGLES` de `nettoyage.rs`, sa marque dans `MARQUES` de `marques.rs` si elle en pose une neuve) ; son tableau d'essais (son fichier sous `tests/essais/`, son `mod`) | la ligne inventée (`verifier`), et « rien ne survit ». Un oubli ne passe pas en silence : une règle hors de `REGLES` ne sert à rien, le compilateur le dit ; une marque neuve non déclarée est reprise au second nettoyage, `verifier` le voit ; un fichier d'essais sans son `mod` fait échouer `chaque_fichier_d_essais_est_compile` (une garde dans chaque paquet) ; une règle de `REGLES` sans ses déclencheurs dans `DECLENCHEURS` (`tests/essais/proprietes.rs`, ce que le générateur `piege()` tire au hasard) fait échouer `chaque_regle_est_tiree` |
+| une donnée privée de plus à reconnaître | Nettoyage | sa règle : son fichier sous `journal/coeur/src/nettoyage/`, sa place dans `REGLES` (`journal/coeur/src/nettoyage.rs`), et sa marque dans `MARQUES` (`journal/coeur/src/nettoyage/marques.rs`) si elle en pose une neuve ; son tableau d'essais : son fichier sous `journal/coeur/tests/essais/`, et son `mod` dans `journal/coeur/tests/essais/main.rs` ; ses déclencheurs dans `DECLENCHEURS` (`journal/coeur/tests/essais/proprietes.rs`) | la ligne inventée (`verifier`, `journal/coeur/tests/essais/main.rs`), et « rien ne survit » (les propriétés de `journal/coeur/tests/essais/proprietes.rs`). Un oubli ne passe pas en silence : une règle hors de `REGLES` ne sert à rien, le compilateur le dit ; une marque neuve non déclarée est reprise au second nettoyage, `verifier` le voit ; un fichier d'essais sans son `mod` fait échouer `chaque_fichier_d_essais_est_compile` (une garde dans chaque paquet : `journal/coeur/tests/essais/compiles.rs`, `journal/tests/essais/compiles.rs`) ; une règle de `REGLES` sans ses déclencheurs dans `DECLENCHEURS` (ce que le générateur `piege()` tire au hasard) fait échouer `chaque_regle_est_tiree` |
 | un logiciel de plus | aucun | son code seulement | ses essais |
-| l'envoi en ligne, si le propriétaire le décide un jour | Fenêtre (un bouton de plus) | `signaler.rs` ; l'envoi lui-même dans une pièce nouvelle | aucun envoi sans clic |
-| un contrat de déclaration version 2 | Tenue | un fichier (`tenue/declaration.rs` : `VERSION`, et `DOSSIER` s'il change) ; le bord Windows, le programme d'essai et les essais prennent `DOSSIER` | l'essai croisé |
+| l'envoi en ligne, si le propriétaire le décide un jour | Fenêtre (un bouton de plus) | `src/signaler.rs`, à la racine de l'interface commune ; l'envoi lui-même dans une pièce nouvelle | aucun envoi sans clic |
+| un contrat de déclaration version 2 | Tenue | un fichier : `journal/coeur/src/tenue/declaration.rs` (`VERSION`, et `DOSSIER` s'il change) ; le bord Windows (`journal/src/bord/ce_pc.rs`), le programme d'essai (`journal/programme-d-essai/main.rs`) et les essais prennent `DOSSIER` | l'essai croisé (`journal/coeur/tests/essais/declaration.rs`, avec le lecteur de `journal/coeur/tests/essais/lecteur_kvmsoft.rs`) |
 
 ## 12. Les doutes
 

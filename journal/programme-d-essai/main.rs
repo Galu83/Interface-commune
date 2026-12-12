@@ -22,7 +22,7 @@ use std::sync::{Arc, Barrier, Condvar, Mutex};
 use std::thread::spawn;
 use std::time::{Duration, Instant};
 
-use journal_commun::{Bord, Compte, DossierDuProfil, Heure, Journal, Refus, Reglages, Windows};
+use journal_commun::{Bord, Compte, DossierDuProfil, Heure, Journal, Refus, ReglagesDuJournal, Windows};
 use journal_commun_coeur::tenue::declaration;
 
 /// Le temps laissé au disque, quelle que soit la vitesse du PC.
@@ -110,7 +110,7 @@ fn main() {
         dossier: dossier.clone(),
         scene: scene.clone(),
     };
-    let reglages = Reglages::new("Essai", "1.2.3", &dossier, "essai.log")
+    let reglages = ReglagesDuJournal::new("Essai", "1.2.3", &dossier, "essai.log")
         .copies(&["essai.log.1", "essai.log.2"])
         .declarer("essai", true)
         .bord(pc);

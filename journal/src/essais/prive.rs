@@ -335,7 +335,10 @@ fn un_effacement_demande_avant_de_quitter_est_fait() {
 #[test]
 fn les_reglages_s_affichent_sans_dossier() {
     let vu = format!("{:?}", Banc::new().reglages());
-    assert!(vu.starts_with("Reglages {") && vu.contains(LOGICIEL), "{vu}");
+    assert!(
+        vu.starts_with("ReglagesDuJournal {") && vu.contains(LOGICIEL),
+        "{vu}"
+    );
     assert!(!vu.contains("Exemple"), "{vu}");
     assert_eq!(format!("{:?}", Banc::new().ouvrir()), vu);
     assert_eq!(

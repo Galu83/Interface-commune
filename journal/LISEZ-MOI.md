@@ -25,7 +25,7 @@ journal-commun = { git = "…", rev = "…" }
    son crochet de plantage par-dessus le nôtre) :
 
    ```rust
-   let reglages = Reglages::new("Exemple", env!("CARGO_PKG_VERSION"), dossier, "exemple.log")
+   let reglages = ReglagesDuJournal::new("Exemple", env!("CARGO_PKG_VERSION"), dossier, "exemple.log")
        .copies(&["exemple.log.1"])        // les anciens journaux gardés : un ou deux
        .declarer("exemple", installe)     // seulement si KVMSoft doit le trouver
        .detaille(reglages_du_logiciel.detaille_depuis);
@@ -87,7 +87,7 @@ journal-commun = { git = "…", rev = "…" }
 - Dix plantages par minute sont notés ; les suivants sont comptés.
 - Un dossier de données qui est lui-même un lien ou un point de jonction est refusé : rien n'est
   écrit. Ses dossiers parents ne sont pas contrôlés.
-- Dans les essais du projet : `Reglages::bord(…)` impose l'heure, les noms et les dossiers (le trait
+- Dans les essais du projet : `ReglagesDuJournal::bord(…)` impose l'heure, les noms et les dossiers (le trait
   `Bord`) ; rien n'est alors lu sur le PC. Derrière la fonctionnalité `essais`, à n'allumer que dans
   `[dev-dependencies]` :
   `journal-commun = { git = "…", rev = "…", features = ["essais"] }`.

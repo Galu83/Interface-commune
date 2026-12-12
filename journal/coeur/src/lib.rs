@@ -18,7 +18,7 @@ pub mod repetitions;
 pub mod tenue;
 mod texte;
 
-pub use forme::{Heure, Ligne, NiveauDeLigne, composer, relire};
+pub use forme::{Heure, LigneDuJournal, NiveauDeLigne, composer, relire};
 pub use nettoyage::{Caches, Nettoye, Sel, borner, nettoyer};
 pub use rapport::Rapport;
 pub use repetitions::Repetitions;

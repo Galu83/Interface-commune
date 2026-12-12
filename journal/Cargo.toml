@@ -10,7 +10,7 @@ publish = false
 name = "journal_commun"
 
 [features]
-# Imposer, dans un essai, l'heure et les noms du PC (`Reglages::bord`). Jamais dans un logiciel
+# Imposer, dans un essai, l'heure et les noms du PC (`ReglagesDuJournal::bord`). Jamais dans un logiciel
 # livré : il pourrait oublier de cacher quelque chose.
 essais = []
 

@@ -2,7 +2,7 @@
 //! détaillé, aucune ligne qui n'est pas à nous ; chaque ligne repasse au nettoyage, et l'heure
 //! devient le temps écoulé : ni fuseau, ni horaires.
 
-use crate::forme::{Heure, Ligne, relire};
+use crate::forme::{Heure, LigneDuJournal, relire};
 use crate::nettoyage::{Caches, Sel, nettoyer};
 use crate::texte::couper;
 
@@ -67,7 +67,7 @@ impl Rapport<'_> {
             self.windows.nom(),
         );
         let lignes = self.lignes.unwrap_or_default();
-        let lignes: Vec<Ligne<'_>> = lignes.iter().filter_map(|l| relire(l)).collect();
+        let lignes: Vec<LigneDuJournal<'_>> = lignes.iter().filter_map(|l| relire(l)).collect();
         if self.lignes.is_none() {
             texte.push_str("(le journal n'a pas pu être relu)\n");
         } else if lignes.is_empty() {
