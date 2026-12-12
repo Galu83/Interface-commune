@@ -103,10 +103,12 @@ impl Banc {
         self.image_de(ViewportId::ROOT, events);
     }
 
-    /// Dessine jusqu'à ce que cela soit vrai (2,5 s au plus).
+    /// Dessine jusqu'à ce que cela soit vrai. La borne ne compte qu'en cas d'échec : un essai
+    /// qui passe n'attend que l'événement, si lent que soit le PC.
     fn attendre(&mut self, vrai: impl Fn(&Banc) -> bool) -> bool {
+        const BORNE: Duration = Duration::from_secs(30);
         let debut = Instant::now();
-        while debut.elapsed() < Duration::from_millis(2_500) {
+        while debut.elapsed() < BORNE {
             self.image(vec![]);
             if vrai(self) {
                 return true;
@@ -114,6 +116,11 @@ impl Banc {
             std::thread::sleep(Duration::from_millis(10));
         }
         false
+    }
+
+    /// Le dernier collage demandé est revenu, ou abandonné : le greffon n'attend plus rien.
+    fn rien_n_attend(&self) -> bool {
+        self.ctx.with_plugin(|g: &mut Greffon| g.attente.is_none()) == Some(true)
     }
 
     /// Dessine encore un peu, pour laisser venir ce qui ne doit pas venir.
@@ -252,12 +259,13 @@ fn sans_champ_rien_n_est_lu() {
 #[test]
 fn une_image_ne_colle_rien_et_le_suivant_part() {
     let mut b = Banc::new(Imite::default());
-    for _ in 0..2 {
+    for n in 1..=2 {
         b.image(coller());
-        b.laisser(60);
+        // La réponse vide (une image) est revenue : rien n'attend plus, le suivant peut partir.
+        assert!(b.attendre(Banc::rien_n_attend), "collage n° {n} jamais revenu");
+        assert_eq!(*b.lectures.lock().expect("lectures"), n);
     }
     assert_eq!(b.textes[0], "");
-    assert_eq!(*b.lectures.lock().expect("lectures"), 2);
 }
 
 #[test]

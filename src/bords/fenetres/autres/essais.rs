@@ -121,8 +121,9 @@ fn creation_differee_jamais_montree_puis_reveillee() {
     }
     let attente = f.prochaine_image().expect("la création attend");
     assert!(attente > D::ZERO && attente <= APRES_DESTRUCTION, "{attente:?}");
-    // Le réveil programmé sonne (par `reveiller`, pas par une repeinture d'egui).
-    let fin = Instant::now() + D::from_secs(2);
+    // Le réveil programmé sonne (par `reveiller`, pas par une repeinture d'egui). La borne ne
+    // compte qu'en cas d'échec : l'essai attend le réveil, pas une durée.
+    let fin = Instant::now() + D::from_secs(30);
     while f.reveils.load(std::sync::atomic::Ordering::Acquire) == 0 && Instant::now() < fin {
         std::thread::sleep(D::from_millis(10));
     }

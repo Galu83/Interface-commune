@@ -10,10 +10,12 @@ use super::*;
 use crate::bords::ignorer::ignorer;
 
 /// Le plus long qu'on attend un essai de verrous : au-delà, il est figé (son fil est laissé).
-const FIGE: Duration = Duration::from_secs(10);
+/// Une borne d'échec seulement, plus longue que [`GESTE`].
+const FIGE: Duration = Duration::from_secs(60);
 
-/// Le plus long qu'un fil, pris exprès, attend que l'autre ait fini son geste.
-const GESTE: Duration = Duration::from_secs(3);
+/// Le plus long qu'un fil, pris exprès, attend que l'autre ait fini son geste. Une borne d'échec
+/// seulement : sans verrou tenu, le geste finit dès que son fil passe, si lent que soit le PC.
+const GESTE: Duration = Duration::from_secs(30);
 
 /// Fait `quoi` sur un fil à part ; l'essai échoue, au lieu de rester pris, s'il se fige.
 pub(super) fn sans_se_figer(nom: &str, quoi: impl FnOnce() + Send + 'static) {

@@ -164,7 +164,8 @@ fn le_volet_cache_retire_son_alerte() {
     assert!(alerte::montree(&ctx).is_none(), "l'alerte survit au volet caché");
 }
 
-/// Les lignes du journal, la ligne `attendue` arrivée (le journal s'écrit sur un autre fil).
+/// Les lignes du journal, la ligne `attendue` arrivée (le journal s'écrit sur un autre fil). La
+/// borne ne compte qu'en cas d'échec : l'essai attend la ligne, pas une durée.
 fn journal_avec(journal: &Mutex<Vec<String>>, attendue: &str) -> Vec<String> {
     let debut = Instant::now();
     loop {
@@ -173,7 +174,7 @@ fn journal_avec(journal: &Mutex<Vec<String>>, attendue: &str) -> Vec<String> {
             return lignes;
         }
         assert!(
-            debut.elapsed() < Duration::from_secs(5),
+            debut.elapsed() < Duration::from_secs(30),
             "pas de ligne « {attendue} » : {lignes:?}"
         );
         std::thread::sleep(Duration::from_millis(5));

@@ -2,6 +2,7 @@
 //! de surveillance avec des délais courts (200 ms, jamais 15 s), le chien des créations, les
 //! paniques. La décision elle-même est essayée dans le cœur, à fausse horloge.
 
+use std::sync::{Condvar, LockResult, MutexGuard};
 use std::time::Duration;
 
 use super::chien::{SurveillanceDesFils, regler_le_seuil_de_creation};
@@ -22,12 +23,29 @@ fn courts() {
     });
 }
 
+/// Un journal qui garde ses lignes et prévient à chacune : un essai attend la ligne voulue sans
+/// regarder l'heure.
+#[derive(Default)]
+struct Journal {
+    lignes: Mutex<Vec<String>>,
+    nouvelle: Condvar,
+}
+
+impl Journal {
+    fn lock(&self) -> LockResult<MutexGuard<'_, Vec<String>>> {
+        self.lignes.lock()
+    }
+}
+
 /// Un journal qui garde ses lignes, branché.
-fn journal() -> Arc<Mutex<Vec<String>>> {
-    let lignes: Arc<Mutex<Vec<String>>> = Arc::default();
-    let l2 = lignes.clone();
-    brancher_le_journal(move |l| l2.lock().unwrap().push(l));
-    lignes
+fn journal() -> Arc<Journal> {
+    let journal: Arc<Journal> = Arc::default();
+    let j = journal.clone();
+    brancher_le_journal(move |l| {
+        j.lignes.lock().unwrap().push(l);
+        j.nouvelle.notify_all();
+    });
+    journal
 }
 
 fn debrancher() {
@@ -173,20 +191,37 @@ fn un_reveil_bloque_ne_bloque_pas_la_surveillance() {
     drop(garde);
 }
 
-/// Attend (au plus 5 s, par pas de 20 ms) qu'une ligne du journal vérifie `f`.
-fn attendre(lignes: &Mutex<Vec<String>>, f: &dyn Fn(&str) -> bool) -> bool {
-    let fin = Instant::now() + Duration::from_secs(5);
-    while Instant::now() < fin {
-        if lignes.lock().unwrap().iter().any(|l| f(l)) {
-            return true;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    false
+/// Attend qu'une ligne du journal, à partir du rang `depuis`, vérifie `f`, et rend son rang. Un
+/// événement, pas une durée : la borne ne compte qu'en cas d'échec, si lent que soit le PC.
+fn attendre_depuis(journal: &Journal, depuis: usize, f: &dyn Fn(&str) -> bool) -> Option<usize> {
+    const BORNE: Duration = Duration::from_secs(60);
+    let trouvee = |v: &Vec<String>| {
+        v.iter()
+            .enumerate()
+            .skip(depuis)
+            .find(|(_, l)| f(l))
+            .map(|(i, _)| i)
+    };
+    let lignes = journal.lignes.lock().unwrap();
+    let (lignes, _) = journal
+        .nouvelle
+        .wait_timeout_while(lignes, BORNE, |v| trouvee(v).is_none())
+        .unwrap();
+    trouvee(&lignes)
+}
+
+/// Comme [`attendre_depuis`], dans tout le journal.
+fn attendre(journal: &Journal, f: &dyn Fn(&str) -> bool) -> bool {
+    attendre_depuis(journal, 0, f).is_some()
 }
 
 /// La vraie boucle de surveillance, avec des délais courts : un fil inscrit qui ne bat plus
 /// est dit une fois, puis dit reparti. (Seul essai qui lance la boucle réelle.)
+///
+/// Rien n'y dépend de la vitesse du PC : l'essai attend des lignes, pas des durées. Un fil d'essai
+/// trop lent à poser son étape (plus que le délai de blocage) serait dit bloqué une première fois
+/// sans elle, puis reparti à son battement : l'essai attend donc la ligne qui nomme l'étape, et
+/// compte les lignes de blocage entre elle et la reprise qui la suit.
 #[test]
 fn la_boucle_reelle_dit_le_blocage_et_la_reprise() {
     let _g = verrou(&GLOBAL);
@@ -195,29 +230,37 @@ fn la_boucle_reelle_dit_le_blocage_et_la_reprise() {
     let (tx, rx) = std::sync::mpsc::channel::<()>();
     let fil = std::thread::spawn(move || {
         let _i = inscrire("fil d'essai", None);
-        battement();
         etape("étape d'essai");
+        battement();
         // Bloqué : plus de battement, jusqu'au signal.
         ignorer(rx.recv(), "signal reçu ou canal fermé : le fil repart");
         // Reparti : il bat de nouveau, jusqu'à ce que l'essai ferme le canal.
         while !matches!(rx.try_recv(), Err(std::sync::mpsc::TryRecvError::Disconnected)) {
             battement();
+            // Un pas pour ne pas occuper le processeur ; l'essai ne compte que jusqu'à la
+            // première reprise, quel que soit ce pas.
             std::thread::sleep(Duration::from_millis(20));
         }
     });
-    assert!(attendre(&lignes, &|l| l
-        .contains("« fil d'essai » ne répond plus")
-        && l.contains("étape d'essai")));
+    let bloque = attendre_depuis(&lignes, 0, &|l| {
+        l.contains("« fil d'essai » ne répond plus") && l.contains("étape d'essai")
+    });
+    let Some(bloque) = bloque else {
+        panic!("blocage jamais dit : {:?}", lignes.lock().unwrap());
+    };
     tx.send(()).unwrap();
-    assert!(attendre(&lignes, &|l| l.contains("« fil d'essai » repart")));
+    let repart = attendre_depuis(&lignes, bloque, &|l| l.contains("« fil d'essai » repart"));
     drop(tx);
     fil.join().unwrap();
     let v = lignes.lock().unwrap().clone();
-    let n = v
+    let Some(repart) = repart else {
+        panic!("reprise jamais dite : {v:?}");
+    };
+    let n = v[bloque..repart]
         .iter()
         .filter(|l| l.contains("« fil d'essai » ne répond plus"))
         .count();
-    assert_eq!(n, 1, "{v:?}");
+    assert_eq!(n, 1, "dit une seule fois tant qu'il est bloqué : {v:?}");
     debrancher();
 }
 
