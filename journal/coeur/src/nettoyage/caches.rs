@@ -210,15 +210,16 @@ impl Caches {
 mod essais {
     use super::*;
 
-    /// Le calcul de l'empreinte est bien SipHash 2-4 (l'exemple de ses auteurs) : les codes ne
-    /// changeront pas d'une version à l'autre de Rust.
+    /// Le calcul de l'empreinte est bien SipHash 2-4, le sel pour clé : l'exemple de ses auteurs
+    /// (la clé 00 à 0f, le message 00 à 0e, `a129ca6149be45e5`) donne ses six derniers chiffres.
+    /// Les codes ne changeront pas d'une version à l'autre de Rust.
     #[test]
-    #[allow(deprecated, reason = "voir l'import de SipHasher")]
     fn le_calcul_est_siphash() {
         let sel = Sel::new(std::array::from_fn(|n| n as u8));
-        let mut h = SipHasher::new_with_keys(sel.0, sel.1);
-        h.write(&(0..15).collect::<Vec<u8>>());
-        assert_eq!(h.finish(), 0xa129_ca61_49be_45e5);
+        assert_eq!(sel.empreinte((0..15u8).map(char::from)), "be45e5");
+        // Un mot, plié avant d'être compté (« exemple ») : calculé une fois, hors de Rust, son code ne
+        // change plus.
+        assert_eq!(sel.empreinte("Éxemple".chars()), "f41a31");
     }
 
     /// Le sel change le code ; la casse et les accents, non.
