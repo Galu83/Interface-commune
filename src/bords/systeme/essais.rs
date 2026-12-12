@@ -261,6 +261,20 @@ fn disque_local_repond_vite() {
     assert!(duree < Duration::from_secs(1), "{duree:?}");
 }
 
+/// La zone de travail de l'écran de la souris, lue à Windows : dans l'écran, pas vide, et une
+/// échelle de Windows (100 % à 500 %). Sans souris ni écran (un PC sans session), rien à lire.
+#[test]
+fn la_zone_de_travail_de_la_souris_se_lit() {
+    let Some((zone, echelle)) = super::ecran::zone_de_travail_de_la_souris() else {
+        return;
+    };
+    let [x, y] = super::ecran::position_souris().expect("la souris, lue juste avant");
+    let ([g, h, d, b], _) = super::ecran::ecran_autour(x, y).expect("l'écran, lu juste avant");
+    assert!(zone[0] > 0 && zone[1] > 0, "{zone:?}");
+    assert!(zone[0] <= d - g && zone[1] <= b - h, "{zone:?}");
+    assert!((1.0..=5.0).contains(&echelle), "{echelle}");
+}
+
 proptest::proptest! {
     /// Un dossier de départ quelconque (il vient des réglages du logiciel, modifiables à la
     /// main) : jamais de panique ; une racine de lecteur seulement pour `X:\…` ou `X:/…`, jamais
