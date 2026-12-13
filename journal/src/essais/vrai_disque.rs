@@ -8,12 +8,13 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Barrier};
+use std::time::{Duration, Instant};
 
 use journal_commun_coeur::nettoyage::{Caches, nettoyer};
 use journal_commun_coeur::tenue::{Noms, TAILLE_LIMITE, declaration, tourner};
 use journal_commun_coeur::{Heure, NiveauDeLigne, Sel};
 
-use super::outils::{ANCIEN, COPIES, EN_TETE, JOURNAL, LOGICIEL, lancer};
+use super::outils::{ANCIEN, COPIES, EN_TETE, JOURNAL, LOGICIEL, LONGTEMPS, lancer};
 use crate::bord::{Bord, BordWindows, formes};
 use crate::disque::{Disque, Lu, VraiDisque};
 use crate::plume::{Cahier, Note, Plume, RAFALE};
@@ -85,16 +86,30 @@ fn ecrire(p: &mut Plume, dit: &str) -> bool {
     p.ecrire(Cahier::Ordinaire, false, &note)
 }
 
-/// Un point de jonction : le lien qu'un programme ordinaire a le droit de créer.
+/// Un point de jonction : le lien qu'un programme ordinaire a le droit de créer. `mklink` rend la
+/// main tout de suite ; il s'attend quand même `LONGTEMPS` au plus, en regardant sa fin
+/// (`try_wait`), puis il est arrêté par son handle (`Child::kill`) et l'essai échoue en le disant.
 fn jonction(lien: &Path, cible: &Path) {
-    let fait = Command::new("cmd")
+    let mut mklink = Command::new("cmd")
         .args(["/C", "mklink", "/J"])
         .arg(lien)
         .arg(cible)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .status();
-    assert!(fait.unwrap().success());
+        .spawn()
+        .unwrap();
+    let depart = Instant::now();
+    let fait = loop {
+        if let Some(fait) = mklink.try_wait().unwrap() {
+            break fait;
+        }
+        if depart.elapsed() > LONGTEMPS {
+            mklink.kill().and_then(|()| mklink.wait()).unwrap_or_default();
+            panic!("le point de jonction n'est pas fait en {LONGTEMPS:?} : `mklink` est arrêté");
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    assert!(fait.success());
 }
 
 /// Un lien vers un fichier ; `false` si Windows le refuse à ce compte (il faut le mode

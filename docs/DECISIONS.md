@@ -336,7 +336,9 @@ par `verifier-branche`.
       retard.
     - Les fils des essais du vrai disque (`vrai_disque.rs`) passent aussi par `lancer` : si l'un
       plante avant leur départ commun (`Barrier`), l'essai n'attend plus sans fin les autres,
-      restés bloqués.
+      restés bloqués. Leur point de jonction (`jonction`, `cmd /C mklink /J` ; sixième audit de
+      suivi, A12g-3) s'attend comme un programme d'essai : `try_wait` jusqu'à `LONGTEMPS`, puis
+      `Child::kill` par son handle et un échec qui le dit.
     - Ni état global neuf, ni dérogation neuve ; un essai de plus
       (`un_fil_d_essai_se_dit_fini_avant_de_lire_l_heure`). `Partage::vider_selon` (le vidage
       mesuré à une montre donnée) s'ajoute au paquet, pour `vider`.
