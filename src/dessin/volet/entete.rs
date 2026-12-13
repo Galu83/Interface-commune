@@ -33,7 +33,14 @@ fn titre_et_version(ui: &mut egui::Ui, p: &Palette, titre_texte: &str, version: 
     let largeur_titre = mise_en_page::place_du_titre(place, v.as_ref().map(|v| v.size().x));
     let haut = ui
         .allocate_ui(egui::vec2(largeur_titre, 0.0), |ui| {
-            ui.add(egui::Label::new(RichText::new(titre_texte).font(police.clone())).truncate())
+            ui.add(
+                egui::Label::new(
+                    RichText::new(titre_texte)
+                        .font(police.clone())
+                        .color(couleur(p.texte)),
+                )
+                .truncate(),
+            )
         })
         .inner;
     let Some(v) = v else { return };
