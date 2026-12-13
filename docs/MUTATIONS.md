@@ -516,6 +516,23 @@ mutation vue par une propriété seule.
 | Vues | 38 (100 %) |
 | Non vues | 0 |
 
+Après le sixième audit de suivi (A12g-1 et A12g-2 : `>`, `\`, `{`, `<`, `„`, `‚` qui valent un
+blanc, la balise qui ferme, le point final d'un mot de la table) : les fonctions changées ou
+neuves de `nettoyage/numeros.rs` repassées (`cle_valable`, `finit_par_un_point`,
+`annonce_toujours`, `fin_du_champ`), depuis une copie `git archive` hors du dépôt, en un seul
+lancement (`--file`, `--re` sur ces noms, `--jobs 2`, `--timeout 60`), 5 minutes. Les journaux
+relus : les mutations neuves (`cle_valable`, `finit_par_un_point`, la balise de `fin_du_champ`)
+sont toutes vues par des essais exacts, aucune par une propriété seule.
+
+| | Relance |
+|---|---|
+| Mutations essayées (sans les 2 qui ne compilent pas) | 36 |
+| Vues (trop lentes comptées vues : 4) | 35 (97,2 %) |
+| Non vues | 1 |
+
+- **`numeros.rs`, `>` en `>=` dans `fin_du_champ`**, équivalente : la même que celle des
+  relances précédentes (le recul derrière les blancs de la fin).
+
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 
 Premier passage : 12 décembre 2026 (nuit), sur f336c78, 490 mutations (dont 41 dans
