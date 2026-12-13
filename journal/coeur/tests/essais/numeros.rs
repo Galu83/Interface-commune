@@ -544,6 +544,38 @@ fn une_ouverture_collee_vaut_un_blanc() {
     }
 }
 
+/// `>` et `\` collés valent un blanc, comme `{`, `<`, `„` et `‚` : une balise
+/// (`<numero>…</numero>`, qui part en entier), une accolade, un guillemet échappé.
+#[test]
+fn une_balise_ou_une_accolade_vaut_un_blanc() {
+    verifier(&[
+        ("<numero>12345678</numero>", "<numero#*"),
+        ("<key>ABCD-1234-EFGH</key>", "<key#*"),
+        ("<serial>7XYZ1234</serial> ; fin", "<serial>#* ; fin"),
+        ("n°{12345678}", "n°#*"),
+        ("serial<7XYZ1234>", "serial#*"),
+        ("numéro\\\"12345678\\\"", "numéro#*"),
+        ("Seriennummer„12345678“", "Seriennummer#*"),
+        ("N°‚12345678‘", "N°#*"),
+    ]);
+    for reste in ["n°{3}", "numéro>2", "la clé<b>"] {
+        assert_eq!(propre(reste), reste);
+    }
+}
+
+/// Le point final d'un mot de la table (« S.N. », « Ser. No. ») vaut un point juste derrière
+/// l'annonceur : ce qui le suit, collé ou non, est caché.
+#[test]
+fn le_point_final_d_un_annonceur_vaut_un_point_derriere_lui() {
+    verifier(&[
+        ("S.N.ABCDEFGH", "S.N.#*"),
+        ("S.N.123", "S.N.#*"),
+        ("Ser.No.ABCDEFGH", "Ser.No.#*"),
+        ("S.N. ABCDEFGH", "S.N. #*"),
+        ("vu S.N.ABCDEFGH ; fin", "vu S.N.#* ; fin"),
+    ]);
+}
+
 /// Un chiffre collé derrière un mot fermé (par `)`, `]`, `»`…) se pèse comme collé derrière le
 /// mot lui-même.
 #[test]

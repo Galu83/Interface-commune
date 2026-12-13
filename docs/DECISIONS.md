@@ -381,3 +381,17 @@ par `verifier-branche`.
       caché, comme `SN 7`.
     - Ni état global neuf, ni dérogation neuve ; aucun essai retiré : trois essais exacts
       s'ajoutent, et `formes` tire les nouvelles formes.
+
+26. **Les annonceurs après le sixième audit de suivi** (13 déc., décisions de l'Atelier Master) :
+    - **`>` et `\` valent un blanc** derrière un mot ordinaire (A12g-1), et **`{`, `<`, `„`,
+      `‚`** rejoignent `DERRIERE_LA_CLE` et `SEPARE_LA_VALEUR` : `<numero>12345678</numero>`,
+      `<key>ABCD-1234-EFGH</key>`, `n°{12345678}`, `serial<7XYZ1234>`,
+      `numéro\"12345678\"` sont cachés. La balise qui ferme (`</serial>`) n'arrête pas le
+      champ (`fin_du_champ`) : sans cela, le mot de la balise qui ferme, un annonceur, finissait le
+      champ, et un morceau de la balise restait collé derrière l'empreinte.
+    - **Le point final d'un mot de la table vaut un point derrière l'annonceur** (A12g-2) :
+      « S.N. », « Ser. No. » (et « SN. ») annoncent quoi qui les suive (`finit_par_un_point`) ;
+      `S.N.ABCDEFGH`, `S.N.123`, `Ser.No.ABCDEFGH` sont cachés, comme `S.N. ABCDEFGH`.
+      `annonceurs_ecrits` ne tire plus ces mots avec un collé court jugé lisible.
+    - Ni état global neuf, ni dérogation neuve ; aucun essai retiré : deux essais exacts
+      s'ajoutent, et `formes` tire la balise (`<mot>…</mot>`) et les nouvelles ouvertures.

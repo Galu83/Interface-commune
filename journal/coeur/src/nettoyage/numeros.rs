@@ -99,18 +99,20 @@ const MOTS_MAX: usize = 3;
 const ENVELOPPES: [&str; 3] = ["some(", "ok(", "err("];
 
 /// Ce qui peut suivre un mot annonceur, juste derrière lui, en plus d'un blanc ou d'une fin de
-/// ligne : un signe qui annonce, un point, un tiret ou un souligné, un guillemet ou une
-/// parenthèse qui ouvre (qui valent un blanc, voir [`SEPARE_LA_VALEUR`]), un guillemet ou une
-/// parenthèse qui ferme le mot. Derrière une virgule, ou rien, il n'annonce rien (`SN, n° 4`) ;
-/// derrière un chiffre collé, seulement si le morceau ressemble à un numéro ([`cle_valable`]).
-const DERRIERE_LA_CLE: &str = "_-.:=#>→\\\"'([«“‘‹`”»’›)]";
+/// ligne : un signe qui annonce, un point, un tiret ou un souligné, `>`, `\`, un guillemet, une
+/// parenthèse, un crochet, une accolade ou un chevron qui ouvre (qui valent un blanc, voir
+/// [`SEPARE_LA_VALEUR`]), un guillemet ou une parenthèse qui ferme le mot. Derrière une virgule,
+/// ou rien, il n'annonce rien (`SN, n° 4`) ; derrière un chiffre collé, seulement si le morceau
+/// ressemble à un numéro ([`cle_valable`]).
+const DERRIERE_LA_CLE: &str = "_-.:=#>→\\\"'([{<«“‘‹„‚`”»’›)]";
 
 /// Ce qui, juste derrière un mot annonceur, vaut un blanc : un point, un tiret, un souligné, ou
-/// ce qui ouvre une valeur. Derrière lui, la valeur se pèse comme derrière un blanc
-/// (`numéro-12345678`, `N°. 12345678`, `n°(12345678)` ; « clé-de-voûte » reste), et un
-/// annonceur qui annonce toujours cache tout, comme derrière un blanc (`S/N. ABCDEFGH`, et
-/// « la série. Ensuite » : le prix).
-const SEPARE_LA_VALEUR: &str = ".-_\"'`([«“‘‹";
+/// ce qui ouvre une valeur, `>` (une balise : `<numero>12345678</numero>`) ou `\` (un guillemet
+/// échappé : `numéro\"12345678\"`). Derrière lui, la valeur se pèse comme derrière un blanc
+/// (`numéro-12345678`, `N°. 12345678`, `n°(12345678)`, `n°{12345678}` ; « clé-de-voûte »
+/// reste), et un annonceur qui annonce toujours cache tout, comme derrière un blanc
+/// (`S/N. ABCDEFGH`, et « la série. Ensuite » : le prix).
+const SEPARE_LA_VALEUR: &str = ".-_\"'`([{<«“‘‹„‚>\\";
 
 /// Ce qui peut fermer un mot annonceur entre guillemets droits, avant son signe : `"key":"…"`,
 /// `\"key\":…`. Un guillemet droit ouvre aussi bien qu'il ferme : sans signe derrière lui, il
@@ -206,7 +208,8 @@ fn valeur_annoncee(c: &[char], i: usize) -> Option<Valeur> {
     }
     // Ce qui ferme le mot (`«série» : …`, `(numéro) 4C4C-4544`) : le mot finit derrière lui, et
     // ce qui le suit doit pouvoir suivre un mot annonceur (`«série», vue` n'annonce rien), ou
-    // être collé et ressembler à un numéro (`[SN]7XYZ1234`), comme derrière le mot lui-même.
+    // être collé, chiffre ou lettre, et ressembler à un numéro (`[SN]7XYZ1234`, et aussi
+    // `[SN]ABC123`, quand `SNABC123` reste : la lettre y prolonge « SN »).
     let mut mot_fini = cle;
     let fermant = tant_que(c, debut, |x| FERMANTS.contains(x));
     if fermant > debut {
@@ -252,7 +255,8 @@ fn valeur_annoncee(c: &[char], i: usize) -> Option<Valeur> {
     })
 }
 
-/// Un annonceur seul au bout de sa ligne (des blancs et un signe permis derrière lui) annonce la
+/// Un annonceur seul au bout de sa ligne (derrière lui, rien que des blancs, des `_ - ° .` et au
+/// plus un signe permis : « série. » en fin de ligne aussi) annonce la
 /// première ligne non vide qui suit, en entier (`SerialNumber\r\n7XYZ123`). `sans_signe` : il
 /// n'annonce que si elle commence par des morceaux qui ressemblent à un numéro. Une ligne qui
 /// commence elle-même par un annonceur qui annonce toujours est à lui.
@@ -273,11 +277,19 @@ fn ligne_suivante(c: &[char], apres: usize, sans_signe: bool) -> Option<Valeur> 
 /// blanc : les morceaux qui commencent à lui doivent ressembler à un numéro
 /// ([`ressemble_a_un_numero`]). Une lettre collée aussi, derrière un annonceur écrit avec un
 /// signe ([`apres_la_cle`]). `n°12345678`, `n°06 12 34 56 78`, `Serial7XYZ1234`, `N°ABC123`
-/// annoncent ; `n°2`, `page n°3 sur 12`, `serial0`, `key1`, `N°ABC` restent lisibles. Quand
-/// plusieurs mots de la table sont écrits à `i` (« S.N. » ou « SN » suivi d'un point), le
-/// premier qui annonce l'emporte : `SN.7` est « SN », suivi d'un point.
+/// annoncent ; `n°2`, `page n°3 sur 12`, `serial0`, `key1`, `N°ABC` restent lisibles. Un mot
+/// qui finit par un point (« S.N. », « Ser. No. ») annonce quoi qui le suive : son point vaut
+/// un point juste derrière l'annonceur ([`finit_par_un_point`]). Quand plusieurs mots de la
+/// table sont écrits à `i`, le premier qui annonce l'emporte.
 fn cle_valable(c: &[char], i: usize) -> Option<(usize, Annonceur)> {
-    apres_la_cle(c, i).find(|(cle, _)| annonce_derriere(c, *cle))
+    apres_la_cle(c, i).find(|(cle, annonceur)| finit_par_un_point(annonceur) || annonce_derriere(c, *cle))
+}
+
+/// Le mot de l'annonceur finit-il par un point (« S.N. », « Ser. No. », donc aussi « SN. ») ? Ce
+/// point vaut un point juste derrière un annonceur qui annonce toujours : ce qui le suit, collé
+/// ou non, est caché (`S.N.ABCDEFGH`, `S.N.123`, comme `S.N. ABCDEFGH`).
+fn finit_par_un_point(annonceur: &Annonceur) -> bool {
+    annonceur.mot.ends_with('.')
 }
 
 /// Ce qui est écrit à `j`, juste derrière un mot annonceur (ou le guillemet qui le ferme), le
@@ -375,9 +387,12 @@ fn morceau(c: &[char], j: usize) -> (usize, usize, bool) {
 
 /// Un annonceur qui annonce toujours (« série », « S/N ») est-il écrit à `j` ? Suivi d'un
 /// chiffre collé (`SN7XYZ1234`), il n'arrête pas le compte : son morceau se compte comme les
-/// autres. Le peser ici reviendrait à peser chaque morceau suivant, de proche en proche.
+/// autres. Le peser ici reviendrait à peser chaque morceau suivant, de proche en proche. Un mot
+/// qui finit par un point (`S.N.7XYZ`) l'arrête, comme suivi d'un blanc.
 fn annonce_toujours(c: &[char], j: usize) -> bool {
-    apres_la_cle(c, j).any(|(cle, annonceur)| !annonceur.signe && derriere_le_mot(a(c, cle)))
+    apres_la_cle(c, j).any(|(cle, annonceur)| {
+        !annonceur.signe && (finit_par_un_point(&annonceur) || derriere_le_mot(a(c, cle)))
+    })
 }
 
 /// Où commence vraiment la valeur : derrière ses blancs, ses signes, ses guillemets et ses
@@ -401,7 +416,8 @@ fn valeur(c: &[char], i: usize) -> (usize, Option<char>) {
 }
 
 /// La fin du champ d'une valeur : la fin de la ligne ; `;` ou `|` ; ce qui la ferme si elle
-/// s'est ouverte (`"…"`, `(…)`) ; ou le mot annonceur suivant. Un signe collé entre deux lettres
+/// s'est ouverte (`"…"`, `(…)`) ; ou le mot annonceur suivant, sauf dans la balise qui ferme
+/// (`<serial>7XYZ1234</serial>` part en entier). Un signe collé entre deux lettres
 /// ou chiffres (`AB12;34`, `"AB12"34`) ne la finit pas : sans cela, la fin de la valeur resterait
 /// lisible. Une valeur sur la ligne suivante va jusqu'au bout de cette ligne, quoi qu'elle
 /// contienne. Une marque déjà posée (`#numéro-1a2b3c`) se passe en entier : le mot qu'elle
@@ -418,7 +434,8 @@ fn fin_du_champ(c: &[char], valeur: Valeur) -> usize {
         }
         let colle = lettre(avant(c, fin)) && lettre(a(c, fin + 1));
         let coupe = (matches!(x, ';' | '|') || Some(x) == valeur.ferme) && !colle;
-        let annonceur = || !lettre(avant(c, fin)) && valeur_annoncee(c, fin).is_some();
+        let balise = entre(c, fin.saturating_sub(2), fin) == ['<', '/'];
+        let annonceur = || !lettre(avant(c, fin)) && !balise && valeur_annoncee(c, fin).is_some();
         if !valeur.ligne_suivante && (coupe || annonceur()) {
             break;
         }

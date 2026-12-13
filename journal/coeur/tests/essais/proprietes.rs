@@ -296,14 +296,14 @@ proptest! {
     /// tirées : `annonces()`, faites d'après `ANNONCEURS`.
     #[test]
     fn un_champ_annonce_ne_survit_pas(
-        (annonce, garde, ordinaire) in prop::sample::select(annonces()),
+        (annonce, garde, ordinaire, ferme) in prop::sample::select(annonces()),
         numero in "[0-9][0-9ABD-HJLMO-RT-Z-]{3,8}",
         entre in blancs(1..3),
         valeur in valeur_au_hasard(),
         fin in prop::sample::select(vec!["\n", "\r\n", "\u{2028}", " ;", ";", " |", "|", "\t;"]),
     ) {
         let valeur = if ordinaire { format!("{numero}{entre}{valeur}") } else { valeur };
-        let texte = format!("{annonce}{valeur}{fin} suite intacte");
+        let texte = format!("{annonce}{valeur}{ferme}{fin} suite intacte");
         let lu = propre(&texte);
         let reste = sans_codes(&lu);
         // Sur la ligne suivante, `;` et `|` ne finissent pas le champ : toute la ligne part.
@@ -321,7 +321,8 @@ proptest! {
     /// derrière eux, n'annoncent rien : la phrase reste telle quelle (les mots viennent
     /// d'`ANNONCEURS`). Un point, un tiret ou un souligné derrière le mot valent un blanc. Tout
     /// annonceur suivi d'un chiffre collé dont les morceaux ne ressemblent pas à un numéro
-    /// (« n°2 », « serial0 », « key1 ») n'annonce rien non plus. De même pour les phrases de
+    /// (« n°2 », « serial0 », « key1 ») n'annonce rien non plus, sauf un mot qui finit par un
+    /// point (« S.N. ») : son point vaut un point derrière lui. De même pour les phrases de
     /// `LISIBLES`.
     #[test]
     fn un_mot_ordinaire_laisse_la_phrase(
@@ -445,8 +446,9 @@ proptest! {
 
 /// Une forme d'annonce : ce qui annonce, ce qui en reste, et s'il faut un numéro devant la valeur
 /// (un mot qui n'annonce qu'avec un signe, sans signe : son premier morceau doit ressembler à un
-/// numéro ; un chiffre collé ou un point, derrière tout annonceur : de même).
-type Annonce = (String, String, bool);
+/// numéro ; un chiffre collé ou un point, derrière tout annonceur : de même), puis ce qui ferme
+/// la valeur derrière elle, caché avec elle (une balise : `</numero>`).
+type Annonce = (String, String, bool, String);
 
 /// Les signes qui annoncent une valeur, avec les blancs autour.
 const SIGNES_D_ANNONCE: [&str; 7] = [": ", " : ", "=", " -> ", "\u{a0}: ", "\t:\t", " → "];
@@ -494,8 +496,15 @@ fn ecritures(mot: &str) -> Vec<String> {
     toutes
 }
 
-/// Ce qui ouvre une valeur, collé derrière un mot ordinaire de la table : vaut un blanc.
-const OUVERTURES: [&str; 9] = ["(", "[", "\"", "'", "`", "«", "“", "‘", "‹"];
+/// Ce qui ouvre une valeur, collé derrière un mot ordinaire de la table : vaut un blanc. `>` (une
+/// balise) et `\` (un guillemet échappé) aussi.
+const OUVERTURES: [&str; 15] = [
+    "(", "[", "{", "<", "\"", "'", "`", "«", "“", "‘", "‹", "„", "‚", ">", "\\",
+];
+
+/// Ce qui ouvre une valeur sans que `valeur` le passe : collé derrière un annonceur qui annonce
+/// toujours, il part avec elle (`serial<7XYZ1234>`).
+const OUVERTURES_GARDEES: [&str; 4] = ["{", "<", "„", "‚"];
 
 /// Le mot de l'annonceur a-t-il un signe (« s/n », « n° », « s n. ») ? Une lettre collée derrière
 /// lui se pèse alors comme un chiffre collé.
@@ -509,15 +518,24 @@ fn ecrit_avec_un_signe(annonceur: &Annonceur) -> bool {
 /// Les formes d'annonce d'un annonceur de la table, d'après sa forme : seul et suivi d'un signe,
 /// d'un blanc, d'un point ou d'un tiret ; suivi de mots puis d'un signe ; entre guillemets ou
 /// parenthèses ; fermé et suivi d'un chiffre collé ; seul au bout de sa ligne ; suivi d'un
-/// chiffre collé ; d'une ouverture collée, s'il est un mot ordinaire ; d'une lettre collée, s'il
-/// est écrit avec un signe ; collé derrière un mot s'il le permet.
+/// chiffre collé ; d'une ouverture collée ; d'une lettre collée, s'il est écrit avec un signe ;
+/// dans une balise (`<numero>…</numero>`) ; collé derrière un mot s'il le permet.
 fn formes(annonceur: &Annonceur) -> Vec<Annonce> {
     let mut formes: Vec<Annonce> = Vec::new();
+    let mut balises: Vec<Annonce> = Vec::new();
     let mut ajouter = |annonce: String, garde: Option<String>, numero: bool| {
         let garde = garde.unwrap_or_else(|| annonce.clone());
-        formes.push((annonce, garde, numero));
+        formes.push((annonce, garde, numero, String::new()));
     };
     for e in ecritures(annonceur.mot) {
+        // Une balise : un mot ordinaire pèse sa valeur derrière `>`, qui part avec elle ; un
+        // annonceur qui annonce toujours la cache, `>` passé. La balise qui ferme part aussi.
+        let garde = if annonceur.signe {
+            format!("<{e}")
+        } else {
+            format!("<{e}>")
+        };
+        balises.push((format!("<{e}>"), garde, annonceur.signe, format!("</{e}>")));
         for signe in SIGNES_D_ANNONCE {
             ajouter(format!("{e}{signe}"), None, false);
         }
@@ -539,6 +557,10 @@ fn formes(annonceur: &Annonceur) -> Vec<Annonce> {
             for ouvre in OUVERTURES {
                 ajouter(format!("{e}{ouvre}"), Some(e.clone()), true);
             }
+        } else {
+            for ouvre in OUVERTURES_GARDEES {
+                ajouter(format!("{e}{ouvre}"), Some(e.clone()), false);
+            }
         }
         if ecrit_avec_un_signe(annonceur) {
             ajouter(format!("{e}A"), Some(e.clone()), true);
@@ -556,6 +578,7 @@ fn formes(annonceur: &Annonceur) -> Vec<Annonce> {
         Colle::AvecUnSigne => ajouter(format!("device{colle}="), None, false),
         Colle::Jamais => {}
     }
+    formes.extend(balises);
     formes
 }
 
@@ -583,7 +606,7 @@ const AUTRES_ECRITURES: [(&str, &str, bool); 14] = [
 /// d'`ANNONCEURS` (un annonceur ajouté à la table est tiré sans rien de plus), puis les
 /// `AUTRES_ECRITURES`.
 fn annonces() -> Vec<Annonce> {
-    let autres = AUTRES_ECRITURES.map(|(a, g, n)| (a.to_string(), g.to_string(), n));
+    let autres = AUTRES_ECRITURES.map(|(a, g, n)| (a.to_string(), g.to_string(), n, String::new()));
     ANNONCEURS.iter().flat_map(formes).chain(autres).collect()
 }
 
@@ -600,22 +623,14 @@ fn mots_ordinaires() -> Vec<String> {
 }
 
 /// Tous les mots de la table, sous toutes leurs écritures : un chiffre collé derrière chacun se
-/// pèse. Sauf une écriture qui est aussi un annonceur qui annonce toujours suivi d'un point
-/// (« SN. ») : c'est lui, suivi d'un point, qui l'emporte, et il cache tout.
+/// pèse. Sauf un mot qui finit par un point (« S.N. », « Ser. No. », « SN. ») : son point vaut un
+/// point juste derrière l'annonceur, qui annonce toujours, et ce qui est collé derrière lui est
+/// caché, comme derrière un blanc.
 fn annonceurs_ecrits() -> Vec<String> {
-    let toujours: Vec<String> = ANNONCEURS
-        .iter()
-        .filter(|a| !a.signe)
-        .flat_map(|a| ecritures(a.mot))
-        .collect();
-    let ambigu = |e: &String| {
-        e.strip_suffix('.')
-            .is_some_and(|mot| toujours.iter().any(|t| t == mot))
-    };
     ANNONCEURS
         .iter()
+        .filter(|a| !a.mot.ends_with('.'))
         .flat_map(|a| ecritures(a.mot))
-        .filter(|e| !ambigu(e))
         .collect()
 }
 
@@ -626,8 +641,8 @@ fn chaque_annonceur_a_ses_formes() {
     for annonceur in &ANNONCEURS {
         let formes = formes(annonceur);
         assert!(formes.len() >= SIGNES_D_ANNONCE.len(), "{annonceur:?}");
-        for (annonce, garde, _) in formes {
-            let texte = format!("{annonce}7ABD-1234 fin");
+        for (annonce, garde, _, ferme) in formes {
+            let texte = format!("{annonce}7ABD-1234{ferme} fin");
             assert_eq!(sans_codes(&propre(&texte)), format!("{garde}#*"), "{texte:?}");
         }
     }
