@@ -95,9 +95,10 @@ windows = { version = "0.62", features = [
 [dev-dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }
 
-# Les essais seuls : une station de fenêtres à part (l'essai du presse-papiers, docs/REPORT.md).
+# Les essais seuls : une station de fenêtres à part (l'essai du presse-papiers, docs/REPORT.md) ;
+# UI Automation, pour le banc d'essai (`examples/banc`), qui pilote la boîte « Enregistrer sous ».
 [target.'cfg(windows)'.dev-dependencies]
-windows = { version = "0.62", features = ["Win32_System_StationsAndDesktops"] }
+windows = { version = "0.62", features = ["Win32_System_StationsAndDesktops", "Win32_UI_Accessibility"] }
 
 # Un programme à lui seul : il se relance lui-même dans une station de fenêtres à part.
 [[test]]

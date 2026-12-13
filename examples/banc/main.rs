@@ -1,0 +1,1004 @@
+//! Le banc d'essai des huit vérifications « à la main » (`docs/A-LA-MAIN.md`) : il lance `demo`
+//! sur le bureau d'une machine jetable de GitHub (`.github/workflows/banc.yml`), fait les gestes
+//! (messages de rappel de l'icône, `SendInput`, UI Automation pour la boîte de Windows), change les
+//! vrais réglages de cette machine (thème, accent, historique du presse-papiers) et lit les
+//! compteurs de `demo --compteurs`.
+//!
+//! **Jamais ailleurs** : il refuse de tourner sans `GITHUB_ACTIONS=true` (il prend la souris, le
+//! clavier, le presse-papiers et les réglages de la session).
+//!
+//! Lancement : `banc <dossier d'essais>` ; `demo.exe` est pris à côté de ce programme.
+//! `BANC_DUREES=courtes` raccourcit les attentes (C-126 et C-132) pour mettre le banc au point :
+//! un tel passage n'est pas une preuve, et finit en échec.
+//!
+//! Le journal ne dit que des compteurs et des verdicts, un par ligne :
+//! `C-127 : OK <preuve courte>` ou `C-127 : ÉCART <ce qui manque>` ; un écart fait échouer le
+//! passage. Aucune capture n'est gardée : les points de l'écran ne sont lus qu'en mémoire (clarté,
+//! teinte d'accent, encre d'une ligne).
+
+#![cfg_attr(not(windows), allow(missing_docs, reason = "rien hors de Windows"))]
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::too_many_lines,
+    reason = "un banc d'essai : tout échec l'arrête, les tableaux sont lus à des places sûres"
+)]
+#![allow(
+    clippy::let_underscore_must_use,
+    reason = "un appel de Windows qui échoue se voit à ce que le banc relève ensuite"
+)]
+#![allow(clippy::print_stdout, reason = "le banc dit ses verdicts")]
+#![allow(
+    unsafe_code,
+    reason = "les gestes, le presse-papiers et les points de l'écran passent par Windows"
+)]
+
+#[cfg(not(windows))]
+fn main() {}
+
+#[cfg(windows)]
+mod boite;
+#[cfg(windows)]
+mod bord;
+
+#[cfg(windows)]
+fn main() {
+    std::process::exit(banc::principal());
+}
+
+#[cfg(windows)]
+mod banc {
+    use std::os::windows::io::AsRawHandle;
+    use std::path::{Path, PathBuf};
+    use std::process::{Child, Command};
+    use std::time::{Duration, Instant};
+
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::UI::HiDpi::{
+        DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
+    };
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        VK_A, VK_CONTROL, VK_ESCAPE, VK_LEFT, VK_RETURN, VK_SHIFT, VK_TAB,
+    };
+
+    use crate::boite::Uia;
+    use crate::bord::{self, Fenetre, attendre, pause};
+
+    const PERSONNALISER: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize";
+    /// La teinte d'accent posée par le banc : R=0xC0, G=0x18, B=0x90.
+    const ACCENT: [u8; 3] = [0xC0, 0x18, 0x90];
+    /// La description inventée de « Signaler un problème » ; le banc en coupe le dernier mot.
+    const DESCRIPTION: &str = "Description inventée : échéance ratée COUPER";
+    const COUPE: &str = "COUPER";
+    const NOM: &str = "Signalement Exemple.txt";
+
+    /// Une ligne de compteurs de `demo --compteurs`.
+    #[derive(Debug, Clone, Copy, Default)]
+    struct Ligne {
+        images: u64,
+        reveils: u64,
+        gardees: u64,
+        memoire: u64,
+        user: u64,
+        gdi: u64,
+        poignees: u64,
+    }
+
+    fn lire_ligne(texte: &str) -> Option<Ligne> {
+        if !texte.starts_with('+') {
+            return None;
+        }
+        let mut l = Ligne::default();
+        for mot in texte.split_whitespace() {
+            let Some((cle, valeur)) = mot.split_once('=') else {
+                continue;
+            };
+            let Ok(v) = valeur.parse::<u64>() else {
+                continue;
+            };
+            match cle {
+                "images" => l.images = v,
+                "reveils" => l.reveils = v,
+                "gardees" => l.gardees = v,
+                "memoire_privee" => l.memoire = v,
+                "user" => l.user = v,
+                "gdi" => l.gdi = v,
+                "poignees" => l.poignees = v,
+                _ => {}
+            }
+        }
+        Some(l)
+    }
+
+    struct Banc {
+        demo: Child,
+        exe: PathBuf,
+        compteurs: PathBuf,
+        dossier: PathBuf,
+        cachee: isize,
+        volet: Option<isize>,
+        taille_volet: (i32, i32),
+        repos: Duration,
+        immobile: Duration,
+        ecarts: Vec<String>,
+        uia: Option<Uia>,
+    }
+
+    pub fn principal() -> i32 {
+        if std::env::var("GITHUB_ACTIONS").as_deref() != Ok("true") {
+            println!("banc : refusé hors de GitHub Actions (il prend la souris, le clavier et les réglages)");
+            return 2;
+        }
+        let Some(dossier) = std::env::args().nth(1).map(PathBuf::from) else {
+            println!("banc <dossier d'essais>");
+            return 2;
+        };
+        let courtes = std::env::var("BANC_DUREES").as_deref() == Ok("courtes");
+        // SAFETY: réglage de ce processus seul, avant toute fenêtre.
+        let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+        let Some(mut b) = Banc::lancer(&dossier, courtes) else {
+            println!("banc : demo ne s'est pas lancé");
+            return 1;
+        };
+        b.c126();
+        b.c123();
+        b.c130();
+        b.c131();
+        b.c127();
+        b.c137_c138();
+        b.c132();
+        b.finir();
+        println!("--- {} écart(s) ---", b.ecarts.len());
+        if courtes {
+            println!("durées courtes : passage de mise au point, pas une preuve");
+            return 3;
+        }
+        i32::from(!b.ecarts.is_empty())
+    }
+
+    impl Banc {
+        fn lancer(dossier: &Path, courtes: bool) -> Option<Banc> {
+            std::fs::create_dir_all(dossier).ok()?;
+            let compteurs = dossier.join("compteurs.txt");
+            let _ = std::fs::remove_file(&compteurs);
+            let exe = std::env::current_exe().ok()?.with_file_name("demo.exe");
+            let (l, h) = bord::ecran();
+            println!(
+                "machine : écran {l}x{h}, Explorateur {}, premier plan sans verrou {}",
+                oui(bord::explorateur()),
+                oui(bord::sans_verrou_de_premier_plan())
+            );
+            let demo = Command::new(&exe)
+                .arg("--compteurs")
+                .arg(&compteurs)
+                .spawn()
+                .ok()?;
+            let pid = demo.id();
+            let cachee = attendre(Duration::from_secs(20), || bord::fenetre_cachee(pid));
+            let mut b = Banc {
+                demo,
+                exe,
+                compteurs,
+                dossier: dossier.to_path_buf(),
+                cachee: cachee.map(|(f, _)| f.h).unwrap_or_default(),
+                volet: None,
+                taille_volet: (0, 0),
+                repos: Duration::from_secs(if courtes { 20 } else { 120 }),
+                immobile: Duration::from_secs(if courtes { 20 } else { 600 }),
+                ecarts: Vec::new(),
+                uia: Uia::new(),
+            };
+            if b.cachee == 0 {
+                b.finir();
+                return None;
+            }
+            // La mise en route (préparation du volet au repos), puis une ligne de compteurs.
+            pause(8000);
+            let _ = b.nouvelle_ligne();
+            println!(
+                "demo : en marche, {} fenêtre(s) visible(s) au repos, UIA {}",
+                b.vues().len(),
+                oui(b.uia.is_some())
+            );
+            Some(b)
+        }
+
+        fn pid(&self) -> u32 {
+            self.demo.id()
+        }
+
+        fn cpu(&self) -> f64 {
+            bord::processeur(HANDLE(self.demo.as_raw_handle()))
+        }
+
+        fn verdict(&mut self, code: &str, ok: bool, preuve: &str) {
+            if ok {
+                println!("{code} : OK {preuve}");
+            } else {
+                println!("{code} : ÉCART {preuve}");
+                self.ecarts.push(code.to_string());
+            }
+        }
+
+        /// Un second lancement de `demo` avec ces arguments (il les passe à l'instance en cours).
+        fn demander(&self, args: &[&str]) -> bool {
+            Command::new(&self.exe)
+                .args(args)
+                .status()
+                .is_ok_and(|s| s.success())
+        }
+
+        fn vues(&self) -> Vec<Fenetre> {
+            bord::fenetres(self.pid(), true)
+                .into_iter()
+                .filter(|f| f.classe != bord::CLASSE_CACHEE && f.largeur() > 0)
+                .collect()
+        }
+
+        fn vue(&self, h: isize) -> Option<Fenetre> {
+            self.vues().into_iter().find(|f| f.h == h)
+        }
+
+        fn volet_vu(&self) -> Option<Fenetre> {
+            self.vue(self.volet?)
+        }
+
+        fn disparue(&self, h: isize) -> bool {
+            attendre(Duration::from_secs(6), || self.vue(h).is_none().then_some(())).is_some()
+        }
+
+        /// Ce qui est montré de la fenêtre du volet : `V` le volet, `M` le petit menu, `-` rien.
+        fn surface(&self) -> char {
+            match self.volet_vu() {
+                None => '-',
+                Some(f) if (f.largeur(), f.hauteur()) == self.taille_volet => 'V',
+                Some(_) => 'M',
+            }
+        }
+
+        fn tout_fermer(&self) {
+            for f in self.vues() {
+                if Some(f.h) == self.volet {
+                    let _ = bord::premier_plan(f.h);
+                    bord::touche(VK_ESCAPE.0);
+                } else {
+                    bord::fermer(f.h);
+                }
+            }
+            let _ = attendre(Duration::from_secs(4), || self.vues().is_empty().then_some(()));
+            pause(500);
+        }
+
+        // --- Les compteurs ---
+
+        fn texte(&self) -> String {
+            std::fs::read_to_string(&self.compteurs).unwrap_or_default()
+        }
+
+        fn lignes(&self) -> Vec<Ligne> {
+            self.texte().lines().filter_map(lire_ligne).collect()
+        }
+
+        fn notes(&self) -> Vec<String> {
+            self.texte()
+                .lines()
+                .filter_map(|l| l.strip_prefix("note : ").map(str::to_string))
+                .collect()
+        }
+
+        fn notes_depuis(&self, n: usize, motif: &str) -> usize {
+            self.notes().iter().skip(n).filter(|l| l.contains(motif)).count()
+        }
+
+        /// Attend la prochaine ligne de compteurs (toutes les 5 s) et la rend.
+        fn nouvelle_ligne(&self) -> Ligne {
+            let n = self.lignes().len();
+            attendre(Duration::from_secs(8), || {
+                let l = self.lignes();
+                if l.len() > n { l.last().copied() } else { None }
+            })
+            .map(|(l, _)| l)
+            .unwrap_or_default()
+        }
+
+        // --- Les fenêtres ouvertes par un second lancement ---
+
+        /// Lance `args`, attend la fenêtre neuve qui se montre (et sa place posée).
+        fn ouvrir(&self, args: &[&str]) -> Option<Fenetre> {
+            let avant: Vec<isize> = self.vues().iter().map(|f| f.h).collect();
+            if !self.demander(args) {
+                return None;
+            }
+            let (f, _) = attendre(Duration::from_secs(6), || {
+                self.vues().into_iter().find(|f| !avant.contains(&f.h))
+            })?;
+            pause(400);
+            self.vue(f.h)
+        }
+
+        fn fermer_et_attendre(&self, h: isize) -> bool {
+            bord::fermer(h);
+            self.disparue(h)
+        }
+
+        // --- C-126 : la boucle de l'icône au repos ---
+
+        fn c126(&mut self) {
+            let n = self.notes().len();
+            let l0 = self.nouvelle_ligne();
+            let p0 = self.cpu();
+            std::thread::sleep(self.repos);
+            let l1 = self.nouvelle_ligne();
+            let p1 = self.cpu();
+            let bloque = self.notes_depuis(n, "ne répond plus");
+            let avant: Vec<isize> = self.vues().iter().map(|f| f.h).collect();
+            let poste = bord::clic_icone(self.cachee, true);
+            let vu = attendre(Duration::from_secs(5), || {
+                self.vues().into_iter().find(|f| !avant.contains(&f.h))
+            });
+            if let Some((f, _)) = &vu {
+                pause(700);
+                let f = self.vue(f.h).unwrap_or_else(|| f.clone());
+                self.volet = Some(f.h);
+                self.taille_volet = (f.largeur(), f.hauteur());
+            }
+            let delai = vu.as_ref().map(|(_, d)| d.as_secs_f64());
+            let ok = l1.images == l0.images
+                && l1.reveils == l0.reveils
+                && bloque == 0
+                && p1 - p0 < 0.1
+                && delai.is_some_and(|d| d < 1.0);
+            self.verdict(
+                "C-126",
+                ok,
+                &format!(
+                    "repos {} s : images {}→{}, reveils {}→{}, processeur +{:.3} s, « ne répond plus » {bloque} ; \
+                     clic posté {} : volet vu en {} (taille {}x{})",
+                    self.repos.as_secs(),
+                    l0.images,
+                    l1.images,
+                    l0.reveils,
+                    l1.reveils,
+                    p1 - p0,
+                    oui(poste),
+                    secondes(delai),
+                    self.taille_volet.0,
+                    self.taille_volet.1
+                ),
+            );
+            self.tout_fermer();
+        }
+
+        // --- C-123 : le logiciel ouvre le volet sur une alerte ---
+
+        /// Entrée dans le volet ; rend le nombre de notes `motif` venues ensuite.
+        fn entree_dans_le_volet(&self, motif: &str) -> usize {
+            if let Some(v) = self.volet {
+                let _ = bord::premier_plan(v);
+            }
+            let n = self.notes().len();
+            bord::touche(VK_RETURN.0);
+            pause(1500);
+            self.notes_depuis(n, motif)
+        }
+
+        fn c123(&mut self) {
+            self.demander(&["--action", "alerte"]);
+            let ouvert = attendre(Duration::from_secs(4), || self.volet_vu()).is_some();
+            pause(800);
+            let focus = self.volet.is_some_and(|v| bord::au_premier_plan() == v);
+            // Volet ouvert, la même demande : il reste ouvert, sur l'alerte.
+            self.demander(&["--action", "alerte"]);
+            pause(1500);
+            let reste = self.volet_vu().is_some();
+            // Entrée confirme l'alerte (« Afficher quand même ») : la preuve qu'elle était là.
+            let confirmee = self.entree_dans_le_volet("action bureau");
+            let _ = attendre(Duration::from_secs(3), || self.volet_vu().is_none().then_some(()));
+            // Ouvert sur l'alerte, puis un clic ailleurs : caché, rien de confirmé.
+            self.demander(&["--action", "alerte"]);
+            let _ = attendre(Duration::from_secs(4), || self.volet_vu());
+            pause(800);
+            let n1 = self.notes().len();
+            let (l, h) = bord::ecran();
+            bord::cliquer(l / 4, h / 4);
+            let cache =
+                attendre(Duration::from_secs(3), || self.volet_vu().is_none().then_some(())).is_some();
+            pause(1300);
+            let rien_ailleurs = self.notes_depuis(n1, "action bureau") == 0;
+            // Clic gauche sur l'icône : le volet sans alerte (Entrée ne confirme rien).
+            bord::clic_icone(self.cachee, true);
+            let rouvert = attendre(Duration::from_secs(4), || self.volet_vu()).is_some();
+            pause(800);
+            let sans_alerte = self.entree_dans_le_volet("action ") == 0;
+            self.tout_fermer();
+            let ok = ouvert && reste && confirmee == 1 && cache && rien_ailleurs && rouvert && sans_alerte;
+            self.verdict(
+                "C-123",
+                ok,
+                &format!(
+                    "ouvert sans clic {}, focus {}, reste ouvert à la 2e demande {}, Entrée confirme l'alerte \
+                     ({confirmee} « action bureau »), clic ailleurs le cache {}, sans rien confirmer {}, \
+                     clic gauche l'ouvre {} sans alerte {}",
+                    oui(ouvert),
+                    oui(focus),
+                    oui(reste),
+                    oui(cache),
+                    oui(rien_ailleurs),
+                    oui(rouvert),
+                    oui(sans_alerte)
+                ),
+            );
+        }
+
+        // --- C-130 : aucune demande d'ouverture perdue ---
+
+        /// `n` clics alternés (gauche d'abord) : la suite des surfaces, les clics sans effet, les
+        /// clics qui n'ont pas montré leur surface.
+        fn clics(&self, n: usize) -> (String, usize, usize) {
+            let mut suite = String::new();
+            let (mut sans_effet, mut pas_la_sienne) = (0, 0);
+            let mut avant = self.surface();
+            for i in 0..n {
+                let gauche = i % 2 == 0;
+                bord::clic_icone(self.cachee, gauche);
+                pause(900);
+                let apres = self.surface();
+                suite.push(apres);
+                if apres == avant {
+                    sans_effet += 1;
+                }
+                let sienne = if gauche { 'V' } else { 'M' };
+                if apres != sienne {
+                    pas_la_sienne += 1;
+                }
+                avant = apres;
+            }
+            (suite, sans_effet, pas_la_sienne)
+        }
+
+        fn c130(&mut self) {
+            let n0 = self.notes().len();
+            let (suite, sans_effet, _) = self.clics(20);
+            self.tout_fermer();
+            let parametres = self.ouvrir(&["--parametres"]);
+            let ferme = parametres.as_ref().is_some_and(|p| self.fermer_et_attendre(p.h));
+            pause(600);
+            let (suite4, sans_effet4, pas_la_sienne4) = self.clics(4);
+            self.tout_fermer();
+            let bloque = self.notes_depuis(n0, "ne répond plus");
+            let pas_lues = self.notes_depuis(n0, "pas lue");
+            let ok = sans_effet == 0 && ferme && sans_effet4 == 0 && pas_la_sienne4 == 0 && bloque == 0;
+            self.verdict(
+                "C-130",
+                ok,
+                &format!(
+                    "20 clics alternés à 0,9 s : {suite} ({sans_effet} sans effet) ; Paramètres ouverts et fermés {} ; \
+                     4 clics : {suite4} ({sans_effet4} sans effet, {pas_la_sienne4} pas sur sa surface) ; \
+                     « pas lue » {pas_lues}, « ne répond plus » {bloque}",
+                    oui(ferme)
+                ),
+            );
+        }
+
+        // --- C-131 : ouvrir et fermer sans cesse ne fait pas monter la mémoire ---
+
+        /// Ouvre puis ferme `n` fois ; rend les écarts de place, taille, titre ou icône, et les
+        /// ratés.
+        fn ouvrir_fermer(&self, args: &[&str], n: usize, modele: &mut Option<Fenetre>) -> (usize, usize) {
+            let (mut ecarts, mut rates) = (0, 0);
+            for _ in 0..n {
+                let Some(f) = self.ouvrir(args) else {
+                    rates += 1;
+                    continue;
+                };
+                match modele {
+                    None => *modele = Some(f.clone()),
+                    Some(m) => {
+                        let place = (0..4).all(|i| (f.rect[i] - m.rect[i]).abs() <= 2);
+                        if !place || f.titre != m.titre || f.icone {
+                            ecarts += 1;
+                        }
+                    }
+                }
+                if !self.fermer_et_attendre(f.h) {
+                    rates += 1;
+                }
+            }
+            (ecarts, rates)
+        }
+
+        fn c131(&mut self) {
+            let (mut bonjour, mut parametres) = (None, None);
+            let (e0, r0) = self.ouvrir_fermer(&["--action", "fenetre"], 5, &mut bonjour);
+            let (e1, r1) = self.ouvrir_fermer(&["--parametres"], 1, &mut parametres);
+            pause(1000);
+            let debut = self.lignes().len();
+            let l1 = self.nouvelle_ligne();
+            let (e2, r2) = self.ouvrir_fermer(&["--action", "fenetre"], 50, &mut bonjour);
+            let (e3, r3) = self.ouvrir_fermer(&["--parametres"], 20, &mut parametres);
+            pause(1000);
+            let l2 = self.nouvelle_ligne();
+            let gardees = self.lignes().iter().skip(debut).map(|l| l.gardees).max();
+            let gardees = gardees.unwrap_or_default().max(l2.gardees);
+            let memoire = l2.memoire as i64 - l1.memoire as i64;
+            let ecarts = e0 + e1 + e2 + e3;
+            let rates = r0 + r1 + r2 + r3;
+            let ok = gardees <= 4
+                && memoire < 1400
+                && l2.user <= l1.user + 2
+                && l2.gdi <= l1.gdi + 2
+                && l2.poignees <= l1.poignees + 10
+                && ecarts == 0
+                && rates == 0;
+            self.verdict(
+                "C-131",
+                ok,
+                &format!(
+                    "70 ouvertures (50 « Bonjour », 20 Paramètres) après mise en route : gardées ≤ {gardees}, \
+                     mémoire privée {memoire:+} Ko ({}→{}), USER {}→{}, GDI {}→{}, poignées {}→{} ; \
+                     place, taille ou titre changés {ecarts}, ouvertures ou fermetures ratées {rates}",
+                    l1.memoire,
+                    l2.memoire,
+                    l1.user,
+                    l2.user,
+                    l1.gdi,
+                    l2.gdi,
+                    l1.poignees,
+                    l2.poignees
+                ),
+            );
+        }
+
+        // --- C-127 : le thème suit Windows ---
+
+        /// Les points d'une fenêtre, sans son bord ni ce que `dessus` recouvre.
+        fn points_de(f: &Fenetre, dessus: Option<&Fenetre>) -> Vec<[u8; 3]> {
+            let mut r = [f.rect[0] + 10, f.rect[1] + 10, f.rect[2] - 10, f.rect[3] - 10];
+            if let Some(d) = dessus {
+                let croise = d.rect[0] < r[2] && d.rect[2] > r[0] && d.rect[1] < r[3] && d.rect[3] > r[1];
+                if croise {
+                    if d.rect[0] - r[0] > 60 {
+                        r[2] = r[2].min(d.rect[0] - 1);
+                    } else {
+                        r[3] = r[3].min(d.rect[1] - 1);
+                    }
+                }
+            }
+            bord::points(r)
+        }
+
+        /// Attend (`delai` au plus) que `change` soit vrai pour les points de la fenêtre ; rend le
+        /// délai en secondes.
+        fn suivre(
+            f: &Fenetre,
+            dessus: Option<&Fenetre>,
+            delai: Duration,
+            change: impl Fn(&[[u8; 3]]) -> bool,
+        ) -> Option<f64> {
+            attendre(delai, || change(&Self::points_de(f, dessus)).then_some(()))
+                .map(|(_, d)| d.as_secs_f64())
+        }
+
+        fn c127(&mut self) {
+            let clair = bord::lire_dword(PERSONNALISER, "AppsUseLightTheme")
+                .unwrap_or(1)
+                .min(1);
+            let parametres = self.ouvrir(&["--parametres"]);
+            bord::clic_icone(self.cachee, true);
+            let volet = attendre(Duration::from_secs(4), || self.volet_vu()).map(|(f, _)| f);
+            pause(1200);
+            let (Some(p), Some(v)) = (parametres, volet) else {
+                self.verdict(
+                    "C-127",
+                    false,
+                    "le volet ou les Paramètres ne se sont pas ouverts",
+                );
+                self.tout_fermer();
+                return;
+            };
+            let pv = |f: &Fenetre| Self::points_de(f, None);
+            let pp = |f: &Fenetre| Self::points_de(f, Some(&v));
+            let (cv, cp) = (bord::clarte(&pv(&v)), bord::clarte(&pp(&p)));
+            let loin = |avant: f64| move |pts: &[[u8; 3]]| (bord::clarte(pts) - avant).abs() > 50.0;
+            // Le registre seul, sans message : suivi ou non en 2,5 s (un relevé toutes les 2 s le
+            // suivrait).
+            bord::ecrire_dword(PERSONNALISER, "AppsUseLightTheme", 1 - clair);
+            let seul = Self::suivre(&v, None, Duration::from_millis(2500), loin(cv));
+            let t = Instant::now();
+            bord::diffuser(Some("ImmersiveColorSet"));
+            let envoi = t.elapsed().as_secs_f64();
+            let theme_v = Self::suivre(&v, None, Duration::from_secs(3), loin(cv)).map(|d| d + envoi);
+            let theme_p = Self::suivre(&p, Some(&v), Duration::from_secs(3), loin(cp)).map(|d| d + envoi);
+            // L'accent : une teinte qu'aucun thème n'a, dans les deux valeurs que lit la bibliothèque.
+            let (av, ap) = (bord::points_d_accent(&pv(&v)), bord::points_d_accent(&pp(&p)));
+            let [r, g, b] = ACCENT;
+            bord::ecrire_dword(
+                "Software\\Microsoft\\Windows\\DWM",
+                "AccentColor",
+                u32::from_le_bytes([r, g, b, 0xFF]),
+            );
+            bord::ecrire_octets(
+                "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Accent",
+                "AccentPalette",
+                &[r, g, b, 0].repeat(8),
+            );
+            let t = Instant::now();
+            bord::diffuser(Some("ImmersiveColorSet"));
+            let envoi = t.elapsed().as_secs_f64();
+            let assez = |avant: usize| move |pts: &[[u8; 3]]| bord::points_d_accent(pts) >= avant + 10;
+            let accent_v = Self::suivre(&v, None, Duration::from_secs(3), assez(av)).map(|d| d + envoi);
+            let accent_p = Self::suivre(&p, Some(&v), Duration::from_secs(3), assez(ap)).map(|d| d + envoi);
+            let (av2, ap2) = (bord::points_d_accent(&pv(&v)), bord::points_d_accent(&pp(&p)));
+            self.tout_fermer();
+            let (r0, r1, r2, r3) = self.reveils_du_theme(clair);
+            let vite = |d: Option<f64>| d.is_some_and(|d| d < 0.7);
+            // Suivi sans message : permis seulement s'il est aussi immédiat (une écoute du registre).
+            let sans_message_ok = seul.is_none_or(|d| d < 0.7);
+            let accent_ok = vite(accent_p) && (vite(accent_v) || av2 < 10);
+            let ok = vite(theme_v)
+                && vite(theme_p)
+                && sans_message_ok
+                && accent_ok
+                && r1 == r0 + 1
+                && r2 == r1
+                && r3 == r2;
+            self.verdict(
+                "C-127",
+                ok,
+                &format!(
+                    "clair→sombre : volet {}, Paramètres {} (clarté {cv:.0}/{cp:.0}) ; registre seul, sans message : \
+                     volet suivi en {} ; accent : volet {} ({av}→{av2} points), Paramètres {} ({ap}→{ap2} points) ; \
+                     tout fermé : reveils {r0}→{r1} au thème, →{r2} à la taille du pointeur, →{r3} à un \
+                     WM_SETTINGCHANGE sans rapport",
+                    secondes(theme_v),
+                    secondes(theme_p),
+                    secondes(seul),
+                    secondes(accent_v),
+                    secondes(accent_p)
+                ),
+            );
+        }
+
+        /// Tout fermé : `reveils` avant, après un vrai changement de thème (retour à `clair`),
+        /// après la taille du pointeur, après un `WM_SETTINGCHANGE` sans rapport.
+        fn reveils_du_theme(&self, clair: u32) -> (u64, u64, u64, u64) {
+            pause(3000);
+            let _ = self.nouvelle_ligne();
+            let r0 = self.nouvelle_ligne().reveils;
+            bord::ecrire_dword(PERSONNALISER, "AppsUseLightTheme", clair);
+            bord::diffuser(Some("ImmersiveColorSet"));
+            let _ = self.nouvelle_ligne();
+            let r1 = self.nouvelle_ligne().reveils;
+            bord::taille_du_pointeur(3);
+            let _ = self.nouvelle_ligne();
+            let r2 = self.nouvelle_ligne().reveils;
+            bord::diffuser(Some("Environment"));
+            let _ = self.nouvelle_ligne();
+            let r3 = self.nouvelle_ligne().reveils;
+            (r0, r1, r2, r3)
+        }
+
+        // --- C-137 et C-138 : « Signaler un problème », copier et enregistrer ---
+
+        fn centre(h: isize) -> (i32, i32) {
+            let z = bord::zone_cliente(h);
+            ((z[0] + z[2]) / 2, (z[1] + z[3]) / 2)
+        }
+
+        /// La ligne d'avis, sous les boutons : son encre et son empreinte.
+        fn avis(h: isize) -> (usize, u64) {
+            let z = bord::zone_cliente(h);
+            let p = bord::points([z[0] + 24, z[3] - 44, z[2] - 24, z[3] - 18]);
+            (bord::encre(&p), bord::empreinte(&p))
+        }
+
+        /// Lit la copie qui vient d'être faite.
+        fn copie(attendu: &str) -> (bool, String) {
+            pause(900);
+            let c = bord::lire_presse_papiers();
+            let juste = c.texte.as_deref().map(comparable) == Some(comparable(attendu));
+            let ok = juste && c.exclu_du_suivi && c.historique == Some(0) && c.en_ligne == Some(0);
+            let dire = |v: Option<u32>| v.map_or("absent".into(), |v| v.to_string());
+            (
+                ok,
+                format!(
+                    "texte juste {}, Exclude… {}, CanIncludeInClipboardHistory {}, CanUploadToCloudClipboard {}",
+                    oui(juste),
+                    oui(c.exclu_du_suivi),
+                    dire(c.historique),
+                    dire(c.en_ligne)
+                ),
+            )
+        }
+
+        fn c137_c138(&mut self) {
+            let historique =
+                bord::ecrire_dword("Software\\Microsoft\\Clipboard", "EnableClipboardHistory", 1);
+            let Some(s) = self.ouvrir(&["--action", "signaler"]) else {
+                self.verdict("C-137", false, "« Signaler un problème » ne s'est pas ouvert");
+                self.verdict("C-138", false, "« Signaler un problème » ne s'est pas ouvert");
+                return;
+            };
+            let focus = bord::premier_plan(s.h);
+            let (x, y) = Self::centre(s.h);
+            bord::cliquer(x, y);
+            bord::taper(DESCRIPTION);
+            for _ in 0..COUPE.chars().count() {
+                bord::touche_avec(VK_LEFT.0, &[VK_SHIFT.0]);
+            }
+            bord::vider_presse_papiers();
+            bord::touche_avec(u16::from(b'X'), &[VK_CONTROL.0]);
+            let (ok_x, dit_x) = Self::copie(COUPE);
+            // Continuer : le rapport (inventé) vient en une seconde.
+            bord::touche(VK_TAB.0);
+            bord::touche(VK_RETURN.0);
+            pause(2500);
+            let reste = DESCRIPTION.strip_suffix(COUPE).unwrap_or(DESCRIPTION);
+            let rapport = rapport_attendu(reste);
+            bord::cliquer(x, y);
+            bord::touche_avec(VK_A.0, &[VK_CONTROL.0]);
+            bord::vider_presse_papiers();
+            bord::touche_avec(u16::from(b'C'), &[VK_CONTROL.0]);
+            let (ok_c, dit_c) = Self::copie(&rapport);
+            bord::vider_presse_papiers();
+            bord::touche(VK_TAB.0);
+            bord::touche(VK_RETURN.0);
+            let (ok_b, dit_b) = Self::copie(&rapport);
+            self.verdict(
+                "C-137",
+                historique && ok_x && ok_c && ok_b,
+                &format!(
+                    "historique allumé {}, fenêtre au premier plan {} ; Ctrl+X dans la description : {dit_x} ; \
+                     Ctrl+C sur le rapport sélectionné (le morceau coupé n'y est plus) : {dit_c} ; bouton « Copier » : \
+                     {dit_b}",
+                    oui(historique),
+                    oui(focus)
+                ),
+            );
+            self.c138(&s, &rapport);
+            self.tout_fermer();
+        }
+
+        /// Ouvre la boîte : le champ, Tab (« Copier »), Tab (« Enregistrer… »), Entrée. Rend la
+        /// boîte et la ligne d'avis juste avant.
+        fn ouvrir_la_boite(&self, s: &Fenetre) -> (Option<isize>, (usize, u64)) {
+            let _ = bord::premier_plan(s.h);
+            let (x, y) = Self::centre(s.h);
+            bord::cliquer(x, y);
+            bord::touche(VK_TAB.0);
+            bord::touche(VK_TAB.0);
+            pause(300);
+            let avant = Self::avis(s.h);
+            bord::touche(VK_RETURN.0);
+            (self.boite(None), avant)
+        }
+
+        /// La boîte de Windows (`#32770`) de `demo`, autre que `sauf`.
+        fn boite(&self, sauf: Option<isize>) -> Option<isize> {
+            attendre(Duration::from_secs(6), || {
+                self.vues()
+                    .into_iter()
+                    .find(|f| f.classe == "#32770" && Some(f.h) != sauf)
+                    .map(|f| f.h)
+            })
+            .map(|(h, _)| h)
+        }
+
+        /// Va dans `dossier` (tapé dans le nom, puis Enregistrer), puis enregistre sous `NOM`.
+        fn enregistrer_dans(uia: &Uia, boite: isize, dossier: &Path) -> bool {
+            let aller = uia.ecrire_nom(boite, &dossier.display().to_string()) && uia.appuyer(boite, "1");
+            pause(1500);
+            aller && uia.ecrire_nom(boite, NOM) && uia.appuyer(boite, "1")
+        }
+
+        fn c138(&mut self, s: &Fenetre, rapport: &str) {
+            let Some(uia) = self.uia.take() else {
+                self.verdict("C-138", false, "UI Automation indisponible");
+                return;
+            };
+            let fichier = dossier_telechargements().join(NOM);
+            let _ = std::fs::remove_file(&fichier);
+            // 1. La boîte, son nom proposé, le dossier de départ (là où le fichier arrive).
+            let (b1, _) = self.ouvrir_la_boite(s);
+            let nom = b1.and_then(|b| uia.nom(b)).unwrap_or_default();
+            let enregistre = b1.is_some_and(|b| uia.appuyer(b, "1") && self.disparue(b));
+            pause(1200);
+            let relu = std::fs::read(&fichier)
+                .ok()
+                .map(|o| String::from_utf8_lossy(&o).into_owned());
+            let accents = relu
+                .as_deref()
+                .is_some_and(|t| comparable(t) == comparable(rapport));
+            let (encre_reussite, _) = Self::avis(s.h);
+            let _ = std::fs::remove_file(&fichier);
+            // 2. Un autre dossier, choisi dans la boîte ; 3. la boîte s'en souvient.
+            let autre = self.dossier.join("autre dossier");
+            let _ = std::fs::create_dir_all(&autre);
+            let (b2, _) = self.ouvrir_la_boite(s);
+            let ailleurs = b2.is_some_and(|b| Self::enregistrer_dans(&uia, b, &autre) && self.disparue(b));
+            pause(1200);
+            let ailleurs = ailleurs && autre.join(NOM).exists();
+            let _ = std::fs::remove_file(autre.join(NOM));
+            let (b3, _) = self.ouvrir_la_boite(s);
+            let souvenu = b3.is_some_and(|b| uia.appuyer(b, "1") && self.disparue(b));
+            pause(1200);
+            let souvenu = souvenu && autre.join(NOM).exists() && !fichier.exists();
+            // 4. Annuler : rien n'est dit sous les boutons.
+            let (b4, avant) = self.ouvrir_la_boite(s);
+            let annule = b4.is_some_and(|b| uia.appuyer(b, "2") && self.disparue(b));
+            pause(1200);
+            let apres = Self::avis(s.h);
+            let rien_dit = annule && (apres.0 < 25 || apres.1 == avant.1);
+            // 5. Un dossier interdit.
+            let (refus, dit_refus) = self.refus(&uia, s);
+            self.uia = Some(uia);
+            let ok = nom == NOM && enregistre && accents && ailleurs && souvenu && rien_dit && refus;
+            self.verdict(
+                "C-138",
+                ok,
+                &format!(
+                    "nom proposé « {nom} » ; enregistré dans les Téléchargements de la machine {} ; relu, accents \
+                     justes {} ; avis de réussite ({encre_reussite} points d'encre) ; autre dossier choisi {} et \
+                     retrouvé à la réouverture {} ; Annuler ne dit rien {} ({} points) ; {dit_refus}",
+                    oui(enregistre && relu.is_some()),
+                    oui(accents),
+                    oui(ailleurs),
+                    oui(souvenu),
+                    oui(rien_dit),
+                    apres.0
+                ),
+            );
+        }
+
+        /// Enregistrer dans le dossier de Windows ; rend si le refus est dit sous les boutons.
+        fn refus(&self, uia: &Uia, s: &Fenetre) -> (bool, String) {
+            let windows = PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into()));
+            let cible = windows.join(NOM);
+            let _ = std::fs::remove_file(&cible);
+            let (b, avant) = self.ouvrir_la_boite(s);
+            let Some(b) = b else {
+                return (false, "dossier interdit : la boîte ne s'est pas ouverte".into());
+            };
+            let envoye = Self::enregistrer_dans(uia, b, &windows);
+            pause(2000);
+            // Windows peut refuser lui-même, dans une boîte à lui, avant de rendre le chemin.
+            let sienne = self.boite(Some(b));
+            if let Some(m) = sienne {
+                bord::fermer(m);
+                if !self.disparue(m) {
+                    let _ = bord::premier_plan(m);
+                    bord::touche(VK_ESCAPE.0);
+                }
+            }
+            if self.vue(b).is_some() {
+                uia.appuyer(b, "2");
+                self.disparue(b);
+            }
+            pause(1200);
+            let ecrit = cible.exists();
+            let _ = std::fs::remove_file(&cible);
+            let (encre, empreinte) = Self::avis(s.h);
+            let dit = encre >= 25 && empreinte != avant.1;
+            (
+                dit && !ecrit && sienne.is_none(),
+                format!(
+                    "dossier interdit : envoyé {}, refus de Windows dans sa boîte {}, fichier écrit {}, avis sous les \
+                     boutons {} ({encre} points d'encre)",
+                    oui(envoye),
+                    oui(sienne.is_some()),
+                    oui(ecrit),
+                    oui(dit)
+                ),
+            )
+        }
+
+        // --- C-132 : une fenêtre ouverte et immobile ne dessine rien ---
+
+        fn immobile(&self, quoi: &str) -> (bool, String) {
+            let ouverte = match quoi {
+                "volet" => {
+                    bord::clic_icone(self.cachee, true);
+                    attendre(Duration::from_secs(4), || self.volet_vu()).map(|(f, _)| f)
+                }
+                "Paramètres" => self.ouvrir(&["--parametres"]),
+                _ => self.ouvrir(&["--action", "lecture"]),
+            };
+            let Some(f) = ouverte else {
+                return (false, format!("{quoi} : pas ouvert"));
+            };
+            pause(3000);
+            let l0 = self.nouvelle_ligne();
+            let p0 = self.cpu();
+            std::thread::sleep(self.immobile);
+            let l1 = self.nouvelle_ligne();
+            let p1 = self.cpu();
+            let encore = self.vue(f.h).is_some();
+            self.tout_fermer();
+            let memoire = l1.memoire as i64 - l0.memoire as i64;
+            let ok = encore && l1.images == l0.images && memoire <= 100 && p1 - p0 < 0.5;
+            (
+                ok,
+                format!(
+                    "{quoi} : images {}→{}, mémoire {memoire:+} Ko, processeur +{:.3} s, encore ouvert {}",
+                    l0.images,
+                    l1.images,
+                    p1 - p0,
+                    oui(encore)
+                ),
+            )
+        }
+
+        fn c132(&mut self) {
+            let (a, da) = self.immobile("Fenêtre de lecture");
+            let (b, db) = self.immobile("Paramètres");
+            let (c, dc) = self.immobile("volet");
+            self.verdict(
+                "C-132",
+                a && b && c,
+                &format!(
+                    "{} s immobiles chacun : {da} ; {db} ; {dc}",
+                    self.immobile.as_secs()
+                ),
+            );
+        }
+
+        fn finir(&mut self) {
+            if self.cachee != 0 {
+                bord::fermer(self.cachee);
+            }
+            let fini = attendre(Duration::from_secs(10), || self.demo.try_wait().ok().flatten()).is_some();
+            if !fini {
+                // Arrêté par son handle.
+                let _ = self.demo.kill();
+                let _ = self.demo.wait();
+            }
+            println!(
+                "demo : fermé {}",
+                if fini { "par sa fenêtre" } else { "par son handle" }
+            );
+        }
+    }
+
+    fn oui(b: bool) -> &'static str {
+        if b { "oui" } else { "non" }
+    }
+
+    fn secondes(d: Option<f64>) -> String {
+        d.map_or("jamais".into(), |d| format!("{d:.2} s"))
+    }
+
+    /// Un texte comparable : fins de ligne de Windows ramenées, blancs de fin de ligne retirés.
+    fn comparable(t: &str) -> String {
+        t.trim_start_matches('\u{FEFF}')
+            .replace("\r\n", "\n")
+            .lines()
+            .map(str::trim_end)
+            .collect::<Vec<_>>()
+            .join("\n")
+            .trim_end()
+            .to_string()
+    }
+
+    /// Le rapport que `demo` prépare pour cette description (`examples/demo.rs`, `rapport`).
+    fn rapport_attendu(description: &str) -> String {
+        format!(
+            "Exemple 1.0.0\nWindows 11\n\nCe qui s'est passé :\n{description}\n\nLes dernières lignes du journal :\n{}",
+            "+00:00:01 [info] essai : une ligne inventée.\n".repeat(40)
+        )
+    }
+
+    fn dossier_telechargements() -> PathBuf {
+        use windows::Win32::System::Com::CoTaskMemFree;
+        use windows::Win32::UI::Shell::{FOLDERID_Downloads, KF_FLAG_DEFAULT, SHGetKnownFolderPath};
+        // SAFETY: le texte rendu par Windows est copié, puis libéré une seule fois.
+        unsafe {
+            let Ok(p) = SHGetKnownFolderPath(&FOLDERID_Downloads, KF_FLAG_DEFAULT, None) else {
+                return PathBuf::new();
+            };
+            let chemin = p.to_string().unwrap_or_default();
+            CoTaskMemFree(Some(p.0 as *const _));
+            PathBuf::from(chemin)
+        }
+    }
+}

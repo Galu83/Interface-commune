@@ -22,7 +22,11 @@
 //! volet, réveils de sa logique, fenêtres gardées, mémoire privée, objets USER et GDI, poignées ;
 //! les notes de la bibliothèque et de la sonde y vont aussi (`note : …`).
 //! Pour les vérifications à la main (`docs/A-LA-MAIN.md`) ; lire ces compteurs ne réveille
-//! aucune fenêtre.
+//! aucune fenêtre. Chaque action faite y est notée aussi (`note : action <clé>`).
+//!
+//! Le petit menu ne montre que deux actions propres (« Dire bonjour », « Ouvrir une fenêtre ») :
+//! les autres se demandent par un second lancement, `demo --action <clé>` (`lecture`, `alerte`,
+//! `signaler`, `simple`…), comme le fait le banc d'essai (`examples/banc.rs`).
 
 #![windows_subsystem = "windows"]
 
@@ -244,6 +248,7 @@ mod demo {
         }
 
         fn action(&self, cle: &str) {
+            self.noter(format!("action {cle}"));
             let Ok(p) = self.poste.lock() else { return };
             let Some(p) = p.as_ref() else { return };
             match cle {
@@ -426,13 +431,6 @@ mod demo {
             compter(fichier.clone(), horloge.poste());
         }
         let pour_les_arguments = horloge.poste();
-        let horloge = horloge.recevoir_arguments(move |recus| {
-            let mut tout = vec![String::new()];
-            tout.extend(recus);
-            if let Some(page) = parametres::modele::page_demandee(&tout) {
-                pour_les_arguments.ouvrir_parametres(page.as_deref());
-            }
-        });
         let exemple = std::sync::Arc::new(Exemple {
             identite: Identite {
                 nom: "Exemple".into(),
@@ -447,6 +445,23 @@ mod demo {
             poste: Mutex::new(Some(horloge.poste())),
             place: Mutex::new(None),
             compteurs,
+        });
+        let pour_les_actions = exemple.clone();
+        let horloge = horloge.recevoir_arguments(move |recus| {
+            // `--action <clé>` : une action de l'exemple, comme si elle était choisie.
+            let action = recus
+                .iter()
+                .position(|a| a == "--action")
+                .and_then(|i| recus.get(i + 1));
+            if let Some(cle) = action {
+                pour_les_actions.action(cle);
+                return;
+            }
+            let mut tout = vec![String::new()];
+            tout.extend(recus);
+            if let Some(page) = parametres::modele::page_demandee(&tout) {
+                pour_les_arguments.ouvrir_parametres(page.as_deref());
+            }
         });
         drop(horloge.lancer(exemple, parametres::modele::page_demandee(&args)));
     }

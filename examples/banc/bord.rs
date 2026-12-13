@@ -1,0 +1,553 @@
+//! Ce que le banc demande à Windows : les fenêtres de `demo`, les gestes (messages et
+//! `SendInput`), le presse-papiers, le registre, les points de l'écran et le temps de processeur.
+
+use std::time::{Duration, Instant};
+
+use windows::Win32::Foundation::{FILETIME, HANDLE, HGLOBAL, HWND, LPARAM, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Gdi::{
+    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CAPTUREBLT, ClientToScreen, CreateCompatibleBitmap,
+    CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, HGDIOBJ, ReleaseDC,
+    SRCCOPY, SelectObject,
+};
+use windows::Win32::System::DataExchange::{
+    CloseClipboard, EmptyClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
+    RegisterClipboardFormatW,
+};
+use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+use windows::Win32::System::Registry::{
+    HKEY_CURRENT_USER, REG_BINARY, REG_DWORD, RRF_RT_REG_DWORD, RegGetValueW, RegSetKeyValueW,
+};
+use windows::Win32::System::Threading::GetProcessTimes;
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_KEYUP,
+    KEYEVENTF_UNICODE, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE,
+    MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT, SendInput, VIRTUAL_KEY, VK_MENU,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    EnumWindows, FindWindowW, GetClassNameW, GetClientRect, GetForegroundWindow, GetSystemMetrics,
+    GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, HWND_BROADCAST, IsIconic, IsWindowVisible,
+    PostMessageW, SM_CXSCREEN, SM_CYSCREEN, SMTO_ABORTIFHUNG, SPI_SETCURSORS, SPI_SETFOREGROUNDLOCKTIMEOUT,
+    SPIF_SENDCHANGE, SendMessageTimeoutW, SetForegroundWindow, SystemParametersInfoW, WM_APP, WM_CLOSE,
+    WM_SETTINGCHANGE,
+};
+use windows::core::{BOOL, HSTRING, PCWSTR, w};
+
+/// Le message de rappel de l'icône seule (`decodage::WM_ICONE`) et son numéro (`ID_ICONE`).
+const WM_ICONE: u32 = WM_APP + 1;
+const ID_ICONE: isize = 1;
+/// La classe de la fenêtre cachée de l'icône de `demo`.
+pub const CLASSE_CACHEE: &str = "Exemple-interface-commune-principal";
+
+/// Une fenêtre de premier niveau.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Fenetre {
+    pub h: isize,
+    pub classe: String,
+    pub titre: String,
+    pub rect: [i32; 4],
+    pub icone: bool,
+}
+
+impl Fenetre {
+    pub fn largeur(&self) -> i32 {
+        self.rect[2] - self.rect[0]
+    }
+    pub fn hauteur(&self) -> i32 {
+        self.rect[3] - self.rect[1]
+    }
+}
+
+/// Les fenêtres de premier niveau du processus `pid` ; `visibles` : seulement celles qui se voient.
+pub fn fenetres(pid: u32, visibles: bool) -> Vec<Fenetre> {
+    let mut toutes: Vec<HWND> = Vec::new();
+    unsafe extern "system" fn une(h: HWND, l: LPARAM) -> BOOL {
+        // SAFETY: `l` est l'adresse du Vec ci-dessous, vivant pendant EnumWindows.
+        unsafe { (*(l.0 as *mut Vec<HWND>)).push(h) };
+        BOOL(1)
+    }
+    // SAFETY: le rappel ne fait que remplir le Vec local.
+    let _ = unsafe { EnumWindows(Some(une), LPARAM(&mut toutes as *mut Vec<HWND> as isize)) };
+    toutes
+        .into_iter()
+        .filter_map(|h| {
+            let mut p = 0u32;
+            let mut c = [0u16; 256];
+            let mut t = [0u16; 256];
+            let mut r = RECT::default();
+            // SAFETY: tampons locaux ; simples questions sur une fenêtre.
+            let (nc, nt, vue, icone) = unsafe {
+                GetWindowThreadProcessId(h, Some(&mut p));
+                let _ = GetWindowRect(h, &mut r);
+                (
+                    GetClassNameW(h, &mut c),
+                    GetWindowTextW(h, &mut t),
+                    IsWindowVisible(h).as_bool(),
+                    IsIconic(h).as_bool(),
+                )
+            };
+            if p != pid || (visibles && !vue) {
+                return None;
+            }
+            Some(Fenetre {
+                h: h.0 as isize,
+                classe: String::from_utf16_lossy(c.get(..nc.max(0) as usize).unwrap_or_default()),
+                titre: String::from_utf16_lossy(t.get(..nt.max(0) as usize).unwrap_or_default()),
+                rect: [r.left, r.top, r.right, r.bottom],
+                icone,
+            })
+        })
+        .collect()
+}
+
+/// La fenêtre cachée de l'icône de `demo`.
+pub fn fenetre_cachee(pid: u32) -> Option<Fenetre> {
+    fenetres(pid, false)
+        .into_iter()
+        .find(|f| f.classe == CLASSE_CACHEE)
+}
+
+/// Attend (au plus `delai`) que `test` rende quelque chose ; essaie toutes les 30 ms.
+pub fn attendre<T>(delai: Duration, mut test: impl FnMut() -> Option<T>) -> Option<(T, Duration)> {
+    let depart = Instant::now();
+    loop {
+        if let Some(t) = test() {
+            return Some((t, depart.elapsed()));
+        }
+        if depart.elapsed() > delai {
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(30));
+    }
+}
+
+pub fn pause(ms: u64) {
+    std::thread::sleep(Duration::from_millis(ms));
+}
+
+/// Un geste sur l'icône, par son message de rappel (ce que l'Explorateur poste au clic).
+pub fn clic_icone(cachee: isize, gauche: bool) -> bool {
+    let (l, h) = ecran();
+    let point = WPARAM(((l - 40) as usize & 0xFFFF) | (((h - 20) as usize & 0xFFFF) << 16));
+    let evenements: [isize; 3] = if gauche {
+        // WM_LBUTTONDOWN, WM_LBUTTONUP, NIN_SELECT.
+        [0x0201, 0x0202, 0x0400]
+    } else {
+        // WM_RBUTTONDOWN, WM_RBUTTONUP, WM_CONTEXTMENU.
+        [0x0204, 0x0205, 0x007B]
+    };
+    evenements.iter().all(|e| {
+        // SAFETY: fenêtre de ce bureau, message sans pointeur.
+        unsafe {
+            PostMessageW(
+                Some(HWND(cachee as *mut _)),
+                WM_ICONE,
+                point,
+                LPARAM(e | (ID_ICONE << 16)),
+            )
+        }
+        .is_ok()
+    })
+}
+
+/// Demande la fermeture d'une fenêtre, comme sa croix.
+pub fn fermer(h: isize) -> bool {
+    // SAFETY: message sans pointeur.
+    unsafe { PostMessageW(Some(HWND(h as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0)) }.is_ok()
+}
+
+pub fn ecran() -> (i32, i32) {
+    // SAFETY: simples questions.
+    unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) }
+}
+
+pub fn explorateur() -> bool {
+    // SAFETY: simple recherche.
+    unsafe { FindWindowW(w!("Shell_TrayWnd"), PCWSTR::null()) }.is_ok()
+}
+
+pub fn au_premier_plan() -> isize {
+    // SAFETY: simple question.
+    unsafe { GetForegroundWindow() }.0 as isize
+}
+
+/// Met `h` au premier plan (Alt enfoncé puis relâché : Windows lève alors son verrou).
+pub fn premier_plan(h: isize) -> bool {
+    if au_premier_plan() == h {
+        return true;
+    }
+    touche(VK_MENU.0);
+    // SAFETY: simple demande sur une fenêtre de `demo`.
+    let _ = unsafe { SetForegroundWindow(HWND(h as *mut _)) };
+    pause(150);
+    au_premier_plan() == h
+}
+
+/// Laisse une fenêtre prendre le premier plan sans délai (réglage de la machine jetable).
+pub fn sans_verrou_de_premier_plan() -> bool {
+    // SAFETY: le paramètre est la valeur (0 ms), pas un pointeur.
+    unsafe { SystemParametersInfoW(SPI_SETFOREGROUNDLOCKTIMEOUT, 0, None, SPIF_SENDCHANGE) }.is_ok()
+}
+
+fn envoyer(entrees: &[INPUT]) -> bool {
+    // SAFETY: un tableau local d'entrées complètes.
+    let n = unsafe { SendInput(entrees, size_of::<INPUT>() as i32) };
+    n as usize == entrees.len()
+}
+
+fn clavier(vk: u16, scan: u16, drapeaux: KEYBD_EVENT_FLAGS) -> INPUT {
+    INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: VIRTUAL_KEY(vk),
+                wScan: scan,
+                dwFlags: drapeaux,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    }
+}
+
+/// Une touche, avec Ctrl ou Maj tenus si demandé.
+pub fn touche_avec(vk: u16, tenues: &[u16]) -> bool {
+    let mut e: Vec<INPUT> = tenues
+        .iter()
+        .map(|t| clavier(*t, 0, KEYBD_EVENT_FLAGS(0)))
+        .collect();
+    e.push(clavier(vk, 0, KEYBD_EVENT_FLAGS(0)));
+    e.push(clavier(vk, 0, KEYEVENTF_KEYUP));
+    e.extend(tenues.iter().rev().map(|t| clavier(*t, 0, KEYEVENTF_KEYUP)));
+    let ok = envoyer(&e);
+    pause(120);
+    ok
+}
+
+pub fn touche(vk: u16) -> bool {
+    touche_avec(vk, &[])
+}
+
+/// Tape un texte, caractère par caractère (accents compris).
+pub fn taper(texte: &str) -> bool {
+    texte.encode_utf16().all(|u| {
+        let ok = envoyer(&[
+            clavier(0, u, KEYEVENTF_UNICODE),
+            clavier(0, u, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP),
+        ]);
+        pause(15);
+        ok
+    })
+}
+
+fn souris(x: i32, y: i32, drapeaux: windows::Win32::UI::Input::KeyboardAndMouse::MOUSE_EVENT_FLAGS) -> INPUT {
+    let (l, h) = ecran();
+    INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 {
+            mi: MOUSEINPUT {
+                dx: (x * 65535) / (l - 1).max(1),
+                dy: (y * 65535) / (h - 1).max(1),
+                mouseData: 0,
+                dwFlags: drapeaux | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_MOVE | MOUSEEVENTF_VIRTUALDESK,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    }
+}
+
+/// Un clic gauche au point (x, y) de l'écran.
+pub fn cliquer(x: i32, y: i32) -> bool {
+    let none = windows::Win32::UI::Input::KeyboardAndMouse::MOUSE_EVENT_FLAGS(0);
+    let ok = envoyer(&[souris(x, y, none)]);
+    pause(60);
+    let ok = ok
+        && envoyer(&[
+            souris(x, y, MOUSEEVENTF_LEFTDOWN),
+            souris(x, y, MOUSEEVENTF_LEFTUP),
+        ]);
+    pause(200);
+    ok
+}
+
+/// La zone cliente d'une fenêtre, en points de l'écran : [gauche, haut, droite, bas].
+pub fn zone_cliente(h: isize) -> [i32; 4] {
+    let mut r = RECT::default();
+    let mut p = POINT::default();
+    // SAFETY: structures locales.
+    unsafe {
+        let _ = GetClientRect(HWND(h as *mut _), &mut r);
+        let _ = ClientToScreen(HWND(h as *mut _), &mut p);
+    }
+    [p.x, p.y, p.x + r.right, p.y + r.bottom]
+}
+
+// --- Le presse-papiers ---
+
+/// Ce que le presse-papiers porte : le texte, et les trois formats de la discrétion.
+#[derive(Debug, Default)]
+pub struct Copie {
+    pub texte: Option<String>,
+    pub exclu_du_suivi: bool,
+    pub historique: Option<u32>,
+    pub en_ligne: Option<u32>,
+}
+
+fn ouvrir_presse_papiers() -> bool {
+    attendre(Duration::from_secs(2), || {
+        // SAFETY: ouvert puis fermé par l'appelant.
+        unsafe { OpenClipboard(None) }.is_ok().then_some(())
+    })
+    .is_some()
+}
+
+pub fn vider_presse_papiers() -> bool {
+    if !ouvrir_presse_papiers() {
+        return false;
+    }
+    // SAFETY: le presse-papiers est ouvert par ce fil.
+    unsafe {
+        let ok = EmptyClipboard().is_ok();
+        let _ = CloseClipboard();
+        ok
+    }
+}
+
+fn donnees(format: u32) -> Option<Vec<u8>> {
+    // SAFETY: le presse-papiers est ouvert par ce fil ; la mémoire est verrouillée le temps de la
+    // copie, de la taille que Windows donne.
+    unsafe {
+        IsClipboardFormatAvailable(format).ok()?;
+        let h = GetClipboardData(format).ok()?;
+        let g = HGLOBAL(h.0);
+        let taille = GlobalSize(g);
+        let p = GlobalLock(g) as *const u8;
+        if p.is_null() {
+            return None;
+        }
+        let octets = std::slice::from_raw_parts(p, taille).to_vec();
+        let _ = GlobalUnlock(g);
+        Some(octets)
+    }
+}
+
+pub fn lire_presse_papiers() -> Copie {
+    if !ouvrir_presse_papiers() {
+        return Copie::default();
+    }
+    let dword = |nom: PCWSTR| {
+        // SAFETY: un nom constant terminé par zéro.
+        let f = unsafe { RegisterClipboardFormatW(nom) };
+        donnees(f).and_then(|o| o.get(..4).map(|q| u32::from_le_bytes([q[0], q[1], q[2], q[3]])))
+    };
+    // SAFETY: un nom constant terminé par zéro.
+    let exclu = unsafe { RegisterClipboardFormatW(w!("ExcludeClipboardContentFromMonitorProcessing")) };
+    let texte = donnees(13).map(|o| {
+        let u: Vec<u16> = o
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| u16::from_le_bytes(*c))
+            .collect();
+        let fin = u.iter().position(|c| *c == 0).unwrap_or(u.len());
+        String::from_utf16_lossy(&u[..fin])
+    });
+    let copie = Copie {
+        texte,
+        // SAFETY: le presse-papiers est ouvert par ce fil.
+        exclu_du_suivi: unsafe { IsClipboardFormatAvailable(exclu) }.is_ok(),
+        historique: dword(w!("CanIncludeInClipboardHistory")),
+        en_ligne: dword(w!("CanUploadToCloudClipboard")),
+    };
+    // SAFETY: ouvert plus haut par ce fil.
+    let _ = unsafe { CloseClipboard() };
+    copie
+}
+
+// --- Le registre (de l'utilisateur de la machine jetable) ---
+
+pub fn ecrire_dword(cle: &str, valeur: &str, v: u32) -> bool {
+    // SAFETY: textes terminés par zéro, donnée locale de 4 octets.
+    unsafe {
+        RegSetKeyValueW(
+            HKEY_CURRENT_USER,
+            &HSTRING::from(cle),
+            &HSTRING::from(valeur),
+            REG_DWORD.0,
+            Some((&raw const v).cast()),
+            4,
+        )
+    }
+    .is_ok()
+}
+
+pub fn ecrire_octets(cle: &str, valeur: &str, v: &[u8]) -> bool {
+    // SAFETY: textes terminés par zéro, données locales de la taille donnée.
+    unsafe {
+        RegSetKeyValueW(
+            HKEY_CURRENT_USER,
+            &HSTRING::from(cle),
+            &HSTRING::from(valeur),
+            REG_BINARY.0,
+            Some(v.as_ptr().cast()),
+            v.len() as u32,
+        )
+    }
+    .is_ok()
+}
+
+pub fn lire_dword(cle: &str, valeur: &str) -> Option<u32> {
+    let mut v = 0u32;
+    let mut n = 4u32;
+    // SAFETY: tampon local de 4 octets.
+    unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            &HSTRING::from(cle),
+            &HSTRING::from(valeur),
+            RRF_RT_REG_DWORD,
+            None,
+            Some((&raw mut v).cast()),
+            Some(&mut n),
+        )
+    }
+    .is_ok()
+    .then_some(v)
+}
+
+/// Diffuse `WM_SETTINGCHANGE` à toutes les fenêtres, avec ce nom (`None` : sans nom).
+pub fn diffuser(nom: Option<&str>) -> bool {
+    let texte = nom.map(HSTRING::from);
+    let lp = texte.as_ref().map_or(0, |t| t.as_ptr() as isize);
+    // SAFETY: le texte vit jusqu'au retour ; Windows le recopie pour chaque fenêtre.
+    let r = unsafe {
+        SendMessageTimeoutW(
+            HWND_BROADCAST,
+            WM_SETTINGCHANGE,
+            WPARAM(0),
+            LPARAM(lp),
+            SMTO_ABORTIFHUNG,
+            3000,
+            None,
+        )
+    };
+    r.0 != 0
+}
+
+/// La taille du pointeur (réglage sans rapport avec le thème), comme la page de Windows.
+pub fn taille_du_pointeur(taille: u32) -> bool {
+    let ecrit = ecrire_dword("Software\\Microsoft\\Accessibility", "CursorSize", taille);
+    // SAFETY: SPI_SETCURSORS ne prend aucun pointeur.
+    let diffuse = unsafe { SystemParametersInfoW(SPI_SETCURSORS, 0, None, SPIF_SENDCHANGE) }.is_ok();
+    ecrit && diffuse
+}
+
+// --- Le processus ---
+
+/// Le temps de processeur (noyau et utilisateur) du processus, en secondes.
+pub fn processeur(h: HANDLE) -> f64 {
+    let (mut a, mut b, mut k, mut u) = (
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+        FILETIME::default(),
+    );
+    // SAFETY: poignée du processus lancé par le banc ; structures locales.
+    let _ = unsafe { GetProcessTimes(h, &mut a, &mut b, &mut k, &mut u) };
+    let t = |f: FILETIME| ((u64::from(f.dwHighDateTime) << 32) | u64::from(f.dwLowDateTime)) as f64 / 1e7;
+    t(k) + t(u)
+}
+
+// --- Les points de l'écran (gardés en mémoire, jamais écrits ni envoyés) ---
+
+/// Les points d'un rectangle de l'écran, en [r, g, b].
+pub fn points(r: [i32; 4]) -> Vec<[u8; 3]> {
+    let (l, h) = ((r[2] - r[0]).max(1), (r[3] - r[1]).max(1));
+    let mut bits = vec![0u8; (l * h * 4) as usize];
+    // SAFETY: contextes et image créés ici, rendus avant la fin ; tampon de la taille demandée
+    // (32 bits par point, de haut en bas).
+    unsafe {
+        let ecran = GetDC(None);
+        let memoire = CreateCompatibleDC(Some(ecran));
+        let image = CreateCompatibleBitmap(ecran, l, h);
+        let avant = SelectObject(memoire, HGDIOBJ(image.0));
+        let _ = BitBlt(memoire, 0, 0, l, h, Some(ecran), r[0], r[1], SRCCOPY | CAPTUREBLT);
+        SelectObject(memoire, avant);
+        let mut info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: l,
+                biHeight: -h,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        GetDIBits(
+            memoire,
+            image,
+            0,
+            h as u32,
+            Some(bits.as_mut_ptr().cast()),
+            &mut info,
+            DIB_RGB_COLORS,
+        );
+        let _ = DeleteObject(HGDIOBJ(image.0));
+        let _ = DeleteDC(memoire);
+        ReleaseDC(None, ecran);
+    }
+    bits.as_chunks::<4>()
+        .0
+        .iter()
+        .map(|p| [p[2], p[1], p[0]])
+        .collect()
+}
+
+/// La clarté moyenne (0 à 255).
+pub fn clarte(p: &[[u8; 3]]) -> f64 {
+    if p.is_empty() {
+        return 0.0;
+    }
+    let s: f64 = p
+        .iter()
+        .map(|c| 0.299 * f64::from(c[0]) + 0.587 * f64::from(c[1]) + 0.114 * f64::from(c[2]))
+        .sum();
+    s / p.len() as f64
+}
+
+/// Les points de la teinte d'accent posée par le banc (un magenta qu'aucun thème n'a).
+pub fn points_d_accent(p: &[[u8; 3]]) -> usize {
+    p.iter()
+        .filter(|c| {
+            let (r, g, b) = (i32::from(c[0]), i32::from(c[1]), i32::from(c[2]));
+            r >= 110 && b >= 70 && r > g + 60 && b > g + 40
+        })
+        .count()
+}
+
+/// L'encre : les points qui s'écartent de la couleur la plus fréquente.
+pub fn encre(p: &[[u8; 3]]) -> usize {
+    let mut compte = std::collections::HashMap::new();
+    for c in p {
+        *compte.entry(*c).or_insert(0usize) += 1;
+    }
+    let Some((fond, _)) = compte.into_iter().max_by_key(|(_, n)| *n) else {
+        return 0;
+    };
+    p.iter()
+        .filter(|c| {
+            let d: i32 = (0..3).map(|i| (i32::from(c[i]) - i32::from(fond[i])).abs()).sum();
+            d > 90
+        })
+        .count()
+}
+
+/// Une empreinte des points (pour dire « rien n'a changé »).
+pub fn empreinte(p: &[[u8; 3]]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    p.hash(&mut h);
+    h.finish()
+}
