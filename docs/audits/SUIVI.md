@@ -223,7 +223,21 @@ n° 49020941890 sur afa6bad.
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A12f-1 | mineur, 5a | `journal/coeur` | Derrière un point, un annonceur qui annonce toujours pèse sa valeur : `S/N. ABCDEFGH` reste lisible | ouvert |
-| A12f-2 | mineur, 5a | `journal/coeur` | Une ouverture collée (`n°(…`, `N°«…`) et un chiffre collé derrière un mot fermé (`[SN]7…`) fuient | ouvert |
-| A12f-3 | mineur, 6 | racine (`docs/`) | Deux raisons fausses dans « Ce qui n'est pas couvert » de `docs/SECURITE.md` | ouvert |
-| A12f-4 | mineur, 5b | `journal` | Des attentes sans borne restent dans les essais par le programme d'essai ; DECISIONS n° 24 dit trop | ouvert |
+| A12f-1 | mineur, 5a | `journal/coeur` | Derrière un point, un annonceur qui annonce toujours pèse sa valeur : `S/N. ABCDEFGH` reste lisible | fermé (suivi n° 6) |
+| A12f-2 | mineur, 5a | `journal/coeur` | Une ouverture collée (`n°(…`, `N°«…`) et un chiffre collé derrière un mot fermé (`[SN]7…`) fuient | fermé (suivi n° 6) |
+| A12f-3 | mineur, 6 | racine (`docs/`) | Deux raisons fausses dans « Ce qui n'est pas couvert » de `docs/SECURITE.md` | fermé (suivi n° 6) |
+| A12f-4 | mineur, 5b | `journal` | Des attentes sans borne restent dans les essais par le programme d'essai ; DECISIONS n° 24 dit trop | fermé (suivi n° 6) |
+
+## Sixième audit de suivi (13 déc., sur `refonte` 157eee9, diff 1812fd3..157eee9)
+
+Rapport : `docs/audits/2026-12-13-suivi-6.md`. **À la hauteur** : A12f-1 à A12f-4 sont fermés, aucune
+note ne baisse, la racine passe à 10 en fidélité. Commit 157eee9 corrigeant A12f (CI n° 49041914652
+verte ; `src/` et `crates/` inchangés, mesure de sobriété n° 49020941890 toujours valable). Décision de
+l'Atelier Master : les trois A12g se corrigent avant la bascule, dans une petite passe, sans nouvel
+audit complet ; il relit le diff lui-même.
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A12g-1 | mineur, 5a | `journal/coeur` | Un mot ordinaire suivi sans blanc de `>`, `\` ou d'une ouverture absente des listes n'annonce pas : `<numero>12345678</numero>` reste lisible | ouvert |
+| A12g-2 | mineur, 5a | `journal/coeur` | Le point final de « S.N. » et « Ser. No. » fait peser le collé : `S.N.ABCDEFGH` reste lisible | ouvert |
+| A12g-3 | mineur, 5b | `journal` | L'attente de `mklink` dans `jonction` n'est pas bornée ; DECISIONS n° 24 dit trop | ouvert |
