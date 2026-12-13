@@ -310,7 +310,17 @@ impl Apparence {
             etat.corner_radius = arrondi;
             etat.expansion = 0.0;
         }
-        ctx.set_visuals(v);
+        // egui garde un style par thème (clair, sombre) et suit, par défaut, celui que Windows annonce
+        // aux applications : s'il diffère de la palette, ou change, egui passerait à l'autre style,
+        // resté à ses couleurs d'origine (un texte gris foncé sur fond sombre). Les deux styles
+        // reçoivent donc la palette, et le thème d'egui est fixé sur elle.
+        ctx.set_theme(if p.sombre {
+            egui::Theme::Dark
+        } else {
+            egui::Theme::Light
+        });
+        ctx.set_visuals_of(egui::Theme::Dark, v.clone());
+        ctx.set_visuals_of(egui::Theme::Light, v);
         ctx.global_style_mut(|s| {
             s.text_styles = [
                 (TextStyle::Heading, titre(TAILLE_TITRE)),
@@ -350,6 +360,31 @@ mod essais {
         }
         for m in [0x0015, 0x001A, 0x031A, 0x0320] {
             assert!(est_un_message_du_theme(m), "{m:#x}");
+        }
+    }
+
+    /// Si Windows annonce aux applications l'autre thème que celui de la palette, egui reste sur la
+    /// palette, et ses deux styles la portent (sinon, le titre du volet passait gris foncé sur
+    /// fond sombre).
+    #[test]
+    fn le_theme_d_egui_reste_celui_de_la_palette() {
+        for sombre in [false, true] {
+            let (le_sien, l_autre) = if sombre {
+                (egui::Theme::Dark, egui::Theme::Light)
+            } else {
+                (egui::Theme::Light, egui::Theme::Dark)
+            };
+            let ctx = egui::Context::default();
+            let a = Apparence::de(ChoixWindows::default(), Some(sombre));
+            a.appliquer(&ctx);
+            // Fixé, pas « Système » : ce que Windows annonce ensuite n'y change rien.
+            assert_eq!(ctx.options(|o| o.theme_preference), le_sien.into());
+            assert_eq!(ctx.theme(), le_sien);
+            for t in [le_sien, l_autre] {
+                let v = ctx.style_of(t).visuals.clone();
+                assert_eq!(v.override_text_color, Some(couleur(a.palette.texte)), "{t:?}");
+                assert_eq!(v.panel_fill, couleur(a.palette.fond), "{t:?}");
+            }
         }
     }
 
