@@ -395,3 +395,23 @@ par `verifier-branche`.
       `annonceurs_ecrits` ne tire plus ces mots avec un collé court jugé lisible.
     - Ni état global neuf, ni dérogation neuve ; aucun essai retiré : deux essais exacts
       s'ajoutent, et `formes` tire la balise (`<mot>…</mot>`) et les nouvelles ouvertures.
+
+## Le banc d'essai des vérifications à la main
+
+27. **Le banc d'essai et le thème sans winit** (15 déc.) :
+    - **Le banc** (`examples/banc/`, lancé seulement sur GitHub par `.github/workflows/banc.yml`) :
+      quatre `#![allow]` au haut de `examples/banc/main.rs`, pour tout le banc. `expect_used`,
+      `panic`, `indexing_slicing` et `too_many_lines` : un banc d'essai, que tout échec arrête.
+      `let_underscore_must_use` : un appel de Windows raté se voit à ce que le banc relève
+      ensuite. `print_stdout` : il écrit ses verdicts. `unsafe_code` : les gestes, le
+      presse-papiers, les points de l'écran et les fils de `demo` passent par Windows. La garde
+      `sans_panique`, recopiée, couvre son seul rappel de Windows. Aucun état global.
+    - **Le thème de Windows n'est plus lu par winit** (C-127) : la bibliothèque le lit déjà
+      elle-même, une fois par changement, sur la fenêtre cachée de l'icône. winit 0.30 le relisait
+      à chaque `WM_SETTINGCHANGE` reçu par chacune de ses fenêtres, et chaque changement qu'il y
+      voyait réveillait la logique du volet une fois de plus. Une sous-classe
+      (`bords/systeme/theme_winit.rs`, comme `echelle` et `signe`) envoie ce message droit à la
+      procédure par défaut de Windows, sur le volet, les Paramètres et les autres fenêtres.
+      egui reçoit son thème de la bibliothèque (`ctx.set_theme`), la barre de titre de
+      `habiller`. Essai : `bords::systeme::essais::le_theme_n_arrive_jamais_a_winit`. Ni état
+      global, ni dérogation neuve.

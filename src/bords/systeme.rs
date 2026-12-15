@@ -12,7 +12,7 @@
 //!   fenêtre d'egui, « pas de fantôme » ;
 //! - [`ecran`] : l'écran, la souris, « Effets d'animation », le double-clic (C-112) ;
 //! - [`echelle`] : le réglage d'échelle du processus (C-113) et le correctif du changement
-//!   d'échelle de winit ;
+//!   d'échelle de winit ; [`theme_winit`] : le thème de Windows jamais lu par winit (C-127) ;
 //! - [`cachee`] : la seule fabrique de fenêtre cachée (icône unique, zone d'icônes, essais) ;
 //! - [`reveil`] : le réveil du fil des fenêtres ;
 //! - [`dossier`] : le sélecteur de dossier, jamais sur un chemin lent (C-111) ;
@@ -35,6 +35,7 @@ pub(crate) mod presse_papiers;
 pub(crate) mod registre;
 pub(crate) mod ressources;
 pub(crate) mod reveil;
+pub(crate) mod theme_winit;
 
 #[cfg(test)]
 mod essais;

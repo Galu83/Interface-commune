@@ -280,6 +280,8 @@ impl Fenetre {
         drop(prises);
         // Glissée vers un écran d'une autre échelle : elle suit la souris (`crate::echelle`).
         crate::echelle::suivre_windows(h);
+        // Le thème de Windows n'est lu que par la bibliothèque (C-127).
+        crate::bords::systeme::theme_winit::sans_theme_de_winit(h);
         Some(h)
     }
 

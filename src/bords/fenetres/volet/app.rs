@@ -100,6 +100,10 @@ impl eframe::App for Volet<'_> {
         let ctx = ui.ctx().clone();
         if self.hwnd.is_none() {
             self.hwnd = hwnd_de(frame);
+            if let Some(h) = self.hwnd {
+                // Le thème de Windows n'est lu que par la bibliothèque (C-127).
+                crate::bords::systeme::theme_winit::sans_theme_de_winit(h);
+            }
         }
         if ui.input(|i| i.viewport().close_requested()) && !self.fin_voulue {
             // Alt+F4 sur le volet ou le petit menu : il se ferme, la boucle (et les autres

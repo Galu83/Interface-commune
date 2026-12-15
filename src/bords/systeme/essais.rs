@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    DefWindowProcW, DestroyWindow, IsWindowVisible, SWP_NOACTIVATE, SWP_NOZORDER, SendMessageW, SetWindowPos,
-    WM_DPICHANGED,
+    DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetWindowLongPtrW, IsWindowVisible, SWP_NOACTIVATE,
+    SWP_NOZORDER, SendMessageW, SetWindowLongPtrW, SetWindowPos, WM_APP, WM_DPICHANGED, WM_SETTINGCHANGE,
 };
 use windows::core::HSTRING;
 
@@ -16,6 +16,7 @@ use super::cachee::{ClasseDejaLa, fenetre_cachee};
 use super::dossier::{disque_local, dossier_de_depart, racine_de_lecteur};
 use super::echelle::suivre_windows;
 use super::fenetre::{CLASSE_WINIT, fenetre_du_fil, hwnd, rect_fenetre};
+use super::theme_winit::sans_theme_de_winit;
 use crate::bords::garde::sans_panique;
 use crate::bords::ignorer::ignorer;
 
@@ -176,6 +177,50 @@ fn le_changement_d_echelle_suit_windows() {
     );
     assert_eq!(rect_fenetre(suivie), Some([10, 20, 310, 220]));
     detruire(&[suivie, temoin]);
+}
+
+/// Une procédure qui compte, comme le ferait winit, les messages qu'elle reçoit, dans les données
+/// de sa fenêtre (`GWLP_USERDATA`) : +1 par `WM_SETTINGCHANGE`, +0x1_0000 par `WM_APP`.
+extern "system" fn compte_comme_winit(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    sans_panique("essai, procédure qui compte", LRESULT(0), || {
+        let pas = match m {
+            WM_SETTINGCHANGE => 1,
+            WM_APP => 0x1_0000,
+            _ => return par_defaut(h, m, w, l),
+        };
+        // SAFETY: fenêtre de ce fil, créée par l'essai ; ses données sont un simple nombre.
+        unsafe { SetWindowLongPtrW(h, GWLP_USERDATA, GetWindowLongPtrW(h, GWLP_USERDATA) + pas) };
+        LRESULT(0)
+    })
+}
+
+/// C-127 : un `WM_SETTINGCHANGE` n'arrive jamais à winit d'une fenêtre où il est coupé (winit
+/// le changerait en une image par fenêtre) ; les autres messages lui arrivent toujours ; une
+/// fenêtre témoin, sans la coupure, le reçoit.
+#[test]
+fn le_theme_n_arrive_jamais_a_winit() {
+    let classe = HSTRING::from(format!("essai-theme-winit-{}", std::process::id()));
+    let titre = HSTRING::from("Essai du thème sans winit");
+    let nouvelle = || {
+        fenetre_cachee(&classe, &titre, compte_comme_winit, ClasseDejaLa::Reprendre)
+            .expect("fenêtre cachée")
+            .0 as isize
+    };
+    let (coupee, temoin) = (nouvelle(), nouvelle());
+    assert!(sans_theme_de_winit(coupee));
+    assert!(sans_theme_de_winit(coupee), "sans effet de plus la deuxième fois");
+    let zone: Vec<u16> = "ImmersiveColorSet\0".encode_utf16().collect();
+    for h in [coupee, temoin] {
+        for m in [WM_SETTINGCHANGE, WM_APP, WM_SETTINGCHANGE] {
+            // SAFETY: fenêtre de ce fil ; le texte vit pendant l'envoi (synchrone).
+            unsafe { SendMessageW(hwnd(h), m, Some(WPARAM(0)), Some(LPARAM(zone.as_ptr() as isize))) };
+        }
+    }
+    // SAFETY: fenêtres de ce fil, créées par l'essai.
+    let recus = |h: isize| unsafe { GetWindowLongPtrW(hwnd(h), GWLP_USERDATA) };
+    assert_eq!(recus(coupee), 0x1_0000, "seul WM_APP arrive à winit");
+    assert_eq!(recus(temoin), 0x1_0002, "le témoin reçoit tout");
+    detruire(&[coupee, temoin]);
 }
 
 /// Le sélecteur ne regarde jamais un chemin réseau depuis le fil des fenêtres : seulement
