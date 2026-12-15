@@ -309,6 +309,9 @@ fn trois_morceaux_sont_regardes() {
         "la clé USB 3.0 et le numéro 3 sur 12",
         "numéro 1 sur 2 ou 3",
         "product key is missing",
+        // Une marque sans empreinte n'est pas un numéro : elle ne dit rien d'un sel.
+        "la clé <adresse> est lue",
+        "la clé <chemin> est lue",
         // Un quatrième morceau ne compte pas.
         "numéro un deux trois 4567",
     ] {

@@ -138,6 +138,12 @@ tableau rendu par `pages_communes`, qui change son type).
   tourner jusqu'à la limite de temps. La boucle échoue maintenant au bout de 60 images : la
   mutation est vue en moins d'une seconde.
 
+### Relance du 15 décembre 2026 : le filet « clic en dehors » (septième audit de suivi)
+
+Les fonctions neuves de `gestes/ouverture.rs` (`Appuis::releve`, `pas_de_veille`, C-132), depuis une
+copie `git archive` hors du dépôt, en un seul lancement (`--file`, `--re` sur ces noms, `--jobs 2`,
+`--timeout 60`), moins d'une minute : 14 mutations essayées, 14 vues (100 %).
+
 ### Les mutations équivalentes (aucune entrée ne change le résultat)
 
 - **`placement/pixels.rs`, `aire`, les deux `> 0` en `>= 0`** : un côté nul donne un produit nul,
@@ -532,6 +538,22 @@ sont toutes vues par des essais exacts, aucune par une propriété seule.
 
 - **`numeros.rs`, `>` en `>=` dans `fin_du_champ`**, équivalente : la même que celle des
   relances précédentes (le recul derrière les blancs de la fin).
+
+Après le septième audit de suivi (une marque à empreinte ressemble toujours à un numéro,
+`DECISIONS.md` n° 28) : `morceau` (`nettoyage/numeros.rs`) et `a_empreinte` (`nettoyage/marques.rs`)
+passées, depuis une copie `git archive` hors du dépôt, en un seul lancement (`--re` sur ces noms,
+`--jobs 2`, `--timeout 60`), 2 minutes ; puis les mêmes relancées avec l'essai ajouté. Les journaux
+relus : chacune est vue par un essai exact au moins, aucune par une propriété seule.
+
+| | Passage | Relance, avec l'essai ajouté |
+|---|---|---|
+| Mutations essayées | 21 | 21 |
+| Vues | 20 (95,2 %) | 21 (100 %) |
+| Non vues | 1 | 0 |
+
+- **`marques.rs`, `&&` en `||` dans `a_empreinte`** : aucun essai n'avait, derrière un annonceur,
+  une marque sans empreinte (`<adresse>`, `<chemin>`), qui serait alors cachée comme un numéro. Vu
+  par `numeros::trois_morceaux_sont_regardes` (`la clé <adresse> est lue`).
 
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 

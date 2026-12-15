@@ -254,7 +254,7 @@ mutations de `morceau`, `a_empreinte`, `releve` et `pas_de_veille`.
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A12h-1 | mineur, 5b | racine | Dans le banc, une mesure absente vaut zéro, et zéro passe (compteurs non lus, temps de processeur refusé, liste de fils vide) | ouvert |
-| A12h-2 | mineur, 6 | racine | `CARTE.md` ne cite pas `theme_winit` | ouvert |
-| A12h-3 | mineur, 6 | racine | `ORGANIGRAMME.md` §12 garde un doute périmé sur les essais SendInput | ouvert |
-| A12h-4 | mineur, 1 | racine | L'en-tête de `examples/demo.rs` met dans le petit menu deux actions qui n'y sont pas | ouvert |
+| A12h-1 | mineur, 5b | racine | Dans le banc, une mesure absente vaut zéro, et zéro passe (compteurs non lus, temps de processeur refusé, liste de fils vide) | corrigé selon nous, commit 17bce41 |
+| A12h-2 | mineur, 6 | racine | `CARTE.md` ne cite pas `theme_winit` | corrigé selon nous, commit 995b5af |
+| A12h-3 | mineur, 6 | racine | `ORGANIGRAMME.md` §12 garde un doute périmé sur les essais SendInput | corrigé selon nous, commit 995b5af |
+| A12h-4 | mineur, 1 | racine | L'en-tête de `examples/demo.rs` met dans le petit menu deux actions qui n'y sont pas | corrigé selon nous, commit 995b5af |
