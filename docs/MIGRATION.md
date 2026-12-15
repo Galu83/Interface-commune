@@ -1189,7 +1189,7 @@ nettoyage prend `C:\…` pour sa propre marque, et la suite reste lisible. De m�
 `%LOCALAPPDATA%`, `%APPDATA%` ou `%TEMP%`. Ne jamais écrire soi-même une marque du nettoyage, celles-là
 comme les autres (`<adresse>`, `<réseau>`, `<chemin>`, `<nom#…>`).
 
-## Les boutons sensibles (C-145, branche `accessibilite/garde`, pour tous)
+## Les boutons sensibles (C-145, pour tous)
 
 Rien à changer pour compiler. Un jour, les lecteurs d'écran liront nos fenêtres (`docs/ETAT.md`,
 « le lecteur d'écran ») : tout programme de la session pourra alors demander un clic sur un bouton.
@@ -1217,7 +1217,7 @@ if r.clicked() { … }
   Sans journal, le refus tient quand même.
 - **Ne pas activer** la fonction `accesskit` d'eframe : c'est l'étape d'après, ici, pour tous.
 
-## Les premiers instants du volet retiennent aussi les réglages (branche `accessibilite/garde`, pour tous)
+## Les premiers instants du volet retiennent aussi les réglages (C-29, pour tous)
 
 Rien à changer. Pendant les 250 premières millisecondes du volet, et pendant son fondu de fermeture, un
 clic ou une touche sur un interrupteur ou des segments n'appelle plus `Reglages::changer` : jusqu'ici,

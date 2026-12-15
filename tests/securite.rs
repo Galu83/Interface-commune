@@ -6,7 +6,9 @@
 //! - aucune porte ouverte aux messages d'un programme aux droits plus faibles (le filtre de
 //!   Windows reste tel quel) ;
 //! - aucune connexion au réseau (`std::net`), aucune crate qui en ouvrirait une ou qui ouvrirait
-//!   une adresse : un lien d'egui (`OpenUrl`) reste sans effet.
+//!   une adresse : un lien d'egui (`OpenUrl`) reste sans effet ;
+//! - pas de pont des lecteurs d'écran (la fonction `accesskit` d'eframe) tant que `docs/ETAT.md`,
+//!   « le lecteur d'écran », ne l'a pas permis.
 //!
 //! Les imports sont dépliés (`tests/commun/imports.rs`) : un nom défendu caché dans un import
 //! groupé ou renommé (`use std::process::{Command as Lancer}`) se voit aussi.
@@ -208,6 +210,32 @@ fn aucune_crate_n_ouvre_d_adresse_ni_de_connexion() {
             );
         }
     }
+}
+
+/// Les crates du pont des lecteurs d'écran dans ce verrou : toute `accesskit_…` (`accesskit_winit`,
+/// `accesskit_windows`). `accesskit` seule n'en est pas : ce sont les types qu'egui compile toujours.
+fn ponts_des_lecteurs_d_ecran(verrou: &str) -> Vec<&str> {
+    verrou
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("name = \"")?.strip_suffix('"'))
+        .filter(|nom| nom.starts_with("accesskit_"))
+        .collect()
+}
+
+/// Le pont activé, tout programme de la session pourrait lire nos fenêtres et y demander des clics.
+#[test]
+fn le_pont_des_lecteurs_d_ecran_n_est_pas_active() {
+    assert_eq!(
+        ponts_des_lecteurs_d_ecran(VERROU),
+        [""; 0],
+        "la fonction `accesskit` d'eframe est activée : pas avant l'accord écrit dans docs/ETAT.md, « le \
+         lecteur d'écran »"
+    );
+    let avec = "name = \"accesskit\"\nname = \"accesskit_windows\"\r\nname = \"accesskit_winit\"\n \"accesskit_x\",\n";
+    assert_eq!(
+        ponts_des_lecteurs_d_ecran(avec),
+        ["accesskit_windows", "accesskit_winit"]
+    );
 }
 
 /// La lecture de `Cargo.lock` trouve les dépendances de chaque version d'une crate, et

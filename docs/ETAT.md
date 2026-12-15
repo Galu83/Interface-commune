@@ -38,16 +38,20 @@
   Automation), pour que les lecteurs d'écran lisent les fenêtres. Risque : avec UI Automation,
   tout programme de la session peut « invoquer » un bouton sans clic, et nos gardes contre les
   clics simulés (`GARDE`, 250 ms) ne voient pas ces actions. Dans cet ordre :
-  1. **faite** (branche `accessibilite/garde`, 15 déc., C-145) : une garde commune,
+  1. **faite** (15 déc., C-145) : une garde commune,
      `dessin::sensible` ; un bouton sensible refuse le « clic » venu d'AccessKit et le note au
      journal, sans donnée privée (`docs/SECURITE.md`, « Clics demandés par un autre programme »).
      Reste, avant l'étape 2 : chaque logiciel marque ses boutons (`MIGRATION.md`, « Les boutons
      sensibles ») ; juger les briques du volet, que rien ne permet de marquer, et ce qu'un autre
-     programme pourra lire des fenêtres ;
+     programme pourra lire des fenêtres ; le focus qu'un autre programme pose sur un bouton
+     sensible. Une proposition pour chacun, puis l'accord de l'Atelier Master ;
   2. alors seulement, la fonction activée ici ; cargo deny et licences vérifiés
      (`accesskit_winit`, `accesskit_windows`), taille de l'exe mesurée avant et après ;
   3. une relecture de sécurité, puis l'accord de l'Atelier Master.
-  **D'ici là, aucun projet n'active `accesskit`** : Cargo l'allumerait pour tout l'espace.
+  **D'ici là, aucun projet n'active `accesskit`** : Cargo l'allumerait pour tout l'espace. Ici,
+  `tests/securite.rs` (`le_pont_des_lecteurs_d_ecran_n_est_pas_active`) échoue si une crate du
+  pont entre dans `Cargo.lock` ; chez un logiciel, rien ne l'arrête encore (à faire avant
+  l'étape 2, dans `verifier-branche`, qui lit déjà ses fichiers Cargo).
   Constaté par le banc (15 déc.) : sans elle, UI Automation ne voit rien du contenu des fenêtres
   d'egui ; un lecteur d'écran n'y lit rien. À juger à part.
 - **Des noms publics qu'aucun logiciel ne prend** (relevé du 11 déc., `REPORT.md` §7), gardés parce
