@@ -171,6 +171,28 @@ impl Appuis {
     }
 }
 
+/// Le filet « clic en dehors » relit les boutons de la souris à ce pas tant qu'il se passe
+/// quelque chose (un bouton tenu, la souris ou le clavier depuis moins de [`ACTIVITE`]) : un
+/// clic dure bien plus longtemps.
+pub const PAS_DE_VEILLE: Duration = Duration::from_millis(15);
+/// Au calme (rien depuis [`ACTIVITE`]), le filet relit les boutons à ce pas : un volet laissé
+/// ouvert ne réveille plus son fil 64 fois par seconde (C-132). La main qui va cliquer dehors
+/// déplace d'abord la souris, et le filet repasse au [`PAS_DE_VEILLE`] ; un clic dehors qui donne
+/// le focus à une autre fenêtre ferme aussi le volet par le focus perdu.
+pub const PAS_DE_VEILLE_AU_CALME: Duration = Duration::from_millis(100);
+/// Sans souris ni clavier depuis ce temps, le filet passe au [`PAS_DE_VEILLE_AU_CALME`].
+pub const ACTIVITE: Duration = Duration::from_secs(2);
+
+/// Le pas du filet « clic en dehors » : un bouton est-il tenu (`tenu`), et le temps depuis la
+/// dernière entrée de la souris ou du clavier vue par Windows (`depuis_l_entree`).
+pub fn pas_de_veille(tenu: bool, depuis_l_entree: Duration) -> Duration {
+    if tenu || depuis_l_entree < ACTIVITE {
+        PAS_DE_VEILLE
+    } else {
+        PAS_DE_VEILLE_AU_CALME
+    }
+}
+
 /// Le temps d'une ouverture, par étape.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Mesure {
@@ -213,6 +235,26 @@ impl Mesure {
 #[cfg(test)]
 mod essais {
     use super::*;
+
+    /// C-132 : le filet relit la souris vite tant qu'il se passe quelque chose, lentement au
+    /// calme ; un bouton tenu le garde au pas rapide.
+    #[test]
+    fn la_souris_est_relue_lentement_au_calme() {
+        let juste_avant = ACTIVITE - Duration::from_millis(1);
+        assert_eq!(pas_de_veille(false, Duration::ZERO), PAS_DE_VEILLE);
+        assert_eq!(pas_de_veille(false, juste_avant), PAS_DE_VEILLE);
+        assert_eq!(
+            pas_de_veille(true, Duration::from_secs(600)),
+            PAS_DE_VEILLE,
+            "un bouton tenu"
+        );
+        assert_eq!(pas_de_veille(false, ACTIVITE), PAS_DE_VEILLE_AU_CALME, "au calme");
+        assert_eq!(
+            pas_de_veille(false, Duration::from_secs(600)),
+            PAS_DE_VEILLE_AU_CALME
+        );
+        assert!(PAS_DE_VEILLE_AU_CALME > PAS_DE_VEILLE);
+    }
 
     /// Chacune des trois raisons ferme seule ; sans aucune, rien ne se ferme.
     #[test]

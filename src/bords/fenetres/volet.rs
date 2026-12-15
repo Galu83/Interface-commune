@@ -422,8 +422,8 @@ pub fn veiller(
 
 #[cfg(test)]
 mod essais {
-    use super::veille::PAS_DE_VEILLE;
     use super::*;
+    use ic_coeur::gestes::ouverture::PAS_DE_VEILLE;
     use ic_coeur::theme;
 
     /// Le veilleur public, sans fenêtre : sans appui de souris dehors, `fermer` n'est jamais

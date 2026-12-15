@@ -10,7 +10,7 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, GetDoubleClickTime, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
+    GetAsyncKeyState, GetDoubleClickTime, GetLastInputInfo, LASTINPUTINFO, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetCursorPos, SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
@@ -18,6 +18,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::BOOL;
 
+use crate::bords::ignorer::ignorer;
 use crate::place::Rect;
 
 /// L'écran entier et sa zone de travail (sans la barre des tâches), autour d'un point.
@@ -88,6 +89,22 @@ pub(crate) fn zone_de_travail_de_la_souris() -> Option<([i32; 2], f32)> {
     }
     .ok()?;
     Some(([d - g, b - h], dpi_y as f32 / USER_DEFAULT_SCREEN_DPI as f32))
+}
+
+/// L'heure (en millisecondes de Windows) de la dernière entrée de la souris ou du clavier dans
+/// la session, sans crochet système : seul son changement compte (C-132).
+pub(crate) fn derniere_entree() -> u32 {
+    let mut l = LASTINPUTINFO {
+        cbSize: size_of::<LASTINPUTINFO>() as u32,
+        dwTime: 0,
+    };
+    // SAFETY: une structure locale, sa taille donnée ; un échec laisse 0 (lu comme « rien de
+    // neuf »).
+    ignorer(
+        unsafe { GetLastInputInfo(&mut l) }.ok(),
+        "sans réponse : la souris est relue au pas du calme",
+    );
+    l.dwTime
 }
 
 /// Un bouton de la souris (gauche, droit ou milieu) est-il enfoncé en ce moment ? État réel

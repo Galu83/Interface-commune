@@ -415,3 +415,17 @@ par `verifier-branche`.
       egui reçoit son thème de la bibliothèque (`ctx.set_theme`), la barre de titre de
       `habiller`. Essai : `bords::systeme::essais::le_theme_n_arrive_jamais_a_winit`. Ni état
       global, ni dérogation neuve.
+    - **Un changement du thème, une seule image** (C-127) : la fenêtre qui suit le thème est
+      réveillée avec un délai d'une milliseconde (`ecoute::UNE_IMAGE`), jamais par une demande
+      immédiate, pour laquelle egui fait deux images. Mesuré sur le banc (passage 8) : 2 réveils
+      par changement, 0 pour un réglage sans rapport. Essai :
+      `ecoute::essais::un_changement_du_theme_ne_fait_qu_une_image`.
+    - **Le filet « clic en dehors » au calme** (C-132) : il relit les boutons de la souris toutes
+      les 15 ms tant qu'un bouton est tenu ou que la souris ou le clavier a servi depuis moins de
+      2 s (`GetLastInputInfo`, sans crochet), toutes les 100 ms sinon
+      (`ic_coeur::gestes::ouverture::pas_de_veille`). Mesuré sur le banc : ce fil prenait à lui
+      seul le processeur d'un volet ouvert et immobile (47 M cycles en 20 s, contre 2 M pour tout
+      autre fil ; 0,97 s en 10 min). Le prix : un appui de moins de 100 ms, souris immobile depuis
+      2 s, n'est pas toujours vu ; la main qui va cliquer dehors déplace d'abord la souris, et un
+      clic qui donne le focus à une autre fenêtre ferme aussi le volet par le focus perdu.
+      Essai : `la_souris_est_relue_lentement_au_calme`. Ni état global, ni dérogation neuve.

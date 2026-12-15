@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use crate::fenetres::{Appuis, fermer_sur_appui};
+use crate::fenetres::{Appuis, fermer_sur_appui, pas_de_veille};
 use crate::place::Limites;
 use crate::systeme;
 
@@ -19,7 +19,8 @@ struct Veille {
 }
 
 /// Le filet « clic en dehors » : tant que le volet ou le petit menu est montré, un fil lit
-/// l'état des boutons de la souris toutes les `PAS_DE_VEILLE` et ferme la fenêtre à tout
+/// l'état des boutons de la souris toutes les `PAS_DE_VEILLE` (au calme, toutes les
+/// `PAS_DE_VEILLE_AU_CALME` : `ic_coeur::gestes::ouverture::pas_de_veille`) et ferme la fenêtre à tout
 /// appui (gauche, droit ou milieu) **en dehors** d'elle. Il ne dépend pas du focus : si
 /// Windows refuse le focus (règles du premier plan), la fenêtre ne perd jamais un focus
 /// qu'elle n'a jamais eu, et resterait affichée. Pas de crochet système : un crochet souris
@@ -53,9 +54,6 @@ pub struct Veilleur {
     veille: Arc<Veille>,
     fil: Option<std::thread::JoinHandle<()>>,
 }
-
-/// Le temps entre deux relevés de la souris (un clic dure bien plus longtemps).
-pub(crate) const PAS_DE_VEILLE: Duration = Duration::from_millis(15);
 
 impl Veilleur {
     /// Crée le veilleur (son fil dort tant que rien n'est surveillé). `fermer` : ce qu'il faut
@@ -98,6 +96,9 @@ impl Drop for Veilleur {
 fn veiller_la_souris(veille: &Veille, fermer: &dyn Fn()) {
     // La surveillance en cours : sa génération, les appuis déjà vus et son début.
     let mut suivi: Option<(u64, Appuis, Instant)> = None;
+    // La dernière entrée de la souris ou du clavier vue par Windows, et quand ce fil l'a vue
+    // changer : au calme, la souris est relue moins souvent (C-132).
+    let mut entree: Option<(u32, Instant)> = None;
     while !veille.fin.load(Ordering::Acquire) {
         let generation = veille.generation.load(Ordering::Acquire);
         let h = veille.fenetre.load(Ordering::Acquire);
@@ -108,14 +109,22 @@ fn veiller_la_souris(veille: &Veille, fermer: &dyn Fn()) {
         }
         if suivi.as_ref().is_none_or(|s| s.0 != generation) {
             suivi = Some((generation, Appuis::default(), Instant::now()));
+            // Une nouvelle surveillance commence au pas rapide.
+            entree = None;
         }
+        let tenu = systeme::bouton_enfonce();
         if let Some((_, appuis, depuis)) = suivi.as_mut()
-            && appuis.nouvel_appui(systeme::bouton_enfonce())
+            && appuis.nouvel_appui(tenu)
             && let (Some(p), Some(r)) = (systeme::position_souris(), systeme::rect_fenetre(h))
             && fermer_sur_appui(p, Limites::du_rect(r), depuis.elapsed())
         {
             fermer();
         }
-        std::thread::sleep(PAS_DE_VEILLE);
+        let derniere = systeme::derniere_entree();
+        if entree.is_none_or(|(vue, _)| vue != derniere) {
+            entree = Some((derniere, Instant::now()));
+        }
+        let depuis_l_entree = entree.map_or(Duration::ZERO, |(_, a)| a.elapsed());
+        std::thread::sleep(pas_de_veille(tenu, depuis_l_entree));
     }
 }

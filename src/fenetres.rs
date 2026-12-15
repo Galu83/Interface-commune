@@ -36,7 +36,7 @@ pub(crate) use ic_coeur::gestes::demandes::{
 };
 pub use ic_coeur::gestes::ouverture::Ouvert;
 pub(crate) use ic_coeur::gestes::ouverture::{
-    Appuis, GARDE, GARDE_MAX, Garde, LENTE, Mesure, fermer_sur_appui,
+    Appuis, GARDE, GARDE_MAX, Garde, LENTE, Mesure, fermer_sur_appui, pas_de_veille,
 };
 pub use ic_coeur::gestes::secours::{EvenementPerte, Fin, Perte, Reprise};
 
