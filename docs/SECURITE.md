@@ -252,10 +252,10 @@ Dit franchement :
     Le contour de focus se voit ;
   - ce qui n'est pas marqué : les briques du volet, les lignes du petit menu (« Quitter » compris)
     et les interrupteurs des Paramètres sont ordinaires, pour qu'un lecteur d'écran s'en serve.
-    Pendant les 250 premières millisecondes, `GARDE` y refuse aussi ces demandes, comme tout choix
-    qui ferme le volet ; mais un interrupteur ou des segments du volet changent leur réglage tout
-    de suite (`src/dessin/volet.rs`, `geste`), sans passer par elle, quelle que soit l'origine du
-    clic. Un logiciel ne peut pas marquer une brique : celle qui doit l'être passe par
+    Dans le volet et le petit menu, `GARDE` les refuse pendant les 250 premières millisecondes,
+    quelle que soit l'origine du clic, réglages compris (`src/dessin/volet.rs`, `volet` ;
+    `la_garde_retient_aussi_les_reglages`) ; après, ils comptent. Un logiciel ne peut pas marquer
+    une brique : celle qui doit l'être passe par
     `Brique::ChoixIllustre` avec `confirmer` ;
   - ce que l'écran **montre** : le pont activé, un autre programme pourra lire tous les textes des
     fenêtres (un rapport « Signaler un problème », par exemple). À juger avant de l'activer.

@@ -120,7 +120,7 @@ impl Volet {
         let mut sortie = self.ctx.run_ui(entree, |ui| {
             // L'écart d'egui entre deux éléments, comme dans le volet.
             let haut = ui.cursor().top();
-            rendu.0 = milieu_du_volet(ui, &p, l, (b, &[]));
+            rendu.0 = milieu_du_volet(ui, &p, l, (b, &[]), true);
             rendu.1 = ui.cursor().top() - haut;
             rendu.2 = ui.input(|i| i.key_pressed(Key::Escape));
         });
@@ -177,7 +177,7 @@ impl Volet {
         let mut rendu = (None, 0.0);
         let l = &self.l;
         let mut sortie = self.ctx.run_ui(entree, |ui| {
-            rendu.0 = volet(ui, &p, l, (b, pied), None);
+            rendu.0 = volet(ui, &p, l, (b, pied), None, true);
             rendu.1 = ui.min_rect().bottom();
         });
         sortie.textures_delta.clear();

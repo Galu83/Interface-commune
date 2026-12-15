@@ -127,6 +127,20 @@ pub fn dessiner_borne(
     l: &dyn Logiciel,
     hauteur_max: Option<f32>,
 ) -> (Option<Choisi>, egui::Vec2) {
+    dessiner_gardee(ui, p, s, l, hauteur_max, true)
+}
+
+/// Comme [`dessiner_borne`], pour la fenêtre du volet : tant que sa garde des premiers instants
+/// n'est pas levée (`permis` faux), aucun geste sur une brique ne compte. Un réglage changé part
+/// pendant le dessin : le filtrer ensuite, comme le choix rendu, viendrait trop tard.
+pub(crate) fn dessiner_gardee(
+    ui: &mut egui::Ui,
+    p: &Palette,
+    s: Surface,
+    l: &dyn Logiciel,
+    hauteur_max: Option<f32>,
+    permis: bool,
+) -> (Option<Choisi>, egui::Vec2) {
     let (briques, pied) = briques_de(ui, s, l);
     let largeur = largeur_avec(ui, s, l, &briques, &pied);
     let m = mise_en_page::marge(s);
@@ -143,6 +157,7 @@ pub fn dessiner_borne(
                         l,
                         (&briques, &pied),
                         mise_en_page::hauteur_max_du_contenu(s, hauteur_max),
+                        permis,
                     ),
                     Surface::Menu => dessiner_menu(ui, p, l),
                 }

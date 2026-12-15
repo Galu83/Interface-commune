@@ -110,12 +110,14 @@ fn geste_ou_alerte(
 }
 
 /// Le milieu du volet : ses briques ; ou, quand un choix à confirmer a été cliqué (au milieu
-/// ou dans le pied, `toutes`), l'alerte à leur place ([`crate::alerte`]).
+/// ou dans le pied, `toutes`), l'alerte à leur place ([`crate::alerte`]). `permis` : voir
+/// [`volet`].
 pub(crate) fn milieu_du_volet(
     ui: &mut egui::Ui,
     p: &Palette,
     l: &dyn Logiciel,
     toutes: (&[Brique], &[Brique]),
+    permis: bool,
 ) -> Option<Choisi> {
     let ctx = ui.ctx().clone();
     if let Some(m) = alerte::montree(&ctx) {
@@ -126,7 +128,7 @@ pub(crate) fn milieu_du_volet(
         alerte::retirer(&ctx);
     }
     let haut = ui.cursor().top();
-    let g = briques::dessiner(ui, p, toutes.0);
+    let g = briques::dessiner(ui, p, toutes.0).filter(|_| permis);
     let choisi = geste_ou_alerte(ui, l, toutes, g);
     alerte::retenir_hauteur(&ctx, ui.cursor().top() - haut);
     choisi
@@ -149,12 +151,15 @@ fn reponse_a_l_alerte(ctx: &egui::Context, r: Option<ReponseAlerte>, cle: String
 /// Le volet, avec ses briques et son pied fixe (`briques`, `pied`) ; `hauteur_max` : la hauteur
 /// de son contenu à ne pas dépasser (points, sans les marges). Au-delà, seule la liste des
 /// briques défile, dans la place qui reste entre l'état et le pied ; le pied reste en bas.
+/// `permis` faux (la garde des premiers instants) : un geste sur une brique ne fait rien, ni
+/// réglage changé, ni alerte ouverte.
 pub(crate) fn volet(
     ui: &mut egui::Ui,
     p: &Palette,
     l: &dyn Logiciel,
     (briques, pied): (&[Brique], &[Brique]),
     hauteur_max: Option<f32>,
+    permis: bool,
 ) -> Option<Choisi> {
     let mut choisi = None;
     let haut = ui.min_rect().top();
@@ -166,7 +171,7 @@ pub(crate) fn volet(
         ui.add_space(mise_en_page::APRES_BANDEAU);
     }
     ui.add_space(mise_en_page::AVANT_BRIQUES);
-    let milieu = |ui: &mut egui::Ui| milieu_du_volet(ui, p, l, (briques, pied));
+    let milieu = |ui: &mut egui::Ui| milieu_du_volet(ui, p, l, (briques, pied), permis);
     // La place du pied, mesurée à l'image d'avant (il ne change presque jamais de hauteur).
     let id_pied = ui.scope_id().with("hauteur du pied du volet");
     let place_pied = if pied.is_empty() {
@@ -206,7 +211,8 @@ pub(crate) fn volet(
         let actif = alerte::montree(ui.ctx()).is_none();
         let g = ui
             .add_enabled_ui(actif, |ui| briques::dessiner(ui, p, pied))
-            .inner;
+            .inner
+            .filter(|_| permis);
         if let Some(c) = geste_ou_alerte(ui, l, (briques, pied), g) {
             choisi = Some(c);
         }
@@ -215,3 +221,6 @@ pub(crate) fn volet(
     }
     choisi
 }
+
+#[cfg(test)]
+mod essais;

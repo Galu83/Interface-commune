@@ -1217,6 +1217,12 @@ if r.clicked() { … }
   Sans journal, le refus tient quand même.
 - **Ne pas activer** la fonction `accesskit` d'eframe : c'est l'étape d'après, ici, pour tous.
 
+## Les premiers instants du volet retiennent aussi les réglages (branche `accessibilite/garde`, pour tous)
+
+Rien à changer. Pendant les 250 premières millisecondes du volet, et pendant son fondu de fermeture, un
+clic ou une touche sur un interrupteur ou des segments n'appelle plus `Reglages::changer` : jusqu'ici,
+seuls les choix qui ferment le volet étaient retenus.
+
 ## Pour tous
 
 - `deny.toml` : `allow-git` pour ce dépôt seul.

@@ -334,6 +334,12 @@ fn voilee(e: &Etape) -> bool {
     !matches!(e, Etape::Montree { .. } | Etape::Fermeture { .. })
 }
 
+/// Un geste dans le contenu compte-t-il à cette image ? Seulement montrée, sa garde des premiers
+/// instants levée : ni pendant la préparation, ni pendant le fondu de fermeture.
+fn gestes_permis(e: &Etape) -> bool {
+    matches!(e, Etape::Montree { garde, .. } if garde.levee())
+}
+
 /// Prépare au repos la fenêtre du volet et du petit menu (cachée, invisible), puis la garde :
 /// chaque demande de volet ou de petit menu la montre sans la reconstruire ; les Paramètres
 /// et les autres fenêtres s'ouvrent dans sa boucle. Rend la main quand le logiciel se ferme
@@ -461,32 +467,64 @@ mod essais {
     #[test]
     fn voilee_sauf_montree_pour_de_vrai() {
         let maintenant = Instant::now();
-        let m = Montrer {
+        let m = demandee(maintenant);
+        assert!(voilee(&Etape::Preparation(0)));
+        assert!(voilee(&Etape::Preparation(2)));
+        assert!(voilee(&Etape::Cachee));
+        assert!(voilee(&Etape::MiseEnPlace { m, images: 1 }));
+        assert!(!voilee(&montree(maintenant, Garde::default())));
+        assert!(!voilee(&Etape::Fermeture {
+            surface: Surface::Menu,
+            debut: maintenant,
+            puis: None,
+        }));
+    }
+
+    /// Les gestes ne comptent que fenêtre montrée et garde levée : un réglage changé pendant les
+    /// premiers instants ou le fondu de fermeture ne part pas.
+    #[test]
+    fn gestes_permis_une_fois_la_garde_levee() {
+        let maintenant = Instant::now();
+        let m = demandee(maintenant);
+        let mut garde = Garde::default();
+        for e in [
+            Etape::Preparation(0),
+            Etape::Cachee,
+            Etape::MiseEnPlace { m, images: 1 },
+            montree(maintenant, garde),
+            Etape::Fermeture {
+                surface: Surface::Volet,
+                debut: maintenant,
+                puis: None,
+            },
+        ] {
+            assert!(!gestes_permis(&e));
+        }
+        garde.filtrer(None::<()>, crate::fenetres::GARDE, false);
+        assert!(gestes_permis(&montree(maintenant, garde)));
+    }
+
+    fn demandee(maintenant: Instant) -> Montrer {
+        Montrer {
             surface: Surface::Volet,
             icone: [0, 0, 16, 16],
             ancre: [8, 8],
             clic: maintenant,
             recue: maintenant,
-        };
-        assert!(voilee(&Etape::Preparation(0)));
-        assert!(voilee(&Etape::Preparation(2)));
-        assert!(voilee(&Etape::Cachee));
-        assert!(voilee(&Etape::MiseEnPlace { m, images: 1 }));
-        assert!(!voilee(&Etape::Montree {
-            m,
+        }
+    }
+
+    fn montree(maintenant: Instant, garde: Garde) -> Etape {
+        Etape::Montree {
+            m: demandee(maintenant),
             debut: maintenant,
             anime: Duration::ZERO,
             derniere: maintenant,
             presentee: false,
             finie: false,
             replacer: false,
-            garde: Garde::default(),
-        }));
-        assert!(!voilee(&Etape::Fermeture {
-            surface: Surface::Menu,
-            debut: maintenant,
-            puis: None,
-        }));
+            garde,
+        }
     }
 
     /// Prête avant d'être montrée : le voile se lève à la fin de la dernière image de mise en
