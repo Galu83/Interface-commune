@@ -164,10 +164,21 @@ impl Default for Appuis {
 
 impl Appuis {
     /// Ce relevé est-il un nouvel appui ?
-    pub fn nouvel_appui(&mut self, tenu: bool) -> bool {
+    fn nouvel_appui(&mut self, tenu: bool) -> bool {
         let nouveau = tenu && !self.tenu;
         self.tenu = tenu;
         nouveau
+    }
+
+    /// Ce relevé, fait après une attente de `pas`, montre-t-il un nouvel appui ? `tenu` : un
+    /// bouton est enfoncé en ce moment ; `appuye_depuis` : Windows dit qu'un bouton a été
+    /// enfoncé depuis le relevé d'avant. Ce dernier ne compte qu'au [`PAS_DE_VEILLE_AU_CALME`],
+    /// pour un appui commencé et fini entre deux relevés ; jamais au premier relevé d'une
+    /// surveillance, où il peut parler d'un appui d'avant elle. Windows ne le garantit pas (un
+    /// autre programme a pu le lire) : il ajoute un appui, il n'en retire jamais.
+    pub fn releve(&mut self, tenu: bool, appuye_depuis: bool, pas: Duration) -> bool {
+        let court = appuye_depuis && !tenu && !self.tenu && pas >= PAS_DE_VEILLE_AU_CALME;
+        self.nouvel_appui(tenu) || court
     }
 }
 
@@ -176,9 +187,8 @@ impl Appuis {
 /// clic dure bien plus longtemps.
 pub const PAS_DE_VEILLE: Duration = Duration::from_millis(15);
 /// Au calme (rien depuis [`ACTIVITE`]), le filet relit les boutons à ce pas : un volet laissé
-/// ouvert ne réveille plus son fil 64 fois par seconde (C-132). La main qui va cliquer dehors
-/// déplace d'abord la souris, et le filet repasse au [`PAS_DE_VEILLE`] ; un clic dehors qui donne
-/// le focus à une autre fenêtre ferme aussi le volet par le focus perdu.
+/// ouvert ne réveille plus son fil 64 fois par seconde (C-132). Un appui plus court que ce pas
+/// se voit par ce que Windows dit des boutons depuis le relevé d'avant ([`Appuis::releve`]).
 pub const PAS_DE_VEILLE_AU_CALME: Duration = Duration::from_millis(100);
 /// Sans souris ni clavier depuis ce temps, le filet passe au [`PAS_DE_VEILLE_AU_CALME`].
 pub const ACTIVITE: Duration = Duration::from_secs(2);
@@ -235,6 +245,34 @@ impl Mesure {
 #[cfg(test)]
 mod essais {
     use super::*;
+
+    /// C-132 : au calme, un appui commencé et fini entre deux relevés compte ; ni au pas rapide,
+    /// ni au premier relevé (un appui d'avant la surveillance ne ferme rien), ni deux fois.
+    #[test]
+    fn un_appui_court_au_calme_compte() {
+        let calme = PAS_DE_VEILLE_AU_CALME;
+        let mut a = Appuis::default();
+        assert!(
+            !a.releve(false, true, Duration::ZERO),
+            "appuyé avant la surveillance"
+        );
+        assert!(
+            !a.releve(false, true, PAS_DE_VEILLE),
+            "au pas rapide, l'état suffit"
+        );
+        assert!(!a.releve(false, false, calme), "rien");
+        assert!(a.releve(false, true, calme), "un appui court");
+        assert!(!a.releve(false, false, PAS_DE_VEILLE), "une seule fois");
+        // Encore tenu au relevé : un appui, pas deux.
+        assert!(a.releve(true, true, calme));
+        assert!(!a.releve(true, false, PAS_DE_VEILLE));
+        assert!(!a.releve(false, false, PAS_DE_VEILLE));
+        // Le premier relevé n'en montre jamais un, même après une attente du calme.
+        assert!(!Appuis::default().releve(false, true, calme));
+        assert!(!Appuis::default().releve(true, true, calme));
+        // Sans ce que dit Windows, un appui tenu compte comme avant.
+        assert!(a.releve(true, false, calme));
+    }
 
     /// C-132 : le filet relit la souris vite tant qu'il se passe quelque chose, lentement au
     /// calme ; un bouton tenu le garde au pas rapide.

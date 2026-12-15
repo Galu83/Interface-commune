@@ -99,6 +99,8 @@ fn veiller_la_souris(veille: &Veille, fermer: &dyn Fn()) {
     // La dernière entrée de la souris ou du clavier vue par Windows, et quand ce fil l'a vue
     // changer : au calme, la souris est relue moins souvent (C-132).
     let mut entree: Option<(u32, Instant)> = None;
+    // L'attente d'avant ce relevé : au calme, un appui fini entre deux relevés compte aussi.
+    let mut pas = Duration::ZERO;
     while !veille.fin.load(Ordering::Acquire) {
         let generation = veille.generation.load(Ordering::Acquire);
         let h = veille.fenetre.load(Ordering::Acquire);
@@ -111,10 +113,11 @@ fn veiller_la_souris(veille: &Veille, fermer: &dyn Fn()) {
             suivi = Some((generation, Appuis::default(), Instant::now()));
             // Une nouvelle surveillance commence au pas rapide.
             entree = None;
+            pas = Duration::ZERO;
         }
-        let tenu = systeme::bouton_enfonce();
+        let (tenu, appuye_depuis) = systeme::boutons_de_la_souris();
         if let Some((_, appuis, depuis)) = suivi.as_mut()
-            && appuis.nouvel_appui(tenu)
+            && appuis.releve(tenu, appuye_depuis, pas)
             && let (Some(p), Some(r)) = (systeme::position_souris(), systeme::rect_fenetre(h))
             && fermer_sur_appui(p, Limites::du_rect(r), depuis.elapsed())
         {
@@ -125,6 +128,7 @@ fn veiller_la_souris(veille: &Veille, fermer: &dyn Fn()) {
             entree = Some((derniere, Instant::now()));
         }
         let depuis_l_entree = entree.map_or(Duration::ZERO, |(_, a)| a.elapsed());
-        std::thread::sleep(pas_de_veille(tenu, depuis_l_entree));
+        pas = pas_de_veille(tenu, depuis_l_entree);
+        std::thread::sleep(pas);
     }
 }

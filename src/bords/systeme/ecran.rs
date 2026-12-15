@@ -107,16 +107,21 @@ pub(crate) fn derniere_entree() -> u32 {
     l.dwTime
 }
 
-/// Un bouton de la souris (gauche, droit ou milieu) est-il enfoncé en ce moment ? État réel
-/// des boutons, sans dépendre du focus ni d'une fenêtre : lisible depuis n'importe quel fil,
-/// sans crochet système.
-pub(crate) fn bouton_enfonce() -> bool {
-    [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].into_iter().any(|b| {
-        // SAFETY: simple lecture de l'état d'une touche virtuelle ; le bit de poids fort
-        // (valeur négative) dit « enfoncée ».
-        let etat = unsafe { GetAsyncKeyState(i32::from(b.0)) };
-        etat < 0
-    })
+/// Les boutons de la souris (gauche, droit et milieu) ensemble : l'un d'eux est-il enfoncé en ce
+/// moment, et l'un d'eux l'a-t-il été depuis la lecture d'avant ? État réel des boutons, sans
+/// dépendre du focus ni d'une fenêtre : lisible depuis n'importe quel fil, sans crochet système.
+/// La deuxième réponse n'est pas garantie par Windows : un autre programme a pu la lire avant.
+pub(crate) fn boutons_de_la_souris() -> (bool, bool) {
+    // Les trois sont toujours lus : un bouton sauté garderait un « depuis » trop vieux.
+    [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON]
+        .into_iter()
+        .fold((false, false), |(tenu, depuis), b| {
+            // SAFETY: simple lecture de l'état d'une touche virtuelle ; le bit de poids fort
+            // (valeur négative) dit « enfoncée », le bit de poids faible « enfoncée depuis la
+            // lecture d'avant ».
+            let etat = unsafe { GetAsyncKeyState(i32::from(b.0)) };
+            (tenu || etat < 0, depuis || etat & 1 != 0)
+        })
 }
 
 /// La place (gauche, haut) d'une fenêtre de cette taille (pixels), centrée sur la zone de
