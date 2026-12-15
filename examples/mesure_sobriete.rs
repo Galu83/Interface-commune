@@ -26,7 +26,11 @@
 
 use std::process::ExitCode;
 
-/// La variable qui permet la mesure : posée seulement par le workflow `sobriete.yml`.
+/// Le rythme des fondus (`--fondu`), la branche `mesure/fondu` et son workflow `fondu.yml`.
+#[path = "mesure_sobriete/fondu.rs"]
+mod fondu;
+
+/// La variable qui permet la mesure : posée seulement par les workflows `sobriete.yml` et `fondu.yml`.
 const VARIABLE: &str = "ESSAI_SOBRIETE";
 
 fn main() -> ExitCode {
@@ -40,7 +44,10 @@ fn main() -> ExitCode {
 }
 
 fn lancer() -> ExitCode {
-    if std::env::args().any(|a| a == "--un-essai") {
+    let mut args = std::env::args().skip_while(|a| a != "--un-fondu").skip(1);
+    if let Some(reglage) = args.next() {
+        fondu::lancer(&reglage)
+    } else if std::env::args().any(|a| a == "--un-essai") {
         essai::lancer()
     } else {
         chef::lancer()
@@ -115,7 +122,7 @@ mod essai {
     /// Les relevés d'un essai, dans l'ordre où ils sont pris.
     type Releves = Vec<(&'static str, f64)>;
 
-    fn ms(d: Duration) -> f64 {
+    pub fn ms(d: Duration) -> f64 {
         d.as_secs_f64() * 1000.0
     }
 
@@ -125,7 +132,7 @@ mod essai {
     }
 
     /// La médiane (0 sans valeur).
-    fn mediane(mut v: Vec<f64>) -> f64 {
+    pub fn mediane(mut v: Vec<f64>) -> f64 {
         v.sort_by(f64::total_cmp);
         let n = v.len();
         let milieu = v.get(n / 2).copied().unwrap_or(0.0);
@@ -168,8 +175,8 @@ mod essai {
 
     /// Le fil des fenêtres de la bibliothèque, lancé comme le fait `Horloge`, et de quoi
     /// l'observer.
-    struct Montage {
-        liens: Arc<Liens>,
+    pub struct Montage {
+        pub liens: Arc<Liens>,
         demandes: Demandes,
         /// La fenêtre du volet et du petit menu, prête.
         fenetre: isize,
@@ -179,7 +186,7 @@ mod essai {
     }
 
     /// Attend que `vu` soit vrai, au plus [`PLAFOND`].
-    fn attendre(quoi: &str, vu: impl Fn() -> bool) -> Result<(), String> {
+    pub fn attendre(quoi: &str, vu: impl Fn() -> bool) -> Result<(), String> {
         let debut = Instant::now();
         while !vu() {
             if debut.elapsed() > PLAFOND {
@@ -193,7 +200,7 @@ mod essai {
     impl Montage {
         /// Lance le fil des fenêtres et attend la fenêtre du volet prête : rend aussi le temps
         /// de cette préparation (polices, fenêtre, OpenGL, images de mise en place).
-        fn lancer() -> Result<(Montage, Duration), String> {
+        pub fn lancer() -> Result<(Montage, Duration), String> {
             let vues: Arc<Mutex<Vec<ImageVue>>> = Arc::default();
             let v2 = vues.clone();
             // Mode d'essai : rien n'est montré, le clavier reste où il est.
@@ -236,12 +243,8 @@ mod essai {
             Ok((m, preparation))
         }
 
-        /// Un clic sur l'icône ouvre la surface jusqu'au bout de son animation : rend les temps
-        /// du clic à la première image montrée (le voile levé) et à la fin de l'animation.
-        fn ouvrir(&self, surface: Surface) -> Result<(f64, f64), String> {
-            if let Ok(mut v) = self.vues.lock() {
-                v.clear();
-            }
+        /// Un clic sur l'icône demande la surface.
+        pub fn demander(&self, surface: Surface) -> Result<(), String> {
             let e = systeme::ecran_autour(0, 0).ok_or("aucun écran")?.0;
             let icone = [e[2] - 80, e[3] - 40, e[2] - 56, e[3] - 16];
             let clic = Instant::now();
@@ -258,6 +261,16 @@ mod essai {
                 .map_err(|e| format!("demande non envoyée : {e}"))?;
             // Comme l'icône : la fenêtre prête est montrée tout de suite, encore invisible.
             systeme::reveiller(self.fenetre);
+            Ok(())
+        }
+
+        /// Un clic sur l'icône ouvre la surface jusqu'au bout de son animation : rend les temps
+        /// du clic à la première image montrée (le voile levé) et à la fin de l'animation.
+        fn ouvrir(&self, surface: Surface) -> Result<(f64, f64), String> {
+            if let Ok(mut v) = self.vues.lock() {
+                v.clear();
+            }
+            self.demander(surface)?;
             let vues = || self.vues.lock().map(|v| v.clone()).unwrap_or_default();
             attendre(&format!("{surface:?} ouvert jusqu'au bout"), || {
                 vues().iter().any(|i| i.surface == surface && i.finie)
@@ -284,7 +297,7 @@ mod essai {
         }
 
         /// Le logiciel se ferme : la boucle des fenêtres rend la main (5 s au plus).
-        fn finir(self) {
+        pub fn finir(self) {
             drop(self.demandes.send(Demande::Quitter));
             let debut = Instant::now();
             while !self.fil.is_finished() && debut.elapsed() < Duration::from_secs(5) {
@@ -386,7 +399,12 @@ mod essai {
     }
 
     pub fn lancer() -> ExitCode {
-        match derouler() {
+        dire(derouler())
+    }
+
+    /// Écrit les relevés d'un essai, sur la seule ligne que lit le chef.
+    pub fn dire<C: std::fmt::Display>(releves: Result<Vec<(C, f64)>, String>) -> ExitCode {
+        match releves {
             Ok(r) => {
                 let ligne: Vec<String> = r.iter().map(|(c, v)| format!("{c}={v:.2}")).collect();
                 println!("SOBRIETE {}", ligne.join(" "));
@@ -415,13 +433,27 @@ mod chef {
     struct Version {
         nom: String,
         chemin: PathBuf,
+        /// Ce que l'essai reçoit : `--un-essai`, ou `--un-fondu <réglage>`.
+        arguments: Vec<&'static str>,
+    }
+
+    /// Les deux réglages du fondu, par ce programme-ci.
+    fn les_deux_fondus() -> Result<Vec<Version>, String> {
+        let chemin = std::env::current_exe().map_err(|e| e.to_string())?;
+        Ok(crate::fondu::REGLAGES
+            .map(|r| Version {
+                nom: r.into(),
+                chemin: chemin.clone(),
+                arguments: vec!["--un-fondu", r],
+            })
+            .into())
     }
 
     /// Les relevés d'un essai : (clé, valeur), dans l'ordre de l'essai.
     type Releve = Vec<(String, f64)>;
 
-    /// `--essais N` (5 par défaut), puis `nom=chemin` pour chaque version ; sans version, ce
-    /// programme-ci.
+    /// `--essais N` (5 par défaut), puis `nom=chemin` pour chaque version, ou `--fondu` pour les
+    /// deux réglages du fondu ; sans version, ce programme-ci.
     fn lire_arguments() -> Result<(usize, Vec<Version>), String> {
         let mut essais = 5;
         let mut versions = Vec::new();
@@ -430,10 +462,13 @@ mod chef {
             if a == "--essais" {
                 let n = args.next().ok_or("--essais sans nombre")?;
                 essais = n.parse().map_err(|e| format!("--essais {n} : {e}"))?;
+            } else if a == "--fondu" {
+                versions = les_deux_fondus()?;
             } else if let Some((nom, chemin)) = a.split_once('=') {
                 versions.push(Version {
                     nom: nom.into(),
                     chemin: chemin.into(),
+                    arguments: vec!["--un-essai"],
                 });
             } else {
                 return Err(format!("argument inconnu : {a}"));
@@ -444,6 +479,7 @@ mod chef {
             versions.push(Version {
                 nom: "cette-version".into(),
                 chemin,
+                arguments: vec!["--un-essai"],
             });
         }
         Ok((essais, versions))
@@ -473,7 +509,7 @@ mod chef {
     /// Un essai dans un processus neuf ; arrêté (par sa poignée) s'il dépasse le plafond.
     fn un_essai(v: &Version) -> Result<Releve, String> {
         let mut enfant = Command::new(&v.chemin)
-            .arg("--un-essai")
+            .args(&v.arguments)
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
@@ -562,14 +598,17 @@ mod chef {
     }
 
     /// Le tableau des médianes (et du plus petit au plus grand), en Markdown.
-    fn resumer(versions: &[Version], releves: &[Vec<Releve>]) {
+    /// Les deux réglages du fondu se comparent à l'œil : aucun budget entre eux, et deux décimales
+    /// (un échange des tampons dure parfois moins d'un dixième de milliseconde).
+    fn resumer(versions: &[Version], releves: &[Vec<Releve>], fondu: bool) {
+        let d = if fondu { 2 } else { 1 };
         let Some(cles) = releves.iter().flatten().next() else {
             println!("Aucun essai réussi.");
             return;
         };
         let noms: Vec<&str> = versions.iter().map(|v| v.nom.as_str()).collect();
         let deux = match releves {
-            [a, b] => Some((a, b)),
+            [a, b] if !fondu => Some((a, b)),
             _ => None,
         };
         let budget = if deux.is_some() { " | budget" } else { "" };
@@ -583,7 +622,7 @@ mod chef {
             let colonnes: Vec<String> = releves
                 .iter()
                 .map(|r| match mediane_min_max(valeurs(r, cle)) {
-                    Some((m, min, max)) => format!("{m:.1} ({min:.1}–{max:.1})"),
+                    Some((m, min, max)) => format!("{m:.d$} ({min:.d$}–{max:.d$})"),
                     None => "—".into(),
                 })
                 .collect();
@@ -600,7 +639,9 @@ mod chef {
                 return ExitCode::FAILURE;
             }
         };
-        println!("Mesure de sobriété : {essais} essais par version, versions alternées.");
+        let fondu = std::env::args().any(|a| a == "--fondu");
+        let quoi = if fondu { "du fondu" } else { "de sobriété" };
+        println!("Mesure {quoi} : {essais} essais par version, versions alternées.");
         for v in &versions {
             let r = un_essai(v).map(|_| "fait");
             println!("échauffement {} : {r:?} (pas compté)", v.nom);
@@ -627,7 +668,7 @@ mod chef {
                 }
             }
         }
-        resumer(&versions, &releves);
+        resumer(&versions, &releves, fondu);
         if echecs == 0 {
             ExitCode::SUCCESS
         } else {

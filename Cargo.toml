@@ -97,14 +97,23 @@ proptest = { version = "1", default-features = false, features = ["std"] }
 
 # Les essais seuls : une station de fenêtres à part (l'essai du presse-papiers, docs/REPORT.md) ;
 # UI Automation, pour le banc d'essai (`examples/banc`), qui pilote la boîte « Enregistrer sous » ;
-# la liste des fils d'un processus, pour le banc, qui dit lequel prend le processeur.
+# la liste des fils d'un processus, pour le banc, qui dit lequel prend le processeur ; le réglage de
+# l'échange des tampons (OpenGL), pour la mesure du fondu.
 [target.'cfg(windows)'.dev-dependencies]
 windows = { version = "0.62", features = [
+    "Win32_Graphics_OpenGL",
     "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_StationsAndDesktops",
     "Win32_System_WindowsProgramming",
     "Win32_UI_Accessibility",
 ] }
+
+# La mesure du fondu (`examples/mesure_sobriete/fondu.rs`, branche `mesure/fondu`) : eframe entoure
+# l'échange des tampons d'une portée `profiling`, que `tracing` fait voir au témoin. Déjà dans
+# l'arbre d'eframe et de winit, mêmes versions ; `tracing-attributes` (MIT) s'y ajoute. Pour les
+# exemples et les essais seuls, jamais dans un logiciel ; cette branche ne s'intègre pas.
+profiling = { version = "1", default-features = false, features = ["profile-with-tracing"] }
+tracing = { version = "0.1", default-features = false, features = ["std"] }
 
 # Un programme à lui seul : il se relance lui-même dans une station de fenêtres à part.
 [[test]]

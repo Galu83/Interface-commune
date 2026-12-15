@@ -6,7 +6,8 @@ name: Sobriété
 # `mesure/…`, ou à la main.
 on:
   push:
-    branches: ["mesure/**"]
+    # `mesure/fondu` ne lance que sa propre mesure (fondu.yml).
+    branches: ["mesure/**", "!mesure/fondu"]
   workflow_dispatch:
     inputs:
       ancienne:

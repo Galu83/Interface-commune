@@ -1,0 +1,79 @@
+name: Fondu
+
+# Le rythme des fondus du volet et du petit menu (examples/mesure_sobriete/fondu.rs) : le code livré
+# contre le même avec la synchronisation verticale, dans le même passage. Le volet s'affiche pour de
+# vrai : seulement ici, jamais sur le PC du propriétaire. Économe (règle commune) : seulement sur un
+# envoi vers la branche `mesure/fondu`, que sobriete.yml laisse de côté.
+#
+# À savoir : ce serveur dessine par le processeur (Mesa, llvmpipe) et n'a pas de vrai écran. Le temps
+# d'échange comprend la fin du dessin, et la synchronisation y est une attente calculée par Mesa.
+on:
+  push:
+    branches: ["mesure/fondu"]
+
+concurrency:
+  group: fondu
+  cancel-in-progress: true
+
+# Sécurité, point 11 des règles : lecture seule.
+permissions:
+  contents: read
+
+jobs:
+  mesure:
+    name: Images, écarts et échange des tampons pendant un fondu
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      # Mesa dessine par le processeur (llvmpipe), pas par le pilote d3d12 de Windows.
+      GALLIUM_DRIVER: llvmpipe
+    steps:
+      # v5.1.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      # Actions de tiers épinglées par leur numéro de commit (ici : v2.9.3).
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          cache-on-failure: true
+      # Comme dans verifications.yml : Mesa (MIT), version et empreinte SHA-256 figées
+      # (sécurité, point 9).
+      - name: OpenGL logiciel (Mesa 26.2.6, empreinte vérifiée)
+        shell: pwsh
+        run: |
+          $url = "https://github.com/pal1000/mesa-dist-win/releases/download/26.2.6/mesa3d-26.2.6-release-mingw.7z"
+          Invoke-WebRequest -Uri $url -OutFile mesa.7z
+          $h = (Get-FileHash mesa.7z -Algorithm SHA256).Hash.ToLower()
+          if ($h -ne "da0f71d9181b672c1918f3c342f11118c687f6059a46b16502845160733cc388") { throw "empreinte inattendue : $h" }
+          7z x mesa.7z -omesa -y | Out-Null
+      - name: Compilation du programme de mesure (optimisé)
+        run: cargo build --release --locked --example mesure_sobriete
+      - name: Mesa, pilote OpenGL du runner
+        shell: pwsh
+        run: |
+          Copy-Item mesa/x64/libgallium_wgl.dll "$env:windir\System32\" -Force
+          $cle = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\OpenGLDrivers\MSOGL"
+          New-Item -Path $cle -Force | Out-Null
+          Set-ItemProperty -Path $cle -Name DLL -Value "libgallium_wgl.dll" -Type String
+          Set-ItemProperty -Path $cle -Name DriverVersion -Value 1 -Type DWord
+          Set-ItemProperty -Path $cle -Name Flags -Value 1 -Type DWord
+          Set-ItemProperty -Path $cle -Name Version -Value 2 -Type DWord
+      - name: Le serveur
+        shell: pwsh
+        run: |
+          $p = Get-CimInstance Win32_Processor | Select-Object -First 1
+          $m = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1)
+          "processeur : $($p.Name.Trim()), $($p.NumberOfLogicalProcessors) processeurs logiques ; mémoire : $m Go"
+          "système : $((Get-CimInstance Win32_OperatingSystem).Caption)"
+      # Les deux réglages alternés, chaque essai dans un processus neuf ; le tableau est à la fin.
+      - name: Mesure
+        shell: pwsh
+        env:
+          ESSAI_SOBRIETE: "oui"
+        run: |
+          & "$pwd\target\release\examples\mesure_sobriete.exe" --fondu --essais 5
+          exit $LASTEXITCODE
