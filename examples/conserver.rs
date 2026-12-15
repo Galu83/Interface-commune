@@ -5,13 +5,23 @@
 //!
 //! Aucune fenêtre : l'exemple met en page les Paramètres avec la carte ouverte et écrit deux
 //! captures PNG (clair et sombre) : `cargo run --example conserver [-- <dossier>]` (sans
-//! dossier : le dossier temporaire).
+//! dossier : `.local/essais/conserver` du dépôt).
 //!
 //! Dans un vrai logiciel, tout tient en une ligne dans la page du réglage :
 //!
 //! ```ignore
 //! page.changer_a_confirmer("affichage.mode", "Mode d'affichage", avant, apres);
 //! ```
+
+#![allow(
+    clippy::print_stderr,
+    clippy::print_stdout,
+    reason = "un exemple écrit ce qu'il a fait"
+)]
+
+// Le dossier des essais du dépôt, dit à un seul endroit.
+#[path = "../tests/commun/dossier.rs"]
+mod dossier;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -95,7 +105,7 @@ impl Reglages for Exemple {
 fn principal() -> Result<(), String> {
     let dossier = std::env::args_os()
         .nth(1)
-        .map_or_else(std::env::temp_dir, PathBuf::from);
+        .map_or_else(|| dossier::dossier_des_essais("conserver"), PathBuf::from);
     let exemple = Exemple {
         identite: Identite {
             nom: "Exemple".into(),

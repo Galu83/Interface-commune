@@ -5,18 +5,18 @@
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::thread::sleep;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use journal_commun_coeur::forme::{Heure, Niveau};
+use journal_commun_coeur::forme::{Heure, NiveauDeLigne};
 use journal_commun_coeur::nettoyage::{Caches, Nettoye, NomRefuse, Sel, borner};
 use journal_commun_coeur::repetitions::Rafale;
-use journal_commun_coeur::tenue::{self, ATTENTE_MAX, Noms, Pertes};
+use journal_commun_coeur::tenue::{self, ATTENTE_MAX, Noms, PertesDuJournal};
 
 use crate::bord::{ACacher, Bord};
 use crate::disque::Disque;
 use crate::noms::{GRACE, LENTS};
 use crate::plume::{Cahier, Plume};
-use crate::reglages::Reglages;
+use crate::reglages::ReglagesDuJournal;
 
 /// Le temps entre deux essais d'un verrou qu'on n'attend pas sans fin.
 const ENTRE_DEUX: Duration = Duration::from_millis(1);
@@ -27,7 +27,7 @@ pub(crate) const MINUTE: Duration = Duration::from_secs(60);
 pub(crate) struct Message {
     pub(crate) cahier: Cahier,
     pub(crate) heure: Heure,
-    pub(crate) niveau: Niveau,
+    pub(crate) niveau: NiveauDeLigne,
     pub(crate) auteur: &'static str,
     pub(crate) texte: String,
 }
@@ -79,7 +79,7 @@ pub(crate) struct File {
     /// Les plantages de la dernière minute.
     plantages: Rafale,
     /// Où on en est des noms à cacher.
-    savoir: Savoir,
+    pub(crate) savoir: Savoir,
 }
 
 /// Ce qu'on sait des noms à cacher sur ce PC.
@@ -88,7 +88,8 @@ pub(crate) enum Savoir {
     /// Rien encore.
     #[default]
     Rien,
-    /// Tous, sauf ceux qui peuvent se faire attendre.
+    /// Tous, sauf ceux qui peuvent se faire attendre. En production, un instant seulement : aucun
+    /// ne se fait attendre (`BordWindows::noms_lents`).
     Rapides,
     /// Tous.
     Tout,
@@ -106,7 +107,7 @@ struct Secrets {
 
 /// Ce que tous se partagent.
 pub(crate) struct Partage {
-    pub(crate) reglages: Reglages,
+    pub(crate) reglages: ReglagesDuJournal,
     pub(crate) noms: Noms,
     pub(crate) disque: Arc<dyn Disque>,
     // VERROU : le crochet de plantage doit pouvoir vider la file.
@@ -116,11 +117,11 @@ pub(crate) struct Partage {
     /// Il y a à faire.
     a_faire: Condvar,
     /// Il n'y a plus rien à faire, ou plus personne pour le faire.
-    calme: Condvar,
+    pub(crate) calme: Condvar,
 }
 
 impl Partage {
-    pub(crate) fn new(reglages: Reglages, noms: Noms, disque: Arc<dyn Disque>) -> Self {
+    pub(crate) fn new(reglages: ReglagesDuJournal, noms: Noms, disque: Arc<dyn Disque>) -> Self {
         let file = File {
             detaille: reglages.detaille,
             ..File::default()
@@ -143,6 +144,7 @@ impl Partage {
     pub(crate) fn plume(&self) -> Plume {
         Plume::new(
             Arc::clone(&self.disque),
+            Arc::clone(&self.reglages.bord),
             self.reglages.logiciel,
             self.noms.clone(),
         )
@@ -155,7 +157,7 @@ impl Partage {
         &self,
         cahier: Cahier,
         heure: Heure,
-        niveau: Niveau,
+        niveau: NiveauDeLigne,
         auteur: &'static str,
         m: &str,
     ) {
@@ -225,9 +227,15 @@ impl Partage {
 
     /// Attend que tout ce qui est déposé soit écrit, `au_plus` ce temps ; l'est-il ?
     pub(crate) fn vider(&self, au_plus: Duration) -> bool {
+        self.vider_selon(au_plus, self.bord())
+    }
+
+    /// [`Partage::vider`], `au_plus` ce temps mesuré à cette `montre` : un essai au temps arrêté
+    /// borne son attente à une vraie montre.
+    pub(crate) fn vider_selon(&self, au_plus: Duration, montre: &dyn Bord) -> bool {
         let f = verrou(&self.file);
         let occupe = |f: &mut File| f.secours > 0 || !f.finie && (f.en_cours || !f.attente.is_empty());
-        let f = attendre(&self.calme, f, au_plus, occupe);
+        let f = attendre(&self.calme, f, au_plus, montre, occupe);
         f.attente.is_empty() && !f.en_cours && f.secours == 0
     }
 
@@ -236,7 +244,9 @@ impl Partage {
         let mut f = verrou(&self.file);
         f.arret = true;
         self.a_faire.notify_one();
-        drop(attendre(&self.calme, f, au_plus, |f| !f.finie || f.secours > 0));
+        drop(attendre(&self.calme, f, au_plus, self.bord(), |f| {
+            !f.finie || f.secours > 0
+        }));
     }
 
     // ----- La file, côté fil « journal ».
@@ -314,7 +324,7 @@ impl Partage {
     /// Un plantage de plus : le noter, ou seulement le compter ?
     pub(crate) fn admettre_un_plantage(&self, au_plus: Duration) -> bool {
         let maintenant = self.bord().ecoule();
-        verrou_patient(&self.file, au_plus).is_none_or(|mut f| f.plantages.admettre(maintenant))
+        verrou_patient(&self.file, au_plus, self.bord()).is_none_or(|mut f| f.plantages.admettre(maintenant))
     }
 
     /// Reprend les messages en attente, pour les écrire à la place du fil « journal » : ceux d'avant
@@ -329,12 +339,12 @@ impl Partage {
             partage: None,
             messages: Vec::new(),
             restent: 0,
-            pertes: Pertes::default(),
+            pertes: PertesDuJournal::default(),
         };
-        let Some(f) = verrou_patient(&self.file, au_plus) else {
+        let Some(f) = verrou_patient(&self.file, au_plus, self.bord()) else {
             return reprise;
         };
-        let mut f = attendre(&self.calme, f, au_plus, |f| f.en_cours && !le_sien);
+        let mut f = attendre(&self.calme, f, au_plus, self.bord(), |f| f.en_cours && !le_sien);
         let un_ordre_tarde = f.en_cours && f.ordre;
         while sait_cacher && !un_ordre_tarde && matches!(f.attente.front(), Some(Depot::Message(_))) {
             if let Some(Depot::Message(m)) = f.attente.pop_front() {
@@ -355,9 +365,13 @@ impl Partage {
     /// Un ordre ne double pas ce qu'un plantage est en train d'écrire : attend qu'il ait fini,
     /// `au_plus` ce temps.
     pub(crate) fn attendre_le_secours(&self, au_plus: Duration) {
-        drop(attendre(&self.calme, verrou(&self.file), au_plus, |f| {
-            f.secours > 0
-        }));
+        drop(attendre(
+            &self.calme,
+            verrou(&self.file),
+            au_plus,
+            self.bord(),
+            |f| f.secours > 0,
+        ));
     }
 
     // ----- Ce qu'il faut cacher.
@@ -398,7 +412,8 @@ impl Partage {
                 Savoir::Rien => MINUTE,
             };
             let reste = if f.arret {
-                let depuis = arret.get_or_insert_with(Instant::now).elapsed();
+                let maintenant = self.bord().ecoule();
+                let depuis = maintenant.saturating_sub(*arret.get_or_insert(maintenant));
                 reste.min(GRACE.saturating_sub(depuis))
             } else {
                 reste
@@ -427,10 +442,11 @@ impl Partage {
     /// [`Partage::secrets`], qu'on attend `au_plus` ce temps (`le_sien` : le fil « journal », qui
     /// les apprend, est celui qui plante ; seul le verrou s'attend).
     pub(crate) fn secrets_patients(&self, le_sien: bool, au_plus: Duration) -> Option<(Arc<Caches>, Sel)> {
-        let depart = Instant::now();
+        let montre = self.bord();
+        let depart = montre.ecoule();
         loop {
-            let reste = au_plus.saturating_sub(depart.elapsed());
-            let secrets = verrou_patient(&self.secrets, reste)?.copier();
+            let reste = au_plus.saturating_sub(montre.ecoule().saturating_sub(depart));
+            let secrets = verrou_patient(&self.secrets, reste, montre)?.copier();
             if secrets.is_some() || le_sien || reste.is_zero() {
                 return secrets;
             }
@@ -453,7 +469,7 @@ pub(crate) struct Reprise<'a> {
     /// Les messages laissés dans la file.
     pub(crate) restent: usize,
     /// Les messages perdus, pas encore dits : ceux qui le restent retournent à la file.
-    pub(crate) pertes: Pertes,
+    pub(crate) pertes: PertesDuJournal,
 }
 
 impl Drop for Reprise<'_> {
@@ -479,20 +495,22 @@ pub(crate) fn verrou<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Prend un verrou, ou y renonce au bout de ce temps.
-fn verrou_patient<T>(m: &Mutex<T>, au_plus: Duration) -> Option<MutexGuard<'_, T>> {
-    let depart = Instant::now();
+/// Prend un verrou, ou y renonce au bout de ce temps, mesuré à la `montre` du bord.
+fn verrou_patient<'a, T>(m: &'a Mutex<T>, au_plus: Duration, montre: &dyn Bord) -> Option<MutexGuard<'a, T>> {
+    let depart = montre.ecoule();
     loop {
         match m.try_lock() {
             Ok(g) => return Some(g),
             Err(TryLockError::Poisoned(g)) => return Some(g.into_inner()),
-            Err(TryLockError::WouldBlock) if depart.elapsed() >= au_plus => return None,
+            Err(TryLockError::WouldBlock) if montre.ecoule().saturating_sub(depart) >= au_plus => {
+                return None;
+            }
             Err(TryLockError::WouldBlock) => sleep(ENTRE_DEUX),
         }
     }
 }
 
-/// Attend, `au_plus` ce temps, que `encore` ne soit plus vrai.
+/// Attend, `au_plus` ce temps mesuré à la `montre` du bord, que `encore` ne soit plus vrai.
 ///
 /// Pas `Condvar::wait_timeout_while` : avec un verrou empoisonné, elle rend la main au premier
 /// réveil, que `encore` soit vrai ou non.
@@ -500,11 +518,12 @@ pub(crate) fn attendre<'a, T>(
     signal: &Condvar,
     mut g: MutexGuard<'a, T>,
     au_plus: Duration,
+    montre: &dyn Bord,
     mut encore: impl FnMut(&mut T) -> bool,
 ) -> MutexGuard<'a, T> {
-    let depart = Instant::now();
+    let depart = montre.ecoule();
     while encore(&mut g) {
-        let reste = au_plus.saturating_sub(depart.elapsed());
+        let reste = au_plus.saturating_sub(montre.ecoule().saturating_sub(depart));
         if reste.is_zero() {
             break;
         }

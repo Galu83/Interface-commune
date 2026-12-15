@@ -4,10 +4,11 @@
 use std::io::{self, ErrorKind};
 use std::sync::Arc;
 
-use journal_commun_coeur::forme::{Heure, Niveau, composer};
+use journal_commun_coeur::forme::{Heure, NiveauDeLigne, composer};
 use journal_commun_coeur::nettoyage::Nettoye;
-use journal_commun_coeur::tenue::{Ecriture, Geste, Noms, avant_d_ecrire, tourner, tourner_detaille};
+use journal_commun_coeur::tenue::{Ecriture, Noms, Operation, avant_d_ecrire, tourner, tourner_detaille};
 
+use crate::bord::Bord;
 use crate::disque::{Disque, Ouvert};
 
 /// Les lignes écrites sans rouvrir le fichier. Si un autre programme l'a tourné entre-temps,
@@ -41,7 +42,7 @@ pub(crate) enum Cahier {
 /// Une chose à écrire.
 pub(crate) struct Note<'a> {
     pub(crate) heure: Heure,
-    pub(crate) niveau: Niveau,
+    pub(crate) niveau: NiveauDeLigne,
     pub(crate) auteur: &'static str,
     pub(crate) message: &'a Nettoye,
 }
@@ -56,6 +57,8 @@ struct EnMain {
 /// Ce qui écrit.
 pub(crate) struct Plume {
     disque: Arc<dyn Disque>,
+    /// La date de ce qui est mis de côté.
+    bord: Arc<dyn Bord>,
     logiciel: &'static str,
     noms: Noms,
     en_main: Option<EnMain>,
@@ -65,9 +68,15 @@ pub(crate) struct Plume {
 }
 
 impl Plume {
-    pub(crate) fn new(disque: Arc<dyn Disque>, logiciel: &'static str, noms: Noms) -> Self {
+    pub(crate) fn new(
+        disque: Arc<dyn Disque>,
+        bord: Arc<dyn Bord>,
+        logiciel: &'static str,
+        noms: Noms,
+    ) -> Self {
         Self {
             disque,
+            bord,
             logiciel,
             noms,
             en_main: None,
@@ -168,16 +177,17 @@ impl Plume {
         self.tenus.clear();
     }
 
-    /// Fait ces gestes, dans l'ordre ; `false` si l'un d'eux est refusé (les autres sont faits).
-    pub(crate) fn appliquer(&mut self, gestes: Vec<Geste>) -> bool {
+    /// Fait ces opérations, dans l'ordre ; `false` si l'une d'elles est refusée (les autres sont
+    /// faites).
+    pub(crate) fn appliquer(&mut self, operations: Vec<Operation>) -> bool {
         self.lacher();
         self.reessayer();
         let mut tout = true;
-        for geste in gestes {
-            let fait = match geste {
-                Geste::Effacer(nom) => self.disque.effacer(&nom),
-                Geste::Renommer { de, vers } => self.renommer(&de, &vers),
-                Geste::Commencer(nom) => self.disque.commencer(&nom, self.logiciel),
+        for operation in operations {
+            let fait = match operation {
+                Operation::Effacer(nom) => self.disque.effacer(&nom),
+                Operation::Renommer { de, vers } => self.renommer(&de, &vers),
+                Operation::Commencer(nom) => self.disque.commencer(&nom, self.logiciel),
             };
             tout &= fait.is_ok();
         }
@@ -189,7 +199,7 @@ impl Plume {
         // Le journal mis de côté se garde 30 jours à partir d'aujourd'hui, pas de sa dernière
         // ligne.
         if vers == self.noms.ancien() {
-            self.disque.dater(vers)
+            self.disque.dater(vers, self.bord.secondes())
         } else {
             Ok(())
         }

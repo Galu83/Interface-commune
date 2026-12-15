@@ -33,7 +33,8 @@ pub trait Bord: Send + Sync + 'static {
     /// Les secondes depuis 1970.
     fn secondes(&self) -> u64;
 
-    /// Le temps écoulé depuis un départ quelconque ; il ne recule pas.
+    /// Le temps écoulé depuis un départ quelconque ; il ne recule pas. Toute attente bornée du
+    /// journal (un verrou, un fil, les noms) se mesure à lui : rien d'autre ne lit l'horloge.
     fn ecoule(&self) -> Duration;
 
     /// Les dossiers du profil, à cacher. Leurs autres écritures (chemin court, chemin réel d'un

@@ -58,6 +58,37 @@ fn changement_de_reglage(fenetre: isize) {
     };
 }
 
+/// La fenêtre cachée de la zone est de premier niveau (son parent est le bureau, pas la fenêtre
+/// des « message-only ») et n'est pas montrée.
+fn verifier_la_fenetre(zone: &Zone) {
+    let h = HWND(zone.fenetre() as *mut core::ffi::c_void);
+    // SAFETY: simples lectures sur une fenêtre de ce fil.
+    let (parent, bureau, visible) = unsafe {
+        (
+            GetAncestor(h, GA_PARENT),
+            GetDesktopWindow(),
+            IsWindowVisible(h).as_bool(),
+        )
+    };
+    assert_eq!(
+        parent, bureau,
+        "la fenêtre de la zone ne reçoit pas les diffusions"
+    );
+    assert!(!visible, "la fenêtre de la zone est montrée");
+}
+
+/// Attend qu'une image soit demandée, au plus 5 s.
+fn attendre_le_reveil(demandes: &AtomicU32) {
+    let debut = Instant::now();
+    while demandes.load(Ordering::Acquire) == 0 {
+        assert!(
+            debut.elapsed() < Duration::from_secs(5),
+            "la fenêtre qui suit le thème n'a pas été réveillée en 5 s"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
 #[test]
 fn un_changement_de_reglage_fait_relire_le_theme() {
     let windows = apparence::choix_windows();
@@ -76,24 +107,10 @@ fn un_changement_de_reglage_fait_relire_le_theme() {
     assert_eq!(*delai.lock().expect("délai"), Some(RELECTURE));
     drop(sans_ecoute);
 
-    // 2. La fenêtre cachée d'une zone écoute : de premier niveau (son parent est le bureau, pas
-    //    la fenêtre des « message-only »), jamais montrée.
+    // 2. La fenêtre cachée d'une zone écoute.
     let zone = Zone::creer("EssaiThemeSurMessage", "Essai").expect("zone");
     assert!(apparence::windows_ecoute());
-    let h = HWND(zone.fenetre() as *mut core::ffi::c_void);
-    // SAFETY: simples lectures sur une fenêtre de ce fil.
-    let (parent, bureau, visible) = unsafe {
-        (
-            GetAncestor(h, GA_PARENT),
-            GetDesktopWindow(),
-            IsWindowVisible(h).as_bool(),
-        )
-    };
-    assert_eq!(
-        parent, bureau,
-        "la fenêtre de la zone ne reçoit pas les diffusions"
-    );
-    assert!(!visible, "la fenêtre de la zone est montrée");
+    verifier_la_fenetre(&zone);
 
     // 3. Sans message : rien n'est relu, aucune image n'est demandée, même après le délai de
     //    l'ancienne relecture (2 s, attendues ici exprès : c'est l'absence qu'on vérifie).
@@ -112,14 +129,7 @@ fn un_changement_de_reglage_fait_relire_le_theme() {
     // 4. Windows prévient : le thème est relu (le premier message compte toujours, rien n'ayant
     //    encore été lu), la fenêtre qui le suit est réveillée, et l'image suivante l'applique.
     changement_de_reglage(zone.fenetre());
-    let debut = Instant::now();
-    while demandes.load(Ordering::Acquire) == 0 {
-        assert!(
-            debut.elapsed() < Duration::from_secs(5),
-            "la fenêtre qui suit le thème n'a pas été réveillée en 5 s"
-        );
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    attendre_le_reveil(&demandes);
     assert!(a.suivre(&ctx), "le thème n'a pas été relu après le message");
     assert_eq!(a.choix, windows);
     assert_eq!(a.palette.sombre, windows.sombre);

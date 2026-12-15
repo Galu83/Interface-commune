@@ -4,7 +4,9 @@ name: Vérifications
 # rien quand seuls des documents changent.
 on:
   push:
-    branches: [main]
+    # `refonte` : la branche de la refonte à part (docs/PLAN-REFONTE.md), vérifiée à chaque
+    # bloc intégré.
+    branches: [main, refonte]
     paths-ignore:
       - "**/*.md"
       - "docs/**"
@@ -48,11 +50,12 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: .
+      # Espace de travail (docs/ORGANIGRAMME.md, §10) : `interface-commune`, le cœur `ic-coeur`
+      # et le journal commun, à chaque étape.
       - name: Mise en forme
-        # `--all` : `fmt` seul ne verrait que le paquet de la racine, pas le journal commun.
         run: cargo fmt --all -- --check
       - name: Contrôle du code
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
       # Le runner n'a pas de carte graphique : Windows n'y offre qu'OpenGL 1.1, et egui veut
       # 2.0 ou plus. Mesa (MIT, dessin par le processeur) le remplace, déclaré comme pilote
       # du runner ; version et empreinte SHA-256 figées (sécurité, point 9).
@@ -65,7 +68,7 @@ jobs:
           if ($h -ne "da0f71d9181b672c1918f3c342f11118c687f6059a46b16502845160733cc388") { throw "empreinte inattendue : $h" }
           7z x mesa.7z -omesa -y | Out-Null
       - name: Compilation des tests
-        run: cargo test --no-run
+        run: cargo test --workspace --no-run
       # Comme le fait « systemwidedeploy.cmd » de Mesa : le moteur dans System32, déclaré à
       # Windows comme pilote OpenGL (clé MSOGL). Seulement sur ce runner jetable.
       - name: Mesa, pilote OpenGL du runner
@@ -100,16 +103,48 @@ jobs:
           retention-days: 7
       # Sans `--no-fail-fast`, cargo s'arrête au premier programme d'essai rouge : tous ceux
       # d'après, ceux du journal commun compris, ne tourneraient jamais sans qu'on le voie.
+      # Le serveur a d'autres polices que le PC de développement : la comparaison des images de
+      # référence s'y saute, déclarée (sans cette variable, elle échouerait : audit A12-18).
       - name: Tests
-        run: cargo test --no-fail-fast
+        env:
+          REFERENCES: "ailleurs"
+        run: cargo test --workspace --no-fail-fast
       # Le copier-coller avec un vrai presse-papiers, celui d'une station de fenêtres à part.
       # Seulement ici : sans cette variable, l'essai ne fait rien.
       - name: Essai du presse-papiers (station de fenêtres à part)
         env:
           ESSAI_PRESSE_PAPIERS: "oui"
-        run: cargo test --test presse_papiers_station
+        run: cargo test --workspace --test presse_papiers_station
       - name: L'exemple se compile
         run: cargo build --examples
+
+  coeur:
+    name: Les cœurs purs sous Linux (ic-coeur, journal)
+    # Les deux cœurs ne dépendent ni de Windows ni d'egui (ORGANIGRAMME.md, §10 et §11 ;
+    # ORGANIGRAMME-JOURNAL.md, §9) : ils se compilent et s'essaient sur tout système. Le faire
+    # sous Linux le prouve, pour peu de minutes. Le journal lui-même (`journal-commun`) n'existe
+    # que sous Windows (`#![cfg(windows)]`) : ailleurs, il se compile vide, essais compris, et
+    # c'est ce que ce passage garde (DECISIONS.md, n° 14).
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # v5.1.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+      - name: Contrôle du code
+        run: cargo clippy -p ic-coeur -p journal-commun-coeur -p journal-commun --all-targets -- -D warnings
+      # Le journal lui-même se compile vide hors de Windows : ses essais tournent (vides), mais
+      # pas les exemples de sa documentation, écrits pour Windows (ils tournent dans le passage
+      # Windows).
+      - name: Tests
+        run: |
+          cargo test -p ic-coeur -p journal-commun-coeur
+          cargo test -p journal-commun --lib --bins --tests
 
   dependances:
     name: Failles connues et licences des dépendances (cargo-deny)

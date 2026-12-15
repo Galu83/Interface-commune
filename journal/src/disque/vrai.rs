@@ -6,11 +6,11 @@ use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::os::windows::fs::{FileExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::thread::sleep;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, UNIX_EPOCH};
 
 use journal_commun_coeur::forme::en_tete;
 use journal_commun_coeur::tenue::declaration::DECLARATION_MAX;
-use journal_commun_coeur::tenue::{self, Noms, Reprise, TAILLE_LIMITE};
+use journal_commun_coeur::tenue::{self, Noms, Raccord, TAILLE_LIMITE};
 use windows::Win32::Foundation::ERROR_SHARING_VIOLATION;
 use windows::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE, FILE_SHARE_READ,
@@ -60,7 +60,10 @@ impl VraiDisque {
         }
     }
 
-    /// Le chemin d'un fichier du journal. Tout ce qui touche à ses fichiers passe par ici.
+    /// Le chemin d'un fichier du journal (le journal, ses copies, l'ancien, le détaillé) : aucun
+    /// autre nom ne passe, et jamais à travers un dossier qui est un lien. Les petits fichiers à
+    /// part ne passent pas par ici : le sel et l'adoption, par [`VraiDisque::garder`] et leurs
+    /// propres lectures ; la déclaration, par [`VraiDisque::declaration`].
     fn chemin(&self, nom: &str) -> io::Result<PathBuf> {
         if !self.permis.iter().any(|p| p == nom) {
             return Err(io::Error::new(ErrorKind::InvalidInput, "un nom inattendu"));
@@ -108,16 +111,16 @@ impl Disque for VraiDisque {
         let mut comment = OpenOptions::new();
         let mut f = ouvrir_fichier(comment.read(true).append(true).share_mode(PARTAGE), &chemin)?;
         match juger_la_fin(&f, logiciel)? {
-            Reprise::Continuer => return Ok(()),
-            Reprise::Finir => return f.write_all(b"\n"),
-            Reprise::Couper(_) => drop(f),
+            Raccord::Continuer => return Ok(()),
+            Raccord::Finir => return f.write_all(b"\n"),
+            Raccord::Couper(_) => drop(f),
         }
         // Seul à y écrire : ce qu'un autre ajouterait entre-temps partirait avec la fin abîmée.
         let mut comment = OpenOptions::new();
         let f = ouvrir_fichier(comment.read(true).write(true).share_mode(SEUL_A_ECRIRE), &chemin)?;
         match juger_la_fin(&f, logiciel)? {
-            Reprise::Couper(taille) => f.set_len(taille),
-            Reprise::Continuer | Reprise::Finir => Ok(()),
+            Raccord::Couper(taille) => f.set_len(taille),
+            Raccord::Continuer | Raccord::Finir => Ok(()),
         }
     }
 
@@ -146,24 +149,42 @@ impl Disque for VraiDisque {
         s_il_existe(fs::rename(self.chemin(de)?, self.chemin(vers)?))
     }
 
-    fn dater(&self, nom: &str) -> io::Result<()> {
+    fn dater(&self, nom: &str, secondes: u64) -> io::Result<()> {
         let chemin = self.chemin(nom)?;
+        let quand = UNIX_EPOCH
+            .checked_add(Duration::from_secs(secondes))
+            .ok_or_else(|| io::Error::new(ErrorKind::InvalidInput, "une date impossible"))?;
         let mut comment = OpenOptions::new();
         s_il_existe(
             ouvrir_fichier(comment.append(true).share_mode(PARTAGE), &chemin)
-                .and_then(|f| f.set_modified(SystemTime::now())),
+                .and_then(|f| f.set_modified(quand)),
         )
     }
 
-    fn depuis(&self, nom: &str) -> Option<Duration> {
+    fn depuis(&self, nom: &str, maintenant: u64) -> Option<Duration> {
         let chemin = self.chemin(nom).ok()?;
         let modifie = fs::symlink_metadata(chemin).ok()?.modified().ok()?;
-        Some(modifie.elapsed().unwrap_or_default())
+        // Une date à venir (l'horloge a reculé) compte pour maintenant.
+        let date = modifie.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        Some(Duration::from_secs(maintenant.saturating_sub(date)))
     }
 
     fn lire_sel(&self) -> Lu {
         let chemin = vrai_dossier(&self.dossier).map(|()| self.dossier.join(sel::FICHIER));
         lire_chemin(chemin, SEL_MAX)
+    }
+
+    fn creer_sel(&self, texte: &str) -> io::Result<()> {
+        vrai_dossier(&self.dossier)?;
+        fs::create_dir_all(&self.dossier)?;
+        // `create_new` refuse ce qui existe déjà, un lien compris. Tenu seul le temps de l'écrire :
+        // qui le lit en même temps attend son tour (`patiemment`), et ne le voit jamais à moitié.
+        let mut f = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .share_mode(0)
+            .open(self.dossier.join(sel::FICHIER))?;
+        f.write_all(texte.as_bytes())
     }
 
     fn garder_sel(&self, texte: &str) -> io::Result<()> {
@@ -326,13 +347,13 @@ fn bien_fini(f: &File) -> io::Result<bool> {
 }
 
 /// Comment reprendre ce fichier.
-fn juger_la_fin(f: &File, logiciel: &'static str) -> io::Result<Reprise> {
+fn juger_la_fin(f: &File, logiciel: &'static str) -> io::Result<Raccord> {
     if bien_fini(f)? {
-        return Ok(Reprise::Continuer);
+        return Ok(Raccord::Continuer);
     }
     let octets = lire_fichier(f, JOURNAL_MAX)?;
     // Trop gros : il n'est pas à nous.
-    Ok(octets.map_or(Reprise::Finir, |o| tenue::reprendre(&o, logiciel)))
+    Ok(octets.map_or(Raccord::Finir, |o| tenue::reprendre(&o, logiciel)))
 }
 
 /// Remplace un petit fichier d'un coup : un provisoire neuf, puis renommé.

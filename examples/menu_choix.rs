@@ -4,7 +4,7 @@
 //!
 //! Aucune fenêtre : l'exemple écrit des captures PNG, en clair et en sombre, à 100 % et à
 //! 150 %, et une capture où le menu s'ouvre **au-dessus** de la case (elle est en bas) :
-//! `cargo run --example menu_choix [-- <dossier>]` (sans dossier : le dossier temporaire).
+//! `cargo run --example menu_choix [-- <dossier>]` (sans dossier : `.local/essais/menu_choix` du dépôt).
 //!
 //! Dans un vrai logiciel, la case et son menu tiennent en quelques lignes :
 //!
@@ -18,6 +18,16 @@
 //!     Some(Resultat::Ferme) | None => {}
 //! }
 //! ```
+
+#![allow(
+    clippy::print_stderr,
+    clippy::print_stdout,
+    reason = "un exemple écrit ce qu'il a fait"
+)]
+
+// Le dossier des essais du dépôt, dit à un seul endroit.
+#[path = "../tests/commun/dossier.rs"]
+mod dossier;
 
 use std::path::PathBuf;
 
@@ -124,7 +134,7 @@ fn scene(
 fn principal() -> Result<(), String> {
     let dossier = std::env::args_os()
         .nth(1)
-        .map_or_else(std::env::temp_dir, PathBuf::from);
+        .map_or_else(|| dossier::dossier_des_essais("menu_choix"), PathBuf::from);
     for (sombre, theme) in [(false, "clair"), (true, "sombre")] {
         scene(sombre, 1.0, false, &dossier, &format!("menu-choix-{theme}"))?;
         scene(sombre, 1.5, false, &dossier, &format!("menu-choix-{theme}-150"))?;

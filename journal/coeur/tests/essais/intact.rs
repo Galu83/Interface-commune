@@ -22,8 +22,9 @@ fn les_lignes_ordinaires_ne_changent_pas() {
         "a // b : commentaire",
         "version 10.0.26300 du 10/12/2026 ; 1.2.3-beta.4",
         "log.txt, journal.log, Cargo.toml, réglages.json",
-        "séries : 3 essais ; une série de 3 essais",
-        "serial channel: sent 01 02",
+        // « une série de 3 essais » et « serial channel: … » sont cachés : un mot annonceur cache
+        // tout son champ (numeros::une_phrase_derriere_un_annonceur_est_cachee).
+        "séries : 3 essais",
         "deserialize : raté ; désérialisé",
         "S-1 et SN, n° 4 sur 12",
         "C: plein, D: vide, le disque C:\\ aussi",

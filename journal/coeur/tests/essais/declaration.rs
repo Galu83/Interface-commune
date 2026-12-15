@@ -14,6 +14,11 @@ const ICI: &str = r#"{"version":1,"journal":"C:\\Users\\exemple\\AppData\\Local\
 #[test]
 fn le_contrat_tel_quel() {
     assert_eq!(contenu(CHEMIN).as_deref(), Some(ICI));
+    // Seuls les signes de commande s'échappent, pas l'espace.
+    assert_eq!(
+        contenu("C:/Mon journal\u{1}").as_deref(),
+        Some(r#"{"version":1,"journal":"C:/Mon journal\u0001"}"#)
+    );
     for chemin in [
         CHEMIN,
         r"C:\été 😀\a.log",

@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::thread::spawn;
 
 use super::outils::*;
+use crate::partage::Savoir;
 use crate::plantage::{Accident, secourir};
-use crate::{Compte, Heure, Journal, Niveau, Refus};
+use crate::{Compte, Heure, Journal, NiveauDeLigne, Refus};
 
 /// Un message plein de données privées inventées (le chemin à la fin : tout ce qui le suit part
 /// avec lui).
@@ -38,7 +38,7 @@ fn tout_noter(j: &Journal) {
         j.erreur("essai", PRIVE);
     }
     j.detaille("essai", PRIVE);
-    j.noter_a(Heure::INCONNUE, Niveau::Info, "essai", PRIVE);
+    j.noter_a(Heure::INCONNUE, NiveauDeLigne::Info, "essai", PRIVE);
 }
 
 #[test]
@@ -63,10 +63,11 @@ fn rien_de_prive_par_aucun_chemin() {
         b.disque.porte.attendre();
         tout_noter(&j);
         let (partage, accident) = (Arc::clone(j.partage()), plantage());
-        let secours = spawn(move || secourir(&partage, &accident));
-        attendre_la_file(&j);
+        let secours = lancer(move || secourir(&partage, &accident));
+        // Le secours a repris la file, et l'écrit : il arrive à la porte, après le fil.
+        b.disque.porte.attendre_les(2);
         b.disque.porte.ouvrir();
-        secours.join().unwrap();
+        secours.finir("le secours");
         // L'arrêt.
         tout_noter(&j);
         j.arreter();
@@ -110,11 +111,11 @@ fn le_rapport_sait_quoi_cacher() {
     j.cacher("Casque Zoé").unwrap();
     b.bord.0.noms.attendre();
     let autre = j.clone();
-    let rapport = spawn(move || autre.rapport(PRIVE));
+    let rapport = lancer(move || autre.rapport(PRIVE));
     // Lui et le fil « journal » : aucun des deux ne sait encore.
     b.bord.0.noms.attendre_les(2);
     b.bord.0.noms.ouvrir();
-    rien_de_prive(&rapport.join().unwrap());
+    rien_de_prive(&rapport.finir("le rapport"));
 }
 
 /// Un nom ajouté en route est caché dans ce qui attend encore.
@@ -152,6 +153,18 @@ fn un_nom_de_plus_est_cache_dans_les_bilans() {
     );
 }
 
+/// Un nom accepté, ou refusé parce que trop court, ne se dit pas dans le journal.
+#[test]
+fn un_nom_cache_ne_se_dit_pas() {
+    let b = Banc::new();
+    let j = b.principal();
+    j.cacher("Casque Zoé").unwrap();
+    assert!(j.cacher("ab").is_err());
+    j.info("essai", "fin");
+    vider(&j);
+    assert_eq!(b.lignes(JOURNAL), ["[INFO] essai : fin"]);
+}
+
 /// Un logiciel qui donne trop de noms : ceux du PC sont cachés quand même, et le refus se voit.
 #[test]
 fn trop_de_noms_n_empechent_pas_ceux_du_pc() {
@@ -183,10 +196,9 @@ fn un_nom_lent_ne_retient_pas_le_journal() {
     b.bord.0.lents.attendre();
     j.info("essai", "un");
     assert_eq!(b.disque.noms(), [""; 0]);
-    attendre("la suite", || {
-        b.bord.avancer(1);
-        b.lignes(JOURNAL).len() == 2
-    });
+    // Le fil cesse d'attendre le nom lent à son terme : l'heure avancée l'y amène, ou le temps.
+    b.bord.avancer(1);
+    b.attendre("la suite", |b| b.lignes(JOURNAL).len() == 2);
     assert_eq!(
         b.lignes(JOURNAL),
         [
@@ -195,11 +207,11 @@ fn un_nom_lent_ne_retient_pas_le_journal() {
         ]
     );
     b.bord.0.lents.ouvrir();
-    attendre("le nom caché", || {
-        j.info("essai", "Hélène Durand");
-        vider(&j);
-        b.lignes(JOURNAL).last().unwrap().contains("<nom#")
-    });
+    attendre_le_calme(&j, "le nom lent appris", |f| f.savoir == Savoir::Tout);
+    j.info("essai", "Hélène Durand");
+    vider(&j);
+    let lignes = b.lignes(JOURNAL);
+    assert!(lignes.last().unwrap().contains("<nom#"), "{lignes:?}");
 }
 
 /// Le logiciel quitte avant que les noms soient connus : rien ne s'écrit, sinon combien de lignes
@@ -315,6 +327,27 @@ fn un_effacement_demande_avant_de_quitter_est_fait() {
     assert_eq!(b.disque.noms(), [JOURNAL]);
     assert_eq!(b.lignes(JOURNAL), [""; 0]);
     b.bord.0.noms.ouvrir();
+}
+
+/// Les réglages s'affichent sans leur dossier, qui contient le nom de l'utilisateur ; chaque refus
+/// se dit en clair.
+#[test]
+fn les_reglages_s_affichent_sans_dossier() {
+    let vu = format!("{:?}", Banc::new().reglages());
+    assert!(
+        vu.starts_with("ReglagesDuJournal {") && vu.contains(LOGICIEL),
+        "{vu}"
+    );
+    assert!(!vu.contains("Exemple"), "{vu}");
+    assert_eq!(format!("{:?}", Banc::new().ouvrir()), vu);
+    assert_eq!(
+        Refus::Nom("a b").to_string(),
+        "« a b » n'est pas un nom de fichier simple"
+    );
+    assert_eq!(
+        Refus::Service.to_string(),
+        "pas de journal pour un service de Windows"
+    );
 }
 
 /// Ni pour un programme lancé en administrateur, ni pour un service : aucun fichier touché.

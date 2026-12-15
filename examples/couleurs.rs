@@ -3,7 +3,7 @@
 //! « Annuler ». Un logiciel inventé, des valeurs inventées.
 //!
 //! Aucune fenêtre : l'exemple écrit quatre captures PNG (clair et sombre, avant et après un
-//! choix) : `cargo run --example couleurs [-- <dossier>]` (sans dossier : le dossier temporaire).
+//! choix) : `cargo run --example couleurs [-- <dossier>]` (sans dossier : `.local/essais/couleurs` du dépôt).
 //!
 //! Dans un vrai logiciel, la page tient en quelques lignes :
 //!
@@ -16,6 +16,16 @@
 //!     // y revient avec l'ancien rang. Avec `None` au lieu de `Some(..)`, c'est à toi de tout faire.
 //! }
 //! ```
+
+#![allow(
+    clippy::print_stderr,
+    clippy::print_stdout,
+    reason = "un exemple écrit ce qu'il a fait"
+)]
+
+// Le dossier des essais du dépôt, dit à un seul endroit.
+#[path = "../tests/commun/dossier.rs"]
+mod dossier;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -38,7 +48,11 @@ struct Exemple {
 
 impl Exemple {
     fn rang(&self, pc: usize) -> usize {
-        self.rangs.lock().map_or(0, |r| r[pc])
+        self.rangs
+            .lock()
+            .ok()
+            .and_then(|r| r.get(pc).copied())
+            .unwrap_or(0)
     }
 }
 
@@ -65,7 +79,10 @@ impl Reglages for Exemple {
                 cle: None,
                 lettre: lettre.chars().next().unwrap_or('?'),
                 logo: None,
-                couleur: palette()[self.rang(i)],
+                couleur: palette()
+                    .get(self.rang(i))
+                    .copied()
+                    .unwrap_or(interface_commune::Rgb(0, 0, 0)),
                 nom: nom.into(),
                 mention: None,
                 badge: None,
@@ -100,9 +117,9 @@ impl Reglages for Exemple {
         if let (Some(i), Valeur::Nombre(n)) = (cle.strip_prefix("couleur."), valeur)
             && let Ok(i) = i.parse::<usize>()
             && let Ok(mut r) = self.rangs.lock()
-            && i < 2
+            && let Some(rang) = r.get_mut(i)
         {
-            r[i] = n as usize;
+            *rang = n as usize;
         }
     }
 }
@@ -110,7 +127,7 @@ impl Reglages for Exemple {
 fn principal() -> Result<(), String> {
     let dossier = std::env::args_os()
         .nth(1)
-        .map_or_else(std::env::temp_dir, PathBuf::from);
+        .map_or_else(|| dossier::dossier_des_essais("couleurs"), PathBuf::from);
     for (sombre, theme) in [(false, "clair"), (true, "sombre")] {
         let exemple = Exemple {
             identite: Identite {

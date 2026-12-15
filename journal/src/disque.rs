@@ -43,12 +43,16 @@ pub(crate) trait Disque: Send + Sync {
     fn effacer(&self, nom: &str) -> io::Result<()>;
     /// Renomme ce fichier, s'il existe, en remplaçant celui qui a déjà ce nom.
     fn renommer(&self, de: &str, vers: &str) -> io::Result<()>;
-    /// Marque ce fichier, s'il existe, de la date de maintenant.
-    fn dater(&self, nom: &str) -> io::Result<()>;
-    /// Depuis quand ce fichier n'a pas changé ; `None` s'il n'existe pas.
-    fn depuis(&self, nom: &str) -> Option<Duration>;
+    /// Marque ce fichier, s'il existe, de cette date (secondes depuis 1970, celles du bord).
+    fn dater(&self, nom: &str, secondes: u64) -> io::Result<()>;
+    /// Depuis quand ce fichier n'a pas changé, à cette date (secondes depuis 1970, celles du
+    /// bord) ; `None` s'il n'existe pas.
+    fn depuis(&self, nom: &str, maintenant: u64) -> Option<Duration>;
     /// Le fichier du sel.
     fn lire_sel(&self) -> Lu;
+    /// Le crée, s'il n'existe pas encore (sinon, une erreur) : deux lancements qui le créent en
+    /// même temps n'en gardent qu'un. Personne ne le lit à moitié écrit.
+    fn creer_sel(&self, texte: &str) -> io::Result<()>;
     /// Le remplace d'un coup.
     fn garder_sel(&self, texte: &str) -> io::Result<()>;
     /// Les copies d'avant l'adoption ont-elles été effacées ?

@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use journal_commun_coeur::repetitions::{BILAN_LE_PLUS_ESPACE, Bilan, PREMIER_BILAN, Rafale, SUIVIES_MAX};
-use journal_commun_coeur::{Nettoye, Niveau, Repetitions, nettoyer};
+use journal_commun_coeur::{Nettoye, NiveauDeLigne, Repetitions, nettoyer};
 
 use super::{caches, sel};
 
@@ -21,14 +21,17 @@ fn textes(bilans: &[Bilan]) -> Vec<&str> {
 
 /// Note une erreur : est-elle écrite ?
 fn erreur(r: &mut Repetitions, texte: &str, quand: Duration) -> bool {
-    r.noter(Niveau::Erreur, "essai", &n(texte), quand).ecrire
+    r.noter(NiveauDeLigne::Erreur, "essai", &n(texte), quand).ecrire
 }
 
 #[test]
 fn une_information_s_ecrit_toujours() {
     let mut r = Repetitions::default();
     for _ in 0..3 {
-        assert!(r.noter(Niveau::Info, "essai", &n("x"), Duration::ZERO).ecrire);
+        assert!(
+            r.noter(NiveauDeLigne::Info, "essai", &n("x"), Duration::ZERO)
+                .ecrire
+        );
     }
     assert_eq!(r.arreter(), []);
 }
@@ -62,7 +65,7 @@ fn le_bilan_garde_le_niveau_et_l_auteur() {
     let mut r = Repetitions::default();
     for _ in 0..38 {
         r.noter(
-            Niveau::Attention,
+            NiveauDeLigne::Attention,
             "essai.x",
             &n("lu C:\\Users\\exemple\\a"),
             Duration::ZERO,
@@ -72,7 +75,7 @@ fn le_bilan_garde_le_niveau_et_l_auteur() {
     assert_eq!(textes(&bilans), [r"répété 37 fois : lu %USERPROFILE%\…"]);
     assert_eq!(
         (bilans[0].niveau, bilans[0].auteur),
-        (Niveau::Attention, "essai.x")
+        (NiveauDeLigne::Attention, "essai.x")
     );
     assert_eq!(r.bilans(PREMIER_BILAN), []);
 }
@@ -83,12 +86,12 @@ fn deux_messages_differents_sont_deux_messages() {
     assert!(erreur(&mut r, "erreur 5", Duration::ZERO));
     assert!(erreur(&mut r, "erreur 6", Duration::ZERO));
     assert!(
-        r.noter(Niveau::Attention, "essai", &n("erreur 5"), Duration::ZERO)
+        r.noter(NiveauDeLigne::Attention, "essai", &n("erreur 5"), Duration::ZERO)
             .ecrire,
         "un autre niveau"
     );
     assert!(
-        r.noter(Niveau::Erreur, "autre", &n("erreur 5"), Duration::ZERO)
+        r.noter(NiveauDeLigne::Erreur, "autre", &n("erreur 5"), Duration::ZERO)
             .ecrire,
         "un autre auteur"
     );
@@ -131,7 +134,12 @@ fn la_plus_vieille_dit_son_compte_avant_d_etre_oubliee() {
     }
     // La première revient : la plus vieille est maintenant la deuxième, qui n'a rien à dire.
     assert!(!erreur(&mut r, "panne 0", Duration::from_secs(100)));
-    let sort = r.noter(Niveau::Erreur, "essai", &n("de trop"), Duration::from_secs(101));
+    let sort = r.noter(
+        NiveauDeLigne::Erreur,
+        "essai",
+        &n("de trop"),
+        Duration::from_secs(101),
+    );
     assert!(sort.ecrire && sort.oubliee.is_none());
     assert!(
         erreur(&mut r, "panne 1", Duration::from_secs(101)),
@@ -141,7 +149,12 @@ fn la_plus_vieille_dit_son_compte_avant_d_etre_oubliee() {
     for k in 3..toutes {
         assert!(!erreur(&mut r, &format!("panne {k}"), Duration::from_secs(102)));
     }
-    let sort = r.noter(Niveau::Erreur, "essai", &n("encore"), Duration::from_secs(103));
+    let sort = r.noter(
+        NiveauDeLigne::Erreur,
+        "essai",
+        &n("encore"),
+        Duration::from_secs(103),
+    );
     assert!(sort.ecrire);
     assert_eq!(sort.oubliee.unwrap().message.texte(), "répété 1 fois : panne 0");
 }

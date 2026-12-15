@@ -8,7 +8,12 @@
 //! jusqu'à la première image visible (opacité > 0), jusqu'à « lisible » (opacité ≥ 80 %),
 //! jusqu'à la fin de l'animation, et le plus long écart entre deux images.
 
-#[cfg(windows)]
+#![allow(
+    clippy::print_stderr,
+    clippy::print_stdout,
+    reason = "un exemple écrit ce qu'il a fait"
+)]
+
 mod mesure {
     use std::sync::atomic::Ordering;
     use std::sync::{Arc, Mutex, mpsc};
@@ -69,8 +74,8 @@ mod mesure {
         let lisible = images.iter().find(|i| !i.mise_en_place && i.opacite >= 204);
         let finie = images.iter().find(|i| i.finie);
         let ecarts: Vec<f64> = images
-            .windows(2)
-            .map(|w| ms(w[1].depuis_clic.saturating_sub(w[0].depuis_clic)))
+            .array_windows()
+            .map(|[avant, apres]| ms(apres.depuis_clic.saturating_sub(avant.depuis_clic)))
             .collect();
         let pire = ecarts.iter().copied().fold(0.0, f64::max);
         let animees = images.iter().filter(|i| !i.mise_en_place).count();
@@ -87,24 +92,9 @@ mod mesure {
         );
     }
 
-    pub fn lancer() {
-        let images: Arc<Mutex<Vec<ImageVue>>> = Arc::default();
-        let i2 = images.clone();
-        // `--retard` : la première image montrée de chaque ouverture est retenue 300 ms, comme
-        // un échange des tampons (SwapBuffers) qui fait attendre.
-        let retard = std::env::args().any(|a| a == "--retard");
-        observer(Some(Box::new(move |i| {
-            if let Ok(mut v) = i2.lock() {
-                let premiere_montree = !i.mise_en_place && v.iter().all(|i| i.mise_en_place);
-                v.push(i);
-                if retard && premiere_montree {
-                    std::thread::sleep(Duration::from_millis(300));
-                }
-            }
-        })));
-        let liens = Arc::new(Liens::default());
-        let (demandes, reception) = canal();
-        let logiciel: Arc<dyn Logiciel> = Arc::new(Essai {
+    /// Le logiciel inventé.
+    fn logiciel_d_essai() -> Arc<dyn Logiciel> {
+        Arc::new(Essai {
             identite: Identite {
                 nom: "Essai".into(),
                 version: "0.0.0".into(),
@@ -113,7 +103,32 @@ mod mesure {
                 icone,
                 logo: None,
             },
-        });
+        })
+    }
+
+    /// Note dans `images` chaque image du volet. `--retard` : la première image montrée de
+    /// chaque ouverture est retenue 300 ms, comme un échange des tampons (SwapBuffers) qui fait
+    /// attendre.
+    fn noter_les_images(images: &Arc<Mutex<Vec<ImageVue>>>) {
+        let images = images.clone();
+        let retard = std::env::args().any(|a| a == "--retard");
+        observer(Some(Box::new(move |i| {
+            if let Ok(mut v) = images.lock() {
+                let premiere_montree = !i.mise_en_place && v.iter().all(|i| i.mise_en_place);
+                v.push(i);
+                if retard && premiere_montree {
+                    std::thread::sleep(Duration::from_millis(300));
+                }
+            }
+        })));
+    }
+
+    pub fn lancer() {
+        let images: Arc<Mutex<Vec<ImageVue>>> = Arc::default();
+        noter_les_images(&images);
+        let liens = Arc::new(Liens::default());
+        let (demandes, reception) = canal();
+        let logiciel = logiciel_d_essai();
         let polices = match polices::polices() {
             Ok(p) => p,
             Err(e) => {
@@ -125,7 +140,7 @@ mod mesure {
         let (l2, li2) = (logiciel.clone(), liens.clone());
         let fil = std::thread::spawn(move || {
             let r = veiller(l2, li2, polices, &reception, None);
-            let _ = fini.send(());
+            fini.send(()).unwrap_or(());
             r.map(|_| ()).map_err(|e| e.0)
         });
         let debut = Instant::now();
@@ -175,14 +190,13 @@ mod mesure {
             let v = images.lock().map(|v| v.clone()).unwrap_or_default();
             resumer(s, &v);
         }
-        let _ = demandes.send(Demande::Quitter);
-        let _ = fin.recv_timeout(Duration::from_secs(5));
+        drop(demandes.send(Demande::Quitter));
+        fin.recv_timeout(Duration::from_secs(5)).unwrap_or(());
         observer(None);
         drop(fil);
     }
 }
 
 fn main() {
-    #[cfg(windows)]
     mesure::lancer();
 }

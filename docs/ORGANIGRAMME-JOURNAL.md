@@ -13,6 +13,7 @@
 | Journal commun (dans l'interface commune) | 2026-12-11 | 9 : la marque d'un numéro (§2 : `#numéro-…`) | à relire avec le code |
 | Journal commun (dans l'interface commune) | 2026-12-11 | 10 : un message de plantage composé pendant la marche n'est plus écrit (§2, signalé par un projet) | à relire avec le code |
 | Journal commun (dans l'interface commune) | 2026-12-11 | 11 : aucun nom n'est plus demandé au réseau (§2, « Bord Windows », signalé par un projet) | à relire avec le code |
+| Journal commun (dans l'interface commune) | 2026-12-12 | 12 : l'audit du 12 déc. (§2 : Tenue dit aussi ce qui suit l'ouverture et l'effacement ; toute attente se mesure à l'horloge du bord ; les noms lents ne servent qu'aux essais ; §5, §6 : le verrou et le rôle des fils du crochet de plantage ; §9 : quatre crates ; §11 : une donnée privée de plus) | à relire avec le code |
 
 ## 1. L'idée en trois phrases
 
@@ -50,7 +51,7 @@ remplace, toujours dans cet ordre, **puis** seulement la ligne trop longue est c
 | dossiers du profil **et tout ce qui les suit**, toutes écritures (casse, `/`, `\\` doublés, noms courts, accents) | `%USERPROFILE%\…`, `%LOCALAPPDATA%\…` | Vocalis et PowerPeek |
 | tout autre chemin ; un chemin sans lecteur (un mot à deux `\` ou plus, ceux d'un retour à la ligne cité, `\n`, à part ; `~\`, `~/`, `/mnt/`) ; une clé du registre | `X:\…` ; `<chemin>` ; `HKCU\<chemin>` | PowerPeek ; nouveau |
 | adresses : Web, e-mail, IPv4, IPv6, matérielles (Bluetooth, réseau, toutes écritures) | `<adresse>` | PowerPeek, élargi |
-| numéros de série (`série`, `serial`, `SN`, `S/N`), numéro de compte Windows (SID), suites de 12 chiffres hexadécimaux et plus (sauf une empreinte déjà posée) | `#numéro-empreinte` : « #481516 » tout court peut être un vrai numéro, et n'est pas pris pour une empreinte | PowerPeek, élargi |
+| numéros annoncés (les mots de `ANNONCEURS` : `série`, `serial`, `SN`, `S/N`, `S.N.`… toujours ; `clé`, `key`, `numéro`, `number`, `N°`, `Service Tag`… suivis d'un signe, de mots puis d'un signe, ou d'un blanc et de morceaux qui ressemblent à un numéro ; un chiffre collé derrière tout annonceur, pesé par la règle des morceaux, `n°12345678`, `Serial7XYZ1234`, et une lettre collée derrière un annonceur écrit avec un signe, `N°ABC123` ; un point, un tiret, un souligné ou une ouverture derrière lui valent un blanc, sans exception, `numéro-12345678`, `n°(12345678)`, `S/N. ABCDEFGH` ; fermés par un guillemet ou une parenthèse, `«série» :`, `‹série› :`, `(série)`, et ce qui est collé derrière pesé comme collé au mot, `[SN]7XYZ1234` ; échappés ou mal lus compris) : **tout le champ** qui suit le mot annonceur, jusqu'à la fin de la ligne, `;`, `|`, ce qui ferme la valeur ou le mot annonceur suivant ; seul au bout de sa ligne, toute la ligne non vide qui suit ; numéro de compte Windows (SID), suites hexadécimales d'au moins `HEXA_MIN` chiffres (sauf une empreinte déjà posée) | `#numéro-empreinte` : « #481516 » tout court peut être un vrai numéro, et n'est pas pris pour une empreinte | PowerPeek, élargi |
 | nom de session, nom du PC et de son domaine, noms donnés par le logiciel (256 au plus, ceux du PC à part), même aux accents mal lus (`\u00e9`, `%C3%A9`, `Ã©`, `�`) : mot entier (avant et après, ni lettre ni chiffre : `nom-pc` et `nom_x` comptent), dès 3 lettres, ou 6 chiffres pour un nombre seul | `<nom#empreinte>` : deux noms restent distincts | nouveau |
 
 L'**empreinte** est un court code à la place d'un nom ; le **sel**, un nombre tiré au hasard à
@@ -85,11 +86,14 @@ n'est pas caché. Ce qu'il ne voit pas, et qui reste à la discipline de chaque 
 ### Tenue (pur)
 - **Rôle** : décider de ce qu'on fait des fichiers : tourner, continuer, compter les pertes, mettre
   de côté un fichier qui n'est pas à nous, reprendre une dernière ligne abîmée, effacer le détaillé, déclarer ou retirer la déclaration
-  (le contrat `JOURNAUX_PARTAGES` de KVMSoft, version 1, **tel quel** :
-  `{"version":1,"journal":"<chemin complet>"}`).
+  (le contrat `JOURNAUX_PARTAGES` de KVMSoft, dans sa version `VERSION`, **tel quel** :
+  `{"version":…,"journal":"<chemin complet>"}`, dans le dossier `DOSSIER` ; les deux constantes
+  sont dans `journal/coeur/src/tenue/declaration.rs`, et nulle part ailleurs).
 - **Ne fait pas** : toucher au disque ; changer le contrat.
 - **Entrées / sorties** : tailles, lignes reconnues ou non, détaillé ou non, installé ou non,
-  déclaration déjà là → ce qu'il faut faire. Elle ne retire jamais la déclaration d'un autre
+  déclaration déjà là → ce qu'il faut faire. Après l'ouverture (ou « Effacer »), ce que l'écrivain
+  en retient : le journal est-il à nous (on peut le déclarer), à rouvrir (pas lu : il ne tourne
+  pas d'ici là), l'adoption à noter, le détaillé à effacer encore. Elle ne retire jamais la déclaration d'un autre
   dossier ; elle la retire quand le détaillé est allumé, comme le contrat le dit. Un fichier mis de
   côté emporte ses copies (effacées) : elles n'ont pas été nettoyées non plus.
 - **Touche le système ?** : non.
@@ -129,7 +133,7 @@ n'est pas caché. Ce qu'il ne voit pas, et qui reste à la discipline de chaque 
 | plantage | un crochet (un geste appelé par Rust au plantage, posé par la pièce **avant** celui de l'interface commune, qui garde le sien) fait écrire **par un fil à part**, attendu 1 s au plus (un disque bloqué ne retient pas le logiciel, et un défaut du journal pendant le plantage n'arrête pas tout net), d'abord les messages en attente **avant le premier ordre** (une ligne notée après « Effacer » ne doit pas être écrite avant), puis « plantage, fichier:ligne, message ». Le message n'est écrit que s'il est **fixe** (écrit d'avance dans le code), et sans les textes cités ; composé pendant la marche, il peut contenir un texte de l'utilisateur : « message non noté », seul le lieu reste. Tout passe au nettoyage, comme le reste. Les noms à cacher pas obtenus en 200 ms : il n'écrit que « plantage, fichier:ligne », sans message, et dit combien de lignes attendent : elles restent dans la file, pour le fil « journal », car un plantage rattrapé n'arrête pas le logiciel. Tant qu'il écrit, le journal n'est pas « vidé », et un ordre l'attend (1 s au plus). Au-delà de dix par minute, ils sont comptés, puis dits en une ligne |
 | coupure de courant : la dernière ligne est coupée, ou remplie de zéros | elle est ignorée à la lecture, et retirée avant la ligne suivante ; dans un fichier qui n'est pas à nous, elle est finie. Si un autre programme la tient, on réessaie une fois par minute, et les lignes d'ici là sont comptées perdues |
 | le journal ne peut pas être lu (tenu par un antivirus) | ni mis de côté, ni tourné, ni déclaré, et ses copies restent : on y ajoute ses lignes, et on réessaie chaque minute |
-| les noms à cacher se font attendre | rien ne s'écrit avant les premiers ; un nom lent (aucun aujourd'hui), demandé en dernier, est attendu 2 s : au-delà, on écrit, on le note, et il est caché dès qu'il arrive. À l'arrêt, 100 ms, puis on écrit avec les premiers ; sans eux, « n lignes perdues » seulement. Jamais connus (un plantage), aucun message ne s'écrit, mais les ordres (effacer, détaillé, déclaration) sont suivis |
+| les noms à cacher se font attendre | rien ne s'écrit avant les premiers ; un nom lent (aucun aujourd'hui : ce cas ne sert qu'aux essais, `docs/DECISIONS.md`), demandé en dernier, est attendu 2 s : au-delà, on écrit, on le note, et il est caché dès qu'il arrive. À l'arrêt, 100 ms, puis on écrit avec les premiers ; sans eux, « n lignes perdues » seulement. Jamais connus (un plantage), aucun message ne s'écrit, mais les ordres (effacer, détaillé, déclaration) sont suivis |
 | logiciel lancé en administrateur, ou service de Windows | le journal refuse de s'ouvrir : le logiciel continue sans lui |
 | le fil « journal » est mort | relancé, une seule fois ; mort encore, les messages sont comptés perdus. Jamais d'écriture sur place : un disque qui traîne ferait attendre le logiciel |
 | arrêt | messages en attente et bilans écrits, 200 ms au plus |
@@ -145,7 +149,9 @@ n'accepte qu'un message nettoyé, un type que seul le Nettoyage sait fabriquer.
 
 ### Bord Windows
 - **Rôle** : donner l'heure, les dossiers et noms à cacher, la version de Windows, le hasard du
-  sel, le dossier des déclarations, et si le programme a plus de droits que l'utilisateur. Les noms
+  sel, le dossier des déclarations, et si le programme a plus de droits que l'utilisateur. Rien
+  d'autre ne lit l'horloge : une attente bornée (un verrou, un fil, les noms) se mesure au temps
+  écoulé qu'il donne, et la date d'un fichier à ses secondes. Les noms
   sont demandés sur un fil passager. **Tout se lit sur ce PC** : le nom affiché de l'utilisateur
   vient de ce que Windows garde pour son écran de connexion ; aucune DLL du réseau n'est importée
   (un essai le vérifie), car un logiciel peut promettre « rien en ligne ».
@@ -212,13 +218,23 @@ Un seul fil de plus par logiciel, « journal » (et, un instant, celui qui deman
 à cacher, ou celui qui écrit un plantage) : il nettoie, compose et écrit, et se réveille chaque
 minute pour les bilans. Les autres coupent un message trop long (64 Kio, à un espace), prennent
 l'heure et déposent. La file est une liste **sous un verrou** (et non un canal de messages), pour que
-le crochet de plantage puisse la vider. Deux verrous en tout, tenus le temps d'une copie, jamais
-pendant une écriture : la file, les noms à cacher.
+le crochet de plantage puisse la vider. Deux verrous dans chaque journal, tenus le temps d'une
+copie, jamais pendant une écriture : la file, les noms à cacher. Un troisième, global, ne sert qu'à
+poser le crochet de plantage (§6).
 
 ## 6. Où vit l'état
 
-Dans l'Écrivain seul : la file, les répétitions en cours, les lignes perdues, les noms à cacher. Aucun état global : le logiciel garde son `Journal` et le donne à qui en a
-besoin. Le logiciel garde l'heure d'allumage du détaillé dans ses réglages, comme aujourd'hui.
+Dans l'Écrivain seul : la file, les répétitions en cours, les lignes perdues, les noms à cacher.
+Aucun état global : le logiciel garde son `Journal` et le donne à qui en a besoin. Il garde aussi
+l'heure d'allumage du détaillé dans ses réglages, comme aujourd'hui.
+
+**L'exception : le crochet de plantage.** Rust n'en tient qu'un pour tout le programme, et
+l'appelle sans paramètre ; deux états globaux le servent, commentés `// ÉTAT GLOBAL`
+(`journal/src/plantage.rs`), et ne gardent ni message ni nom :
+- `UN_A_LA_FOIS`, le verrou qui le pose : deux journaux ouverts en même temps ne doivent pas se
+  faire perdre l'un l'autre (prendre l'ancien crochet et poser le neuf ne se font pas d'un coup) ;
+- `CE_FIL`, le rôle de chaque fil, un par fil : le crochet doit savoir si c'est le fil « journal »
+  qui plante (il n'attend pas qu'il finisse) ou celui qui écrit un plantage (il n'insiste pas).
 
 ## 7. Les fichiers écrits
 
@@ -232,7 +248,7 @@ Dans le dossier de données du logiciel, aux noms qu'il donne (`log.txt` pour Po
 | `<nom>-detaille` | mode détaillé : 1 Mio, sans copie, 24 h au plus | 1 | Écrivain | effacé à l'extinction, et à l'ouverture si le mode est éteint ; **jamais déclaré, jamais dans un rapport** |
 | `journal-sel` | le sel | 1 | Écrivain | refait au hasard (sauf tenu par un autre programme : un sel d'un jour) |
 | `journal-adopte` | les copies d'avant l'adoption sont effacées | 1 | Écrivain (principal) | jamais lu : seule sa présence compte |
-| `JournauxPartages\<logiciel>.json` | la déclaration, si le logiciel en veut une | 1 (contrat KVMSoft) | Écrivain | remplacée d'un coup |
+| `<DOSSIER>\<logiciel>.json` | la déclaration, si le logiciel en veut une ; `DOSSIER` (`tenue/declaration.rs`) est le seul endroit où le nom du dossier est écrit | `VERSION` (contrat KVMSoft) | Écrivain | remplacée d'un coup |
 | le rapport | là où l'utilisateur le veut | — | Fenêtre | — |
 
 `<nom>-ancien`, et les copies d'avant l'adoption, peuvent contenir des lignes **jamais nettoyées** :
@@ -252,7 +268,8 @@ le bouton. Rien n'est fatal.
 ## 9. Bloc → dossier ou crate
 
 Dans le dépôt de l'interface commune (licence MIT, déjà prise par tous les projets), qui devient un
-espace de travail à trois crates. Les outils communs ne conviennent pas : on les emploie comme
+espace de travail à quatre crates (l'interface commune et son cœur `ic-coeur`, le journal et son
+cœur). Les outils communs ne conviennent pas : on les emploie comme
 programmes, jamais comme dépendance.
 
 | Bloc | Dossier ou crate | Pur (sans système) ? | Dépendances autorisées |
@@ -269,14 +286,16 @@ programme lancé en administrateur (§2).
 | Mot | Nom dans le code | Nom à l'écran | Ce que c'est |
 |---|---|---|---|
 | journal | `Journal` | « journal » | ce que le logiciel tient pour noter |
-| ligne | `Ligne` | — | une chose notée, sur une seule ligne |
-| niveau | `Niveau` | — | info, attention ou erreur |
+| ligne | `LigneDuJournal` | — | une chose notée, sur une seule ligne |
+| réglages | `ReglagesDuJournal` | — | ce que le logiciel donne à l'ouverture : son nom, sa version, le dossier, les fichiers |
+| niveau | `NiveauDeLigne` | — | info, attention ou erreur |
 | auteur | `auteur` | — | la partie du logiciel qui note |
 | détaillé | `detaille` | « journal détaillé » | le mode qui note davantage, dans son fichier à part |
 | principal | `devenir_principal` | — | le seul lancement qui a le droit de tourner et de déclarer |
 | nettoyer | `nettoyer` | — | retirer le privé d'un message |
 | noms à cacher | `Caches` | — | ce que le nettoyage doit remplacer |
 | empreinte, sel | `empreinte`, `Sel` | — | le code à la place d'un nom, et le hasard qu'on y met |
+| marque | `MARQUES`, `marques::numero`, `marques::nom` | — | ce que le nettoyage écrit à la place d'une donnée privée : `<adresse>`, `<réseau>`, `<chemin>`, `%USERPROFILE%`, `C:\…`, ou une empreinte (`#numéro-1a2b3c`, `<nom#1a2b3c>`). Reconnue, elle passe telle quelle au nettoyage suivant |
 | tourner | `tourner` | — | commencer un fichier neuf, garder l'ancien |
 | perdue | `perdues` | — | une ligne qui n'a pas pu être écrite, comptée |
 | répétition | `Repetitions` | — | la même erreur, encore |
@@ -287,10 +306,11 @@ programme lancé en administrateur (§2).
 
 | Changement probable | Blocs touchés | Fichiers à toucher | Essai qui le prouve |
 |---|---|---|---|
-| une donnée privée de plus à reconnaître | Nettoyage | sa règle, son tableau d'essais | la ligne inventée, et « rien ne survit » |
+| une donnée privée de plus à reconnaître | Nettoyage | sa règle : son fichier sous `journal/coeur/src/nettoyage/`, sa place dans `REGLES` (`journal/coeur/src/nettoyage.rs`), et sa marque dans `MARQUES` (`journal/coeur/src/nettoyage/marques.rs`) si elle en pose une neuve ; son tableau d'essais : son fichier sous `journal/coeur/tests/essais/`, et son `mod` dans `journal/coeur/tests/essais/main.rs` ; ses déclencheurs dans `DECLENCHEURS` (`journal/coeur/tests/essais/proprietes.rs`) | la ligne inventée (`verifier`, `journal/coeur/tests/essais/main.rs`), et « rien ne survit » (les propriétés de `journal/coeur/tests/essais/proprietes.rs`). Un oubli ne passe pas en silence : une règle hors de `REGLES` ne sert à rien, le compilateur le dit ; une marque neuve non déclarée est reprise au second nettoyage, `verifier` le voit ; un fichier d'essais sans son `mod` fait échouer `chaque_fichier_d_essais_est_compile` (une garde dans chaque paquet : `journal/coeur/tests/essais/compiles.rs`, `journal/tests/essais/compiles.rs`) ; une règle de `REGLES` sans ses déclencheurs dans `DECLENCHEURS` (ce que le générateur `piege()` tire au hasard) fait échouer `chaque_regle_est_tiree` |
+| un mot de plus qui annonce un numéro (« licence : », « token= »…) | Nettoyage | `journal/coeur/src/nettoyage/numeros.rs` : une ligne de plus dans la table `ANNONCEURS`, et nulle part ailleurs. Sa forme y est écrite : le mot plié (un blanc y vaut un blanc, un tiret, un point, un souligné, ou rien) ; collé derrière un autre mot jamais, avec un signe seulement, ou toujours (`Colle`) ; s'il est aussi un mot ordinaire (`signe`), il n'annonce que suivi d'un signe, de `MOTS_MAX` mots puis d'un signe, ou d'un blanc et de morceaux qui ressemblent à un numéro (`ressemble_a_un_numero` : `MORCEAUX`, `MORCEAU_MIN`, `CHIFFRES_MIN`). Un chiffre collé derrière lui (`n°12345678`, `Serial7XYZ1234`) se pèse sans rien de plus, par la règle des morceaux ; une lettre collée aussi, s'il est écrit avec un signe (`N°ABC123` : `ecrit_avec_un_signe`). Un point, un tiret, un souligné ou ce qui ouvre une valeur (`SEPARE_LA_VALEUR`) valent un blanc, sans exception : un mot ordinaire y pèse sa valeur, un annonceur qui annonce toujours y cache tout (`S/N. ABCDEFGH`). Fermé par un guillemet ou une parenthèse (`FERMANTS` : `«série» : …`, `‘serial’: …`, `(série) …`), il annonce sans rien de plus, et ce qui est collé derrière le fermant se pèse comme collé au mot (`[SN]7XYZ1234`). Écrit échappé ou mal lu, il est reconnu sans rien de plus (`mot_ecrit`). L'ordre compte : un mot qui en prolonge un autre passe avant lui (« seriennummer » avant « serie »). Le principe ne change pas : **un mot annonceur cache tout son champ**, jusqu'à la fin de la ligne, `;`, `|`, ce qui ferme la valeur ouverte, ou le mot annonceur suivant ; on cache trop plutôt que pas assez, et une phrase ordinaire derrière lui part aussi (le prix, écrit dans `docs/SECURITE.md`) | son essai exact dans `journal/coeur/tests/essais/numeros.rs`. **Les propriétés le tirent sans rien de plus** : elles lisent la table `ANNONCEURS` elle-même (rendue visible pour cela, `journal_commun_coeur::nettoyage::ANNONCEURS`) et en font les formes (`formes`, `journal/coeur/tests/essais/proprietes.rs` : chaque écriture du mot, suivie d'un signe, d'un blanc, d'un tiret, d'un souligné ou d'un point, de mots puis d'un signe, entre guillemets ou parenthèses, fermée puis suivie d'un chiffre collé, seule au bout de sa ligne, suivie d'un chiffre collé, d'une ouverture collée s'il est un mot ordinaire, d'une lettre collée s'il est écrit avec un signe, collée derrière un mot selon sa forme), que tire `un_champ_annonce_ne_survit_pas` ; `chaque_annonceur_a_ses_formes` vérifie que chacune annonce. S'il est aussi un mot ordinaire, `un_mot_ordinaire_laisse_la_phrase` le tire de la table, lui aussi ; une phrase où il reste lisible va dans `LISIBLES`. Un oubli ne passe plus en silence : aucune liste à recopier. Reste à la main : si les valeurs tirées au hasard peuvent l'écrire, ôter une de ses lettres de `LETTRE_DE_VALEUR` (sinon la propriété échoue, son champ coupé par lui) |
 | un logiciel de plus | aucun | son code seulement | ses essais |
-| l'envoi en ligne, si le propriétaire le décide un jour | Fenêtre (un bouton de plus) | `signaler.rs` ; l'envoi lui-même dans une pièce nouvelle | aucun envoi sans clic |
-| un contrat de déclaration version 2 | Tenue | un fichier | l'essai croisé |
+| l'envoi en ligne, si le propriétaire le décide un jour | Fenêtre (un bouton de plus) | `src/signaler.rs`, à la racine de l'interface commune ; l'envoi lui-même dans une pièce nouvelle | aucun envoi sans clic |
+| un contrat de déclaration version 2 | Tenue | un fichier : `journal/coeur/src/tenue/declaration.rs` (`VERSION`, et `DOSSIER` s'il change) ; le bord Windows (`journal/src/bord/ce_pc.rs`), le programme d'essai (`journal/programme-d-essai/scenes.rs`) et les essais prennent `DOSSIER` | l'essai croisé (`journal/coeur/tests/essais/declaration.rs`, avec le lecteur de `journal/coeur/tests/essais/lecteur_kvmsoft.rs`) |
 
 ## 12. Les doutes
 

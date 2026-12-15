@@ -9,17 +9,29 @@
 //! l'exemple déjà ouvert l'ouvre aussi. Elle montre la roue dentée des Paramètres en haut à
 //! droite (Ctrl+virgule) et un interrupteur avec « Activé » ou « Désactivé » écrit à gauche.
 //!
+//! Dans le volet, l'interrupteur « Mode essai » est allumé au départ : il montre l'accent.
+//!
 //! Le PC inventé ne voit pas ses écrans : le volet a un bandeau, et le choix « Bureau »
 //! demande une confirmation (l'alerte du volet) ; « Revoir l'alerte » dans le petit menu
-//! rouvre le volet sur elle (`Poste::ouvrir_volet`). « Fenêtre simple » s'ouvre loin de la
-//! souris (`Ouverture::loin_de`).
+//! rouvre le volet sur elle (`Poste::ouvrir_volet`).
 //!
 //! « Signaler un problème » dans le petit menu ouvre la fenêtre commune : le rapport (inventé) met
 //! une seconde à venir ; une description qui contient « échec » le fait échouer.
+//!
+//! « Fenêtre simple » s'ouvre loin de la souris (`Ouverture::loin_de`).
+//!
+//! `--compteurs <fichier>` ajoute au fichier, toutes les 5 s, une ligne de compteurs : images du
+//! volet, réveils de sa logique, fenêtres gardées, mémoire privée, objets USER et GDI, poignées ;
+//! les notes de la bibliothèque et de la sonde y vont aussi (`note : …`).
+//! Pour les vérifications à la main (`docs/A-LA-MAIN.md`) ; lire ces compteurs ne réveille
+//! aucune fenêtre. Chaque action faite y est notée aussi (`note : action <clé>`).
+//!
+//! Le petit menu ne montre que deux actions propres (« Dire bonjour », « Ouvrir une fenêtre ») :
+//! les autres se demandent par un second lancement, `demo --action <clé>` (`lecture`, `alerte`,
+//! `signaler`, `simple`…), comme le fait le banc d'essai (`examples/banc/`).
 
-#![cfg_attr(windows, windows_subsystem = "windows")]
+#![windows_subsystem = "windows"]
 
-#[cfg(windows)]
 mod demo {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
@@ -27,7 +39,7 @@ mod demo {
     use interface_commune::apparence::couleur;
     use interface_commune::autres_fenetres::{Cadre, Contenu, Ouverture};
     use interface_commune::bandeau::Bandeau;
-    use interface_commune::briques::{Brique, Case, Confirmation, EtatCase};
+    use interface_commune::briques::{Alerte, Brique, Case, EtatCase};
     use interface_commune::horloge::{Horloge, Poste, Reveil, instance_unique_avec};
     use interface_commune::parametres::Contexte;
     use interface_commune::textes;
@@ -50,7 +62,9 @@ mod demo {
                     (6.0..26.0).contains(&fx) && (6.0..26.0).contains(&fy)
                 });
                 let i = (y * t + x) * 4;
-                px[i..i + 4].copy_from_slice(&[c, c, c, a]);
+                if let Some(point) = px.get_mut(i..i + 4) {
+                    point.copy_from_slice(&[c, c, c, a]);
+                }
             }
         }
         px
@@ -112,6 +126,8 @@ mod demo {
         /// La place des Paramètres, retenue le temps du lancement (essai de la réouverture
         /// sur un autre écran).
         place: Mutex<Option<interface_commune::place::Place>>,
+        /// Le fichier de `--compteurs`, qui reçoit aussi les notes.
+        compteurs: Option<std::path::PathBuf>,
     }
 
     impl Logiciel for Exemple {
@@ -154,7 +170,7 @@ mod demo {
                     actif: false,
                     etiquette_active: None,
                     ton_sous_ligne: Some(Ton::Attention),
-                    confirmer: Some(Confirmation {
+                    confirmer: Some(Alerte {
                         titre: "Écran 2 restera noir".into(),
                         phrase:
                             "Le Portable ne le voit pas. Vérifie qu'il est bien branché à lui, puis réessaie."
@@ -211,7 +227,11 @@ mod demo {
             }
         }
 
-        fn noter(&self, _ligne: String) {}
+        fn noter(&self, ligne: String) {
+            if let Some(fichier) = &self.compteurs {
+                ajouter(fichier, &format!("note : {ligne}"));
+            }
+        }
     }
 
     impl Reglages for Exemple {
@@ -230,6 +250,7 @@ mod demo {
         }
 
         fn action(&self, cle: &str) {
+            self.noter(format!("action {cle}"));
             let Ok(p) = self.poste.lock() else { return };
             let Some(p) = p.as_ref() else { return };
             match cle {
@@ -350,6 +371,47 @@ mod demo {
         ))
     }
 
+    /// `--compteurs` : une ligne toutes les 5 s, ajoutée au fichier, depuis un fil à part (il ne
+    /// lit que des compteurs et un verrou : aucune fenêtre n'est réveillée pour lui).
+    fn compter(fichier: std::path::PathBuf, poste: Poste) {
+        let pour_la_sonde = fichier.clone();
+        interface_commune::sonde::brancher_le_journal(move |ligne| {
+            ajouter(&pour_la_sonde, &format!("note : {ligne}"));
+        });
+        let depart = std::time::Instant::now();
+        std::thread::spawn(move || {
+            loop {
+                let r = systeme::ressources();
+                let ligne = format!(
+                    "+{:>5} s images={} reveils={} gardees={} memoire_privee={} Ko user={} gdi={} poignees={}",
+                    depart.elapsed().as_secs(),
+                    interface_commune::volet::images_dessinees(),
+                    interface_commune::volet::reveils_de_la_logique(),
+                    poste.fenetres().gardees(),
+                    r.memoire_privee / 1024,
+                    r.objets_user,
+                    r.objets_gdi,
+                    r.poignees,
+                );
+                if !ajouter(&fichier, &ligne) {
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_secs(5));
+            }
+        });
+    }
+
+    /// Ajoute une ligne au fichier de `--compteurs` ; dit si elle est écrite.
+    fn ajouter(fichier: &std::path::Path, ligne: &str) -> bool {
+        use std::io::Write;
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(fichier)
+            .and_then(|mut f| writeln!(f, "{ligne}"))
+            .is_ok()
+    }
+
     pub fn principal() {
         let args: Vec<String> = std::env::args().collect();
         // Un second lancement transmet ses arguments (`--parametres a_propos`) à l'instance en
@@ -362,14 +424,15 @@ mod demo {
             return;
         };
         let horloge = Horloge::new("Exemple-interface-commune").sans_fantome();
+        let compteurs = args
+            .iter()
+            .position(|a| a == "--compteurs")
+            .and_then(|i| args.get(i + 1))
+            .map(std::path::PathBuf::from);
+        if let Some(fichier) = &compteurs {
+            compter(fichier.clone(), horloge.poste());
+        }
         let pour_les_arguments = horloge.poste();
-        let horloge = horloge.recevoir_arguments(move |recus| {
-            let mut tout = vec![String::new()];
-            tout.extend(recus);
-            if let Some(page) = parametres::modele::page_demandee(&tout) {
-                pour_les_arguments.ouvrir_parametres(page.as_deref());
-            }
-        });
         let exemple = std::sync::Arc::new(Exemple {
             identite: Identite {
                 nom: "Exemple".into(),
@@ -379,16 +442,34 @@ mod demo {
                 icone,
                 logo: None,
             },
-            rapide: AtomicBool::new(false),
+            // Allumé : le volet montre l'accent de Windows (C-127).
+            rapide: AtomicBool::new(true),
             demarrage: AtomicBool::new(false),
             poste: Mutex::new(Some(horloge.poste())),
             place: Mutex::new(None),
+            compteurs,
         });
-        let _ = horloge.lancer(exemple, parametres::modele::page_demandee(&args));
+        let pour_les_actions = exemple.clone();
+        let horloge = horloge.recevoir_arguments(move |recus| {
+            // `--action <clé>` : une action de l'exemple, comme si elle était choisie.
+            let action = recus
+                .iter()
+                .position(|a| a == "--action")
+                .and_then(|i| recus.get(i + 1));
+            if let Some(cle) = action {
+                pour_les_actions.action(cle);
+                return;
+            }
+            let mut tout = vec![String::new()];
+            tout.extend(recus);
+            if let Some(page) = parametres::modele::page_demandee(&tout) {
+                pour_les_arguments.ouvrir_parametres(page.as_deref());
+            }
+        });
+        drop(horloge.lancer(exemple, parametres::modele::page_demandee(&args)));
     }
 }
 
 fn main() {
-    #[cfg(windows)]
     demo::principal();
 }

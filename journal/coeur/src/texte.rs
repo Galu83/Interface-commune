@@ -20,9 +20,43 @@ pub(crate) fn entre(c: &[char], debut: usize, fin: usize) -> &[char] {
     c.get(debut..fin).unwrap_or_default()
 }
 
-/// Un accent écrit à part de sa lettre (`e` puis l'accent).
+/// Un accent écrit à part de sa lettre (`e` puis l'accent) : les cinq blocs de signes qui se
+/// posent sur la lettre d'avant, celui des accents et ses compléments.
 fn accent_a_part(x: char) -> bool {
-    ('\u{300}'..='\u{36F}').contains(&x)
+    matches!(
+        x,
+        '\u{300}'..='\u{36F}'
+            | '\u{1AB0}'..='\u{1AFF}'
+            | '\u{1DC0}'..='\u{1DFF}'
+            | '\u{20D0}'..='\u{20FF}'
+            | '\u{FE20}'..='\u{FE2F}'
+    )
+}
+
+/// Une lettre qui ne s'affiche pas (« ignorable » pour Unicode : marques de sens, sélecteurs de
+/// variante, lettres de remplissage…, et les signes d'annotation, qu'un texte affiché ne montre
+/// pas) : glissée dans un nom, elle le couperait en deux sans que rien ne se voie.
+fn invisible(x: char) -> bool {
+    matches!(
+        x,
+        '\u{AD}'
+            | '\u{34F}'
+            | '\u{61C}'
+            | '\u{115F}'..='\u{1160}'
+            | '\u{17B4}'..='\u{17B5}'
+            | '\u{180B}'..='\u{180F}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{202A}'..='\u{202E}'
+            | '\u{2060}'..='\u{206F}'
+            | '\u{3164}'
+            | '\u{FE00}'..='\u{FE0F}'
+            | '\u{FEFF}'
+            | '\u{FFA0}'
+            | '\u{FFF0}'..='\u{FFFB}'
+            | '\u{1BCA0}'..='\u{1BCA3}'
+            | '\u{1D173}'..='\u{1D17A}'
+            | '\u{E0000}'..='\u{E0FFF}'
+    )
 }
 
 /// Une lettre ou un chiffre : ce qui fait un mot.
@@ -42,6 +76,17 @@ pub(crate) fn separe(x: char) -> bool {
     matches!(x, '\\' | '/')
 }
 
+/// Un blanc qui ne finit pas la ligne : l'espace, la tabulation, l'insécable et tous les autres
+/// blancs d'Unicode (`U+2000` à `U+200A`, `U+202F`, `U+3000`…). Une donnée coupée par l'un d'eux
+/// se lit aussi bien que coupée par une espace.
+pub(crate) fn blanc_de_ligne(x: char) -> bool {
+    x.is_whitespace()
+        && !matches!(
+            x,
+            '\n' | '\r' | '\u{B}' | '\u{C}' | '\u{85}' | '\u{2028}' | '\u{2029}'
+        )
+}
+
 /// Où finit, à partir de `i`, la suite de lettres qui répondent `oui`.
 pub(crate) fn tant_que(c: &[char], i: usize, oui: impl Fn(char) -> bool) -> usize {
     i + c.iter().skip(i).take_while(|x| oui(**x)).count()
@@ -52,20 +97,14 @@ pub(crate) fn ecrit(c: &[char], i: usize, modele: &str) -> bool {
     modele.chars().enumerate().all(|(n, m)| c.get(i + n) == Some(&m))
 }
 
-/// Les lettres qu'on ne voit pas (caractères de contrôle, marques invisibles qui couperaient un
-/// nom en deux) retirées ; les retours à la ligne et les tabulations restent. Et une suite de `�`
+/// Les lettres qu'on ne voit pas (caractères de contrôle, et les [`invisible`]s, qui couperaient
+/// un nom en deux) retirées ; les retours à la ligne et les tabulations restent. Et une suite de `�`
 /// ramenée à deux : y chercher des noms traînerait, et elle ne dit rien de plus.
 pub(crate) fn visibles(texte: &str) -> String {
     let mut illisibles = 0;
     texte
         .chars()
-        .filter(|x| match x {
-            '\n' | '\r' | '\t' => true,
-            '\u{AD}' | '\u{34F}' | '\u{61C}' | '\u{180E}' | '\u{FEFF}' => false,
-            '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{206F}' => false,
-            '\u{E0000}'..='\u{E007F}' => false,
-            x => !x.is_control(),
-        })
+        .filter(|x| matches!(x, '\n' | '\r' | '\t') || !(x.is_control() || invisible(*x)))
         .filter(|x| {
             illisibles = if *x == mal_lu::INCONNUE { illisibles + 1 } else { 0 };
             illisibles <= 2
@@ -149,14 +188,21 @@ fn jointure(x: char) -> bool {
     x.is_whitespace() || matches!(x, '_' | '-' | '.' | '+')
 }
 
-/// Le modèle plié d'un dossier : les séparateurs, seuls ou doublés, deviennent [`SEPARATEUR`].
+/// Le modèle plié d'un dossier : les séparateurs, seuls ou doublés, deviennent [`SEPARATEUR`] ;
+/// les blancs, tirets, points et soulignés, seuls ou plusieurs, [`JOINTURE`].
 pub(crate) fn modele_de_dossier(dossier: &str) -> Vec<char> {
     let mut modele: Vec<char> = Vec::new();
     for x in dossier.trim().chars() {
-        if !separe(x) {
+        let groupe = if separe(x) {
+            SEPARATEUR
+        } else if jointure(x) {
+            JOINTURE
+        } else {
             modele.extend(plier(x));
-        } else if modele.last() != Some(&SEPARATEUR) {
-            modele.push(SEPARATEUR);
+            continue;
+        };
+        if modele.last() != Some(&groupe) {
+            modele.push(groupe);
         }
     }
     while modele.last() == Some(&SEPARATEUR) {
@@ -165,13 +211,19 @@ pub(crate) fn modele_de_dossier(dossier: &str) -> Vec<char> {
     modele
 }
 
-/// Le modèle plié d'un nom : ses blancs, tirets, points et soulignés deviennent [`JOINTURE`].
+/// Le modèle plié d'un nom : ses blancs, tirets, points et soulignés, seuls ou plusieurs,
+/// deviennent une [`JOINTURE`].
 pub(crate) fn modele_de_nom(nom: &str) -> Vec<char> {
     let nom = nom.trim_matches(|x: char| !lettre(x));
-    nom.chars()
-        .flat_map(plier)
-        .map(|x| if jointure(x) { JOINTURE } else { x })
-        .collect()
+    let mut modele: Vec<char> = Vec::new();
+    for x in nom.chars().flat_map(plier) {
+        if !jointure(x) {
+            modele.push(x);
+        } else if modele.last() != Some(&JOINTURE) {
+            modele.push(JOINTURE);
+        }
+    }
+    modele
 }
 
 /// Où finit ce qui est écrit comme `modele` (plié) à partir de `i`, accents mal lus compris ;
@@ -191,14 +243,19 @@ fn tel_quel(c: &[char], i: usize, modele: &[char]) -> Result<usize, usize> {
     let mut m = modele.iter().peekable();
     while let Some(&&attendu) = m.peek() {
         let x = *c.get(j).ok_or(j)?;
-        if separe(x) && attendu == SEPARATEUR {
+        // Un séparateur, ou une jointure, en vaut plusieurs (`Hélène  Inventée`, `Hélène - Inventée`).
+        let groupe: Option<fn(char) -> bool> = match attendu {
+            SEPARATEUR if separe(x) => Some(separe),
+            JOINTURE if jointure(x) => Some(jointure),
+            _ => None,
+        };
+        if let Some(du_groupe) = groupe {
             m.next();
-            j = tant_que(c, j, separe);
+            j = tant_que(c, j, du_groupe);
             continue;
         }
         for p in plier(x) {
-            let voulu = *m.next().ok_or(j)?;
-            if p != voulu && !(voulu == JOINTURE && jointure(p)) {
+            if p != *m.next().ok_or(j)? {
                 return Err(j);
             }
         }

@@ -8,8 +8,9 @@
 
 #![cfg(windows)]
 #![allow(
+    clippy::expect_used,
     clippy::panic,
-    reason = "un dessin qui panique, hors des `#[test]`, est ce que l'essai vérifie"
+    reason = "dans un essai, un échec doit arrêter l'essai"
 )]
 
 use std::panic::{AssertUnwindSafe, catch_unwind};

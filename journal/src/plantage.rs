@@ -13,8 +13,8 @@ use std::sync::mpsc::sync_channel;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use journal_commun_coeur::forme::Niveau;
-use journal_commun_coeur::nettoyage::{Caches, Nettoye, Sel, borner, nettoyer, plantage};
+use journal_commun_coeur::forme::NiveauDeLigne;
+use journal_commun_coeur::nettoyage::{Caches, Nettoye, Sel, borner, nettoyer, plantage, plantage_seul};
 
 use crate::ecrivain::AUTEUR;
 use crate::fil;
@@ -30,8 +30,8 @@ pub(crate) const ATTENTE: Duration = Duration::from_secs(1);
 const COMPOSE: &str = "message non noté";
 
 /// Ce que fait un fil, pour le crochet.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Fil {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Fil {
     /// Un fil du logiciel.
     Autre,
     /// Le fil « journal ».
@@ -41,12 +41,20 @@ enum Fil {
 }
 
 thread_local! {
+    // ÉTAT GLOBAL : un par fil. Le crochet de Rust est appelé sans paramètre, sur le fil qui
+    // plante : seul ce fil peut dire s'il est le fil « journal » ou celui d'un plantage
+    // (`docs/ORGANIGRAMME-JOURNAL.md` §6).
     static CE_FIL: Cell<Fil> = const { Cell::new(Fil::Autre) };
 }
 
 /// À dire au début du fil « journal ».
 pub(crate) fn ce_fil_est_le_journal() {
     CE_FIL.set(Fil::Journal);
+}
+
+/// Ce que fait le fil qui appelle.
+pub(crate) fn ce_fil() -> Fil {
+    CE_FIL.try_with(Cell::get).unwrap_or(Fil::Autre)
 }
 
 /// Un plantage.
@@ -61,7 +69,7 @@ pub(crate) struct Accident {
 /// Pose le crochet de ce journal, devant celui déjà là, qui garde son rôle.
 pub(crate) fn poser(partage: &Arc<Partage>) {
     // ÉTAT GLOBAL : le crochet de Rust l'est ; deux journaux ouverts à la fois ne doivent pas
-    // s'en faire perdre un.
+    // s'en faire perdre un (`docs/ORGANIGRAMME-JOURNAL.md` §5 et §6 : le troisième verrou).
     static UN_A_LA_FOIS: Mutex<()> = Mutex::new(());
     if std::thread::panicking() {
         return; // Rust refuse qu'on y touche pendant un plantage.
@@ -70,14 +78,23 @@ pub(crate) fn poser(partage: &Arc<Partage>) {
     let partage = Arc::downgrade(partage);
     let ancien = take_hook();
     set_hook(Box::new(move |info| {
-        let ce_fil = CE_FIL.try_with(Cell::get).unwrap_or(Fil::Autre);
-        if ce_fil != Fil::Secours
+        if let Some(le_sien) = a_noter(ce_fil())
             && let Some(partage) = partage.upgrade()
         {
-            noter(&partage, info, ce_fil == Fil::Journal);
+            noter(&partage, info, le_sien);
         }
         ancien(info);
     }));
+}
+
+/// Le plantage de ce fil est-il à noter, et est-ce celui du fil « journal » (`Some(true)`) ? Celui
+/// qui écrit un plantage et plante à son tour n'est pas noté : on n'insiste pas.
+pub(crate) fn a_noter(fil: Fil) -> Option<bool> {
+    match fil {
+        Fil::Autre => Some(false),
+        Fil::Journal => Some(true),
+        Fil::Secours => None,
+    }
 }
 
 /// Ce qu'on peut écrire d'un message de plantage : lui-même s'il est fixe, écrit d'avance dans le
@@ -117,8 +134,8 @@ fn noter(partage: &Arc<Partage>, info: &PanicHookInfo<'_>, le_sien: bool) {
 /// Écrit les messages en attente, puis le plantage. Sans ce qu'il faut cacher, rien d'autre que
 /// son lieu : les messages attendent.
 pub(crate) fn secourir(partage: &Partage, accident: &Accident) {
-    let heure = partage.bord().heure();
     let sait_cacher = partage.secrets_patients(accident.le_sien, PATIENCE).is_some();
+    let heure = partage.bord().heure();
     let mut reprise = partage.reprendre(sait_cacher, accident.le_sien, PATIENCE);
     let messages = std::mem::take(&mut reprise.messages);
     // Pris une fois les messages repris, jamais avant : un nom caché avant qu'une ligne soit notée
@@ -153,18 +170,30 @@ pub(crate) fn secourir(partage: &Partage, accident: &Accident) {
         }
         None => {
             pertes.perdre(u64::try_from(messages.len()).unwrap_or(u64::MAX));
-            Nettoye::plantage_seul(&accident.fichier, accident.ligne)
+            plantage_seul(&accident.fichier, accident.ligne)
         }
     };
     if let Some(perdues) = pertes.a_dire()
-        && ecrire(Cahier::Ordinaire, heure, Niveau::Attention, AUTEUR, &perdues)
+        && ecrire(
+            Cahier::Ordinaire,
+            heure,
+            NiveauDeLigne::Attention,
+            AUTEUR,
+            &perdues,
+        )
     {
         pertes.dites();
     }
     if let Some(attendent) = ils_attendent(reprise.restent) {
-        ecrire(Cahier::Ordinaire, heure, Niveau::Attention, AUTEUR, &attendent);
+        ecrire(
+            Cahier::Ordinaire,
+            heure,
+            NiveauDeLigne::Attention,
+            AUTEUR,
+            &attendent,
+        );
     }
-    if !ecrire(Cahier::Ordinaire, heure, Niveau::Erreur, AUTEUR, &dit) {
+    if !ecrire(Cahier::Ordinaire, heure, NiveauDeLigne::Erreur, AUTEUR, &dit) {
         pertes.perdre(1);
     }
 }

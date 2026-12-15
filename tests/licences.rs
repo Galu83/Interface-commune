@@ -20,8 +20,8 @@ const SANS_FICHIER: [(&str, &str); 9] = [
 /// La version d'une crate dans `Cargo.lock`.
 fn version(nom: &str) -> Option<String> {
     let entete = format!("name = \"{nom}\"\n");
-    let i = VERROU.find(&entete)? + entete.len();
-    let ligne = VERROU[i..].lines().next()?;
+    let (_, suite) = VERROU.split_once(entete.as_str())?;
+    let ligne = suite.lines().next()?;
     Some(
         ligne
             .strip_prefix("version = \"")?

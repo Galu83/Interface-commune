@@ -7,22 +7,16 @@
 //! déplacement, le message reçu par la copie déjà lancée) reste aux essais de GitHub.
 
 #![cfg(windows)]
-#![allow(
-    clippy::expect_used,
-    reason = "un verrou empoisonné doit arrêter l'essai, aussi hors des `#[test]`"
-)]
-#![allow(
-    unsafe_code,
-    reason = "le verrou et l'échelle des écrans se lisent par Windows"
-)]
+#![allow(clippy::expect_used, reason = "dans un essai, un échec doit arrêter l'essai")]
+#![allow(unsafe_code, reason = "le verrou et le DPI se lisent par Windows")]
+#![allow(clippy::print_stderr, reason = "l'essai dit quand il est sauté")]
 
-#[allow(
-    dead_code,
-    reason = "logiciel inventé, partagé avec d'autres essais : celui-ci n'en prend qu'une partie"
-)]
+// Le logiciel inventé des images de référence, partagé.
+#[allow(dead_code, reason = "ce fichier n'en prend qu'une partie")]
 #[path = "references/logiciel.rs"]
 mod logiciel;
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use interface_commune::autres_fenetres::Contenu;
@@ -148,7 +142,7 @@ fn c18_une_seule_copie_par_session() {
         unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, &n) }
             .map(|h| {
                 // SAFETY: poignée ouverte juste au-dessus, fermée une fois.
-                let _ = unsafe { CloseHandle(h) };
+                drop(unsafe { CloseHandle(h) });
             })
             .is_ok()
     };
@@ -282,7 +276,6 @@ fn c80_la_navigation_s_elargit() {
 /// essais) le reste.
 #[test]
 fn c90_le_theme_de_windows_est_relu() {
-    assert_eq!(apparence::RELECTURE, std::time::Duration::from_secs(2));
     let ctx = egui::Context::default();
     let windows = apparence::choix_windows();
     let autre = ChoixWindows {
@@ -307,51 +300,48 @@ fn c90_le_theme_de_windows_est_relu() {
 }
 
 /// C-98 : les nombres ont une espace insécable avant leur unité. Gardé ici pour les seuils et
-/// les textes de la bibliothèque ; les écarts connus sont listés (à corriger par la refonte).
+/// les textes de la bibliothèque, vus du dehors ; l'essai complet est dans le cœur
+/// (`ic_coeur::textes`, `c98_aucune_espace_simple_avant_une_unite`).
 #[test]
 fn c98_espace_insecable_avant_l_unite() {
     let o = seuils::Options::default();
     assert_eq!(o.unite, "%");
-    // Tous les textes, dans les deux langues : un nombre (« {} ») suivi d'une espace normale
-    // puis d'une unité. Les écarts connus d'aujourd'hui sont listés : la refonte les corrige
-    // (docs/PLAN-REFONTE.md) et les retire d'ici. Un autre écart, hors des textes : le
-    // pourcentage des appareils du volet (`briques`, fonction privée), vu sur les images.
-    const ECARTS_CONNUS: &[&str] = &[
-        "Retour au réglage d'avant dans {} s",
-        "Going back to the previous setting in {} s",
-    ];
+    // Tous les textes, dans les deux langues : un nombre (« {} » ou un chiffre) suivi d'une
+    // espace normale puis d'une unité. Plus aucun écart connu dans les textes : le bloc B de la
+    // refonte a corrigé `conserver_retour` (R1, `docs/PLAN-REFONTE.md` §5) et « 24 h » du
+    // journal détaillé. Hors des textes, le pourcentage des appareils du volet (`briques`,
+    // fonction privée, R2) est corrigé au bloc F (essai `le_pourcentage_a_l_espace_insecable`).
     const UNITES: &[&str] = &["s", "%", "ms", "px", "Mo", "Ko", "Go", "min", "h", "j"];
     let mut trouves = Vec::new();
     for t in [&textes::FRANCAIS, &textes::ANGLAIS] {
         let tout = format!("{t:#?}");
         for ligne in tout.lines() {
-            for (i, _) in ligne.match_indices("{} ") {
-                let suite = &ligne[i + 3..];
-                let mot: String = suite
+            for (i, _) in ligne.match_indices(' ') {
+                let (avant, apres) = ligne.split_at(i);
+                let nombre = avant.ends_with("{}") || avant.ends_with(|c: char| c.is_ascii_digit());
+                let mot: String = apres
                     .chars()
+                    .skip(1)
                     .take_while(|c| c.is_alphanumeric() || *c == '%')
                     .collect();
-                if UNITES.contains(&mot.as_str()) {
+                if nombre && UNITES.contains(&mot.as_str()) {
                     trouves.push(ligne.trim().to_string());
                 }
             }
         }
     }
-    let nouveaux: Vec<_> = trouves
-        .iter()
-        .filter(|l| !ECARTS_CONNUS.iter().any(|e| l.contains(e)))
-        .collect();
     assert!(
-        nouveaux.is_empty(),
-        "espace normale avant une unité : {nouveaux:#?}"
+        trouves.is_empty(),
+        "espace normale avant une unité : {trouves:#?}"
     );
-    // Un écart connu corrigé doit sortir de la liste.
-    for e in ECARTS_CONNUS {
-        assert!(
-            trouves.iter().any(|l| l.contains(e)),
-            "« {e} » est corrigé : retirez-le des écarts connus"
-        );
-    }
+    assert_eq!(
+        textes::remplir(textes::FRANCAIS.conserver_retour, &["15"]),
+        "Retour au réglage d'avant dans 15\u{a0}s"
+    );
+    assert_eq!(
+        textes::remplir(textes::ANGLAIS.conserver_retour, &["15"]),
+        "Going back to the previous setting in 15\u{a0}s"
+    );
 }
 
 /// C-104 : la mise au point (focus du clavier) est visible sur chaque contrôle commun.
@@ -464,4 +454,79 @@ fn c113_reglage_d_echelle_par_ecran() {
     // Une deuxième fois : sans effet, sans erreur.
     reglage_dpi();
     assert!(par_ecran());
+}
+
+/// Un logiciel inventé dont l'unique page a une section repliable « Affichage » ; il retient
+/// si le contenu de la section a été dessiné (elle est donc ouverte).
+struct Sections {
+    identite: Identite,
+    ouverte: AtomicBool,
+}
+
+impl Reglages for Sections {
+    fn identite(&self) -> &Identite {
+        &self.identite
+    }
+    fn action(&self, _: &str) {}
+    fn rechercher_mise_a_jour(&self) {}
+    fn pages(&self) -> Vec<Page> {
+        vec![Page::new("ecrans", "Écrans", '\u{E7F4}').avec_mots(&["luminosité"])]
+    }
+    fn dessiner_page(&self, _: &str, ui: &mut egui::Ui, page: &mut Contexte) {
+        page.section_repliable(
+            ui,
+            "Affichage",
+            "La taille et la clarté inventées.",
+            &["luminosité"],
+            |ui, _| {
+                ui.label("Un contenu inventé");
+                self.ouverte.store(true, Ordering::Relaxed);
+            },
+        );
+    }
+    fn communs(&self) -> Communs {
+        Communs::default()
+    }
+    fn changer(&self, _: &str, _: Valeur) {}
+}
+
+/// C-68 (le dessin) : arriver sur une page en la choisissant dans « Rechercher un
+/// paramètre » ouvre la section repliable qui contient les mots tapés (sans tenir compte des
+/// accents) ; y venir à la main la laisse repliée ; une nouvelle ouverture des Paramètres
+/// repart repliée.
+#[test]
+fn c68_la_recherche_ouvre_la_section() {
+    let l = Sections {
+        identite: logiciel::identite(),
+        ouverte: AtomicBool::new(false),
+    };
+    let ctx = egui::Context::default();
+    let p = apparence::Apparence::de(Default::default(), Some(false)).palette;
+    // Deux images ; vrai si le contenu de la section est dessiné à la seconde.
+    let ouverte = |s: &mut Parametres| {
+        let mut vu = false;
+        for _ in 0..2 {
+            l.ouverte.store(false, Ordering::Relaxed);
+            let entree = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    interface_commune::mesures::PARAMETRES_TAILLE.into(),
+                )),
+                ..Default::default()
+            };
+            let mut sortie = ctx.run_ui(entree, |ui| s.dessiner(ui, &p, &l));
+            sortie.textures_delta.clear();
+            vu = l.ouverte.load(Ordering::Relaxed);
+        }
+        vu
+    };
+    let mut a_la_main = Parametres::new(&l, None);
+    a_la_main.aller_a("ecrans");
+    assert!(!ouverte(&mut a_la_main), "venue à la main : repliée");
+    let mut cherchee = Parametres::new(&l, None);
+    cherchee.aller_a_par_recherche("ecrans", "luminosite");
+    assert_eq!(cherchee.cle(), "ecrans");
+    assert!(ouverte(&mut cherchee), "venue par la recherche : ouverte");
+    let mut rouverte = Parametres::new(&l, Some("ecrans"));
+    assert!(!ouverte(&mut rouverte), "nouvelle ouverture : repliée");
 }

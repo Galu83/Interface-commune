@@ -16,254 +16,151 @@
 //! complète en 3 s, jamais visible), puis que la **première** demande d'ouverture, sans fermeture
 //! avant, montre le volet : mise en place, puis montré jusqu'au bout de son animation.
 //!
-//! Rien n'est vu : la fenêtre est voilée et ne prend jamais le focus (`volet::observer`, le mode
-//! discret des essais), les autres fenêtres ne sont jamais montrées
-//! (`autres_fenetres::garder_cachees`), et aucune icône n'est donnée à Windows. Un seul essai
-//! dans ce fichier : winit n'accepte qu'une boucle de fenêtres par programme.
+//! Rien n'est vu : la fenêtre est voilée (`fenetre_voilee`) et les autres fenêtres ne sont jamais
+//! montrées (`autres_fenetres::garder_cachees`). Un seul essai dans ce fichier : winit n'accepte
+//! qu'une boucle de fenêtres par programme.
 
 #![cfg(windows)]
-#![allow(
-    clippy::expect_used,
-    reason = "un verrou empoisonné doit arrêter l'essai, aussi hors des `#[test]`"
-)]
+#![allow(clippy::print_stdout, reason = "l'essai écrit ce qu'il mesure")]
 
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, Condvar, Mutex, mpsc};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use interface_commune::autres_fenetres::garder_cachees;
-use interface_commune::fenetres::{Demande, Liens, Ouvert, canal};
+use interface_commune::fenetres::{Liens, Ouvert};
+use interface_commune::systeme;
 use interface_commune::theme::Surface;
-use interface_commune::volet::{ImageVue, images_dessinees, observer, veiller};
-use interface_commune::{
-    Communs, Etat, GenreEtat, Identite, Logiciel, Reglages, Valeur, apparence, polices, systeme,
-};
+use interface_commune::volet::images_dessinees;
 
-/// Le plus long qu'on attend un signe (fenêtre prête, image retenue ou repos, volet ouvert) :
-/// au-delà, l'essai échoue et dit ce qui manque.
-const PLAFOND: Duration = Duration::from_secs(10);
+mod fenetre_voilee;
+
+use fenetre_voilee::Montage;
+
 /// La durée du repos observé dans l'état caché neuf.
 const REPOS: Duration = Duration::from_secs(3);
 
-fn icone(t: u32, _: bool) -> Vec<u8> {
-    vec![255; (t * t * 4) as usize]
-}
-
-/// La retenue de l'état du logiciel : armée au départ, prise par la première image complète
-/// après la préparation, libérée par l'essai.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Retenue {
+/// Où en est la retenue de l'état du logiciel.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum Etape {
+    #[default]
     Armee,
     Prise,
     Liberee,
 }
 
-struct Essai {
-    identite: Identite,
-    journal: Arc<Mutex<Vec<String>>>,
-    liens: Arc<Liens>,
-    retenue: Arc<(Mutex<Retenue>, Condvar)>,
-}
+/// La retenue : armée au départ, prise par la première image complète d'après la préparation,
+/// libérée par l'essai.
+#[derive(Clone, Default)]
+struct Retenue(Arc<(Mutex<Etape>, Condvar)>);
 
-impl Reglages for Essai {
-    fn identite(&self) -> &Identite {
-        &self.identite
-    }
-    fn action(&self, _: &str) {}
-    fn rechercher_mise_a_jour(&self) {}
-    fn communs(&self) -> Communs {
-        Communs::default()
-    }
-    fn changer(&self, _: &str, _: Valeur) {}
-}
-
-impl Logiciel for Essai {
-    fn etat(&self) -> Etat {
-        // La préparation est finie quand la fenêtre est donnée prête : toute image complète
-        // d'après est retenue ici, une fois, jusqu'à ce que l'essai la libère.
-        if self.liens.surface_prete.load(Ordering::Acquire) != 0 {
-            let (verrou, signal) = &*self.retenue;
-            let mut r = verrou.lock().expect("verrou");
-            if *r == Retenue::Armee {
-                *r = Retenue::Prise;
-                signal.notify_all();
-                while *r != Retenue::Liberee {
-                    r = signal.wait(r).expect("verrou");
-                }
+impl Retenue {
+    /// La préparation est finie quand la fenêtre est donnée prête : toute image complète
+    /// d'après est retenue ici, une fois, jusqu'à ce que l'essai la libère.
+    fn passer(&self, liens: &Liens) {
+        if liens.surface_prete.load(Ordering::Acquire) == 0 {
+            return;
+        }
+        let (etape, signal) = &*self.0;
+        let libre = etape.lock().map(|mut e| {
+            if *e == Etape::Armee {
+                *e = Etape::Prise;
             }
-        }
-        Etat {
-            genre: GenreEtat::Pret,
-            titre: "Essai".into(),
-            ligne: "Prêt".into(),
-            detail: None,
-        }
+            signal.wait_while(e, |e| *e == Etape::Prise).is_ok()
+        });
+        assert!(matches!(libre, Ok(true)), "verrou empoisonné");
     }
-    fn quitter(&self) {}
-    fn noter(&self, ligne: String) {
-        if let Ok(mut j) = self.journal.lock() {
-            j.push(ligne);
+
+    fn prise(&self) -> bool {
+        self.0.0.lock().is_ok_and(|e| *e == Etape::Prise)
+    }
+
+    fn liberer(&self) {
+        if let Ok(mut e) = self.0.0.lock() {
+            *e = Etape::Liberee;
         }
+        self.0.1.notify_all();
     }
 }
 
-/// Attend que `vu` soit vrai, au plus [`PLAFOND`] ; rend faux si le signe n'est pas venu.
-fn attendre(vu: impl Fn() -> bool) -> bool {
+/// La fenêtre du volet est cachée pour Windows, marquée réduite, et egui n'attend plus aucune
+/// image.
+fn au_repos(m: &Montage) -> bool {
+    let contexte = m.liens.contexte.lock().ok().and_then(|c| c.clone());
+    !systeme::visible_et_style(m.fenetre).0
+        && systeme::vue_reduite(m.fenetre)
+        && contexte.is_some_and(|c| !c.has_requested_repaint_for(&egui::ViewportId::ROOT))
+}
+
+/// Un repos de [`REPOS`] : les images complètes faites, et le nombre de fois que la fenêtre a été
+/// vue visible pour Windows.
+fn observer_le_repos(m: &Montage) -> (u64, u32) {
+    let images = images_dessinees();
     let debut = Instant::now();
-    while !vu() {
-        if debut.elapsed() >= PLAFOND {
-            return false;
+    let mut vue_visible = 0u32;
+    while debut.elapsed() < REPOS {
+        if systeme::visible_et_style(m.fenetre).0 {
+            vue_visible += 1;
         }
         std::thread::sleep(Duration::from_millis(10));
     }
-    true
+    (images_dessinees() - images, vue_visible)
 }
 
 #[test]
 fn le_volet_prepare_est_cache_puis_le_premier_clic_l_ouvre() {
-    // Comme la fenêtre cachée de l'icône : le thème est relu sur les messages de Windows (sans
-    // écoute, il le serait toutes les 2 s, et réveillerait la fenêtre au repos).
-    let _ecoute = apparence::ecouter_windows();
-    let vues: Arc<Mutex<Vec<ImageVue>>> = Arc::default();
-    let v2 = vues.clone();
-    // Mode d'essai : rien n'est montré, le clavier reste où il est.
-    observer(Some(Box::new(move |i| {
-        if let Ok(mut v) = v2.lock() {
-            v.push(i);
-        }
-    })));
     garder_cachees(true);
-    let journal = Arc::new(Mutex::new(Vec::<String>::new()));
-    let liens = Arc::new(Liens::default());
-    let retenue = Arc::new((Mutex::new(Retenue::Armee), Condvar::new()));
-    let (demandes, reception) = canal();
-    let logiciel: Arc<dyn Logiciel> = Arc::new(Essai {
-        identite: Identite {
-            nom: "Essai".into(),
-            version: "0.0.0".into(),
-            licence: "MIT".into(),
-            description: "Volet caché au repos.".into(),
-            icone,
-            logo: None,
-        },
-        journal: journal.clone(),
-        liens: liens.clone(),
-        retenue: retenue.clone(),
-    });
-    let polices = polices::polices().expect("polices");
-    let (fini, fin) = mpsc::channel();
-    let (l2, li2) = (logiciel.clone(), liens.clone());
-    let fil = std::thread::spawn(move || {
-        let r = veiller(l2, li2, polices, &reception, None);
-        let _ = fini.send(());
-        r.map(|_| ()).map_err(|e| e.0)
-    });
-    let prete = attendre(|| liens.surface_prete.load(Ordering::Acquire) != 0);
-    let fenetre = liens.surface_prete.load(Ordering::Acquire);
-    let contexte = liens.contexte.lock().expect("contexte").clone();
-    let au_repos = || {
-        !systeme::visible_et_style(fenetre).0
-            && systeme::vue_reduite(fenetre)
-            && contexte
-                .as_ref()
-                .is_some_and(|c| !c.has_requested_repaint_for(&egui::ViewportId::ROOT))
-    };
-    let retenue_prise = || retenue.0.lock().is_ok_and(|r| *r == Retenue::Prise);
+    let retenue = Retenue::default();
+    let r2 = retenue.clone();
+    let m = Montage::lancer(move |liens| r2.passer(liens));
 
     // 1. La préparation finie : soit une image complète suit (elle est retenue), soit la
     //    fenêtre est au repos. Dans les deux cas, elle doit être cachée pour Windows.
-    let signe = prete && attendre(|| retenue_prise() || au_repos());
-    let image_retenue = retenue_prise();
-    let (visible, style) = systeme::visible_et_style(fenetre);
+    m.attendre("une image retenue, ou le repos", || {
+        retenue.prise() || au_repos(&m)
+    });
+    let image_retenue = retenue.prise();
+    let (visible, style) = systeme::visible_et_style(m.fenetre);
     println!(
         "Préparation finie : IsWindowVisible {visible} (style 0x{style:08x}), image complète \
          retenue {image_retenue}, {} image(s) complète(s) en tout.",
         images_dessinees()
     );
-    if let Ok(mut r) = retenue.0.lock() {
-        *r = Retenue::Liberee;
-    }
-    retenue.1.notify_all();
-
-    // 2. Le repos de l'état caché neuf : marquée réduite, aucune image, jamais visible.
-    let repos = prete && attendre(au_repos);
-    let reduite = systeme::vue_reduite(fenetre);
-    let images = images_dessinees();
-    let debut = Instant::now();
-    let mut vue_visible = 0u32;
-    while debut.elapsed() < REPOS {
-        if systeme::visible_et_style(fenetre).0 {
-            vue_visible += 1;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    let images = images_dessinees() - images;
-    println!(
-        "Repos de {} s dans l'état caché neuf (atteint {repos}, marquée réduite {reduite}) : \
-         {images} image(s) complète(s), vue visible {vue_visible} fois.",
-        REPOS.as_secs()
-    );
-
-    // 3. Le premier clic, sans fermeture avant : comme l'icône, la demande puis le réveil.
-    let e = systeme::ecran_autour(0, 0).expect("un écran").0;
-    let icone_px = [e[2] - 80, e[3] - 40, e[2] - 56, e[3] - 16];
-    demandes
-        .send(Demande::Volet {
-            icone: icone_px,
-            clic: Instant::now(),
-        })
-        .expect("demande envoyée");
-    systeme::reveiller(fenetre);
-    let ouvert = attendre(|| {
-        vues.lock()
-            .map(|v| v.iter().any(|i| i.surface == Surface::Volet && i.finie))
-            .unwrap_or(false)
-    });
-    let montree_pour_windows = systeme::visible_et_style(fenetre).0;
-    let surface = liens.ouvert();
-    let v = vues.lock().map(|v| v.clone()).unwrap_or_default();
-    let mise_en_place = v.iter().filter(|i| i.mise_en_place).count();
-    let montrees = v.iter().filter(|i| !i.mise_en_place).count();
-    println!(
-        "Premier clic : ouvert jusqu'au bout {ouvert}, {mise_en_place} image(s) de mise en place \
-         puis {montrees} image(s) montrée(s), IsWindowVisible {montree_pour_windows}, ouvert {surface:?}."
-    );
-
-    liens.fermer.store(true, Ordering::Release);
-    liens.redessiner();
-    let ferme = attendre(|| liens.ouvert() == Ouvert::Rien);
-    let toutes = journal.lock().map(|j| j.clone()).unwrap_or_default();
-    let _ = demandes.send(Demande::Quitter);
-    let _ = fin.recv_timeout(Duration::from_secs(5));
-    garder_cachees(false);
-    observer(None);
-    drop(fil);
-
-    assert!(
-        prete,
-        "fenêtre pas préparée en {} s : {toutes:#?}",
-        PLAFOND.as_secs()
-    );
-    assert!(
-        signe,
-        "ni image retenue ni repos en {} s : {toutes:#?}",
-        PLAFOND.as_secs()
-    );
+    retenue.liberer();
     assert!(
         !visible,
         "la préparation finie, la fenêtre est visible pour Windows (style 0x{style:08x}, image \
-         complète retenue {image_retenue}) : {toutes:#?}"
+         complète retenue {image_retenue}) : {:#?}",
+        m.tout_le_journal()
     );
-    assert!(
-        repos,
-        "repos pas atteint (marquée réduite {reduite}) : {toutes:#?}"
+
+    // 2. Le repos de l'état caché neuf : marquée réduite, aucune image, jamais visible.
+    m.attendre("le repos", || au_repos(&m));
+    let (images, vue_visible) = observer_le_repos(&m);
+    println!(
+        "Repos de {} s dans l'état caché neuf : {images} image(s) complète(s), vue visible \
+         {vue_visible} fois.",
+        REPOS.as_secs()
     );
+
+    // 3. Le premier clic, sans fermeture avant, ouvre le volet jusqu'au bout.
+    m.ouvrir(Surface::Volet);
+    let montree_pour_windows = systeme::visible_et_style(m.fenetre).0;
+    let surface = m.liens.ouvert();
+    let v = m.vues.lock().map(|v| v.clone()).unwrap_or_default();
+    let mise_en_place = v.iter().filter(|i| i.mise_en_place).count();
+    let montrees = v.iter().filter(|i| !i.mise_en_place).count();
+    println!(
+        "Premier clic : {mise_en_place} image(s) de mise en place puis {montrees} image(s) \
+         montrée(s), IsWindowVisible {montree_pour_windows}, ouvert {surface:?}."
+    );
+    let perdues = m.lignes("demande d'ouverture");
+    m.fermer();
+    let toutes = m.finir();
+    garder_cachees(false);
+
     assert_eq!(vue_visible, 0, "redevenue visible sans demande : {toutes:#?}");
     assert_eq!(images, 0, "{images} image(s) complète(s) au repos : {toutes:#?}");
-    assert!(
-        ouvert,
-        "le premier clic n'a pas ouvert le volet : {v:?} ; {toutes:#?}"
-    );
     assert!(mise_en_place >= 1, "aucune image de mise en place : {v:?}");
     assert!(montrees >= 1, "aucune image montrée : {v:?}");
     assert!(
@@ -271,5 +168,5 @@ fn le_volet_prepare_est_cache_puis_le_premier_clic_l_ouvre() {
         "le volet ouvert n'est pas visible pour Windows"
     );
     assert_eq!(surface, Ouvert::Surface(Surface::Volet));
-    assert!(ferme, "le volet ne s'est pas refermé : {toutes:#?}");
+    assert_eq!(perdues, 0, "le premier clic noté comme perdu : {toutes:#?}");
 }

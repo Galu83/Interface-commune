@@ -1,12 +1,63 @@
 //! Des messages tirés au hasard : rien de ce qui devait disparaître ne survit, nettoyer deux
 //! fois ne change plus rien, aucun message ne fait planter.
 
-use journal_commun_coeur::nettoyage::{plantage, sans_citations};
+use journal_commun_coeur::nettoyage::{ANNONCEURS, Annonceur, Colle, MESSAGE_MAX, plantage, sans_citations};
 use journal_commun_coeur::rapport::Windows;
 use journal_commun_coeur::{Rapport, Sel, borner, nettoyer};
 use proptest::prelude::*;
 
-use super::{caches, propre, sel};
+use super::{caches, propre, sans_codes, sel};
+
+/// Pour chaque règle de `REGLES` (`src/nettoyage.rs`), son module, et des morceaux du générateur
+/// qui, mis bout à bout, la font jouer. Une règle neuve sans sa ligne ici n'est pas tirée au
+/// hasard : `chaque_regle_est_tiree` le dit.
+const DECLENCHEURS: [(&str, &[&str]); 6] = [
+    ("appareils", &[r"\\?\", "hid", "#", "vid_1b1c"]),
+    ("reseau", &[r"\\", "serveur", r"\", "partage"]),
+    ("chemins", &[r"C:\", "users", r"\", "autre"]),
+    ("adresses", &["192.0.2.1"]),
+    ("numeros", &["serial", "=", "a1b2c3"]),
+    ("noms", &["Exemple"]),
+];
+
+/// D'autres morceaux, que les règles reconnaissent en partie.
+const MOTS: [&str; 35] = [
+    "exemple",
+    "POSTE",
+    "poste-invente",
+    "helene",
+    "exempl~1",
+    "nom",
+    "adresse",
+    "a",
+    "x",
+    "n",
+    "0",
+    "12",
+    "f0",
+    "abcd",
+    "0123456789ab",
+    "com",
+    "local",
+    "www.",
+    "http",
+    "home",
+    "device",
+    "unc",
+    "usb",
+    "pid_0a51",
+    "série",
+    "sn",
+    "s/n",
+    "number",
+    "s-1",
+    "-5",
+    "fe80::1",
+    "02:00:00:aa:bb:cc",
+    "?",
+    "\u{FFFD}",
+    "\u{FE0F}",
+];
 
 /// De quoi composer des messages pièges : des morceaux que les règles reconnaissent, en entier ou
 /// en partie, collés de toutes les façons.
@@ -16,47 +67,10 @@ fn piege() -> impl Strategy<Value = String> {
         "\"", "`", " ", "\n", "\t", ",", ";", "=", "~", "(", ")", "é", "e\u{301}", "\u{200B}", "\u{7}", "😀",
         "İ", "ß",
     ]);
-    let mots = prop::sample::select(vec![
-        "exemple",
-        "Exemple",
-        "POSTE",
-        "poste-invente",
-        "helene",
-        "exempl~1",
-        "nom",
-        "adresse",
-        "a",
-        "x",
-        "n",
-        "0",
-        "12",
-        "f0",
-        "abcd",
-        "0123456789ab",
-        "a1b2c3",
-        "com",
-        "local",
-        "www.",
-        "http",
-        "users",
-        "home",
-        "device",
-        "unc",
-        "hid",
-        "usb",
-        "vid_1b1c",
-        "pid_0a51",
-        "série",
-        "sn",
-        "s/n",
-        "serial",
-        "number",
-        "s-1",
-        "-5",
-        "192.0.2.1",
-        "fe80::1",
-        "02:00:00:aa:bb:cc",
-    ]);
+    let declencheurs = DECLENCHEURS
+        .iter()
+        .flat_map(|(_, morceaux)| morceaux.iter().copied());
+    let mots = prop::sample::select(declencheurs.chain(MOTS).collect::<Vec<_>>());
     let marques = prop::sample::select(vec![
         "<adresse>",
         "<réseau>",
@@ -81,11 +95,82 @@ fn piege() -> impl Strategy<Value = String> {
     prop::collection::vec(prop_oneof![signes, mots, marques], 0..14).prop_map(|m| m.concat())
 }
 
+/// Les blancs d'Unicode qui ne finissent pas la ligne (la tabulation d'abord).
+const BLANCS: [char; 17] = [
+    '\t', ' ', '\u{a0}', '\u{2000}', '\u{2001}', '\u{2002}', '\u{2003}', '\u{2004}', '\u{2005}', '\u{2006}',
+    '\u{2007}', '\u{2008}', '\u{2009}', '\u{200a}', '\u{202f}', '\u{205f}', '\u{3000}',
+];
+
+/// Une suite de blancs mêlés, de la longueur demandée.
+fn blancs(combien: std::ops::Range<usize>) -> impl Strategy<Value = String> {
+    prop::collection::vec(prop::sample::select(BLANCS.to_vec()), combien).prop_map(String::from_iter)
+}
+
+/// Une lettre ou un chiffre d'une valeur annoncée. Sans `c`, `i`, `k`, `n`, `s` : ils
+/// écriraient un autre mot annonceur (« sn », « clé »…) ou un mot qui le prolonge (« id »), dont
+/// le champ serait à lui.
+const LETTRE_DE_VALEUR: &str = "[0-9ABD-HJLMO-RT-Zabd-hjlmo-rt-zéàüΩж]";
+
+/// Les signes d'une valeur annoncée : tous, sauf ceux qui finissent le champ (`;`, `|`, la fin de
+/// la ligne), ceux des chemins (`\`, `/`), `@` (un courriel) et `(` (une enveloppe de Rust).
+const SIGNES_DE_VALEUR: &str = "-_+*#,.:=!?)[]{}<>'%&~^°€$\"«»–—…";
+
+/// Une valeur tirée au hasard : lettres, chiffres, blancs de la ligne et signes mêlés ; une lettre
+/// ou un chiffre au début et à la fin (les blancs et les signes d'avant la valeur restent).
+fn valeur_au_hasard() -> impl Strategy<Value = String> {
+    let signe = prop::sample::select(SIGNES_DE_VALEUR.chars().collect::<Vec<_>>()).prop_map(String::from);
+    let milieu = prop::collection::vec(prop_oneof![LETTRE_DE_VALEUR, blancs(1..3), signe], 0..24);
+    (LETTRE_DE_VALEUR, milieu, LETTRE_DE_VALEUR).prop_map(|(a, m, b)| format!("{a}{}{b}", m.concat()))
+}
+
 /// Ce qui n'est ni une lettre, ni un chiffre, ni un accent.
 const PAS_UNE_LETTRE: &str = "[^\\p{L}\\p{N}\\p{M}]{0,6}";
 
+/// Chaque règle de `REGLES` a ses déclencheurs, et ils la font jouer : une règle neuve oubliée
+/// dans le générateur ne serait jamais tirée au hasard.
+#[test]
+fn chaque_regle_est_tiree() {
+    let dossier = std::env::var_os("CARGO_MANIFEST_DIR").unwrap();
+    let source = std::fs::read_to_string(std::path::Path::new(&dossier).join("src/nettoyage.rs")).unwrap();
+    let debut = source.find("const REGLES").unwrap();
+    let liste = &source[debut..debut + source[debut..].find("];").unwrap()];
+    let mut regles: Vec<&str> = liste
+        .match_indices("::")
+        .filter_map(|(n, _)| {
+            let avant = &liste[..n];
+            let mot = avant
+                .rfind(|x: char| !x.is_alphanumeric() && x != '_')
+                .map_or(avant, |d| &avant[d + 1..]);
+            (!mot.is_empty()).then_some(mot)
+        })
+        .collect();
+    regles.dedup();
+    let tirees: Vec<&str> = DECLENCHEURS.iter().map(|(regle, _)| *regle).collect();
+    assert_eq!(regles, tirees, "les règles de REGLES et celles du générateur");
+    for (regle, morceaux) in DECLENCHEURS {
+        let texte = morceaux.concat();
+        assert_ne!(
+            propre(&texte),
+            texte,
+            "les déclencheurs de « {regle} » ne la font pas jouer"
+        );
+    }
+}
+
+/// Les tirages par propriété : `PROPTEST_CASES` en demande davantage (jamais moins de 2 048), et
+/// les tirages écartés suivent (un sur huit au plus).
+fn tirages() -> ProptestConfig {
+    let defaut = ProptestConfig::default();
+    let cases = defaut.cases.max(2048);
+    ProptestConfig {
+        cases,
+        max_global_rejects: defaut.max_global_rejects.max(cases / 8),
+        ..defaut
+    }
+}
+
 proptest! {
-    #![proptest_config(ProptestConfig { cases: 2048, ..ProptestConfig::default() })]
+    #![proptest_config(tirages())]
 
     /// Nettoyer deux fois ne change plus rien, même un message fait de morceaux pièges.
     #[test]
@@ -101,7 +186,7 @@ proptest! {
         prop_assert_eq!(propre(&une), une.clone());
         let _ = sans_citations(&texte);
         let _ = plantage(&texte, 1, &texte);
-        prop_assert!(une.chars().count() <= 16_000);
+        prop_assert!(une.chars().count() <= MESSAGE_MAX);
     }
 
     /// Les noms à cacher ne survivent pas, quoi qui les entoure (hors d'un mot plus long).
@@ -190,11 +275,155 @@ proptest! {
         prop_assert!(!lu.contains(&numero) && lu.contains('#'), "{:?} → {:?}", texte, lu);
     }
 
-    /// Le sel change les codes, jamais le reste.
+    /// Un numéro de série coupé par un signe collé ne laisse pas sa fin lisible.
+    #[test]
+    fn un_numero_coupe_par_un_signe_ne_survit_pas(
+        // Pas de « SN » devant les chiffres : ce serait un annonceur, qui prend la valeur pour lui
+        // (`série : SN#…`, comme `série : S/N : #…`).
+        numero in "[G-RT-Z][G-Z][0-9]{3}",
+        signe in prop::sample::select(vec![",", ";", "|", ")", "]", "'", "\"", "<", ">", "»", "«", "`"]),
+        fin in "[0-9]{1,4}[G-Z]{0,3}",
+    ) {
+        let texte = format!("série : {numero}{signe}{fin} vu");
+        let lu = propre(&texte);
+        prop_assert_eq!(sans_codes(&lu), "série : #*", "{:?} → {:?}", texte, lu);
+    }
+
+    /// Après un mot annonceur, une valeur tirée au hasard (lettres, chiffres, blancs de la ligne,
+    /// signes) ne laisse survivre aucun de ses caractères : à sa place, une seule empreinte (ou la
+    /// marque d'une autre règle, quand elle est toute la valeur). Ce qui suit la fin du champ
+    /// reste intact ; une valeur sur la ligne suivante part jusqu'au bout de sa ligne. Les formes
+    /// tirées : `annonces()`, faites d'après `ANNONCEURS`.
+    #[test]
+    fn un_champ_annonce_ne_survit_pas(
+        (annonce, garde, ordinaire, ferme) in prop::sample::select(annonces()),
+        numero in "[0-9][0-9ABD-HJLMO-RT-Z-]{3,8}",
+        entre in blancs(1..3),
+        valeur in valeur_au_hasard(),
+        fin in prop::sample::select(vec!["\n", "\r\n", "\u{2028}", " ;", ";", " |", "|", "\t;"]),
+    ) {
+        let valeur = if ordinaire { format!("{numero}{entre}{valeur}") } else { valeur };
+        let texte = format!("{annonce}{valeur}{ferme}{fin} suite intacte");
+        let lu = propre(&texte);
+        let reste = sans_codes(&lu);
+        // Sur la ligne suivante, `;` et `|` ne finissent pas le champ : toute la ligne part.
+        let toute_la_ligne = annonce.ends_with('\n') && !fin.starts_with(['\n', '\r', '\u{2028}']);
+        let attendu = |m: &str| {
+            if toute_la_ligne { format!("{garde}{m}") } else { format!("{garde}{m}{fin} suite intacte") }
+        };
+        let a_sa_place = ["#*", "<adresse>"].iter().any(|m| reste == attendu(m));
+        prop_assert!(a_sa_place, "{:?} → {:?}", texte, lu);
+    }
+
+    /// « clé », « key », « numéro », « number » et les autres mots qui n'annoncent qu'avec un
+    /// signe, suivis d'un blanc et de morceaux qui ne ressemblent pas à un numéro (sans chiffre,
+    /// ou moins de `MORCEAU_MIN` signes, et moins de `CHIFFRES_MIN` chiffres en tout), sans signe
+    /// derrière eux, n'annoncent rien : la phrase reste telle quelle (les mots viennent
+    /// d'`ANNONCEURS`). Un point, un tiret ou un souligné derrière le mot valent un blanc. Tout
+    /// annonceur suivi d'un chiffre collé dont les morceaux ne ressemblent pas à un numéro
+    /// (« n°2 », « serial0 », « key1 ») n'annonce rien non plus, sauf un mot qui finit par un
+    /// point (« S.N. ») : son point vaut un point derrière lui. De même pour les phrases de
+    /// `LISIBLES`.
+    #[test]
+    fn un_mot_ordinaire_laisse_la_phrase(
+        mot in prop::sample::select(mots_ordinaires()),
+        annonceur in prop::sample::select(annonceurs_ecrits()),
+        court in "[0-9][A-B-]{0,2}",
+        entre in prop_oneof![blancs(1..3), prop::sample::select(vec!["-", "_", ". "]).prop_map(String::from)],
+        morceau in prop_oneof!["[a-hj-mo-rt-zA-HJ-MO-RT-Z-]{1,10}", "[0-9][A-B-]{0,2}", "[A-B-]{0,2}[0-9]"],
+        apres in prop::sample::select(vec![
+            "", " reste là", " ; fin", ", 1 sur 2", " sur 12", " 3.0", " de voûte", "\nUSB 3.0",
+        ]),
+        lisible in prop::sample::select(LISIBLES.to_vec()),
+        suite in prop::sample::select(vec!["", " reste là", " ; fin", "\nfin"]),
+    ) {
+        let texte = format!("la {mot}{entre}{morceau}{apres}");
+        prop_assert_eq!(propre(&texte), texte.clone());
+        let colle = format!("la {annonceur}{court}{apres}");
+        prop_assert_eq!(propre(&colle), colle.clone());
+        let phrase = format!("{lisible}{suite}");
+        prop_assert_eq!(propre(&phrase), phrase);
+    }
+
+    /// Un nom écrit avec plusieurs blancs ou tirets entre ses mots, de toutes sortes, ne survit
+    /// pas.
+    #[test]
+    fn un_nom_aux_blancs_doubles_ne_survit_pas(
+        entre in blancs(1..4),
+        tiret in prop::sample::select(vec!["", "-", "_", "."]),
+        apres in blancs(0..3),
+        avant in prop::sample::select(vec!["", "vu ", "(", "« ", "\""]),
+    ) {
+        let texte = format!("{avant}Hélène{entre}{tiret}{apres}Inventée vu");
+        let lu = propre(&texte);
+        prop_assert_eq!(sans_codes(&lu), format!("{avant}<nom#*> vu"), "{:?} → {:?}", texte, lu);
+    }
+
+    /// Un chemin dont un nom de dossier contient un autre blanc que l'espace ne survit pas.
+    #[test]
+    fn un_chemin_aux_blancs_d_unicode_ne_survit_pas(
+        // Pas la tabulation : elle ne peut pas être dans un nom de fichier, et finit le chemin.
+        blanc in prop::sample::select(BLANCS[1..].to_vec()),
+        debut in prop::sample::select(vec![r"Documents\", r"HKCU\Software\", r"~\"]),
+        secret in "qz[a-z]{3,8}",
+    ) {
+        let texte = format!("vu {debut}Mon{blanc}{secret}\\fichier.txt");
+        let lu = propre(&texte);
+        prop_assert!(!lu.contains(&secret) && !lu.contains("fichier"), "{:?} → {:?}", texte, lu);
+    }
+
+    /// Une adresse matérielle dont les paires sont séparées par des blancs de toutes sortes ne
+    /// survit pas.
+    #[test]
+    fn une_adresse_materielle_aux_blancs_d_unicode_ne_survit_pas(
+        octets in prop::array::uniform6(0xA0u8..=0xFF),
+        entre in prop::collection::vec(blancs(1..3), 5),
+    ) {
+        let paires = octets.map(|o| format!("{o:02X}"));
+        let secret: String = paires[0].clone() + &(1..6).map(|n| format!("{}{}", entre[n - 1], paires[n])).collect::<String>();
+        let texte = format!("vu {secret} ici");
+        prop_assert_eq!(propre(&texte), "vu <adresse> ici", "{:?}", texte);
+    }
+
+    /// Un nom où s'est glissée une lettre illisible, ou qui ne s'affiche pas, ne survit pas.
+    #[test]
+    fn un_nom_ou_s_est_glisse_un_signe_ne_survit_pas(
+        nom in prop::sample::select(vec![
+            "Exemple", "EXEMPLE", "Poste-Invente", "Helene Inventee", "HÉLÈNE_INVENTÉE", "Casque de Zoé",
+        ]),
+        signe in prop::sample::select(vec![
+            '\u{FFFD}', '?', '\u{200B}', '\u{FE0F}', '\u{3164}', '\u{20D0}', '\u{E0100}',
+        ]),
+        place in any::<prop::sample::Index>(),
+        avant in prop::sample::select(vec!["", "vu ", "(", "« ", "\""]),
+        apres in prop::sample::select(vec!["", " vu", ")", " »", "\"", ", "]),
+    ) {
+        let lettres: Vec<char> = nom.chars().collect();
+        let n = 1 + place.index(lettres.len() - 1);
+        let glisse: String = lettres[..n].iter().chain([&signe]).chain(&lettres[n..]).collect();
+        let texte = format!("{avant}{glisse}{apres}");
+        let lu = propre(&texte);
+        prop_assert_eq!(sans_codes(&lu), format!("{avant}<nom#*>{apres}"), "{:?} → {:?}", texte, lu);
+    }
+
+    /// `\\?\UNC` seul, sans serveur derrière, reste tel quel : rien de privé, ni un appareil.
+    #[test]
+    fn un_prefixe_reseau_seul_reste(
+        prefixe in prop::sample::select(vec![r"\\?\", r"\\.\", r"\??\", r"\\\\?\\"]),
+        unc in prop::sample::select(vec!["UNC", "unc", "Unc"]),
+        avant in prop::sample::select(vec!["", "lu ", "(", "\"", "« "]),
+        apres in prop::sample::select(vec!["", " vu", ",", ")", "\"", ";", "\n", " »"]),
+    ) {
+        let texte = format!("{avant}{prefixe}{unc}{apres}");
+        prop_assert_eq!(propre(&texte), texte);
+    }
+
+    /// Le sel change les codes, jamais le reste : les codes ramenés à `#*`, les deux textes sont
+    /// les mêmes.
     #[test]
     fn le_sel_ne_change_que_les_codes(texte in piege(), octets in any::<[u8; 16]>()) {
         let autre = nettoyer(&texte, &caches(), &Sel::new(octets));
-        prop_assert_eq!(autre.texte().chars().count(), propre(&texte).chars().count());
+        prop_assert_eq!(sans_codes(autre.texte()), sans_codes(&propre(&texte)));
     }
 }
 
@@ -214,3 +443,231 @@ proptest! {
         let _ = rapport.texte(&caches(), &sel());
     }
 }
+
+/// Une forme d'annonce : ce qui annonce, ce qui en reste, et s'il faut un numéro devant la valeur
+/// (un mot qui n'annonce qu'avec un signe, sans signe : son premier morceau doit ressembler à un
+/// numéro ; un chiffre collé ou un point, derrière tout annonceur : de même), puis ce qui ferme
+/// la valeur derrière elle, caché avec elle (une balise : `</numero>`).
+type Annonce = (String, String, bool, String);
+
+/// Les signes qui annoncent une valeur, avec les blancs autour.
+const SIGNES_D_ANNONCE: [&str; 7] = [": ", " : ", "=", " -> ", "\u{a0}: ", "\t:\t", " → "];
+
+/// Ce qui ferme un mot annonceur, avec ce qui l'ouvre : guillemets et parenthèses.
+const ENTOURES: [(&str, &str); 7] = [
+    ("«", "» : "),
+    ("“", "”: "),
+    ("‘", "’: "),
+    ("‹", "› : "),
+    ("\"", "\": "),
+    ("(", ") "),
+    ("[", "] "),
+];
+
+/// Le mot, chaque mot avec sa capitale (« Service Tag », « S/N »).
+fn capitales(mot: &str) -> String {
+    let mut avant = ' ';
+    mot.chars()
+        .map(|x| {
+            let neuf = if avant.is_alphanumeric() {
+                x.to_string()
+            } else {
+                x.to_uppercase().to_string()
+            };
+            avant = x;
+            neuf
+        })
+        .collect()
+}
+
+/// Les écritures d'un mot de la table : en minuscules, en majuscules, chaque mot avec sa
+/// capitale ; un blanc du mot écrit d'une espace, d'un souligné, d'un tiret, d'un point, ou de
+/// rien (« service tag », « SERVICE_TAG », « Service-Tag », « ServiceTag »).
+fn ecritures(mot: &str) -> Vec<String> {
+    let mut toutes: Vec<String> = Vec::new();
+    for jointure in [" ", "_", "-", ".", ""] {
+        let joint = mot.replace(' ', jointure);
+        for ecrit in [joint.to_uppercase(), capitales(&joint), joint] {
+            if !toutes.contains(&ecrit) {
+                toutes.push(ecrit);
+            }
+        }
+    }
+    toutes
+}
+
+/// Ce qui ouvre une valeur, collé derrière un mot ordinaire de la table : vaut un blanc. `>` (une
+/// balise) et `\` (un guillemet échappé) aussi.
+const OUVERTURES: [&str; 15] = [
+    "(", "[", "{", "<", "\"", "'", "`", "«", "“", "‘", "‹", "„", "‚", ">", "\\",
+];
+
+/// Ce qui ouvre une valeur sans que `valeur` le passe : collé derrière un annonceur qui annonce
+/// toujours, il part avec elle (`serial<7XYZ1234>`).
+const OUVERTURES_GARDEES: [&str; 4] = ["{", "<", "„", "‚"];
+
+/// Le mot de l'annonceur a-t-il un signe (« s/n », « n° », « s n. ») ? Une lettre collée derrière
+/// lui se pèse alors comme un chiffre collé.
+fn ecrit_avec_un_signe(annonceur: &Annonceur) -> bool {
+    annonceur
+        .mot
+        .chars()
+        .any(|x| !x.is_ascii_alphabetic() && x != ' ')
+}
+
+/// Les formes d'annonce d'un annonceur de la table, d'après sa forme : seul et suivi d'un signe,
+/// d'un blanc, d'un point ou d'un tiret ; suivi de mots puis d'un signe ; entre guillemets ou
+/// parenthèses ; fermé et suivi d'un chiffre collé ; seul au bout de sa ligne ; suivi d'un
+/// chiffre collé ; d'une ouverture collée ; d'une lettre collée, s'il est écrit avec un signe ;
+/// dans une balise (`<numero>…</numero>`) ; collé derrière un mot s'il le permet.
+fn formes(annonceur: &Annonceur) -> Vec<Annonce> {
+    let mut formes: Vec<Annonce> = Vec::new();
+    let mut balises: Vec<Annonce> = Vec::new();
+    let mut ajouter = |annonce: String, garde: Option<String>, numero: bool| {
+        let garde = garde.unwrap_or_else(|| annonce.clone());
+        formes.push((annonce, garde, numero, String::new()));
+    };
+    for e in ecritures(annonceur.mot) {
+        // Une balise : un mot ordinaire pèse sa valeur derrière `>`, qui part avec elle ; un
+        // annonceur qui annonce toujours la cache, `>` passé. La balise qui ferme part aussi.
+        let garde = if annonceur.signe {
+            format!("<{e}")
+        } else {
+            format!("<{e}>")
+        };
+        balises.push((format!("<{e}>"), garde, annonceur.signe, format!("</{e}>")));
+        for signe in SIGNES_D_ANNONCE {
+            ajouter(format!("{e}{signe}"), None, false);
+        }
+        for blanc in [" ", "\u{a0}", "  \t", "-", "_"] {
+            ajouter(format!("{e}{blanc}"), None, annonceur.signe);
+        }
+        // Derrière un point comme derrière un blanc : un mot ordinaire pèse sa valeur.
+        ajouter(format!("{e}. "), None, annonceur.signe);
+        ajouter(format!("{e} de la carte : "), Some(format!("{e} ")), false);
+        for (ouvre, ferme) in ENTOURES {
+            let sans_signe = !ferme.contains(':');
+            ajouter(format!("{ouvre}{e}{ferme}"), None, annonceur.signe && sans_signe);
+            // Fermé, puis un chiffre collé (`[SN]7XYZ1234`) ; un guillemet droit ouvre aussi.
+            if let Some(fermant) = ferme.chars().next().filter(|x| *x != '"') {
+                ajouter(format!("{ouvre}{e}{fermant}"), None, true);
+            }
+        }
+        if annonceur.signe {
+            for ouvre in OUVERTURES {
+                ajouter(format!("{e}{ouvre}"), Some(e.clone()), true);
+            }
+        } else {
+            for ouvre in OUVERTURES_GARDEES {
+                ajouter(format!("{e}{ouvre}"), Some(e.clone()), false);
+            }
+        }
+        if ecrit_avec_un_signe(annonceur) {
+            ajouter(format!("{e}A"), Some(e.clone()), true);
+        }
+        ajouter(format!("{e}\r\n"), None, annonceur.signe);
+        ajouter(format!("{e} :\n"), None, false);
+        ajouter(e.clone(), None, true);
+    }
+    let colle = capitales(annonceur.mot).replace(' ', "");
+    match annonceur.colle {
+        Colle::Toujours => {
+            ajouter(format!("device{colle} "), None, false);
+            ajouter(format!("device{colle}Number: "), None, false);
+        }
+        Colle::AvecUnSigne => ajouter(format!("device{colle}="), None, false),
+        Colle::Jamais => {}
+    }
+    formes.extend(balises);
+    formes
+}
+
+/// Des écritures que la table ne donne pas d'elle-même : des accents, des mots échappés ou mal
+/// lus, des annonceurs à la suite, « is », une valeur après plusieurs lignes vides. Les mots
+/// annonceurs, eux, viennent tous d'`ANNONCEURS`.
+const AUTRES_ECRITURES: [(&str, &str, bool); 14] = [
+    ("série : ", "série : ", false),
+    ("Numéro\u{a0}: ", "Numéro\u{a0}: ", false),
+    ("CLÉ ", "CLÉ ", true),
+    ("numéro de série : ", "numéro de série : ", false),
+    ("série n° ", "série n° ", false),
+    ("serial number: ", "serial number: ", false),
+    ("clé de produit : ", "clé ", false),
+    ("product key is ", "product key ", true),
+    ("S/N  \r\n \r\n", "S/N  \r\n \r\n", false),
+    ("SÃ©rie : ", "SÃ©rie : ", false),
+    ("s%C3%A9rie=", "s%C3%A9rie=", false),
+    (r"s\u00e9rie : ", r"s\u00e9rie : ", false),
+    ("num?ro : ", "num?ro : ", false),
+    ("cl\u{FFFD} : ", "cl\u{FFFD} : ", false),
+];
+
+/// Les formes d'annonce que tire `un_champ_annonce_ne_survit_pas` : celles de chaque annonceur
+/// d'`ANNONCEURS` (un annonceur ajouté à la table est tiré sans rien de plus), puis les
+/// `AUTRES_ECRITURES`.
+fn annonces() -> Vec<Annonce> {
+    let autres = AUTRES_ECRITURES.map(|(a, g, n)| (a.to_string(), g.to_string(), n, String::new()));
+    ANNONCEURS.iter().flat_map(formes).chain(autres).collect()
+}
+
+/// Les mots de la table qui sont aussi des mots ordinaires, sous toutes leurs écritures, et
+/// quelques-uns avec leurs accents.
+fn mots_ordinaires() -> Vec<String> {
+    let table = ANNONCEURS
+        .iter()
+        .filter(|a| a.signe)
+        .flat_map(|a| ecritures(a.mot));
+    table
+        .chain(["clé", "CLÉ", "numéro", "Numéro"].map(String::from))
+        .collect()
+}
+
+/// Tous les mots de la table, sous toutes leurs écritures : un chiffre collé derrière chacun se
+/// pèse. Sauf un mot qui finit par un point (« S.N. », « Ser. No. », « SN. ») : son point vaut un
+/// point juste derrière l'annonceur, qui annonce toujours, et ce qui est collé derrière lui est
+/// caché, comme derrière un blanc.
+fn annonceurs_ecrits() -> Vec<String> {
+    ANNONCEURS
+        .iter()
+        .filter(|a| !a.mot.ends_with('.'))
+        .flat_map(|a| ecritures(a.mot))
+        .collect()
+}
+
+/// Chaque annonceur de la table a ses formes, et chacune annonce : une valeur derrière elle part,
+/// ce qui la précède reste. Un annonceur ajouté à la table y est sans rien de plus.
+#[test]
+fn chaque_annonceur_a_ses_formes() {
+    for annonceur in &ANNONCEURS {
+        let formes = formes(annonceur);
+        assert!(formes.len() >= SIGNES_D_ANNONCE.len(), "{annonceur:?}");
+        for (annonce, garde, _, ferme) in formes {
+            let texte = format!("{annonce}7ABD-1234{ferme} fin");
+            assert_eq!(sans_codes(&propre(&texte)), format!("{garde}#*"), "{texte:?}");
+        }
+    }
+}
+
+/// Des phrases où « clé », « numéro »… sont des mots ordinaires : elles restent lisibles.
+const LISIBLES: [&str; 20] = [
+    "la clé USB 3.0",
+    "le numéro 3 sur 12",
+    "numéro 2",
+    "clé de voûte",
+    "la clé de la porte du fond : 3",
+    "product key is missing",
+    "le tag : v1.2.3",
+    "la clé\nUSB 3.0",
+    "n°2",
+    "page n°3 sur 12",
+    "serial0",
+    "key1",
+    "la clé-de-voûte",
+    "le numéro. Puis 3 essais",
+    "N°ABC",
+    "S/NABC",
+    "SNABC123",
+    "n°(3)",
+    "[SN]7",
+    "(série)suite",
+];

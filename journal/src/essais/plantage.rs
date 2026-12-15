@@ -4,14 +4,14 @@
 
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Condvar, Mutex};
-use std::thread::{sleep, spawn};
 use std::time::{Duration, Instant};
 
-use journal_commun_coeur::forme::Niveau;
+use journal_commun_coeur::forme::NiveauDeLigne;
 
 use super::outils::*;
+use crate::journal::ARRET;
 use crate::partage::{Depot, Ordre, Partage, Tour, attendre, verrou};
-use crate::plantage::{ATTENTE, Accident, secourir};
+use crate::plantage::{ATTENTE, Accident, Fil, a_noter, ce_fil, secourir};
 use crate::plume::Cahier;
 
 fn accident(le_sien: bool) -> Accident {
@@ -41,10 +41,12 @@ fn ce_qui_attend_s_ecrit_avant_le_plantage() {
     j.info("essai", "qui attend, deux");
     let partage = Arc::clone(j.partage());
     let dit = accident(false);
-    let secours = spawn(move || secourir(&partage, &dit));
-    attendre_la_file(&j);
+    let secours = lancer(move || secourir(&partage, &dit));
+    // Le secours a repris ce qui attendait, et l'écrit : il arrive à la porte, après le fil.
+    b.disque.porte.attendre_les(2);
+    assert!(j.partage().vide());
     b.disque.porte.ouvrir();
-    secours.join().unwrap();
+    secours.finir("le secours");
     vider(&j);
     let lignes = b.lignes(JOURNAL);
     let place = |quoi: &dyn Fn(&str) -> bool| lignes.iter().position(|l| quoi(l)).unwrap();
@@ -95,9 +97,9 @@ fn les_noms_a_cacher_s_attendent_un_instant() {
     b.bord.0.noms.attendre();
     j.info("essai", "qui attend");
     let partage = Arc::clone(j.partage());
-    let secours = spawn(move || partage.secrets_patients(false, LONGTEMPS).is_some());
+    let secours = lancer(move || partage.secrets_patients(false, LONGTEMPS).is_some());
     b.bord.0.noms.ouvrir();
-    assert!(secours.join().unwrap());
+    assert!(secours.finir("le secours"));
     // Le fil « journal » qui plante, lui, n'attend que le verrou : c'est lui qui les apprend.
     let b = Banc::new();
     b.bord.0.noms.fermer();
@@ -107,7 +109,7 @@ fn les_noms_a_cacher_s_attendent_un_instant() {
 }
 
 /// Un nom caché pendant que le plantage attend le fil « journal », puis une ligne qui le contient :
-/// ce nom n'est pas écrit en clair. Trop lent, l'essai ne voit rien ; il ne se trompe pas.
+/// ce nom n'est pas écrit en clair.
 #[test]
 fn un_nom_cache_pendant_le_plantage_est_cache() {
     let b = Banc::new();
@@ -116,15 +118,24 @@ fn un_nom_cache_pendant_le_plantage_est_cache() {
     j.info("essai", "celui qui bloque");
     b.disque.porte.attendre();
     let partage = Arc::clone(j.partage());
-    let secours = spawn(move || secourir(&partage, &accident(false)));
-    // Il a 200 ms : qu'il ait commencé, sans avoir fini.
-    sleep(Duration::from_millis(50));
+    // Le plantage s'arrête à l'heure, qu'il lit une fois su ce qu'il faut cacher, et avant de
+    // reprendre la file.
+    b.bord.0.heure.fermer();
+    let secours = lancer(move || secourir(&partage, &accident(false)));
+    b.bord.0.heure.attendre();
     j.cacher("Casque inventé").unwrap();
-    j.info("essai", "Casque inventé branché");
+    // À son heure : `info` la demanderait, et attendrait derrière lui.
+    j.noter_a(
+        heure_du_pc(),
+        NiveauDeLigne::Info,
+        "essai",
+        "Casque inventé branché",
+    );
+    b.bord.0.heure.ouvrir();
     // Le plantage écrit à son tour.
     b.disque.porte.attendre_les(2);
     b.disque.porte.ouvrir();
-    secours.join().unwrap();
+    secours.finir("le secours");
     vider(&j);
     let lignes = b.lignes(JOURNAL);
     assert!(lignes.iter().any(|l| l.ends_with("> branché")), "{lignes:?}");
@@ -168,7 +179,7 @@ fn rien_ne_passe_devant_un_ordre_commence() {
     p.deposer(
         Cahier::Ordinaire,
         p.bord().heure(),
-        Niveau::Info,
+        NiveauDeLigne::Info,
         "essai",
         "après",
     );
@@ -178,42 +189,69 @@ fn rien_ne_passe_devant_un_ordre_commence() {
     p.deposer(
         Cahier::Ordinaire,
         p.bord().heure(),
-        Niveau::Info,
+        NiveauDeLigne::Info,
         "essai",
         "encore",
     );
     assert_eq!(reprises(), 1);
 }
 
-/// Pendant qu'un plantage écrit ce qu'il a repris : le journal n'est pas vidé, et un ordre attend.
+/// Pendant qu'un plantage écrit ce qu'il a repris : le journal n'est pas vidé, et un ordre attend,
+/// au plus [`ATTENTE`]. Le temps est arrêté : rien ne finit que l'essai ne l'ait voulu.
 #[test]
 fn le_secours_s_attend() {
     let b = Banc::new();
+    b.bord.arreter_le_temps();
     let j = b.ouvrir();
     j.info("essai", "avant");
     vider(&j);
     let reprise = j.partage().reprendre(true, false, LONGTEMPS);
-    assert!(!j.vider(Duration::from_millis(20)));
-    let depart = Instant::now();
+    assert!(!j.vider(Duration::ZERO), "le secours en cours");
+    let lu = b.bord.lectures();
     assert!(j.effacer());
-    assert!(!j.vider(Duration::from_millis(100)));
-    // Au bout d'une seconde, il n'attend plus : un PC trop lent n'est pas un défaut.
-    let attendu = b.lignes(JOURNAL).len() == 1;
-    assert!(attendu || depart.elapsed() >= ATTENTE, "l'ordre n'a pas attendu");
+    // Deux lectures de l'heure au moins : le fil a pris l'ordre, et commencé d'attendre.
+    b.bord.attendre_les_lectures(lu + 2);
+    assert_eq!(
+        b.lignes(JOURNAL),
+        ["[INFO] essai : avant"],
+        "l'ordre n'a pas attendu"
+    );
+    // Au bout de son attente, il n'attend plus, même si le secours n'a pas fini.
+    b.bord
+        .avancer_jusqu_a(ATTENTE, "l'effacement", || b.lignes(JOURNAL).is_empty());
     drop(reprise);
     vider(&j);
     assert_eq!(b.lignes(JOURNAL), [""; 0]);
 }
 
-/// L'arrêt aussi attend, son instant, qu'un plantage ait fini d'écrire.
+/// Sans plantage en cours, un ordre n'attend rien : le temps arrêté, il est suivi quand même.
+#[test]
+fn sans_secours_un_ordre_n_attend_pas() {
+    let b = Banc::new();
+    b.bord.arreter_le_temps();
+    let j = b.ouvrir();
+    j.info("essai", "avant");
+    vider(&j);
+    assert!(j.effacer());
+    b.attendre("l'effacement", |b| b.lignes(JOURNAL).is_empty());
+}
+
+/// L'arrêt aussi attend, son instant ([`ARRET`]), qu'un plantage ait fini d'écrire.
 #[test]
 fn l_arret_attend_le_secours() {
     let b = Banc::new();
+    b.bord.arreter_le_temps();
     let j = b.ouvrir();
+    vider(&j);
     let reprise = j.partage().reprendre(true, false, LONGTEMPS);
-    let depart = Instant::now();
-    j.arreter();
-    assert!(depart.elapsed() >= Duration::from_millis(150));
+    let autre = j.clone();
+    let arret = lancer(move || autre.arreter());
+    // Le fil a fini : l'arrêt, qui tenait la file en le demandant, a déjà lu l'heure ; il attend
+    // le secours, et le temps arrêté ne le libère pas.
+    attendre_la_fin(&j);
+    assert!(!arret.fini(), "l'arrêt n'a pas attendu le secours");
+    b.bord.avancer_de(ARRET);
+    arret.finir("l'arrêt");
     drop(reprise);
 }
 
@@ -256,11 +294,11 @@ fn une_file_empoisonnee_sert_encore() {
     let b = Banc::new();
     let j = b.ouvrir();
     let autre = j.clone();
-    let fil = spawn(move || {
+    let fil = lancer(move || {
         let _tenue = autre.partage().file.lock().unwrap();
         panic!("en tenant la file (voulu par l'essai)");
     });
-    assert!(fil.join().is_err());
+    assert!(fil.issue("le fil qui plante").is_err());
     j.info("essai", "la suite");
     vider(&j);
     secourir(j.partage(), &accident(false));
@@ -273,29 +311,38 @@ fn une_file_empoisonnee_sert_encore() {
 fn un_verrou_empoisonne_s_attend_jusqu_au_bout() {
     let m = Arc::new((Mutex::new(false), Condvar::new()));
     let autre = Arc::clone(&m);
-    let fil = spawn(move || {
+    let fil = lancer(move || {
         let _tenu = autre.0.lock().unwrap();
         panic!("en tenant le verrou (voulu par l'essai)");
     });
-    assert!(fil.join().is_err());
+    assert!(fil.issue("le fil qui plante").is_err());
 
+    // Le temps arrêté : l'attente ne finit qu'à son terme, quand l'essai avance l'heure.
     let peu = Duration::from_millis(30);
-    let depart = Instant::now();
-    drop(attendre(&m.1, verrou(&m.0), peu, |fini| !*fini));
-    assert!(depart.elapsed() >= peu);
+    let montre = BordImpose::new();
+    montre.arreter_le_temps();
+    let (autre, sienne) = (Arc::clone(&m), montre.clone());
+    let attente = lancer(move || *attendre(&autre.1, verrou(&autre.0), peu, &sienne, |fini| !*fini));
+    // Elle lit l'heure avant chaque attente : un réveil pour rien, et elle se remet à attendre.
+    for reveil in 0..5 {
+        montre.attendre_les_lectures(2 + reveil);
+        let _tenu = verrou(&m.0);
+        m.1.notify_all();
+    }
+    montre.attendre_les_lectures(2 + 5);
+    assert!(!attente.fini(), "l'attente s'est arrêtée trop tôt");
+    montre.avancer_de(peu);
+    assert!(!attente.finir("l'attente"), "rien ne l'a finie, sinon son terme");
 
+    // Le signal attendu la finit, elle.
     let autre = Arc::clone(&m);
-    let fil = spawn(move || {
-        for _ in 0..5 {
-            sleep(peu);
-            autre.1.notify_all();
-        }
+    let fil = lancer(move || {
         *verrou(&autre.0) = true;
         autre.1.notify_all();
     });
-    let fini = *attendre(&m.1, verrou(&m.0), LONGTEMPS, |fini| !*fini);
+    let fini = *attendre(&m.1, verrou(&m.0), LONGTEMPS, &montre, |fini| !*fini);
     assert!(fini, "l'attente s'est arrêtée trop tôt");
-    fil.join().unwrap();
+    fil.finir("le signal");
 }
 
 /// Le fil « journal » est mort pour de bon : ce qui a été perdu est dit, et le plantage écrit.
@@ -331,6 +378,29 @@ fn le_fil_journal_qui_plante_ne_s_attend_pas_lui_meme() {
     b.disque.porte.ouvrir();
 }
 
+/// La file tenue un instant par un autre fil : le secours attend son tour, sans renoncer aussitôt.
+#[test]
+fn le_secours_attend_une_file_tenue_un_instant() {
+    let b = Banc::new();
+    let j = b.ouvrir();
+    b.disque.porte.fermer();
+    j.info("essai", "celui qui bloque");
+    b.disque.porte.attendre();
+    j.info("essai", "qui attend");
+    // La file tenue ici ; le secours l'essaie sur un autre fil.
+    let file = verrou(&j.partage().file);
+    let lu = b.bord.lectures();
+    let partage = Arc::clone(j.partage());
+    let secours = lancer(move || partage.reprendre(true, true, LONGTEMPS).messages.len());
+    // Deux lectures de l'heure au moins (il la lit en commençant, puis après chaque essai) : il a
+    // essayé la file. Elle tenue, il ne rend pas la main : il n'a pas renoncé.
+    b.bord.attendre_les_lectures(lu + 2);
+    assert!(!secours.fini(), "le secours a renoncé");
+    drop(file);
+    assert_eq!(secours.finir("le secours"), 1);
+    b.disque.porte.ouvrir();
+}
+
 /// Un logiciel qui plante sans cesse : dix plantages notés, les autres comptés, et dits.
 #[test]
 fn des_plantages_en_rafale_se_comptent() {
@@ -354,4 +424,25 @@ fn des_plantages_en_rafale_se_comptent() {
         b.lignes(JOURNAL)[3..],
         ["[ERREUR] journal : 1 autre plantage, non noté"]
     );
+}
+
+/// Le fil « journal » se fait connaître du crochet de plantage dès son début : c'est ainsi que le
+/// crochet sait que c'est lui qui plante, et ne l'attend pas. Un autre fil, non.
+#[test]
+fn le_fil_journal_se_fait_connaitre_du_crochet() {
+    let b = Banc::new();
+    let j = b.ouvrir();
+    j.info("essai", "un");
+    vider(&j);
+    assert_eq!(*b.bord.0.fil_journal.lock().unwrap(), Some(Fil::Journal));
+    assert_eq!(ce_fil(), Fil::Autre);
+}
+
+/// Ce que le crochet fait du plantage de chaque fil : celui du fil « journal » est le sien (il ne
+/// s'attend pas lui-même), celui d'un autre fil non ; celui du fil de secours n'est pas noté.
+#[test]
+fn le_crochet_sait_qui_plante() {
+    assert_eq!(a_noter(Fil::Journal), Some(true));
+    assert_eq!(a_noter(Fil::Autre), Some(false));
+    assert_eq!(a_noter(Fil::Secours), None);
 }

@@ -58,6 +58,61 @@ fn a_l_ouverture_le_detaille_eteint_s_efface() {
     }
 }
 
+/// À l'ouverture, un effacement refusé du détaillé éteint est refait à la minute.
+#[test]
+fn a_l_ouverture_un_effacement_refuse_est_refait() {
+    let b = Banc::new();
+    b.disque.poser(DETAILLE, EN_TETE);
+    b.disque.refuser(Action::Effacer);
+    let j = b.principal();
+    vider(&j);
+    assert!(b.disque.texte(DETAILLE).is_some());
+    b.disque.accepter(Action::Effacer);
+    b.bord.avancer(2);
+    j.info("essai", "réveil");
+    vider(&j);
+    assert_eq!(b.disque.texte(DETAILLE), None);
+}
+
+/// Éteindre retire ce qui attendait pour le détaillé, pas le reste ; un effacement qui attendait
+/// passe toujours.
+#[test]
+fn eteindre_ne_retire_que_le_detaille() {
+    let b = Banc::new();
+    let j = b.principal();
+    j.info("essai", "avant");
+    vider(&j);
+    b.disque.porte.fermer();
+    j.info("essai", "celui qui bloque");
+    b.disque.porte.attendre();
+    assert!(j.effacer());
+    j.info("essai", "entre");
+    j.eteindre_detaille();
+    j.info("essai", "après");
+    b.disque.porte.ouvrir();
+    vider(&j);
+    assert_eq!(
+        b.lignes(JOURNAL),
+        ["[INFO] essai : entre", "[INFO] essai : après"]
+    );
+}
+
+/// Effacer ne retire pas un allumage qui attendait.
+#[test]
+fn effacer_garde_l_allumage_qui_attend() {
+    let b = Banc::new();
+    let j = b.principal();
+    b.disque.porte.fermer();
+    j.info("essai", "celui qui bloque");
+    b.disque.porte.attendre();
+    j.allumer_detaille(ALLUME);
+    assert!(j.effacer());
+    b.disque.porte.ouvrir();
+    j.detaille("essai", "un détail");
+    vider(&j);
+    assert_eq!(b.lignes(DETAILLE), ["[INFO] essai : un détail"]);
+}
+
 /// Plein, il recommence sans garder de copie.
 #[test]
 fn le_detaille_tourne_sans_copie() {

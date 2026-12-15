@@ -4,9 +4,9 @@ use std::time::Duration;
 
 use journal_commun_coeur::nettoyage::Nettoye;
 use journal_commun_coeur::tenue::{
-    ANCIEN_GARDE, Contenu, DETAILLE_SECONDES, Ecriture, Geste, Noms, Ouverture, Pertes, Reprise,
-    TAILLE_LIMITE, TAILLE_MAX, avant_d_ecrire, detaille, effacer, eteindre_detaille, ouvrir, reconnaitre,
-    reprendre, sans_tourner, tourner, tourner_detaille,
+    ANCIEN_GARDE, ContenuLu, DETAILLE_SECONDES, Ecriture, Noms, Operation, OuvertureDuJournal,
+    PertesDuJournal, Raccord, TAILLE_LIMITE, TAILLE_MAX, avant_d_ecrire, detaille, effacer,
+    eteindre_detaille, ouvrir, reconnaitre, reprendre, sans_tourner, tourner, tourner_detaille,
 };
 
 fn noms() -> Noms {
@@ -14,21 +14,21 @@ fn noms() -> Noms {
 }
 
 /// Les gestes, en abrégé : `-a` efface, `a>b` renomme, `+a` commence.
-fn abrege(gestes: &[Geste]) -> String {
+fn abrege(gestes: &[Operation]) -> String {
     let dits: Vec<String> = gestes
         .iter()
         .map(|g| match g {
-            Geste::Effacer(f) => format!("-{f}"),
-            Geste::Renommer { de, vers } => format!("{de}>{vers}"),
-            Geste::Commencer(f) => format!("+{f}"),
+            Operation::Effacer(f) => format!("-{f}"),
+            Operation::Renommer { de, vers } => format!("{de}>{vers}"),
+            Operation::Commencer(f) => format!("+{f}"),
         })
         .collect();
     dits.join(" ")
 }
 
-const A_JOUR: Ouverture = Ouverture {
+const A_JOUR: OuvertureDuJournal = OuvertureDuJournal {
     principal: true,
-    journal: Contenu::ANous,
+    journal: ContenuLu::ANous,
     premiere: false,
     ancien: None,
     detaille: false,
@@ -41,23 +41,23 @@ fn que_faire_a_l_ouverture() {
     for (etat, attendu) in [
         (A_JOUR, "-a.log-detaille"),
         (
-            Ouverture {
+            OuvertureDuJournal {
                 detaille: true,
                 ..A_JOUR
             },
             "",
         ),
         (
-            Ouverture {
-                journal: Contenu::Rien,
+            OuvertureDuJournal {
+                journal: ContenuLu::Rien,
                 ..A_JOUR
             },
             "-a.log-detaille +a.log",
         ),
         // Première fois : les copies d'avant partent.
         (
-            Ouverture {
-                journal: Contenu::Rien,
+            OuvertureDuJournal {
+                journal: ContenuLu::Rien,
                 premiere: true,
                 ..A_JOUR
             },
@@ -65,16 +65,16 @@ fn que_faire_a_l_ouverture() {
         ),
         // Un fichier qui n'est pas à nous : de côté, et ses copies partent.
         (
-            Ouverture {
-                journal: Contenu::Inconnu,
+            OuvertureDuJournal {
+                journal: ContenuLu::Inconnu,
                 ..A_JOUR
             },
             "-a.log.1 -a.log.2 a.log>a.log-ancien -a.log-detaille +a.log",
         ),
         // Tenu par un autre programme : ni mis de côté, ni ses copies effacées.
         (
-            Ouverture {
-                journal: Contenu::Illisible,
+            OuvertureDuJournal {
+                journal: ContenuLu::Illisible,
                 premiere: true,
                 ..A_JOUR
             },
@@ -82,22 +82,22 @@ fn que_faire_a_l_ouverture() {
         ),
         // Celui de côté : 30 jours ; celui qui arrive le remplace de toute façon.
         (
-            Ouverture {
+            OuvertureDuJournal {
                 ancien: vieux,
                 ..A_JOUR
             },
             "-a.log-ancien -a.log-detaille",
         ),
         (
-            Ouverture {
+            OuvertureDuJournal {
                 ancien: presque,
                 ..A_JOUR
             },
             "-a.log-detaille",
         ),
         (
-            Ouverture {
-                journal: Contenu::Inconnu,
+            OuvertureDuJournal {
+                journal: ContenuLu::Inconnu,
                 ancien: vieux,
                 detaille: true,
                 ..A_JOUR
@@ -111,8 +111,8 @@ fn que_faire_a_l_ouverture() {
 
 #[test]
 fn un_second_lancement_ne_fait_qu_ajouter() {
-    for journal in [Contenu::ANous, Contenu::Inconnu, Contenu::Illisible] {
-        let etat = Ouverture {
+    for journal in [ContenuLu::ANous, ContenuLu::Inconnu, ContenuLu::Illisible] {
+        let etat = OuvertureDuJournal {
             principal: false,
             journal,
             premiere: true,
@@ -122,9 +122,9 @@ fn un_second_lancement_ne_fait_qu_ajouter() {
         assert_eq!(ouvrir(&noms(), etat), [], "{etat:?}");
     }
     // Pas encore de journal : il commence par sa première ligne, sinon il serait inconnu ensuite.
-    let etat = Ouverture {
+    let etat = OuvertureDuJournal {
         principal: false,
-        journal: Contenu::Rien,
+        journal: ContenuLu::Rien,
         ..A_JOUR
     };
     assert_eq!(abrege(&ouvrir(&noms(), etat)), "+a.log");
@@ -134,13 +134,13 @@ fn un_second_lancement_ne_fait_qu_ajouter() {
 fn reconnaitre_un_journal() {
     let a_nous = "Journal de Invente, format 1\n2031-02-03 04:05:06,007 [INFO] essai : x\n";
     let juge = |t: &str| reconnaitre(t, "Invente");
-    assert_eq!(juge(""), Contenu::Rien);
-    assert_eq!(juge(a_nous), Contenu::ANous);
-    assert_eq!(juge(&a_nous.replace('\n', "\r\n")), Contenu::ANous);
-    assert_eq!(juge("Journal de Invente, format 1\n"), Contenu::ANous);
+    assert_eq!(juge(""), ContenuLu::Rien);
+    assert_eq!(juge(a_nous), ContenuLu::ANous);
+    assert_eq!(juge(&a_nous.replace('\n', "\r\n")), ContenuLu::ANous);
+    assert_eq!(juge("Journal de Invente, format 1\n"), ContenuLu::ANous);
     // La dernière ligne, coupée net ou remplie de zéros par une coupure de courant : ignorée.
     for fin in ["x", "2031-02-03 04:0", "\0\0\0\0", "2031-02-03 04\0\0"] {
-        assert_eq!(juge(&format!("{a_nous}{fin}")), Contenu::ANous, "{fin:?}");
+        assert_eq!(juge(&format!("{a_nous}{fin}")), ContenuLu::ANous, "{fin:?}");
     }
     for debut in [
         "\0\0\0",
@@ -148,7 +148,7 @@ fn reconnaitre_un_journal() {
         "Journal de Invente, format 1",
         "Journal\0\0",
     ] {
-        assert_eq!(juge(debut), Contenu::Rien, "{debut:?}");
+        assert_eq!(juge(debut), ContenuLu::Rien, "{debut:?}");
     }
     for inconnu in [
         // Une ancienne version a ajouté une ligne à elle.
@@ -163,7 +163,7 @@ fn reconnaitre_un_journal() {
         "\n".to_string(),
         "x".to_string(),
     ] {
-        assert_eq!(juge(&inconnu), Contenu::Inconnu, "{inconnu:?}");
+        assert_eq!(juge(&inconnu), ContenuLu::Inconnu, "{inconnu:?}");
     }
 }
 
@@ -172,22 +172,25 @@ fn reconnaitre_un_journal() {
 fn reprendre_un_fichier_mal_fini() {
     let juge = |t: &[u8]| reprendre(t, "Invente");
     let a_nous = b"Journal de Invente, format 1\nx\n";
-    assert_eq!(juge(b""), Reprise::Continuer);
-    assert_eq!(juge(a_nous), Reprise::Continuer);
+    assert_eq!(juge(b""), Raccord::Continuer);
+    assert_eq!(juge(a_nous), Raccord::Continuer);
     for fin in [&b"2031-02"[..], b"\0\0\0", b"\xC3", b"x\0"] {
         let abime = [a_nous, fin].concat();
-        assert_eq!(juge(&abime), Reprise::Couper(a_nous.len() as u64), "{fin:?}");
+        assert_eq!(juge(&abime), Raccord::Couper(a_nous.len() as u64), "{fin:?}");
     }
-    assert_eq!(juge(b"Journal de Invente, format 1\r\nx"), Reprise::Couper(30));
+    assert_eq!(juge(b"Journal de Invente, format 1\r\nx"), Raccord::Couper(30));
     for debut in [&b"\0\0\0"[..], b"Journal de", b"Journal\0\0"] {
-        assert_eq!(juge(debut), Reprise::Couper(0), "{debut:?}");
+        assert_eq!(juge(debut), Raccord::Couper(0), "{debut:?}");
     }
     for autre in [
         &b"une autre\nligne"[..],
         b"une ligne",
         b"Journal de Autre, format 1\nx",
+        // Sa dernière lettre compte aussi.
+        b"Journal de X",
+        b"Journal de X\0",
     ] {
-        assert_eq!(juge(autre), Reprise::Finir, "{autre:?}");
+        assert_eq!(juge(autre), Raccord::Finir, "{autre:?}");
     }
 }
 
@@ -213,6 +216,36 @@ fn que_faire_d_une_ligne() {
     // Tourner a été refusé.
     assert_eq!(sans_tourner(TAILLE_LIMITE - 1, 1), Ecriture::Ecrire);
     assert_eq!(sans_tourner(TAILLE_LIMITE, 1), Ecriture::Perdre);
+}
+
+/// Les bornes que l'organigramme annonce, en nombres : 1 Mio avant de tourner, 2 Mio sans tourner,
+/// 30 jours pour le journal mis de côté.
+#[test]
+fn les_bornes_annoncees() {
+    assert_eq!(avant_d_ecrire(1_048_000, 576, true), Ecriture::Ecrire);
+    assert_eq!(avant_d_ecrire(1_048_000, 577, true), Ecriture::Tourner);
+    assert_eq!(sans_tourner(2_097_000, 152), Ecriture::Ecrire);
+    assert_eq!(sans_tourner(2_097_000, 153), Ecriture::Perdre);
+    let jours = |n: u64| {
+        let ancien = Some(Duration::from_secs(n * 24 * 3600));
+        abrege(&ouvrir(&noms(), OuvertureDuJournal { ancien, ..A_JOUR }))
+    };
+    assert_eq!(jours(29), "-a.log-detaille");
+    assert_eq!(jours(30), "-a.log-ancien -a.log-detaille");
+    // Le mode détaillé : 24 h.
+    assert!(detaille(Some(0), 23 * 3600));
+    assert!(!detaille(Some(0), 24 * 3600));
+}
+
+#[test]
+fn les_noms_des_fichiers() {
+    let n = noms();
+    assert_eq!(n.journal(), "a.log");
+    assert_eq!(n.copies(), ["a.log.1", "a.log.2"]);
+    assert_eq!(
+        (n.ancien(), n.detaille()),
+        ("a.log-ancien".into(), "a.log-detaille".into())
+    );
 }
 
 #[test]
@@ -257,15 +290,16 @@ fn le_mode_detaille_dure_un_jour() {
 
 #[test]
 fn les_lignes_perdues_se_disent_une_fois() {
-    let mut p = Pertes::default();
-    let dit = |p: &Pertes| p.a_dire().map(|n: Nettoye| n.texte().to_string());
+    let mut p = PertesDuJournal::default();
+    let dit = |p: &PertesDuJournal| p.a_dire().map(|n: Nettoye| n.texte().to_string());
     assert_eq!(dit(&p), None);
     p.perdre(1);
     assert_eq!(dit(&p).as_deref(), Some("1 ligne perdue"));
     p.perdre(36);
     assert_eq!(dit(&p).as_deref(), Some("37 lignes perdues"));
+    assert_eq!(p.reste(), 37);
     p.dites();
-    assert_eq!(dit(&p), None);
+    assert_eq!((dit(&p), p.reste()), (None, 0));
     p.perdre(u64::MAX);
     p.perdre(u64::MAX);
     assert!(dit(&p).is_some());

@@ -7,7 +7,7 @@
 use std::sync::Mutex;
 
 use interface_commune::bandeau::Bandeau;
-use interface_commune::briques::{Badge, Brique, Case, Confirmation, EtatCase, Pastille, PlusAppareil, Ton};
+use interface_commune::briques::{Alerte, Badge, Brique, Case, EtatCase, Pastille, PlusAppareil, Ton};
 use interface_commune::parametres::Contexte;
 use interface_commune::{
     Communs, Credit, Etat, EtatMiseAJour, GenreEtat, Identite, Logiciel, Page, Reglages, Rgb, Valeur,
@@ -159,7 +159,7 @@ fn pastille(lettre: char, rang: usize, nom: &str, absent: bool) -> Pastille {
         cle: Some(format!("pastille_{rang}")),
         lettre,
         logo: None,
-        couleur: couleurs::palette()[rang % 10],
+        couleur: *couleurs::palette().get(rang % 10).expect("dix couleurs"),
         nom: nom.into(),
         mention: None,
         badge: None,
@@ -207,7 +207,7 @@ impl Logiciel for Fictif {
 fn briques_de_fictif() -> Vec<Brique> {
     let case = |lettre, rang: usize| Case {
         lettre: Some(lettre),
-        couleur: Some(couleurs::palette()[rang]),
+        couleur: couleurs::palette().get(rang).copied(),
         ..Default::default()
     };
     vec![
@@ -288,7 +288,7 @@ fn briques_de_fictif() -> Vec<Brique> {
 fn briques_pas_vues() -> Vec<Brique> {
     let case = |lettre, rang: usize, etat| Case {
         lettre: Some(lettre),
-        couleur: Some(couleurs::palette()[rang]),
+        couleur: couleurs::palette().get(rang).copied(),
         etat,
         ..Default::default()
     };
@@ -312,7 +312,7 @@ fn briques_pas_vues() -> Vec<Brique> {
             actif: false,
             etiquette_active: None,
             ton_sous_ligne: Some(Ton::Attention),
-            confirmer: Some(Confirmation {
+            confirmer: Some(Alerte {
                 titre: "Écran 1 et Écran 2 resteront noirs".into(),
                 phrase:
                     "Le Portable ne les voit pas. Vérifie qu'ils sont bien branchés à lui, puis réessaie."

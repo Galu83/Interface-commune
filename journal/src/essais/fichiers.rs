@@ -88,7 +88,7 @@ fn l_ajout_seul_ne_tourne_ni_ne_met_de_cote_ni_ne_declare() {
     let b = Banc::new();
     b.disque.poser(JOURNAL, &plein());
     b.disque.poser(COPIES[0], D_AVANT);
-    b.disque.poser_vieux(ANCIEN, D_AVANT, ANCIEN_GARDE);
+    b.poser_vieux(ANCIEN, D_AVANT, ANCIEN_GARDE);
     b.disque.poser(DETAILLE, EN_TETE);
     let j = b.ouvrir();
     remplir(&j, 5);
@@ -130,7 +130,7 @@ fn une_ligne_inconnue_met_le_journal_de_cote() {
     b.disque.poser(JOURNAL, &melange);
     b.disque.poser(COPIES[0], D_AVANT);
     // Un ancien plus vieux que 30 jours est remplacé ; le nouveau repart pour 30 jours.
-    b.disque.poser_vieux(ANCIEN, "très vieux", ANCIEN_GARDE * 2);
+    b.poser_vieux(ANCIEN, "très vieux", ANCIEN_GARDE * 2);
     let j = b.principal();
     j.info("essai", "neuf");
     vider(&j);
@@ -166,15 +166,14 @@ fn les_fichiers_d_avant_s_effacent_a_leur_heure() {
     vider(&appoint);
     assert!(b.disque.sel.lock().unwrap().is_some());
     assert!(b.disque.texte(COPIES[1]).is_some());
-    b.disque
-        .poser_vieux(ANCIEN, D_AVANT, ANCIEN_GARDE - Duration::from_secs(60));
+    b.poser_vieux(ANCIEN, D_AVANT, ANCIEN_GARDE - Duration::from_secs(60));
     let j = b.principal();
     vider(&j);
     assert_eq!(b.disque.texte(COPIES[1]), None);
     assert!(b.disque.texte(ANCIEN).is_some());
 
     b.disque.poser(COPIES[1], EN_TETE);
-    b.disque.poser_vieux(ANCIEN, D_AVANT, ANCIEN_GARDE);
+    b.poser_vieux(ANCIEN, D_AVANT, ANCIEN_GARDE);
     let j = b.principal();
     vider(&j);
     assert!(b.disque.texte(COPIES[1]).is_some());
@@ -284,23 +283,4 @@ fn les_dernieres_lignes_d_avant_sont_relues() {
     assert!(rapport.starts_with("Essai 1.2.3\nWindows 11\n"));
     assert!(rapport.contains("+00:00:00 [INFO] essai : la dernière"));
     assert!(!rapport.contains("détaillé") && !rapport.contains("POSTE-INVENTE"));
-}
-
-/// Le sel abîmé est refait ; un bon sel est gardé.
-#[test]
-fn le_sel_abime_est_refait() {
-    for (avant, garde) in [
-        (None, false),
-        (Some("n'importe quoi".to_string()), false),
-        (Some(crate::sel::ecrire([7; 16])), true),
-    ] {
-        let b = Banc::new();
-        *b.disque.sel.lock().unwrap() = avant.clone();
-        let j = b.ouvrir();
-        j.info("essai", "un");
-        vider(&j);
-        let apres = b.disque.sel.lock().unwrap().clone();
-        assert!(crate::sel::lire(apres.as_deref().unwrap()).is_some());
-        assert_eq!(apres == avant, garde);
-    }
 }

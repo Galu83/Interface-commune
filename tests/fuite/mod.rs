@@ -1,80 +1,40 @@
-//! Ce que partagent `tests/fuite_autres_fenetres.rs` et `tests/fuite_autres_fenetres_endurance.rs`
-//! (C-131) : la boucle des fenêtres de la bibliothèque, voilée, et les ouvertures-fermetures
-//! sans cesse d'une fenêtre vide et des Paramètres, avec la mémoire privée relevée.
+//! Ce que partagent `tests/fuite_autres_fenetres.rs`, `tests/fuite_autres_fenetres_endurance.rs`
+//! (C-131), `tests/boucle_relancee.rs` (C-135) et `tests/fenetre_loin_d_un_point.rs` (C-124) : les ouvertures-fermetures sans cesse d'une fenêtre vide et des Paramètres, avec la
+//! mémoire privée relevée, dans la boucle des fenêtres de la bibliothèque (le montage voilé
+//! `tests/fenetre_voilee`).
 //!
 //! Rien n'est vu : la fenêtre principale est voilée (`volet::observer`) et les autres fenêtres
 //! sont créées et dessinées mais jamais montrées (`autres_fenetres::garder_cachees`).
 
-#![allow(
-    clippy::expect_used,
-    reason = "sans polices ou sans boucle, l'essai doit s'arrêter, aussi hors du `#[test]`"
-)]
+#![allow(unsafe_code, reason = "retrouver une fenêtre par son titre, cliquer sa croix")]
+#![allow(clippy::print_stderr, reason = "l'essai écrit ce qu'il mesure")]
 #![allow(
     dead_code,
     reason = "partagé par plusieurs essais : chacun n'en prend qu'une partie"
 )]
-#![allow(unsafe_code, reason = "FindWindowW, pour retrouver une fenêtre par son titre")]
+
+#[path = "../fenetre_voilee/mod.rs"]
+mod fenetre_voilee;
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
-use std::sync::{Arc, Mutex, mpsc};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use interface_commune::autres_fenetres::{
-    AutresFenetres, Cadre, Contenu, GARAGE_MAX, Ouverture, garder_cachees,
-};
-use interface_commune::fenetres::{Demande, Demandes, Liens, canal};
-use interface_commune::horloge::lancer_le_fil_des_fenetres;
+use fenetre_voilee::Montage;
+use interface_commune::autres_fenetres::{AutresFenetres, Cadre, Contenu, Ouverture, garder_cachees};
+use interface_commune::fenetres::Demande;
 use interface_commune::parametres::CLE_FENETRE;
-use interface_commune::volet::{observer, veiller};
-use interface_commune::{Communs, Etat, GenreEtat, Identite, Logiciel, Reglages, Valeur, polices, systeme};
+use interface_commune::systeme;
 
-/// Le plus long qu'on attend un signe (fenêtre dessinée, fermée).
-pub const PLAFOND: Duration = Duration::from_secs(10);
-
-fn icone(t: u32, _: bool) -> Vec<u8> {
-    vec![255; (t * t * 4) as usize]
-}
-
-struct Essai {
-    identite: Identite,
-    journal: Arc<Mutex<Vec<String>>>,
-}
-
-impl Reglages for Essai {
-    fn identite(&self) -> &Identite {
-        &self.identite
-    }
-    fn action(&self, _: &str) {}
-    fn rechercher_mise_a_jour(&self) {}
-    fn communs(&self) -> Communs {
-        Communs::default()
-    }
-    fn changer(&self, _: &str, _: Valeur) {}
-}
-
-impl Logiciel for Essai {
-    fn etat(&self) -> Etat {
-        Etat {
-            genre: GenreEtat::Pret,
-            titre: "Essai".into(),
-            ligne: "Prêt".into(),
-            detail: None,
-        }
-    }
-    fn quitter(&self) {}
-    fn noter(&self, ligne: String) {
-        if let Ok(mut j) = self.journal.lock() {
-            j.push(ligne);
-        }
-    }
-}
+/// Le titre des Paramètres du logiciel du montage.
+const PARAMETRES: &str = "Paramètres de Essai";
 
 /// Ce qu'une fenêtre vide rend à l'essai : ses images et sa fenêtre de Windows.
 #[derive(Clone, Default)]
-pub struct Suivi {
-    pub images: Arc<AtomicU32>,
-    pub hwnd: Arc<AtomicIsize>,
+struct Suivi {
+    images: Arc<AtomicU32>,
+    hwnd: Arc<AtomicIsize>,
 }
 
 struct Vide(Suivi);
@@ -91,19 +51,15 @@ impl Contenu for Vide {
     }
 }
 
-pub fn attendre(vu: impl Fn() -> bool) -> bool {
-    let debut = Instant::now();
-    while !vu() {
-        if debut.elapsed() >= PLAFOND {
-            return false;
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    true
+/// La fenêtre vide : sans focus ni bouton dans la barre des tâches.
+pub fn ouverture_vide() -> Ouverture {
+    Ouverture::new("Fenêtre vide", [320.0, 160.0])
+        .sans_focus()
+        .hors_barre_des_taches()
 }
 
 /// La pente (moindres carrés) de `y` selon `x`.
-pub fn pente(points: &[(f64, f64)]) -> f64 {
+fn pente(points: &[(f64, f64)]) -> f64 {
     let n = points.len() as f64;
     if n < 2.0 {
         return 0.0;
@@ -115,13 +71,24 @@ pub fn pente(points: &[(f64, f64)]) -> f64 {
     if den == 0.0 { 0.0 } else { num / den }
 }
 
-/// La fenêtre de Windows de ce titre (cachée ou non), s'il y en a une.
+/// La fenêtre de Windows de ce titre (cachée ou non), s'il y en a une **dans ce programme** : le
+/// même essai, lancé ailleurs au même moment (une autre copie de travail), en a du même titre.
 pub fn fenetre_de_titre(titre: &str) -> Option<isize> {
-    use windows::Win32::UI::WindowsAndMessaging::FindWindowW;
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowThreadProcessId};
     use windows::core::{HSTRING, PCWSTR};
-    // SAFETY: simple question à Windows ; le titre vit pendant l'appel.
-    let h = unsafe { FindWindowW(PCWSTR::null(), &HSTRING::from(titre)) }.ok()?;
-    Some(h.0 as isize)
+    let titre = HSTRING::from(titre);
+    let mut apres = None;
+    loop {
+        // SAFETY: simple question à Windows ; le titre vit pendant l'appel.
+        let h = unsafe { FindWindowExW(None, apres, PCWSTR::null(), &titre) }.ok()?;
+        let mut programme = 0;
+        // SAFETY: simple question à Windows ; `programme` est local.
+        unsafe { GetWindowThreadProcessId(h, Some(&mut programme)) };
+        if programme == std::process::id() {
+            return Some(h.0 as isize);
+        }
+        apres = Some(h);
+    }
 }
 
 /// Un clic sur la croix de cette fenêtre.
@@ -129,7 +96,7 @@ pub fn cliquer_la_croix(h: isize) {
     use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
     // SAFETY: un message sans pointeur, posté à une fenêtre de l'essai.
-    let _ = unsafe { PostMessageW(Some(HWND(h as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+    drop(unsafe { PostMessageW(Some(HWND(h as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0)) });
 }
 
 fn memoire() -> f64 {
@@ -148,6 +115,15 @@ pub struct Serie {
 }
 
 impl Serie {
+    fn de(fenetres: BTreeSet<isize>, releves: Vec<(f64, f64)>) -> Serie {
+        Serie {
+            fenetres,
+            par_ouverture: pente(&releves),
+            releves,
+        }
+    }
+
+    /// Écrit ce que la série a donné (vu avec `--nocapture`).
     pub fn ecrire(&self, nom: &str, mesurees: u32) {
         let (premier, dernier) = (
             self.releves.first().map_or(0.0, |p| p.1),
@@ -164,14 +140,7 @@ impl Serie {
 }
 
 /// La boucle des fenêtres de la bibliothèque, voilée, sur son fil.
-pub struct Boucle {
-    pub liens: Arc<Liens>,
-    pub demandes: Demandes,
-    journal: Arc<Mutex<Vec<String>>>,
-    fin: mpsc::Receiver<()>,
-    fil: Option<std::thread::JoinHandle<Result<(), String>>>,
-    pub titre_des_parametres: String,
-}
+pub struct Boucle(Montage);
 
 impl Boucle {
     /// La fenêtre principale seule, sans filet : une panique l'arrête.
@@ -185,59 +154,25 @@ impl Boucle {
     }
 
     fn avec(supervisee: bool) -> Boucle {
-        observer(Some(Box::new(|_| {})));
         garder_cachees(true);
-        let journal = Arc::new(Mutex::new(Vec::<String>::new()));
-        let liens = Arc::new(Liens::default());
-        let (demandes, reception) = canal();
-        let logiciel: Arc<dyn Logiciel> = Arc::new(Essai {
-            identite: Identite {
-                nom: "Essai".into(),
-                version: "0.0.0".into(),
-                licence: "MIT".into(),
-                description: "Ouvertures sans fuite.".into(),
-                icone,
-                logo: None,
-            },
-            journal: journal.clone(),
-        });
-        let titre_des_parametres = format!("Paramètres de {}", logiciel.identite().nom);
-        let polices = polices::polices().expect("polices");
-        let (fini, fin) = mpsc::channel();
-        let (l2, li2) = (logiciel, liens.clone());
-        let fil = std::thread::spawn(move || {
-            let r = if supervisee {
-                lancer_le_fil_des_fenetres(l2, li2, reception, Box::new(|_| {}))
-                    .and_then(|f| f.join().map_err(|_| "le fil des fenêtres a paniqué".into()))
-            } else {
-                veiller(l2, li2, polices, &reception, None)
-                    .map(|_| ())
-                    .map_err(|e| e.0)
-            };
-            let _ = fini.send(());
-            r
-        });
-        assert!(
-            attendre(|| liens.surface_prete.load(Ordering::Acquire) != 0),
-            "la fenêtre du volet n'est pas prête"
-        );
+        let montage = Montage::lancer_avec(supervisee, |_| {});
         std::thread::sleep(Duration::from_millis(300));
-        Boucle {
-            liens,
-            demandes,
-            journal,
-            fin,
-            fil: Some(fil),
-            titre_des_parametres,
-        }
+        Boucle(montage)
     }
 
     pub fn autres(&self) -> &AutresFenetres {
-        &self.liens.autres
+        &self.0.liens.autres
     }
 
-    pub fn journal(&self) -> Vec<String> {
-        self.journal.lock().map(|j| j.clone()).unwrap_or_default()
+    /// Attend que `vu` soit vrai, au plus `fenetre_voilee::PLAFOND` ; sinon l'essai échoue en
+    /// disant quoi, avec le journal.
+    pub fn attendre(&self, quoi: &str, vu: impl Fn() -> bool) {
+        self.0.attendre(quoi, vu);
+    }
+
+    /// Le nombre de lignes du journal qui contiennent `texte`.
+    pub fn lignes(&self, texte: &str) -> usize {
+        self.0.lignes(texte)
     }
 
     /// Ouvre la fenêtre vide de cette clé, attend quatre images (cachées) ; rend sa fenêtre de
@@ -245,20 +180,17 @@ impl Boucle {
     pub fn ouvrir_vide(&self, cle: &str, ouverture: Ouverture) -> isize {
         let suivi = Suivi::default();
         self.autres().ouvrir(cle, ouverture, Vide(suivi.clone()));
-        assert!(
-            attendre(|| suivi.images.load(Ordering::Acquire) >= 4),
-            "« {cle} » n'est pas dessinée ; journal : {:?}",
-            self.journal()
-        );
+        self.attendre(&format!("« {cle} » dessinée"), || {
+            suivi.images.load(Ordering::Acquire) >= 4
+        });
         suivi.hwnd.load(Ordering::Acquire)
     }
 
     pub fn fermer(&self, cle: &str) {
         self.autres().fermer(cle);
-        assert!(
-            attendre(|| !self.autres().cles().iter().any(|c| c == cle)),
-            "« {cle} » ne se ferme pas"
-        );
+        self.attendre(&format!("« {cle} » fermée"), || {
+            !self.autres().cles().iter().any(|c| c == cle)
+        });
         std::thread::sleep(Duration::from_millis(150));
     }
 
@@ -277,11 +209,7 @@ impl Boucle {
             self.fermer("vide");
         }
         releves.push((f64::from(mesurees), memoire()));
-        Serie {
-            fenetres,
-            par_ouverture: pente(&releves),
-            releves,
-        }
+        Serie::de(fenetres, releves)
     }
 
     /// Les Paramètres ouverts puis fermés `mise_en_route + mesurees` fois de suite, par le
@@ -289,58 +217,35 @@ impl Boucle {
     pub fn serie_parametres(&self, mise_en_route: u32, mesurees: u32) -> Serie {
         let mut fenetres = BTreeSet::new();
         let mut releves = Vec::new();
-        let titre = self.titre_des_parametres.clone();
         for i in 0..mise_en_route + mesurees {
             if i >= mise_en_route {
                 releves.push((f64::from(i - mise_en_route), memoire()));
             }
-            self.demandes
-                .send(Demande::Parametres(None))
-                .expect("demande envoyée");
-            systeme::reveiller(self.liens.surface_prete.load(Ordering::Acquire));
-            assert!(
-                attendre(|| self.autres().ouverte(CLE_FENETRE)),
-                "Paramètres {i} : pas ouverts ; journal : {:?}",
-                self.journal()
-            );
-            assert!(
-                attendre(|| fenetre_de_titre(&titre).is_some()),
-                "Paramètres {i} : pas de fenêtre « {titre} »"
-            );
+            let envoi = self.0.demandes.send(Demande::Parametres(None));
+            assert!(envoi.is_ok(), "Paramètres {i} : demande non envoyée");
+            systeme::reveiller(self.0.liens.surface_prete.load(Ordering::Acquire));
+            self.attendre(&format!("Paramètres {i} ouverts"), || {
+                self.autres().ouverte(CLE_FENETRE)
+            });
+            self.attendre(&format!("fenêtre « {PARAMETRES} », {i}"), || {
+                fenetre_de_titre(PARAMETRES).is_some()
+            });
             std::thread::sleep(Duration::from_millis(200));
             if i >= mise_en_route
-                && let Some(h) = fenetre_de_titre(&titre)
+                && let Some(h) = fenetre_de_titre(PARAMETRES)
             {
                 fenetres.insert(h);
             }
             self.fermer(CLE_FENETRE);
         }
         releves.push((f64::from(mesurees), memoire()));
-        Serie {
-            fenetres,
-            par_ouverture: pente(&releves),
-            releves,
-        }
+        Serie::de(fenetres, releves)
     }
 
-    /// Quitte la boucle et rend le mode normal.
-    pub fn quitter(mut self) {
-        let _ = self.demandes.send(Demande::Quitter);
-        let _ = self.fin.recv_timeout(PLAFOND);
+    /// Quitte la boucle, rend le mode normal et le journal.
+    pub fn quitter(self) -> Vec<String> {
+        let journal = self.0.finir();
         garder_cachees(false);
-        observer(None);
-        if let Some(f) = self.fil.take() {
-            drop(f);
-        }
+        journal
     }
 }
-
-/// La fenêtre vide : sans focus ni bouton dans la barre des tâches.
-pub fn ouverture_vide() -> Ouverture {
-    Ouverture::new("Fenêtre vide", [320.0, 160.0])
-        .sans_focus()
-        .hors_barre_des_taches()
-}
-
-/// Le nombre de fenêtres gardées au plus.
-pub const GARDEES_MAX: usize = GARAGE_MAX;

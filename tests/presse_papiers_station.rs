@@ -14,6 +14,11 @@
     clippy::panic,
     reason = "tout échec doit arrêter l'essai, qui n'a pas de `#[test]` (`harness = false`)"
 )]
+#![allow(
+    clippy::let_underscore_must_use,
+    reason = "un appel de Windows qui échoue se voit à ce que l'essai vérifie ensuite"
+)]
+#![allow(clippy::print_stdout, reason = "l'essai dit ce qu'il fait")]
 // Pourquoi c'est sûr : les appels Windows de ce fichier ne reçoivent que des structures locales
 // bien remplies et des poignées qu'il vient d'ouvrir.
 #![allow(
@@ -23,38 +28,35 @@
 
 use std::hash::{BuildHasher, RandomState};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use egui::{Context, Event, Id, Key, Modifiers, RawInput, TextEdit};
 use interface_commune::presse_papiers;
 
-use windows::Win32::Foundation::{
-    CloseHandle, GlobalFree, HANDLE, HGLOBAL, HINSTANCE, HWND, LPARAM, LRESULT, WAIT_OBJECT_0, WPARAM,
-};
-use windows::Win32::System::DataExchange::{
-    CloseClipboard, EmptyClipboard, GetClipboardData, GetClipboardSequenceNumber, OpenClipboard,
-    SetClipboardData,
-};
-use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, WAIT_OBJECT_0};
+use windows::Win32::System::DataExchange::GetClipboardSequenceNumber;
 use windows::Win32::System::StationsAndDesktops::{
     CreateDesktopW, CreateWindowStationW, DESKTOP_CONTROL_FLAGS, GetProcessWindowStation,
     GetUserObjectInformationW, SetProcessWindowStation, UOI_NAME,
 };
 use windows::Win32::System::Threading::{
-    CREATE_NO_WINDOW, CreateProcessW, GetCurrentThreadId, GetExitCodeProcess, PROCESS_INFORMATION,
-    STARTUPINFOW, TerminateProcess, WaitForSingleObject,
+    CREATE_NO_WINDOW, CreateProcessW, GetExitCodeProcess, PROCESS_INFORMATION, STARTUPINFOW,
+    TerminateProcess, WaitForSingleObject,
 };
-use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, HWND_MESSAGE,
-    IsHungAppWindow, MSG, PostThreadMessageW, RegisterClassW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_QUIT,
-    WM_RENDERFORMAT, WNDCLASSW,
-};
+use windows::Win32::UI::WindowsAndMessaging::IsHungAppWindow;
 use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
-const CF_UNICODETEXT: u32 = 13;
-const CF_DIB: u32 = 8;
+#[path = "presse_papiers_station/fournisseur.rs"]
+mod fournisseur;
+#[path = "presse_papiers_station/presse.rs"]
+mod presse;
+// Le dossier d'essai, effacé même en échec.
+#[path = "commun/garde.rs"]
+mod garde;
+
+use fournisseur::Fournisseur;
+use presse::{lire_texte, ouvert, poser_image_4k, poser_texte};
+
 /// `GENERIC_ALL` de Windows : tous les droits, sur la station que cet essai vient de créer.
 const TOUS_LES_DROITS: u32 = 0x1000_0000;
 /// Tout l'essai du second programme, au plus.
@@ -90,14 +92,16 @@ fn depuis_le_dehors() {
     let numero = unsafe { GetClipboardSequenceNumber() };
 
     let nom = format!("essai-{:016x}", RandomState::new().hash_one(std::process::id()));
-    let rapport = std::env::temp_dir().join(format!("{nom}.txt"));
+    // Le rapport de l'autre station, dans un dossier d'essai effacé même en échec.
+    let dossier = garde::DossierDEssai::nouveau("presse-papiers-station");
+    let rapport = dossier.chemin().join(format!("{nom}.txt"));
     let sortie = lancer_dans_une_station(&nom, &rapport);
     println!("{}", std::fs::read_to_string(&rapport).unwrap_or_default());
-    let _ = std::fs::remove_file(&rapport);
 
     // SAFETY: simple question.
     let apres = unsafe { GetClipboardSequenceNumber() };
-    assert_eq!(lire_texte().as_deref(), Some(TEMOIN), "le témoin a changé");
+    // Sans montrer ce qu'on y lit : c'est peut-être à quelqu'un d'autre.
+    assert!(lire_texte().as_deref() == Some(TEMOIN), "le témoin a changé");
     assert_eq!(apres, numero, "quelqu'un a touché au presse-papiers ordinaire");
     println!("témoin intact, numéro inchangé ({numero})");
     assert_eq!(sortie, Some(0), "l'essai dans la station a échoué");
@@ -215,7 +219,7 @@ fn garde(nom: &str) {
         .expect("nom de la station courante");
     }
     let fin = texte.iter().position(|u| *u == 0).unwrap_or(0);
-    let ici = String::from_utf16_lossy(&texte[..fin]);
+    let ici = String::from_utf16_lossy(texte.get(..fin).unwrap_or_default());
     assert!(
         nom.starts_with("essai-") && ici == nom,
         "mauvaise station : le presse-papiers n'est pas touché"
@@ -226,8 +230,18 @@ fn essais(nom: &str, r: &mut Rapport) {
     garde(nom);
     r.noter("dans la station de l'essai".into());
     let mut b = Banc::new(nom);
+    copier_coller_couper(&mut b, r);
+    coller_un_texte_d_ailleurs(&mut b, r);
+    coller_un_texte_promis(&mut b, r);
+    coller_d_un_programme_lent(&mut b, r);
+    rien_d_un_programme_trop_lent(&mut b, r);
+    rien_d_une_image(&mut b, r);
+    rien_d_un_programme_fige(&mut b, r);
+    r.noter("tout est bon".into());
+}
 
-    // 1. Copier d'un champ vers les autres logiciels, couper, puis coller.
+/// Étape 1 : copier d'un champ vers les autres logiciels, couper, puis coller.
+fn copier_coller_couper(b: &mut Banc, r: &mut Rapport) {
     b.textes[0] = "aller é😀".into();
     b.image(vec![touche(Key::A, CTRL), touche(Key::C, CTRL)]);
     b.jusqu_a("la copie arrive dans Windows", |_| {
@@ -237,14 +251,16 @@ fn essais(nom: &str, r: &mut Rapport) {
     b.image(vec![touche(Key::V, CTRL)]);
     b.jusqu_a("le texte revient", |b| b.textes[0] == "aller é😀");
     b.image(vec![touche(Key::A, CTRL), touche(Key::X, CTRL)]);
-    assert_eq!(b.textes[0], "");
+    assert!(b.textes[0].is_empty(), "coupé, le texte est encore là");
     r.noter(format!(
         "copier, coller, couper : oui (pire image {:?})",
         b.pire()
     ));
+}
 
-    // 2. Un texte d'un autre logiciel, avec ses fins de ligne.
-    garde(nom);
+/// Étape 2 : un texte d'un autre logiciel, avec ses fins de ligne.
+fn coller_un_texte_d_ailleurs(b: &mut Banc, r: &mut Rapport) {
+    garde(&b.station);
     poser_texte("un\r\ndeux").expect("texte posé");
     b.choisir(1);
     b.image(vec![touche(Key::Insert, Modifiers::SHIFT)]);
@@ -253,11 +269,13 @@ fn essais(nom: &str, r: &mut Rapport) {
         "coller un texte d'ailleurs : oui (pire image {:?})",
         b.pire()
     ));
+}
 
-    // 3. Le presse-papiers tenu par ce programme même, qui ne fournit le texte qu'au moment où on
-    //    le lit (KVMSoft, pour une copie venue de l'autre PC).
+/// Étape 3 : le presse-papiers tenu par ce programme même, qui ne fournit le texte qu'au moment où on le
+/// lit (KVMSoft, pour une copie venue de l'autre PC).
+fn coller_un_texte_promis(b: &mut Banc, r: &mut Rapport) {
     b.vider();
-    let nous = Fournisseur::new(nom, 0);
+    let nous = Fournisseur::new(&b.station, 0);
     let debut = Instant::now();
     b.image(vec![touche(Key::V, CTRL)]);
     b.jusqu_a("le texte promis par nous", |b| b.textes[1] == "promis");
@@ -267,10 +285,12 @@ fn essais(nom: &str, r: &mut Rapport) {
         b.pire()
     ));
     drop(nous);
+}
 
-    // 4. Un programme qui met 1 s à répondre : collé, sans figer.
+/// Étape 4 : un programme qui met 1 s à répondre : collé, sans figer.
+fn coller_d_un_programme_lent(b: &mut Banc, r: &mut Rapport) {
     b.vider();
-    let lent = Fournisseur::new(nom, 1_000);
+    let lent = Fournisseur::new(&b.station, 1_000);
     let debut = Instant::now();
     b.image(vec![touche(Key::V, CTRL)]);
     b.jusqu_a("le texte d'un programme lent", |b| b.textes[1] == "promis");
@@ -280,44 +300,49 @@ fn essais(nom: &str, r: &mut Rapport) {
         b.pire()
     ));
     drop(lent);
+}
 
-    // 5. Un programme qui met 2 s et plus : rien n'est collé, rien ne fige.
+/// Étape 5 : un programme qui met 2 s et plus : rien n'est collé, rien ne fige.
+fn rien_d_un_programme_trop_lent(b: &mut Banc, r: &mut Rapport) {
     b.vider();
-    let lent = Fournisseur::new(nom, 2_200);
+    let lent = Fournisseur::new(&b.station, 2_200);
     b.image(vec![touche(Key::V, CTRL)]);
     b.laisser(3_000);
-    assert_eq!(b.textes[1], "", "collé trop tard");
+    assert!(b.textes[1].is_empty(), "collé trop tard");
     r.noter(format!(
         "programme qui répond en 2,2 s : rien de collé (pire image {:?})",
         b.pire()
     ));
     drop(lent);
+}
 
-    // 6. Une image en 4K, sans texte : rien à lire.
+/// Étape 6 : une image en 4K, sans texte : rien à lire.
+fn rien_d_une_image(b: &mut Banc, r: &mut Rapport) {
     b.vider();
-    garde(nom);
+    garde(&b.station);
     poser_image_4k().expect("image posée");
     b.image(vec![touche(Key::V, CTRL)]);
     b.laisser(300);
-    assert_eq!(b.textes[1], "");
+    assert!(b.textes[1].is_empty(), "collé d'une image");
     r.noter(format!("image en 4K : rien de collé (pire image {:?})", b.pire()));
+}
 
-    // 7. Un programme figé depuis longtemps : il n'est pas lu, et le presse-papiers reste libre.
+/// Étape 7 : un programme figé depuis longtemps : il n'est pas lu, et le presse-papiers reste libre.
+fn rien_d_un_programme_fige(b: &mut Banc, r: &mut Rapport) {
     b.vider();
-    let fige = Fournisseur::fige(nom);
+    let fige = Fournisseur::fige(&b.station);
     b.laisser(7_000);
     // SAFETY: simple question sur une fenêtre de l'essai.
     let vu_fige = unsafe { IsHungAppWindow(HWND(fige.fenetre as *mut _)) }.as_bool();
     b.image(vec![touche(Key::V, CTRL)]);
     b.laisser(300);
     let libre = ouvert(|| ()).is_some();
-    assert_eq!(b.textes[1], "");
+    assert!(b.textes[1].is_empty(), "collé d'un programme figé");
     r.noter(format!(
         "programme figé : vu par Windows {vu_fige}, presse-papiers libre {libre} (pire image {:?})",
         b.pire()
     ));
     assert_eq!(vu_fige, libre, "figé et vu, le presse-papiers doit rester libre");
-    r.noter("tout est bon".into());
 }
 
 /// Deux champs, dessinés sans fenêtre.
@@ -391,7 +416,7 @@ impl Banc {
             }
             std::thread::sleep(Duration::from_millis(10));
         }
-        panic!("{quoi} : jamais arrivé ({:?})", self.textes);
+        panic!("{quoi} : jamais arrivé");
     }
 
     fn laisser(&mut self, ms: u64) {
@@ -420,212 +445,3 @@ const CTRL: Modifiers = Modifiers {
     mac_cmd: false,
     command: true,
 };
-
-// ÉTAT GLOBAL : écrit par le fil de l'essai, lu par la procédure de la fenêtre : Windows l'appelle
-// sans rien lui passer qui soit à nous.
-/// Ce que le fournisseur attend avant de répondre, en millisecondes.
-static ATTENTE: AtomicU64 = AtomicU64::new(0);
-
-/// Un fil qui promet un texte, et ne le fournit qu'au moment où on le lit.
-struct Fournisseur {
-    fil: u32,
-    fenetre: isize,
-    fini: Option<std::thread::JoinHandle<()>>,
-}
-
-impl Fournisseur {
-    fn new(station: &str, attente_ms: u64) -> Fournisseur {
-        ATTENTE.store(attente_ms, Ordering::Release);
-        Fournisseur::lancer(station, true)
-    }
-
-    /// Promet son texte, puis ne répond plus jamais à Windows.
-    fn fige(station: &str) -> Fournisseur {
-        Fournisseur::lancer(station, false)
-    }
-
-    fn lancer(station: &str, repond: bool) -> Fournisseur {
-        garde(station);
-        let (envoi, pret) = mpsc::channel();
-        let fini = std::thread::spawn(move || {
-            let fenetre = fenetre_du_fournisseur();
-            promettre(fenetre);
-            // SAFETY: simple question.
-            let fil = unsafe { GetCurrentThreadId() };
-            envoi.send((fil, fenetre.0 as isize)).expect("prêt");
-            if !repond {
-                // Plus long que l'essai : le programme se termine sans l'attendre.
-                std::thread::sleep(DUREE_MAX);
-                return;
-            }
-            let mut m = MSG::default();
-            // SAFETY: la boucle de messages de ce fil ; la fenêtre y est détruite.
-            unsafe {
-                while GetMessageW(&mut m, None, 0, 0).as_bool() {
-                    DispatchMessageW(&m);
-                }
-                let _ = DestroyWindow(fenetre);
-            }
-        });
-        let (fil, fenetre) = pret.recv().expect("fournisseur prêt");
-        Fournisseur {
-            fil,
-            fenetre,
-            fini: repond.then_some(fini),
-        }
-    }
-}
-
-impl Drop for Fournisseur {
-    fn drop(&mut self) {
-        let Some(fini) = self.fini.take() else {
-            return;
-        };
-        // SAFETY: un message sans rien dedans, à un fil de l'essai.
-        let _ = unsafe { PostThreadMessageW(self.fil, WM_QUIT, WPARAM(0), LPARAM(0)) };
-        let _ = fini.join();
-    }
-}
-
-fn fenetre_du_fournisseur() -> HWND {
-    let classe = WNDCLASSW {
-        lpfnWndProc: Some(reponses),
-        lpszClassName: w!("fournisseur de l'essai"),
-        ..Default::default()
-    };
-    // SAFETY: classe et textes vivants ; déjà enregistrée, l'appel ne fait rien. Une fenêtre de
-    // messages, jamais à l'écran.
-    unsafe {
-        RegisterClassW(&classe);
-        CreateWindowExW(
-            WINDOW_EX_STYLE(0),
-            w!("fournisseur de l'essai"),
-            PCWSTR::null(),
-            WINDOW_STYLE(0),
-            0,
-            0,
-            0,
-            0,
-            Some(HWND_MESSAGE),
-            None,
-            None::<HINSTANCE>,
-            None,
-        )
-        .expect("fenêtre du fournisseur")
-    }
-}
-
-extern "system" fn reponses(h: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
-    if message == WM_RENDERFORMAT {
-        std::thread::sleep(Duration::from_millis(ATTENTE.load(Ordering::Acquire)));
-        poser_ouvert(CF_UNICODETEXT, &octets("promis"));
-        return LRESULT(0);
-    }
-    // SAFETY: le traitement ordinaire de Windows.
-    unsafe { DefWindowProcW(h, message, w, l) }
-}
-
-/// Promet un texte, sans le donner.
-fn promettre(fenetre: HWND) {
-    ouvert_par(Some(fenetre), || {
-        // SAFETY: le presse-papiers est ouvert par ce fil.
-        unsafe {
-            EmptyClipboard().expect("vidé");
-            // Une promesse rend toujours « rien » : ce n'est pas un échec.
-            let _ = SetClipboardData(CF_UNICODETEXT, None);
-        }
-    })
-    .expect("presse-papiers ouvert");
-}
-
-// --- Le presse-papiers de la station où ce programme se trouve. ---
-
-fn octets(texte: &str) -> Vec<u8> {
-    texte
-        .encode_utf16()
-        .chain([0])
-        .flat_map(u16::to_le_bytes)
-        .collect()
-}
-
-fn ouvert<T>(f: impl FnOnce() -> T) -> Option<T> {
-    ouvert_par(None, f)
-}
-
-fn ouvert_par<T>(fenetre: Option<HWND>, f: impl FnOnce() -> T) -> Option<T> {
-    // SAFETY: refermé par ce fil, juste après.
-    unsafe {
-        for _ in 0..20 {
-            if OpenClipboard(fenetre).is_ok() {
-                let r = f();
-                let _ = CloseClipboard();
-                return Some(r);
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
-    }
-    None
-}
-
-fn lire_texte() -> Option<String> {
-    ouvert(|| {
-        // SAFETY: le bloc est à Windows, lu pendant que le presse-papiers est ouvert.
-        unsafe {
-            let bloc = HGLOBAL(GetClipboardData(CF_UNICODETEXT).ok()?.0);
-            let place = GlobalLock(bloc).cast::<u16>();
-            if place.is_null() {
-                return None;
-            }
-            let tout = std::slice::from_raw_parts(place, GlobalSize(bloc) / 2);
-            let fin = tout.iter().position(|u| *u == 0).unwrap_or(tout.len());
-            let texte = String::from_utf16_lossy(&tout[..fin]);
-            let _ = GlobalUnlock(bloc);
-            Some(texte)
-        }
-    })?
-}
-
-fn poser_texte(texte: &str) -> Option<()> {
-    poser(CF_UNICODETEXT, &octets(texte))
-}
-
-/// Une image de 3840 × 2160, en 32 bits.
-fn poser_image_4k() -> Option<()> {
-    let (l, h) = (3840i32, 2160i32);
-    let mut image = Vec::new();
-    for n in [40, l, h, 1 | (32 << 16), 0, l * h * 4, 0, 0, 0, 0] {
-        image.extend(n.to_le_bytes());
-    }
-    image.resize(40 + (l * h * 4) as usize, 0x7f);
-    poser(CF_DIB, &image)
-}
-
-/// Une fenêtre à nous doit tenir le presse-papiers, sinon Windows refuse ce qu'on y pose.
-fn poser(format: u32, octets: &[u8]) -> Option<()> {
-    let fenetre = fenetre_du_fournisseur();
-    let pose = ouvert_par(Some(fenetre), || {
-        // SAFETY: le presse-papiers est ouvert par ce fil.
-        unsafe { EmptyClipboard() }.is_ok() && poser_ouvert(format, octets)
-    });
-    // SAFETY: fenêtre créée juste au-dessus, sur ce fil.
-    let _ = unsafe { DestroyWindow(fenetre) };
-    pose?.then_some(())
-}
-
-fn poser_ouvert(format: u32, octets: &[u8]) -> bool {
-    // SAFETY: un bloc neuf de la bonne taille (on ne vérifie pas que `GlobalLock` l'a verrouillé) ;
-    // accepté, il est à Windows ; refusé, libéré ici.
-    unsafe {
-        let Ok(bloc) = GlobalAlloc(GMEM_MOVEABLE, octets.len()) else {
-            return false;
-        };
-        let place = GlobalLock(bloc).cast::<u8>();
-        std::ptr::copy_nonoverlapping(octets.as_ptr(), place, octets.len());
-        let _ = GlobalUnlock(bloc);
-        let pose = SetClipboardData(format, Some(HANDLE(bloc.0))).is_ok();
-        if !pose {
-            let _ = GlobalFree(Some(bloc));
-        }
-        pose
-    }
-}

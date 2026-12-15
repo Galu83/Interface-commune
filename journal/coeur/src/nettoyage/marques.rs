@@ -17,6 +17,10 @@ pub(crate) const DATE: &str = "<date>";
 /// La suite d'un chemin.
 pub(super) const SUITE: &str = r"\…";
 
+/// Les marques qui s'écrivent toujours de même. Une marque neuve s'ajoute ici : sans cela, elle
+/// serait reprise au second nettoyage, et `verifier` (les essais) le verrait.
+pub(crate) const MARQUES: [&str; 5] = [ADRESSE, RESEAU, CHEMIN, HEURE, DATE];
+
 /// Ce qui précède l'empreinte d'un nom.
 const NOM: &str = "<nom#";
 /// Ce qui précède l'empreinte d'un numéro, ou d'un appareil. Pas de `<` : posée avant que les
@@ -36,21 +40,24 @@ pub(super) fn numero(empreinte: &str) -> String {
     format!("{NUMERO}{empreinte}")
 }
 
+/// Le mot écrit à `i` est-il celui d'une marque de numéro (le `numéro` de `#numéro-…`), même
+/// suivie d'autre chose que son empreinte ? Il n'annonce rien : sans cela, la marque serait
+/// coupée en deux, et nettoyer deux fois changerait encore le message.
+pub(super) fn mot_d_une_marque(c: &[char], i: usize) -> bool {
+    i > 0 && ecrit(c, i - 1, NUMERO)
+}
+
 /// La longueur de la marque qui commence à `i`, s'il y en a une.
 pub(crate) fn longueur(c: &[char], i: usize) -> Option<usize> {
     let l = |t: &str| t.chars().count();
     match a(c, i) {
-        '<' => [ADRESSE, RESEAU, CHEMIN, HEURE, DATE]
-            .into_iter()
-            .find(|m| ecrit(c, i, m))
-            .map(l)
-            .or_else(|| {
-                let fin = l(NOM) + EMPREINTE;
-                (ecrit(c, i, NOM) && empreinte(c, i + l(NOM)) && a(c, i + fin) == '>').then_some(fin + 1)
-            }),
+        '<' => MARQUES.into_iter().find(|m| ecrit(c, i, m)).map(l).or_else(|| {
+            let fin = l(NOM) + EMPREINTE;
+            (ecrit(c, i, NOM) && chiffres(c, i + l(NOM)) && a(c, i + fin) == '>').then_some(fin + 1)
+        }),
         '#' => {
             let fin = l(NUMERO) + EMPREINTE;
-            (ecrit(c, i, NUMERO) && empreinte(c, i + l(NUMERO)) && !lettre(a(c, i + fin))).then_some(fin)
+            (ecrit(c, i, NUMERO) && chiffres(c, i + l(NUMERO)) && !lettre(a(c, i + fin))).then_some(fin)
         }
         '%' => DossierDuProfil::TOUS
             .into_iter()
@@ -68,6 +75,12 @@ pub(crate) fn longueur(c: &[char], i: usize) -> Option<usize> {
     }
 }
 
+/// Une marque à empreinte (un nom, un numéro, un appareil) commence-t-elle à `i` ? Ses six signes
+/// viennent du sel : aucune règle ne doit regarder lesquels.
+pub(super) fn a_empreinte(c: &[char], i: usize) -> bool {
+    (ecrit(c, i, NOM) || ecrit(c, i, NUMERO)) && longueur(c, i).is_some()
+}
+
 /// `\…`, rien d'autre derrière : la fin d'un chemin déjà raccourci.
 fn suite(c: &[char], i: usize) -> Option<usize> {
     let n = SUITE.chars().count();
@@ -76,6 +89,6 @@ fn suite(c: &[char], i: usize) -> Option<usize> {
 }
 
 /// Les chiffres d'une empreinte : en minuscules, comme nous les écrivons.
-fn empreinte(c: &[char], i: usize) -> bool {
+fn chiffres(c: &[char], i: usize) -> bool {
     (i..i + EMPREINTE).all(|j| matches!(a(c, j), '0'..='9' | 'a'..='f'))
 }

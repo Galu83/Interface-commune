@@ -1,7 +1,7 @@
 //! La forme de la ligne : composée, puis relue.
 
 use journal_commun_coeur::forme::{LIGNE_MAX, en_tete};
-use journal_commun_coeur::{Heure, Niveau, composer, nettoyer, relire};
+use journal_commun_coeur::{Heure, NiveauDeLigne, composer, nettoyer, relire};
 use proptest::prelude::*;
 
 use super::{caches, sel};
@@ -13,7 +13,7 @@ fn heure() -> Heure {
 fn ligne(message: &str) -> String {
     composer(
         heure(),
-        Niveau::Info,
+        NiveauDeLigne::Info,
         "essai.forme",
         &nettoyer(message, &caches(), &sel()),
     )
@@ -26,9 +26,9 @@ fn une_ligne_composee() {
         "2031-02-03 04:05:06,007 [INFO] essai.forme : bonjour"
     );
     for (niveau, nom) in [
-        (Niveau::Info, "INFO"),
-        (Niveau::Attention, "ATTENTION"),
-        (Niveau::Erreur, "ERREUR"),
+        (NiveauDeLigne::Info, "INFO"),
+        (NiveauDeLigne::Attention, "ATTENTION"),
+        (NiveauDeLigne::Erreur, "ERREUR"),
     ] {
         let l = composer(heure(), niveau, "a", &nettoyer("x", &caches(), &sel()));
         assert_eq!(l, format!("2031-02-03 04:05:06,007 [{nom}] a : x"));
@@ -50,7 +50,7 @@ fn un_message_tient_sur_une_seule_ligne() {
     // Une fausse ligne glissée dans un message n'en devient pas une.
     let piege = ligne("x\n2031-02-03 04:05:06,007 [ERREUR] faux : y");
     assert_eq!(piege.lines().count(), 1);
-    assert_eq!(relire(&piege).unwrap().niveau, Niveau::Info);
+    assert_eq!(relire(&piege).unwrap().niveau, NiveauDeLigne::Info);
     assert_eq!(ligne(""), debut);
     assert_eq!(relire(&ligne("")).unwrap().message, "");
 }
@@ -58,14 +58,16 @@ fn un_message_tient_sur_une_seule_ligne() {
 #[test]
 fn un_auteur_qui_ne_convient_pas_est_corrige() {
     let n = nettoyer("x", &caches(), &sel());
-    let l = composer(heure(), Niveau::Info, "un auteur : é]", &n);
+    let l = composer(heure(), NiveauDeLigne::Info, "un auteur : é]", &n);
     assert_eq!(relire(&l).unwrap().auteur, "un-auteur-----");
     assert_eq!(
-        relire(&composer(heure(), Niveau::Info, "", &n)).unwrap().auteur,
+        relire(&composer(heure(), NiveauDeLigne::Info, "", &n))
+            .unwrap()
+            .auteur,
         "-"
     );
     let long = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz";
-    assert!(relire(&composer(heure(), Niveau::Info, long, &n)).is_some());
+    assert!(relire(&composer(heure(), NiveauDeLigne::Info, long, &n)).is_some());
 }
 
 #[test]
@@ -80,7 +82,7 @@ fn une_ligne_relue() {
     let l = relire("2031-02-03 04:05:06,007 [ERREUR] essai : un : deux").unwrap();
     assert_eq!(
         (l.heure, l.niveau, l.auteur, l.message),
-        (heure(), Niveau::Erreur, "essai", "un : deux")
+        (heure(), NiveauDeLigne::Erreur, "essai", "un : deux")
     );
 }
 
@@ -143,10 +145,10 @@ proptest! {
         n in 0usize..3,
     ) {
         let quand = Heure::new(annee, mois, jour, h, m, s, ms).unwrap();
-        let l = composer(quand, Niveau::TOUS[n], "essai", &nettoyer(&message, &caches(), &sel()));
+        let l = composer(quand, NiveauDeLigne::TOUS[n], "essai", &nettoyer(&message, &caches(), &sel()));
         prop_assert!(l.lines().count() == 1, "{l:?}");
         let lue = relire(&l).unwrap();
-        prop_assert_eq!((lue.heure, lue.niveau, lue.auteur), (quand, Niveau::TOUS[n], "essai"));
+        prop_assert_eq!((lue.heure, lue.niveau, lue.auteur), (quand, NiveauDeLigne::TOUS[n], "essai"));
     }
 
     /// Aucun texte ne fait planter la lecture.

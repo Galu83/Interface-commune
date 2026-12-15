@@ -3,7 +3,7 @@
 //!
 //! Aucune fenêtre : l'exemple écrit deux captures PNG en clair, la section repliée puis
 //! ouverte (comme si on était arrivé par « Rechercher un paramètre ») :
-//! `cargo run --example section_repliable [-- <dossier>]` (sans dossier : le dossier temporaire).
+//! `cargo run --example section_repliable [-- <dossier>]` (sans dossier : `.local/essais/section_repliable` du dépôt).
 //!
 //! Dans un vrai logiciel :
 //!
@@ -14,6 +14,16 @@
 //! // Et les mêmes mots dans `Page::new(..).avec_mots(&["Réglages avancés", "Délai"])`,
 //! // sinon « Rechercher un paramètre » ne trouve pas la page.
 //! ```
+
+#![allow(
+    clippy::print_stderr,
+    clippy::print_stdout,
+    reason = "un exemple écrit ce qu'il a fait"
+)]
+
+// Le dossier des essais du dépôt, dit à un seul endroit.
+#[path = "../tests/commun/dossier.rs"]
+mod dossier;
 
 use std::path::PathBuf;
 
@@ -81,7 +91,7 @@ impl Reglages for Exemple {
 fn principal() -> Result<(), String> {
     let dossier = std::env::args_os()
         .nth(1)
-        .map_or_else(std::env::temp_dir, PathBuf::from);
+        .map_or_else(|| dossier::dossier_des_essais("section_repliable"), PathBuf::from);
     let exemple = Exemple {
         identite: Identite {
             nom: "Exemple".into(),

@@ -6,6 +6,7 @@ use std::time::{Duration, Instant, SystemTime};
 use journal_commun_coeur::forme::Heure;
 use journal_commun_coeur::nettoyage::DossierDuProfil;
 use journal_commun_coeur::rapport::Windows;
+use journal_commun_coeur::tenue::declaration;
 
 use super::{Bord, Compte, appels, avec_ses_domaines, avec_ses_mots};
 
@@ -93,7 +94,11 @@ impl Bord for BordWindows {
     }
 
     fn noms_lents(&self) -> Vec<String> {
-        // Aucun ne se fait attendre : tout se lit sur ce PC.
+        // JAMAIS EN PRODUCTION : aucun nom ne se fait attendre, tout se lit sur ce PC (plus rien
+        // n'est demandé au réseau). L'attente des noms lents (`noms.rs`, `Savoir::Rapides`) ne
+        // sert donc qu'aux essais. Elle reste : `Bord` est public, les essais des projets
+        // l'implémentent ; et un nom lent, s'il revenait, ne doit pas retenir le journal
+        // (`docs/DECISIONS.md`).
         Vec::new()
     }
 
@@ -115,7 +120,7 @@ impl Bord for BordWindows {
     }
 
     fn declarations(&self) -> Option<PathBuf> {
-        Some(appels::dossier(DossierDuProfil::Local)?.join("JournauxPartages"))
+        Some(appels::dossier(DossierDuProfil::Local)?.join(declaration::DOSSIER))
     }
 }
 
@@ -148,5 +153,40 @@ mod essais {
         assert!(appels::compte().is_some());
         let mal_finis = pc.noms().iter().filter(|n| n.contains('\0')).count();
         assert_eq!(mal_finis, 0, "un nom garde la fin de son tampon");
+    }
+
+    /// Les noms à cacher sont ceux de la session, du dossier du profil et du PC, et seulement eux ;
+    /// les variables d'environnement disent les mêmes. Aucune valeur ne s'affiche si l'essai échoue.
+    #[test]
+    fn les_noms_sont_ceux_de_ce_pc() {
+        let pc = BordWindows::new();
+        // Le temps écoulé avance : lu encore et encore, sans attendre, il finit par changer. Lu un
+        // nombre borné de fois (bien plus qu'il n'en faut à l'horloge du PC, qui change toutes les
+        // 100 ns au plus) : une horloge arrêtée fait échouer l'essai, sans le bloquer.
+        const LECTURES_MAX: u32 = 10_000_000;
+        let avant = pc.ecoule();
+        let apres = (0..LECTURES_MAX).map(|_| pc.ecoule()).find(|e| *e != avant);
+        assert!(apres > Some(avant), "le temps écoulé n'avance pas");
+        let noms = pc.noms();
+        let a = |nom: &str| noms.iter().any(|n| n.eq_ignore_ascii_case(nom));
+        let variable = |nom| std::env::var(nom).unwrap_or_default();
+        let session = appels::session().unwrap_or_default();
+        assert!(session.eq_ignore_ascii_case(&variable("USERNAME")));
+        assert!(a(&session));
+        // Le nom du PC vient de Windows, pas seulement de la variable du domaine, qui le répète.
+        let du_pc = appels::noms_du_pc();
+        assert!(
+            du_pc
+                .iter()
+                .any(|n| n.eq_ignore_ascii_case(&variable("COMPUTERNAME")))
+        );
+        assert!(du_pc.iter().all(|n| !n.is_empty()));
+        let profil = PathBuf::from(variable("USERPROFILE"));
+        assert!(a(profil.file_name().and_then(|n| n.to_str()).unwrap_or("?")));
+        // Les autres dossiers du profil n'y mettent pas leur nom (« Roaming », « Local »).
+        assert!(!a("Roaming") && !a("Local"));
+        assert!(pc.noms_lents().is_empty());
+        let ici = std::env::current_dir().unwrap();
+        assert!(appels::chemin_court(&ici).is_some_and(|c| c.is_dir()));
     }
 }

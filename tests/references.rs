@@ -13,26 +13,36 @@
 //!   nouvelle), puis compare toutes les autres.
 //!
 //! Les images dépendent des polices Segoe de Windows : leur empreinte est gardée dans
-//! `tests/references/polices.txt`. Sur un poste dont les polices diffèrent (une autre version
-//! de Windows, le serveur de la CI), la comparaison est sautée avec un message, et les images
-//! rendues vont dans `captures/references-ici/` : la comparaison n'a de sens qu'avec les
-//! mêmes polices.
+//! `tests/references/polices.txt`, qui doit exister. La comparaison n'a de sens qu'avec les
+//! mêmes polices ; **elle ne se saute jamais sans le dire** : des polices
+//! absentes ou différentes font échouer l'essai, sauf sur un poste déclaré « ailleurs »
+//! (`REFERENCES=ailleurs`, posé par la CI, dont le serveur a d'autres polices). Là, la
+//! comparaison est sautée avec un message, et les images rendues vont dans
+//! `captures/references-ici/`. Sur le PC de développement, un échec pour polices différentes
+//! veut dire que Windows les a changées : regarder les images rendues, puis refaire les
+//! références sur décision écrite.
 
 #![cfg(windows)]
 #![allow(
+    clippy::expect_used,
     clippy::panic,
-    reason = "une image qui ne se dessine pas doit arrêter l'essai, aussi hors des `#[test]`"
+    reason = "une image illisible doit faire échouer l'essai"
 )]
+#![allow(clippy::print_stderr, reason = "l'essai dit ce qu'il saute ou réécrit")]
 
 #[path = "references/logiciel.rs"]
 mod logiciel;
+#[path = "references/signaler.rs"]
+mod signaler;
 
 use std::path::{Path, PathBuf};
 
 use interface_commune::capture::{self, Image, Options};
 use interface_commune::dessin::{self, Genre};
 use interface_commune::parametres::Parametres;
-use interface_commune::toutes_faites::{self, Bouton, Champ, Choix, EtatSimple, Simple, Ton};
+use interface_commune::toutes_faites::{
+    self, Bouton, Champ, ChoixSimple, EtatLecture, EtatSimple, Lecture, Simple, Ton,
+};
 use interface_commune::{
     EtatMiseAJour, Logiciel, Reglages, Rgb, Valeur, couleurs, nuancier, polices, seuils, textes,
 };
@@ -135,27 +145,8 @@ fn toutes_les_images() -> Vec<(String, Image)> {
         "parametres-general-clair-150".into(),
         capture::parametres(reglages, Some("general"), a_150(clair())),
     );
-    // La page Mise à jour, dans chacun de ses états.
-    for (nom, e) in [
-        ("inconnu", EtatMiseAJour::Inconnu),
-        ("recherche", EtatMiseAJour::Recherche),
-        ("prete", EtatMiseAJour::Prete("2.5.0".into())),
-        (
-            "erreur",
-            EtatMiseAJour::Erreur("Le serveur ne répond pas.".into()),
-        ),
-        ("coupee", EtatMiseAJour::Coupee),
-        (
-            "information",
-            EtatMiseAJour::Information("Une information inventée.".into()),
-        ),
-    ] {
-        let l = Fictif::avec_mise_a_jour(e);
-        let cle = interface_commune::parametres::modele::MISE_A_JOUR;
-        ajouter(
-            format!("mise-a-jour-{nom}-clair"),
-            capture::parametres(&l, Some(cle), clair()),
-        );
+    for (nom, image) in images_mise_a_jour() {
+        ajouter(nom, image);
     }
     // La carte « Conserver ces modifications ? ».
     let mut s = Parametres::new(reglages, Some("general"));
@@ -170,16 +161,67 @@ fn toutes_les_images() -> Vec<(String, Image)> {
         "parametres-conserver-clair".into(),
         capture::parametres_de(&mut s, reglages, clair()),
     );
-    // Les fenêtres toutes faites et les contrôles.
+    // Une recherche qui ne trouve rien.
+    let mut s = Parametres::new(reglages, Some("general"));
+    s.recherche = "introuvable".into();
+    for o in [clair(), sombre()] {
+        ajouter(
+            format!("parametres-recherche-vide-{}", theme(o)),
+            capture::parametres_de(&mut s, reglages, o),
+        );
+    }
+    for (nom, image) in images_des_fenetres(&fictif)
+        .into_iter()
+        .chain(images_ecrans_pas_vus())
+        .chain(signaler::images())
+    {
+        ajouter(nom, image);
+    }
+    images
+}
+
+/// La page Mise à jour, dans chacun de ses états.
+fn images_mise_a_jour() -> Vec<(String, Result<Image, String>)> {
+    [
+        ("inconnu", EtatMiseAJour::Inconnu),
+        ("recherche", EtatMiseAJour::Recherche),
+        ("prete", EtatMiseAJour::Prete("2.5.0".into())),
+        (
+            "erreur",
+            EtatMiseAJour::Erreur("Le serveur ne répond pas.".into()),
+        ),
+        ("coupee", EtatMiseAJour::Coupee),
+        (
+            "information",
+            EtatMiseAJour::Information("Une information inventée.".into()),
+        ),
+    ]
+    .into_iter()
+    .map(|(nom, e)| {
+        let l = Fictif::avec_mise_a_jour(e);
+        let cle = interface_commune::parametres::modele::MISE_A_JOUR;
+        (
+            format!("mise-a-jour-{nom}-clair"),
+            capture::parametres(&l, Some(cle), clair()),
+        )
+    })
+    .collect()
+}
+
+/// Les fenêtres toutes faites, les contrôles et les cases d'un écran débranché.
+fn images_des_fenetres(fictif: &Fictif) -> Vec<(String, Result<Image, String>)> {
+    let mut images = Vec::new();
+    let mut ajouter = |nom: String, image: Result<Image, String>| images.push((nom, image));
     for o in [clair(), sombre()] {
         ajouter(
             format!("version-prete-{}", theme(o)),
-            fenetre_simple(&version_prete(&fictif), o),
+            fenetre_simple(&version_prete(fictif), o),
         );
         ajouter(
             format!("fenetre-simple-{}", theme(o)),
             fenetre_simple(&simple_complete(), o),
         );
+        ajouter(format!("fenetre-lecture-{}", theme(o)), fenetre_lecture(o));
         ajouter(
             format!("controles-{}", theme(o)),
             capture::dessin(egui::vec2(480.0, 900.0), o, controles),
@@ -188,9 +230,6 @@ fn toutes_les_images() -> Vec<(String, Image)> {
             format!("cases-debranchees-{}", theme(o)),
             capture::dessin(egui::vec2(360.0, 200.0), o, cases_debranchees),
         );
-    }
-    for (nom, image) in images_ecrans_pas_vus().into_iter().chain(images_signaler()) {
-        ajouter(nom, image);
     }
     images
 }
@@ -214,78 +253,6 @@ fn images_ecrans_pas_vus() -> Vec<(String, Result<Image, String>)> {
     }
     images
 }
-
-/// La fenêtre « Signaler un problème » : ses deux écrans, un échec, le texte agrandi (150 %, et
-/// 200 % dans la plus petite fenêtre), en anglais.
-fn images_signaler() -> Vec<(String, Result<Image, String>)> {
-    use interface_commune::signaler::{self, EtatSignaler};
-    let fenetre = |t: &textes::Textes, taille: [f32; 2], o: Options, mut e: EtatSignaler| {
-        capture::dessin(taille.into(), o, |ui, p| {
-            signaler::dessiner(ui, p, t, &mut e);
-        })
-    };
-    let decrit = || {
-        let mut e = EtatSignaler::default();
-        e.description = "Le volet ne s'ouvre plus après une mise en veille.\nLe menu, lui, marche.".into();
-        e
-    };
-    let rapport = || {
-        let mut e = EtatSignaler::default();
-        e.rapport_pret(RAPPORT);
-        e
-    };
-    let mut echec = decrit();
-    echec.preparation_ratee("Le journal ne peut pas être lu pour l'instant.");
-    let (fr, taille, petite) = (&textes::FRANCAIS, signaler::TAILLE, signaler::TAILLE_MIN);
-    let a_200 = Options {
-        echelle: 2.0,
-        ..clair()
-    };
-    let mut images = vec![
-        ("signaler-echec-clair".into(), fenetre(fr, taille, clair(), echec)),
-        (
-            "signaler-rapport-clair-150".into(),
-            fenetre(fr, taille, a_150(clair()), rapport()),
-        ),
-        (
-            "signaler-rapport-petite-clair-200".into(),
-            fenetre(fr, petite, a_200, rapport()),
-        ),
-        (
-            "signaler-description-anglais-clair".into(),
-            fenetre(&textes::ANGLAIS, taille, clair(), EtatSignaler::default()),
-        ),
-    ];
-    for o in [clair(), sombre()] {
-        let th = theme(o);
-        images.push((
-            format!("signaler-description-{th}"),
-            fenetre(fr, taille, o, decrit()),
-        ));
-        images.push((
-            format!("signaler-rapport-{th}"),
-            fenetre(fr, taille, o, rapport()),
-        ));
-    }
-    images
-}
-
-/// Un rapport inventé.
-const RAPPORT: &str = "Fictif 2.4.0
-Windows 11
-
-Ce qui s'est passé :
-Le volet ne s'ouvre plus après une mise en veille.
-
-Les dernières lignes du journal :
-+00:00:00 [info] demarrage : Fictif 2.4.0 démarre.
-+00:00:01 [info] ecrans : 2 écrans trouvés.
-+00:12:31 [info] veille : le PC se met en veille.
-+00:47:02 [info] veille : Windows sort de veille.
-+00:47:03 [attention] ecrans : 1 écran trouvé au lieu de 2, celui de <nom#4f2a> ne répond pas ; nouvel essai dans 2 secondes.
-+00:47:05 [erreur] volet : le dessin du volet a échoué (répété 12 fois).
-+00:48:40 [info] menu : « Ouvrir le journal » choisi.
-";
 
 /// Un bandeau de chaque ton.
 fn bandeaux(ui: &mut egui::Ui, p: &interface_commune::Palette) {
@@ -313,7 +280,7 @@ fn cases_debranchees(ui: &mut egui::Ui, p: &interface_commune::Palette) {
     use interface_commune::briques::{self, Brique, Case};
     let case = |lettre, rang: usize, place: Option<[i32; 4]>, debranche: bool| Case {
         lettre: Some(lettre),
-        couleur: Some(couleurs::palette()[rang]),
+        couleur: couleurs::palette().get(rang).copied(),
         place,
         debranche,
         ..Default::default()
@@ -379,7 +346,7 @@ fn simple_complete() -> Simple {
             libelle: "Nom de la copie".into(),
             valeur: "Salon".into(),
         }),
-        choix: Some(Choix {
+        choix: Some(ChoixSimple {
             cle: "ou".into(),
             libelle: "Où la ranger".into(),
             valeur: "ici".into(),
@@ -400,6 +367,20 @@ fn fenetre_simple(s: &Simple, o: Options) -> Result<Image, String> {
     let mut e = EtatSimple::default();
     capture::dessin(egui::vec2(s.largeur_fenetre(), 440.0), o, |ui, p| {
         toutes_faites::dessiner_simple(ui, p, &textes::FRANCAIS, s, &mut e);
+    })
+}
+
+/// La fenêtre de lecture (bloc I) : un texte inventé de deux paragraphes, le mot lu surligné
+/// dans le premier.
+fn fenetre_lecture(o: Options) -> Result<Image, String> {
+    let mut l = Lecture::de(
+        "Une page inventée, lue à voix haute : le mot lu est surligné et la page le suit.\n\n\
+         Un clic sur un mot reprend la lecture là, au mot choisi.",
+    );
+    l.mot = Some(5);
+    let mut e = EtatLecture::default();
+    capture::dessin(egui::vec2(480.0, 240.0), o, |ui, p| {
+        toutes_faites::dessiner_lecture(ui, p, &l, &mut e);
     })
 }
 
@@ -501,15 +482,15 @@ fn ecart(attendue: &Image, rendue: &Image) -> Option<(String, Option<Image>)> {
     }
     let mut image = rendue.clone();
     let mut differents = 0;
-    for (i, (a, r)) in attendue.rvba.chunks(4).zip(rendue.rvba.chunks(4)).enumerate() {
+    let pixels = attendue.rvba.chunks(4).zip(rendue.rvba.chunks(4));
+    for ((a, r), px) in pixels.zip(image.rvba.chunks_mut(4)) {
         let loin = a.iter().zip(r).any(|(x, y)| x.abs_diff(*y) > ECART_PERMIS);
-        let px = &mut image.rvba[i * 4..i * 4 + 4];
         if loin {
             differents += 1;
             px.copy_from_slice(&[255, 0, 0, 255]);
-        } else {
+        } else if let &mut [rouge, vert, bleu, _] = px {
             // Le reste en gris pâle, pour voir où sont les écarts.
-            let g = (u16::from(px[0]) + u16::from(px[1]) + u16::from(px[2])) / 6 + 128;
+            let g = (u16::from(rouge) + u16::from(vert) + u16::from(bleu)) / 6 + 128;
             px.copy_from_slice(&[g as u8, g as u8, g as u8, 255]);
         }
     }
@@ -522,10 +503,47 @@ fn ecart(attendue: &Image, rendue: &Image) -> Option<(String, Option<Image>)> {
     })
 }
 
+/// Écrit les images de référence qui n'existent pas encore.
+fn ajouter_celles_qui_manquent(images: &[(String, Image)], dossier: &Path) {
+    for (nom, image) in images {
+        let f = dossier.join(format!("{nom}.png"));
+        if !f.exists() {
+            image.enregistrer(&f).expect("écriture");
+            eprintln!("image de référence nouvelle : {nom}");
+        }
+    }
+}
+
+/// Les polices d'ici ne sont pas celles des références : les images rendues vont dans
+/// `captures/references-ici/` ; l'essai échoue, sauf sur un poste déclaré ailleurs.
+fn autres_polices(images: &[(String, Image)], attendue: &str, empreinte: &str, ailleurs: bool) {
+    let ici = dossier_des_captures("references-ici");
+    for (nom, image) in images {
+        drop(image.enregistrer(&ici.join(format!("{nom}.png"))));
+    }
+    let pourquoi = format!(
+        "Polices différentes de celles des références (images rendues dans {}).\nAttendu :\n{attendue}Ici :\n{empreinte}",
+        ici.display()
+    );
+    assert!(
+        ailleurs,
+        "{pourquoi}Sur le PC de développement : Windows a changé ses polices ; regarder les \
+         images rendues, puis refaire les références sur décision écrite (REFERENCES=refaire). \
+         Sur un autre poste : le déclarer (REFERENCES=ailleurs)."
+    );
+    eprintln!("{pourquoi}Poste déclaré ailleurs : comparaison sautée.");
+}
+
 #[test]
 fn le_rendu_reste_celui_des_references() {
+    let ailleurs = std::env::var("REFERENCES").as_deref() == Ok("ailleurs");
     if polices::polices().is_err() {
-        eprintln!("Polices Segoe absentes : pas d'images de référence ici.");
+        assert!(
+            ailleurs,
+            "Polices Segoe absentes : la comparaison des images ne peut pas se faire. \
+             Sur un poste où c'est attendu, le déclarer : REFERENCES=ailleurs."
+        );
+        eprintln!("Polices Segoe absentes, poste déclaré ailleurs : comparaison sautée.");
         return;
     }
     let dossier = dossier_des_references();
@@ -534,7 +552,7 @@ fn le_rendu_reste_celui_des_references() {
     let images = toutes_les_images();
 
     if std::env::var("REFERENCES").as_deref() == Ok("refaire") {
-        let _ = std::fs::remove_dir_all(&images_dossier);
+        drop(std::fs::remove_dir_all(&images_dossier));
         for (nom, image) in &images {
             image
                 .enregistrer(&images_dossier.join(format!("{nom}.png")))
@@ -546,31 +564,23 @@ fn le_rendu_reste_celui_des_references() {
     }
 
     let attendue = std::fs::read_to_string(dossier.join("polices.txt")).unwrap_or_default();
-    let ajouter = std::env::var("REFERENCES").as_deref() == Ok("ajouter");
+    assert!(
+        !attendue.trim().is_empty(),
+        "tests/references/polices.txt manque ou est vide : sans lui, rien ne se compare. \
+         Le reprendre de Git, ou refaire les références sur décision écrite (REFERENCES=refaire)."
+    );
     // Jamais avec d'autres polices que celles des références déjà là.
-    if ajouter && attendue.replace("\r\n", "\n") == empreinte {
-        for (nom, image) in &images {
-            let f = images_dossier.join(format!("{nom}.png"));
-            if !f.exists() {
-                image.enregistrer(&f).expect("écriture");
-                eprintln!("image de référence nouvelle : {nom}");
-            }
-        }
+    if std::env::var("REFERENCES").as_deref() == Ok("ajouter") && attendue.replace("\r\n", "\n") == empreinte
+    {
+        ajouter_celles_qui_manquent(&images, &images_dossier);
     }
     if attendue.replace("\r\n", "\n") != empreinte {
-        let ici = dossier_des_captures("references-ici");
-        for (nom, image) in &images {
-            let _ = image.enregistrer(&ici.join(format!("{nom}.png")));
-        }
-        eprintln!(
-            "Polices différentes de celles des références : comparaison sautée (images rendues dans {}).\nAttendu :\n{attendue}Ici :\n{empreinte}",
-            ici.display()
-        );
+        autres_polices(&images, &attendue, &empreinte, ailleurs);
         return;
     }
 
     let ecarts_dossier = dossier_des_captures("references-ecarts");
-    let _ = std::fs::remove_dir_all(&ecarts_dossier);
+    drop(std::fs::remove_dir_all(&ecarts_dossier));
     let mut fautes = Vec::new();
     for (nom, rendue) in &images {
         let Some(reference) = lire(&images_dossier.join(format!("{nom}.png"))) else {
@@ -578,9 +588,9 @@ fn le_rendu_reste_celui_des_references() {
             continue;
         };
         if let Some((pourquoi, image_ecart)) = ecart(&reference, rendue) {
-            let _ = rendue.enregistrer(&ecarts_dossier.join(format!("{nom}.png")));
+            drop(rendue.enregistrer(&ecarts_dossier.join(format!("{nom}.png"))));
             if let Some(i) = image_ecart {
-                let _ = i.enregistrer(&ecarts_dossier.join(format!("{nom}-ecarts.png")));
+                drop(i.enregistrer(&ecarts_dossier.join(format!("{nom}-ecarts.png"))));
             }
             fautes.push(format!("{nom} : {pourquoi}"));
         }

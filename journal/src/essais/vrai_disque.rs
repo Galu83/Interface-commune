@@ -8,27 +8,31 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Barrier};
-use std::thread::{scope, spawn};
+use std::time::{Duration, Instant};
 
 use journal_commun_coeur::nettoyage::{Caches, nettoyer};
-use journal_commun_coeur::tenue::{Noms, tourner};
-use journal_commun_coeur::{Heure, Niveau, Sel};
+use journal_commun_coeur::tenue::{Noms, TAILLE_LIMITE, declaration, tourner};
+use journal_commun_coeur::{Heure, NiveauDeLigne, Sel};
 
-use super::outils::{ANCIEN, COPIES, EN_TETE, JOURNAL, LOGICIEL};
-use crate::bord::formes;
+use super::outils::{ANCIEN, COPIES, EN_TETE, JOURNAL, LOGICIEL, LONGTEMPS, lancer};
+use crate::bord::{Bord, BordWindows, formes};
 use crate::disque::{Disque, Lu, VraiDisque};
 use crate::plume::{Cahier, Note, Plume, RAFALE};
 
-/// Un dossier d'essai neuf, effacé à la fin.
+/// Un dossier d'essai neuf, effacé à la fin. Il est pris dans le dossier de compilation (son
+/// `tmp`, comme `CARGO_TARGET_TMPDIR`, que cargo ne donne qu'aux essais de `tests/`) : rien ne
+/// reste dans le dépôt, même si un essai s'arrête avant d'avoir rangé.
 struct Dossier(PathBuf);
 
 impl Dossier {
     fn new(nom: &str) -> Self {
-        let paquet = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap());
-        // Dossier par dossier : avec un « / », et sans espace dans le chemin, `mklink` croit lire
-        // une option.
-        let racine = paquet.parent().unwrap();
-        let essais = racine.join(".local").join("essais").join("journal");
+        // `<compilation>/debug/deps/journal_commun-….exe`.
+        let exe = std::env::current_exe().unwrap();
+        let compilation = exe.ancestors().nth(3).unwrap();
+        // Sans « / » : avec un « / », et sans espace dans le chemin, `mklink` croit lire une
+        // option.
+        let compilation = PathBuf::from(compilation.to_str().unwrap().replace('/', "\\"));
+        let essais = compilation.join("tmp").join("journal");
         let d = essais.join(format!("{nom}-{}", std::process::id()));
         fs::create_dir_all(&d).unwrap();
         Self(d)
@@ -47,7 +51,7 @@ impl Dossier {
     }
 
     fn disque_dans(&self, dossier: &Path) -> VraiDisque {
-        let declaration = self.0.join("JournauxPartages").join("essai.json");
+        let declaration = self.0.join(declaration::DOSSIER).join("essai.json");
         VraiDisque::new(dossier.to_path_buf(), &noms(), Some(declaration))
     }
 }
@@ -63,30 +67,49 @@ fn noms() -> Noms {
 }
 
 fn plume(d: &Dossier) -> Plume {
-    Plume::new(Arc::new(d.disque()), LOGICIEL, noms())
+    Plume::new(
+        Arc::new(d.disque()),
+        Arc::new(BordWindows::new()),
+        LOGICIEL,
+        noms(),
+    )
 }
 
 /// Écrit une ligne ; l'a-t-il pu ?
 fn ecrire(p: &mut Plume, dit: &str) -> bool {
     let note = Note {
         heure: Heure::INCONNUE,
-        niveau: Niveau::Info,
+        niveau: NiveauDeLigne::Info,
         auteur: "essai",
         message: &nettoyer(dit, &Caches::default(), &Sel::new([0; 16])),
     };
     p.ecrire(Cahier::Ordinaire, false, &note)
 }
 
-/// Un point de jonction : le lien qu'un programme ordinaire a le droit de créer.
+/// Un point de jonction : le lien qu'un programme ordinaire a le droit de créer. `mklink` rend la
+/// main tout de suite ; il s'attend quand même `LONGTEMPS` au plus, en regardant sa fin
+/// (`try_wait`), puis il est arrêté par son handle (`Child::kill`) et l'essai échoue en le disant.
 fn jonction(lien: &Path, cible: &Path) {
-    let fait = Command::new("cmd")
+    let mut mklink = Command::new("cmd")
         .args(["/C", "mklink", "/J"])
         .arg(lien)
         .arg(cible)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .status();
-    assert!(fait.unwrap().success());
+        .spawn()
+        .unwrap();
+    let depart = Instant::now();
+    let fait = loop {
+        if let Some(fait) = mklink.try_wait().unwrap() {
+            break fait;
+        }
+        if depart.elapsed() > LONGTEMPS {
+            mklink.kill().and_then(|()| mklink.wait()).unwrap_or_default();
+            panic!("le point de jonction n'est pas fait en {LONGTEMPS:?} : `mklink` est arrêté");
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    assert!(fait.success());
 }
 
 /// Un lien vers un fichier ; `false` si Windows le refuse à ce compte (il faut le mode
@@ -99,17 +122,19 @@ fn lien(lien: &Path, cible: &Path) -> bool {
 #[test]
 fn une_seule_premiere_ligne() {
     for tour in 0..20 {
-        let d = Dossier::new(&format!("premiere-{tour}"));
-        let depart = Barrier::new(4);
-        scope(|s| {
-            for _ in 0..4 {
-                s.spawn(|| {
-                    let mut p = plume(&d);
-                    depart.wait();
-                    assert!(ecrire(&mut p, "un"));
-                });
-            }
+        let d = Arc::new(Dossier::new(&format!("premiere-{tour}")));
+        let depart = Arc::new(Barrier::new(4));
+        let fils = [(); 4].map(|()| {
+            let (d, depart) = (Arc::clone(&d), Arc::clone(&depart));
+            lancer(move || {
+                let mut p = plume(&d);
+                depart.wait();
+                assert!(ecrire(&mut p, "un"));
+            })
         });
+        for fil in fils {
+            fil.finir("une première ligne");
+        }
         let texte = d.texte(JOURNAL).unwrap();
         assert!(texte.starts_with(EN_TETE) && texte.matches("format 1").count() == 1);
         assert_eq!(texte.lines().count(), 5);
@@ -177,12 +202,12 @@ fn un_fichier_tenu_seul_un_instant_s_attend() {
     assert!(ecrire(&mut plume(&d), "un"));
     let chemin = d.0.join(JOURNAL);
     let seul = OpenOptions::new().read(true).share_mode(0).open(&chemin).unwrap();
-    let fil = spawn(move || {
+    let fil = lancer(move || {
         std::thread::sleep(std::time::Duration::from_millis(30));
         drop(seul);
     });
     assert!(ecrire(&mut plume(&d), "deux"));
-    fil.join().unwrap();
+    fil.finir("le fichier lâché");
 }
 
 /// Aucun nom hors de la liste, quoi qu'on demande.
@@ -197,7 +222,7 @@ fn un_nom_inattendu_est_refuse() {
         assert!(disque.ouvrir(nom).is_err(), "{nom}");
         assert!(disque.renommer(nom, JOURNAL).is_err(), "{nom}");
         assert!(disque.renommer(JOURNAL, nom).is_err(), "{nom}");
-        assert!(disque.dater(nom).is_err(), "{nom}");
+        assert!(disque.dater(nom, 0).is_err(), "{nom}");
         assert!(matches!(disque.lire(nom), Lu::Illisible), "{nom}");
     }
     assert!(d.texte("autre.txt").is_some());
@@ -216,13 +241,15 @@ fn rien_a_travers_un_dossier_qui_est_un_lien() {
     let porte = d.0.join("porte");
     jonction(&porte, &cible);
     let disque = Arc::new(d.disque_dans(&porte));
-    let mut p = Plume::new(Arc::<VraiDisque>::clone(&disque), LOGICIEL, noms());
+    let bord = Arc::new(BordWindows::new());
+    let mut p = Plume::new(Arc::<VraiDisque>::clone(&disque), bord, LOGICIEL, noms());
     assert!(!ecrire(&mut p, "un"));
     assert!(!p.appliquer(tourner(&noms())));
     assert!(!p.appliquer(journal_commun_coeur::tenue::effacer(&noms())));
     assert!(matches!(disque.lire(JOURNAL), Lu::Illisible));
     assert!(matches!(disque.lire_sel(), Lu::Illisible));
     assert!(disque.garder_sel("sel").is_err());
+    assert!(disque.creer_sel("sel").is_err());
     let la: Vec<String> = fs::read_dir(&cible)
         .unwrap()
         .map(|e| fs::read_to_string(e.unwrap().path()).unwrap())
@@ -237,7 +264,7 @@ fn aucune_declaration_a_travers_un_lien() {
     let cible = d.0.join("ailleurs");
     fs::create_dir(&cible).unwrap();
     fs::write(cible.join("essai.json"), "à quelqu'un d'autre").unwrap();
-    jonction(&d.0.join("JournauxPartages"), &cible);
+    jonction(&d.0.join(declaration::DOSSIER), &cible);
     let disque = d.disque();
     assert!(disque.poser_declaration("x").is_err());
     assert!(disque.retirer_declaration().is_err());
@@ -270,7 +297,7 @@ fn rien_a_travers_un_journal_qui_est_un_lien() {
     assert!(!ecrire(&mut plume(&d), "un"));
     assert!(disque.commencer(JOURNAL, LOGICIEL).is_err());
     assert!(matches!(disque.lire(JOURNAL), Lu::Etranger));
-    assert!(disque.dater(JOURNAL).is_err());
+    assert!(disque.dater(JOURNAL, 0).is_err());
     assert!(disque.renommer(JOURNAL, ANCIEN).is_ok());
     assert!(ecrire(&mut plume(&d), "un"));
     assert!(disque.effacer(ANCIEN).is_ok());
@@ -297,10 +324,44 @@ fn le_sel_et_la_declaration_se_remplacent() {
         assert_eq!(lu(disque.lire_sel()).as_deref(), Some(texte));
         assert_eq!(lu(disque.lire_declaration()).as_deref(), Some(texte));
     }
-    let reste = fs::read_dir(d.0.join("JournauxPartages")).unwrap().count();
+    let reste = fs::read_dir(d.0.join(declaration::DOSSIER)).unwrap().count();
     assert_eq!((reste, d.texte("journal-sel-neuf")), (1, None));
     disque.retirer_declaration().unwrap();
     assert!(matches!(disque.lire_declaration(), Lu::Absent));
+}
+
+/// Deux lancements créent le sel en même temps : un seul le crée, et chacun relit celui-là, entier.
+/// Sans quoi chacun garderait le sien pour ce lancement, et le dirait au journal.
+#[test]
+fn deux_lancements_creent_le_meme_sel() {
+    let d = Dossier::new("sel-a-deux");
+    let lu = |l: Lu| match l {
+        Lu::Texte(t) => Some(t),
+        Lu::Absent | Lu::Etranger | Lu::Illisible => None,
+    };
+    for tour in 0..50 {
+        fs::remove_file(d.0.join("journal-sel")).unwrap_or_default();
+        let depart = Arc::new(Barrier::new(2));
+        let fils = ["un", "deux"].map(|qui| {
+            let (depart, disque) = (Arc::clone(&depart), d.disque());
+            lancer(move || {
+                depart.wait();
+                let cree = disque.creer_sel(&format!("{qui} {tour}")).is_ok();
+                (cree, lu(disque.lire_sel()))
+            })
+        });
+        let lus: Vec<(bool, Option<String>)> = fils.map(|f| f.finir("un lancement")).to_vec();
+        assert_eq!(lus.iter().filter(|(cree, _)| *cree).count(), 1, "tour {tour}");
+        assert_eq!(lus[0].1, lus[1].1, "tour {tour}");
+        assert!(
+            lus[0]
+                .1
+                .as_deref()
+                .is_some_and(|t| t.ends_with(&format!(" {tour}")))
+        );
+    }
+    // Il ne remplace jamais celui qui est là.
+    assert!(d.disque().creer_sel("autre").is_err());
 }
 
 /// Un fichier trop gros, ou qui n'est pas du texte, n'est pas à nous.
@@ -312,11 +373,21 @@ fn un_fichier_abime_est_etranger() {
     assert!(matches!(disque.lire_sel(), Lu::Etranger));
     d.poser(JOURNAL, &"x".repeat(3 * 1024 * 1024));
     assert!(matches!(disque.lire(JOURNAL), Lu::Etranger));
+    // Un peu plus que sa taille limite : deux programmes qui ajoutent en même temps.
+    let depasse = usize::try_from(TAILLE_LIMITE).unwrap() + 100 * 1024;
+    d.poser(JOURNAL, &format!("{EN_TETE}{}", "x\n".repeat(depasse / 2)));
+    assert!(matches!(disque.lire(JOURNAL), Lu::Texte(_)));
     fs::write(d.0.join(JOURNAL), [0xFF, 0xFE, b'a', b'\n']).unwrap();
+    assert!(matches!(disque.lire(JOURNAL), Lu::Etranger));
+    fs::write(d.0.join(JOURNAL), [b'a', 0xFF, b'\n']).unwrap();
     assert!(matches!(disque.lire(JOURNAL), Lu::Etranger));
     // Sauf dans une dernière ligne sans fin, qu'une coupure de courant a pu abîmer.
     fs::write(d.0.join(JOURNAL), [b'a', b'\n', 0xFF, 0xFE]).unwrap();
     assert!(matches!(disque.lire(JOURNAL), Lu::Texte(t) if t.starts_with("a\n")));
+    // Un dossier à sa place n'est pas à nous non plus.
+    fs::remove_file(d.0.join(JOURNAL)).unwrap();
+    fs::create_dir(d.0.join(JOURNAL)).unwrap();
+    assert!(matches!(disque.lire(JOURNAL), Lu::Etranger));
 }
 
 /// Un fichier qu'un autre programme tient seul : illisible pour l'instant, pas inconnu.
@@ -331,6 +402,23 @@ fn un_fichier_tenu_seul_est_illisible() {
     assert!(matches!(d.disque().lire(JOURNAL), Lu::Texte(_)));
 }
 
+/// Effacer ou renommer un fichier absent ne fait rien ; un fichier tenu sans le permettre refuse.
+#[test]
+fn effacer_ou_renommer_un_fichier_tenu_est_refuse() {
+    let d = Dossier::new("efface-tenu");
+    let disque = d.disque();
+    assert!(disque.effacer(JOURNAL).is_ok());
+    assert!(disque.renommer(JOURNAL, COPIES[0]).is_ok());
+    d.poser(JOURNAL, EN_TETE);
+    let comment = &mut OpenOptions::new();
+    let tenu = comment.read(true).share_mode(1).open(d.0.join(JOURNAL)).unwrap();
+    assert!(disque.effacer(JOURNAL).is_err());
+    assert!(disque.renommer(JOURNAL, COPIES[0]).is_err());
+    drop(tenu);
+    assert!(disque.effacer(JOURNAL).is_ok());
+    assert_eq!(d.texte(JOURNAL), None);
+}
+
 /// Une fin de fichier abîmée est retirée, si personne d'autre n'y écrit ; celle d'un fichier qui
 /// n'est pas à nous est finie.
 #[test]
@@ -343,7 +431,10 @@ fn une_fin_abimee_se_reprend() {
     assert!(!ecrire(&mut plume(&d), "un"), "un autre y écrit");
     assert!(fs::read(d.0.join(JOURNAL)).unwrap() == abime);
     drop(autre);
+    // Qui ne fait que le lire n'empêche pas de la retirer.
+    let lecteur = OpenOptions::new().read(true).open(d.0.join(JOURNAL)).unwrap();
     assert!(ecrire(&mut plume(&d), "un"));
+    drop(lecteur);
     let texte = d.texte(JOURNAL).unwrap();
     let suite = texte.strip_prefix(&format!("{EN_TETE}x\n")).unwrap();
     assert!(suite.ends_with("[INFO] essai : un\n") && suite.lines().count() == 1);
@@ -373,21 +464,31 @@ fn l_adoption_se_note() {
     assert!(d.texte("journal-adopte").is_some());
 }
 
-/// Le temps écoulé depuis la mise de côté.
+/// Le temps écoulé depuis la mise de côté, aux dates que donne le bord.
 #[test]
 fn un_fichier_date_est_de_maintenant() {
     let d = Dossier::new("date");
     let disque = d.disque();
-    assert!(disque.depuis(ANCIEN).is_none());
-    assert!(disque.dater(ANCIEN).is_ok());
+    let jour = 24 * 3600;
+    let maintenant = BordWindows::new().secondes();
+    assert!(disque.depuis(ANCIEN, maintenant).is_none());
+    assert!(disque.dater(ANCIEN, maintenant).is_ok());
     d.poser(ANCIEN, "x");
-    let vieux = std::time::SystemTime::now() - std::time::Duration::from_secs(90 * 24 * 3600);
+    let vieux = std::time::SystemTime::now() - std::time::Duration::from_secs(90 * jour);
     let f = OpenOptions::new().append(true).open(d.0.join(ANCIEN)).unwrap();
     f.set_modified(vieux).unwrap();
     drop(f);
-    assert!(disque.depuis(ANCIEN).unwrap().as_secs() > 89 * 24 * 3600);
-    disque.dater(ANCIEN).unwrap();
-    assert!(disque.depuis(ANCIEN).unwrap().as_secs() < 24 * 3600);
+    assert!(disque.depuis(ANCIEN, maintenant).unwrap().as_secs() > 89 * jour);
+    disque.dater(ANCIEN, maintenant).unwrap();
+    assert!(disque.depuis(ANCIEN, maintenant).unwrap().as_secs() < jour);
+    // Seules comptent les dates données ; une date à venir (l'horloge a reculé) compte pour
+    // maintenant.
+    let un_mois = std::time::Duration::from_secs(30 * jour);
+    assert_eq!(disque.depuis(ANCIEN, maintenant + 30 * jour), Some(un_mois));
+    assert_eq!(
+        disque.depuis(ANCIEN, maintenant - jour),
+        Some(std::time::Duration::ZERO)
+    );
 }
 
 /// Un dossier du profil qui est un lien se cache aussi sous son vrai chemin.

@@ -1,8 +1,8 @@
 //! Le nettoyage : retirer d'un message tout ce qui mènerait à l'utilisateur ou à son matériel.
 //!
-//! Les règles passent toujours dans le même ordre (un fichier chacune) : appareils Windows,
-//! chemins réseau, dossiers et chemins, adresses, numéros, noms ; puis seulement le message trop
-//! long est coupé. Dans le doute, on remplace.
+//! Les règles passent toujours dans le même ordre, celui de `REGLES` (un fichier chacune) :
+//! appareils Windows, chemins réseau, dossiers et chemins, adresses, numéros, noms ; puis seulement
+//! le message trop long est coupé. Dans le doute, on remplace.
 //!
 //! [`Nettoye`] ne se fabrique qu'ici, et [`crate::composer`] n'accepte que lui : écrire une ligne
 //! qui n'est pas nettoyée ne se compile pas.
@@ -18,12 +18,14 @@ mod plantage;
 mod reseau;
 
 pub use caches::{Caches, DossierDuProfil, NOMS_MAX, NomRefuse, Sel};
+pub use numeros::{ANNONCEURS, Annonceur, Colle};
 pub use plantage::{plantage, sans_citations};
 
 use crate::texte::{couper, remplacer, visibles};
 
-/// Le message le plus long gardé, en caractères (coupé **après** le nettoyage).
-pub const MESSAGE_MAX: usize = 16_000;
+/// Le message le plus long gardé, en caractères (coupé **après** le nettoyage) : la ligne la plus
+/// longue, qu'il ne peut pas dépasser.
+pub const MESSAGE_MAX: usize = crate::forme::LIGNE_MAX;
 
 /// Le texte le plus long donné au nettoyage, en octets (64 Kio) : voir [`borner`].
 pub const ENTREE_MAX: usize = 64 * 1024;
@@ -45,12 +47,6 @@ impl Nettoye {
     /// Le texte nettoyé.
     pub fn texte(&self) -> &str {
         &self.0
-    }
-
-    /// La ligne qui remplace un message de plantage quand les noms à cacher manquent : le fichier
-    /// du code (sans son dossier) et la ligne, rien de ce que dit le message.
-    pub fn plantage_seul(fichier: &str, ligne: u32) -> Nettoye {
-        Nettoye(plantage::lieu(fichier, ligne))
     }
 
     /// Le bilan d'une erreur répétée (`fois` s'ajoute à un message déjà nettoyé).
@@ -94,6 +90,17 @@ pub fn borner(texte: &str) -> &str {
         .map_or("(texte trop long, non gardé)", |(garde, _)| garde)
 }
 
+/// La ligne qui remplace un message de plantage quand les noms à cacher manquent : le fichier du
+/// code (sans son dossier) et la ligne, rien de ce que dit le message. Elle passe, comme toute
+/// autre, par les règles (sans noms à cacher) : rien ne fabrique un [`Nettoye`] sans elles.
+pub fn plantage_seul(fichier: &str, ligne: u32) -> Nettoye {
+    nettoyer(
+        &plantage::lieu(fichier, ligne),
+        &Caches::default(),
+        &Sel::new([0; 16]),
+    )
+}
+
 /// Le message nettoyé : `caches` dit les dossiers et les noms de ce PC à remplacer, `sel` entre
 /// dans les empreintes. Nettoyer un message déjà nettoyé ne change plus rien.
 pub fn nettoyer(texte: &str, caches: &Caches, sel: &Sel) -> Nettoye {
@@ -108,14 +115,25 @@ pub fn nettoyer(texte: &str, caches: &Caches, sel: &Sel) -> Nettoye {
     Nettoye(couper(&propre, MESSAGE_MAX))
 }
 
-/// Toutes les règles, une fois, dans l'ordre de l'organigramme.
+/// Une règle : à la lettre `i` du message, ce qu'elle reconnaît (jusqu'où) et par quoi elle le
+/// remplace ; elle reçoit les noms à cacher et le sel, qu'elle s'en serve ou non.
+type Regle = fn(&[char], usize, &Caches, &Sel) -> Option<(usize, String)>;
+
+/// Les règles, dans l'ordre où elles passent (celui de l'organigramme, §2). Une donnée privée de
+/// plus : sa règle prend sa place ici, et nulle part ailleurs ; oubliée ici, le compilateur dit
+/// qu'elle ne sert à rien. Une marque neuve qu'elle pose va dans `marques::MARQUES`.
+const REGLES: [Regle; 6] = [
+    |c, i, _, sel| appareils::ici(c, i, sel),
+    |c, i, _, _| reseau::ici(c, i),
+    |c, i, caches, _| chemins::dossier_connu(c, i, caches).or_else(|| chemins::ici(c, i)),
+    |c, i, _, _| adresses::ici(c, i),
+    |c, i, _, sel| numeros::ici(c, i, sel),
+    |c, i, caches, sel| noms::ici(c, i, caches, sel),
+];
+
+/// Toutes les règles, une fois, dans l'ordre de `REGLES`.
 fn un_passage(texte: &str, caches: &Caches, sel: &Sel) -> String {
-    let t = remplacer(texte, |c, i| appareils::ici(c, i, sel));
-    let t = remplacer(&t, reseau::ici);
-    let t = remplacer(&t, |c, i| {
-        chemins::dossier_connu(c, i, caches).or_else(|| chemins::ici(c, i))
-    });
-    let t = remplacer(&t, adresses::ici);
-    let t = remplacer(&t, |c, i| numeros::ici(c, i, sel));
-    remplacer(&t, |c, i| noms::ici(c, i, caches, sel))
+    REGLES.iter().fold(texte.to_string(), |t, regle| {
+        remplacer(&t, |c, i| regle(c, i, caches, sel))
+    })
 }

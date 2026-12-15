@@ -2,10 +2,7 @@
 //! (souris, clavier), la carte avec la bulle « Annuler » en option, la pastille d'une carte.
 //! Logiciel et valeurs inventés.
 
-#![allow(
-    clippy::expect_used,
-    reason = "un verrou empoisonné doit arrêter l'essai, aussi hors des `#[test]`"
-)]
+#![allow(clippy::expect_used, reason = "dans un essai, un échec doit arrêter l'essai")]
 
 use std::sync::Mutex;
 
@@ -50,11 +47,14 @@ fn bouton(pos: Pos2, pressed: bool) -> Event {
 
 /// Les ronds pleins de la rangée et les anneaux de choix (rayon 14,5).
 fn ronds(s: &egui::Shape, pleins: &mut Vec<Pos2>, anneaux: &mut Vec<Pos2>) {
-    match s {
-        egui::Shape::Vec(l) => l.iter().for_each(|s| ronds(s, pleins, anneaux)),
-        egui::Shape::Circle(c) if c.fill != egui::Color32::TRANSPARENT => pleins.push(c.center),
-        egui::Shape::Circle(c) if (c.radius - 14.5).abs() < 0.1 => anneaux.push(c.center),
-        _ => {}
+    if let egui::Shape::Vec(l) = s {
+        l.iter().for_each(|s| ronds(s, pleins, anneaux));
+    } else if let egui::Shape::Circle(c) = s {
+        if c.fill != egui::Color32::TRANSPARENT {
+            pleins.push(c.center);
+        } else if (c.radius - 14.5).abs() < 0.1 {
+            anneaux.push(c.center);
+        }
     }
 }
 
@@ -302,7 +302,7 @@ fn cliquer(ctx: &egui::Context, s: &mut Parametres, l: &Exemple, rang: usize) {
         "deux rangées : {}",
         pleins.len()
     );
-    let au = pleins[rang];
+    let au = *pleins.get(rang).expect("le rond à cliquer");
     let _ = image(ctx, s, l, vec![Event::PointerMoved(au)]);
     let _ = image(ctx, s, l, vec![bouton(au, true)]);
     let _ = image(ctx, s, l, vec![bouton(au, false)]);

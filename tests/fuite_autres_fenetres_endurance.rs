@@ -3,7 +3,7 @@
 //!
 //! Après la mise en route du pilote OpenGL (80 ouvertures de la fenêtre vide, 40 des
 //! Paramètres), la pente de la mémoire privée sur les ouvertures suivantes (80 et 60) reste sous
-//! **20 Ko par ouverture** (le seuil de l'essai d'endurance de KVMSoft). Mesuré avant la
+//! **20 Ko par ouverture**. Mesuré avant la
 //! correction : +187 Ko par ouverture pour la fenêtre vide et +185 Ko pour les
 //! Paramètres, sans fin ; après : plat (moins de 1 Ko par ouverture) une fois la mise en route
 //! passée.

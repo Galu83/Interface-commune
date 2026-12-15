@@ -1,17 +1,36 @@
-[workspace]
-# Le paquet de la racine est l'interface commune (les projets la prennent par Git) ; le journal
-# commun vit à côté, pour qu'un programme sans fenêtre le prenne seul, sans egui.
-members = ["journal", "journal/coeur"]
-# Ce que couvrent `cargo test`, `clippy` et `deny` lancés à la racine (`fmt` veut `--all`).
-default-members = [".", "journal", "journal/coeur"]
-# Les copies de travail vivent sous `.claude` : sans cela, celle d'une branche qui n'a pas
-# encore cet espace de travail se croirait dedans, et cargo refuserait de la compiler.
-exclude = [".claude", ".local"]
+[package]
+name = "interface-commune"
+description = "L'interface commune des logiciels du même propriétaire : thème Windows 11, icône près de l'horloge, volet, petit menu et squelette des Paramètres (egui)"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+# Jamais publiée sur crates.io (tout reste privé) : les projets la prennent par Git, figée
+# sur un commit (voir README.md).
+publish = false
 
-# Les contrôles des paquets neufs (`lints.workspace = true`). L'interface commune garde les
-# siens, plus bas.
+[lib]
+name = "interface_commune"
+
+# L'espace de travail de la refonte (ORGANIGRAMME.md, §10) : deux crates dans ce dépôt.
+# - `interface-commune` (ici, à la racine) : le dessin (egui) et les bords Windows ; c'est
+#   elle que prennent les logiciels, à la même ligne de leur `Cargo.toml` qu'avant ;
+# - `ic-coeur` (`crates/ic-coeur`) : le cœur pur, sans egui ni Windows ni `unsafe`.
+# Le sens des dépendances (le cœur ne dépend de rien) est vérifié par `tests/etages.rs`.
+# Le journal commun (`journal`, `journal/coeur` : docs/ORGANIGRAMME-JOURNAL.md) vit à côté, pour
+# qu'un programme sans fenêtre le prenne seul, sans egui ; aucun des deux ne dépend de l'autre.
+[workspace]
+members = [".", "crates/ic-coeur", "journal", "journal/coeur"]
+# Ce que couvrent `cargo test`, `clippy` et `deny` lancés à la racine (`fmt` veut `--all`).
+default-members = [".", "crates/ic-coeur", "journal", "journal/coeur"]
+# Les copies de travail vivent sous `.claude`, la compilation et les essais sous `.local`.
+exclude = [".claude", ".local"]
+resolver = "3"
+
+# Les contrôles de tout l'espace de travail : un paquet les prend par `[lints] workspace = true`.
 [workspace.lints.rust]
 missing_docs = "deny"
+# Un `unsafe` n'a sa place que dans les bords, où l'autorisation est écrite et justifiée.
+unsafe_code = "deny"
 
 [workspace.lints.clippy]
 unwrap_used = "deny"
@@ -32,20 +51,10 @@ print_stdout = "deny"
 print_stderr = "deny"
 too_many_lines = "deny"
 
-[package]
-name = "interface-commune"
-description = "L'interface commune des logiciels du même propriétaire : thème Windows 11, icône près de l'horloge, volet, petit menu et squelette des Paramètres (egui)"
-version = "0.1.0"
-edition = "2024"
-license = "MIT"
-# Jamais publiée sur crates.io (tout reste privé) : les projets la prennent par Git, figée
-# sur un commit (voir README.md).
-publish = false
-
-[lib]
-name = "interface_commune"
-
 [dependencies]
+# Le cœur pur de la refonte : les décisions et les types partagés, repris ici aux chemins
+# d'aujourd'hui (rempli bloc par bloc, PLAN-REFONTE.md §2).
+ic-coeur = { path = "crates/ic-coeur", version = "0.1.0" }
 # Le dessin (cartes, lignes, interrupteurs…) : egui seul, sans ses polices (licences OFL et
 # UFL hors liste) : Segoe UI Variable et Segoe Fluent Icons de Windows, lues sur le PC.
 egui = { version = "0.37", default-features = false }
@@ -86,24 +95,21 @@ windows = { version = "0.62", features = [
 [dev-dependencies]
 proptest = { version = "1", default-features = false, features = ["std"] }
 
+# Les essais seuls : une station de fenêtres à part (l'essai du presse-papiers, docs/REPORT.md) ;
+# UI Automation, pour le banc d'essai (`examples/banc`), qui pilote la boîte « Enregistrer sous » ;
+# la liste des fils d'un processus, pour le banc, qui dit lequel prend le processeur.
 [target.'cfg(windows)'.dev-dependencies]
-# Pour `tests/presse_papiers_station.rs` seulement : une station de fenêtres à part.
-windows = { version = "0.62", features = ["Win32_System_StationsAndDesktops"] }
+windows = { version = "0.62", features = [
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_StationsAndDesktops",
+    "Win32_System_WindowsProgramming",
+    "Win32_UI_Accessibility",
+] }
 
 # Un programme à lui seul : il se relance lui-même dans une station de fenêtres à part.
 [[test]]
 name = "presse_papiers_station"
 harness = false
 
-[lints.rust]
-# Pas d'`unsafe` hors des trois modules qui appellent Windows (`systeme`, `horloge`, `zone`).
-unsafe_code = "deny"
-
-[lints.clippy]
-# Rien de ce que le logiciel passe à la bibliothèque ne doit pouvoir la faire planter.
-unwrap_used = "deny"
-expect_used = "deny"
-panic = "deny"
-# Chaque exception et chaque `unsafe` dit pourquoi.
-allow_attributes_without_reason = "deny"
-undocumented_unsafe_blocks = "deny"
+[lints]
+workspace = true

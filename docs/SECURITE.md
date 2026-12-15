@@ -1,0 +1,443 @@
+# Sécurité de l'interface commune
+
+Ce document tient l'analyse des menaces de la bibliothèque (paquets `interface-commune`, `ic-coeur`,
+`journal-commun`, `journal-commun-coeur`), ses parades et la trace de ses relectures de sécurité.
+On le relit à chaque grande fonction nouvelle, et à chaque changement dans une zone sensible
+(liste plus bas).
+
+## Ce qu'on protège, contre qui
+
+La bibliothèque tourne **dans le processus du logiciel qui la prend**, avec les droits de
+l'utilisateur, sur son PC. Elle n'a ni réseau, ni mise à jour, ni droits élevés, ni secret.
+
+On protège :
+
+- **les données privées de l'utilisateur** : ce qu'il tape dans les champs, ce qu'il copie, ses
+  noms (compte, PC, domaine), ses dossiers, ses numéros de matériel ; ils ne doivent jamais finir
+  dans le journal, un rapport « Signaler un problème » ou l'historique du presse-papiers sans qu'il
+  l'ait voulu ;
+- **le logiciel lui-même** : une donnée venue d'ailleurs (un autre programme, le presse-papiers,
+  le registre, un fichier) ne doit ni le faire planter, ni lui faire lancer quoi que ce soit ;
+- **les fichiers de l'utilisateur** : le journal n'écrit, ne renomme et n'efface que ses propres
+  fichiers, dans son propre dossier, jamais à travers un lien.
+
+Contre qui :
+
+- **un autre programme de la même session, aux droits plus faibles** (une page web dans un
+  navigateur bac à sable, un programme en « intégrité basse ») : il ne doit pas pouvoir piloter
+  le logiciel ;
+- **un autre programme ordinaire de la même session**, qui écrit dans le presse-papiers, poste des
+  messages Windows, lance une seconde copie du logiciel avec des arguments de son choix, ou pose
+  des liens dans un dossier : il ne doit pas pouvoir faire planter le logiciel par des données
+  malformées, ni lui faire écrire ailleurs que prévu ;
+- **une personne qui lit le journal ou un rapport** envoyé pour un dépannage : elle ne doit pas y
+  trouver de quoi remonter à l'utilisateur ou à son PC.
+
+## Les parades retenues, et l'essai qui vérifie chacune
+
+### Arguments reçus d'une seconde copie (instance unique)
+
+| Parade | Code | Essai |
+|---|---|---|
+| Un seul logiciel par session : verrou dans `Local\` (jamais `Global\`), qu'un second lancement ne garde pas vivant | `src/bords/unique.rs`, `prendre_le_verrou`, nom : `crates/ic-coeur/src/gestes/lancement.rs`, `nom_du_verrou` | `src/bords/unique/essais.rs`, `verrou_dans_la_session`, `crates/ic-coeur/src/gestes/lancement/essais.rs`, `noms_du_rendez_vous` |
+| Bornes : 16 arguments, 4 096 octets en tout, aucun zéro dedans ; hors bornes, rien ne part | `crates/ic-coeur/src/gestes/lancement.rs`, `ARGUMENTS_MAX`, `ARGUMENTS_OCTETS_MAX`, `coder_arguments` | `crates/ic-coeur/src/gestes/lancement/essais.rs`, `arguments_du_second_lancement`, `bornes_exactes`, au hasard `tout_argument_fait_l_aller_retour_ou_ne_part_pas` |
+| À l'arrivée, rien n'est lu sans la marque `ICAR`, ni au-delà de 4 096 octets, ni à une adresse nulle ; la taille est vérifiée **avant** de toucher aux octets | `src/bords/unique.rs`, `lire_arguments`, `crates/ic-coeur/src/gestes/lancement.rs`, `copie_a_lire` | `crates/ic-coeur/src/gestes/lancement/essais.rs`, `copie_a_lire_avec_prudence`, `src/bords/unique/essais.rs`, `copie_de_donnees_lue_avec_prudence`, au hasard `src/bords/unique/essais.rs`, `une_copie_quelconque_est_lue_avec_prudence` |
+| Des octets quelconques ne font jamais planter le décodage ; ce qui est accepté se recode à l'identique (UTF-8 vérifié, zéro final exigé) | `crates/ic-coeur/src/gestes/lancement.rs`, `decoder_arguments` | au hasard : `crates/ic-coeur/src/gestes/lancement/essais.rs`, `des_octets_quelconques_ne_font_rien_de_mal`, `tout_argument_fait_l_aller_retour_ou_ne_part_pas` |
+| Le journal ne note qu'une raison nommée, jamais les arguments | `crates/ic-coeur/src/gestes/lancement.rs`, `ligne_du_journal` | `crates/ic-coeur/src/gestes/lancement/essais.rs`, `traduction_pour_l_api`, `les_erreurs_se_disent` |
+| Les messages internes de la fenêtre cachée (commande, menu de secours) exigent un jeton tiré au hasard au lancement : posté par un autre programme, ils sont ignorés | `src/bords/icone/decodage.rs`, `jeton`, `message_permis` | `src/bords/icone/decodage/essais.rs`, `un_message_interne_sans_le_jeton_est_ignore`, au hasard `un_jeton_au_hasard_ne_passe_pas` |
+| Le filtre des messages de Windows n'est jamais baissé : un programme aux droits plus faibles ne peut pas envoyer `WM_COPYDATA` ni les messages de la fenêtre cachée | (aucun appel à `ChangeWindowMessageFilter…`) | `tests/securite.rs`, `le_code_livre_ne_lance_rien_et_n_ouvre_rien` |
+
+### Presse-papiers
+
+| Parade | Code | Essai |
+|---|---|---|
+| Le texte lu est borné à 100 000 unités, coupé au premier zéro, sans moitié de caractère ; une suite mal formée devient « � », jamais une panique | `crates/ic-coeur/src/gestes/presse_papiers.rs`, `texte_des_unites`, `src/bords/systeme/presse_papiers.rs`, `texte_ouvert` | `crates/ic-coeur/src/gestes/presse_papiers.rs`, `le_texte_s_arrete_au_zero_et_jamais_au_milieu_d_un_caractere`, `un_texte_mal_forme_passe_quand_meme`, au hasard `des_unites_quelconques_ne_font_rien_de_mal` |
+| Le presse-papiers n'est touché que par un fil à part ; un programme figé n'est pas lu ; rien n'est collé après 2 s, ni dans une autre fenêtre, ni dans un autre champ | `src/bords/presse_papiers.rs`, `fil`, `arrivee` | `src/bords/presse_papiers/essais.rs`, `un_programme_lent_ne_fige_rien`, `le_champ_a_change_rien_n_est_colle`, `une_autre_fenetre_ne_prend_pas_le_texte`, `sans_champ_rien_n_est_lu` ; sur GitHub, `tests/presse_papiers_station.rs` (un vrai presse-papiers, dans une station de fenêtres à part) |
+| Le texte copié ou collé n'est jamais écrit au journal | `src/bords/presse_papiers.rs`, `noter` | `src/bords/presse_papiers/essais.rs`, `un_programme_lent_ne_fige_rien` |
+| Un champ de mot de passe ne laisse rien copier | egui | `src/bords/presse_papiers/essais.rs`, `un_mot_de_passe_ne_se_copie_pas` |
+| Ce que copie « Signaler un problème » porte les trois marques « ni historique, ni presse-papiers en ligne » ; une marque refusée, rien n'est copié ; jamais par la copie ordinaire | `crates/ic-coeur/src/gestes/signaler/sortie.rs`, `copier` | `crates/ic-coeur/src/gestes/signaler/essais.rs`, `la_copie_porte_ses_trois_marques`, `une_marque_refusee_et_rien_n_est_copie`, `la_copie_ordinaire_n_a_aucune_marque` ; `src/bords/fenetres/signaler/essais.rs`, `ctrl_c_ne_passe_jamais_par_egui` ; `src/bords/presse_papiers/essais.rs`, `signaler_ne_passe_jamais_par_la_copie_ordinaire` |
+
+### Fichiers écrits par « Signaler un problème »
+
+| Parade | Code | Essai |
+|---|---|---|
+| Le rapport n'est écrit qu'à l'endroit choisi par l'utilisateur dans la boîte de Windows, qui demande avant de remplacer un fichier ; il n'entre pas dans les documents récents | `src/bords/systeme/enregistrer_sous.rs`, `preparer` | `src/bords/systeme/enregistrer_sous.rs`, `la_boite_propose_les_telechargements` (la boîte se prépare) ; `src/bords/fenetres/signaler/essais.rs`, `le_fichier_enregistre_octet_par_octet`, `un_refus_se_dit_et_annuler_ne_dit_rien` |
+| Le nom proposé ne porte ni date ni nom de personne, ni caractère que Windows refuse | `crates/ic-coeur/src/gestes/signaler/sortie.rs`, `nom_propose` | `crates/ic-coeur/src/gestes/signaler/essais.rs`, `le_nom_propose_est_un_nom_de_fichier` |
+| L'utilisateur relit le rapport à l'écran avant de le copier ou de l'enregistrer ; le fichier est exactement ce qu'il a vu (UTF-8, sans zéro) | `crates/ic-coeur/src/gestes/signaler/sortie.rs`, `octets_du_fichier` | `crates/ic-coeur/src/gestes/signaler/essais.rs`, `le_fichier_octet_par_octet` |
+
+Les captures (`interface_commune::capture`) ne servent qu'à la documentation : elles sont
+écrites là où le programmeur le dit, jamais pendant la marche du logiciel.
+
+### Dossier choisi
+
+| Parade | Code | Essai |
+|---|---|---|
+| Le sélecteur ne part que d'un dossier d'un disque fixe de ce PC, jamais d'un partage, d'un lecteur réseau ou amovible, ni à travers un lien ou une jonction | `src/bords/systeme/dossier.rs`, `dossier_de_depart`, `disque_local`, `sans_redirection` | `src/bords/systeme/essais.rs`, `chemins_reseau_reconnus`, `redirection_jamais_locale`, `disque_local_repond_vite` |
+| Un dossier de départ quelconque (réglage modifiable à la main) ne fait jamais planter, et ne donne une racine que pour `X:\…` | `src/bords/systeme/dossier.rs`, `racine_de_lecteur` | au hasard : `src/bords/systeme/essais.rs`, `un_chemin_quelconque_ne_donne_une_racine_que_s_il_en_a_une` |
+| Seulement des dossiers du disque (`FOS_FORCEFILESYSTEM`), pas d'emplacement virtuel | `src/bords/systeme/dossier.rs`, `choisir_dossier` | — (relu ; l'essai demanderait d'ouvrir la boîte) |
+
+### Journal
+
+| Parade | Code | Essai |
+|---|---|---|
+| Une ligne non nettoyée ne peut pas s'écrire : le type `Nettoye` ne se fabrique que dans le nettoyage | `journal/coeur/src/nettoyage.rs`, `Nettoye` | `journal/coeur/src/nettoyage.rs`, `Nettoye` (essai `compile_fail`) |
+| Le nettoyage retire noms (compte, PC, domaine, ceux du logiciel), chemins du profil, adresses, numéros de série ; il ne plante sur aucun texte, et ne traîne sur aucun (une ligne piège de 64 Kio, un vidage d'octets `00 00 …` : chaque suite n'est relue que deux fois au plus) ; une entrée est bornée à `ENTREE_MAX` octets, un message à `MESSAGE_MAX` caractères | `journal/coeur/src/nettoyage.rs` (`ENTREE_MAX`, `MESSAGE_MAX`), `journal/coeur/src/nettoyage/adresses.rs`, `depart_de_paires` | au hasard : `journal/coeur/tests/essais/proprietes.rs`, le bloc `proptest!`, de `nettoyer_deux_fois_ne_change_rien` à `un_numero_coupe_par_un_signe_ne_survit_pas` ; `journal/coeur/tests/essais/bornes.rs`, `une_ligne_piege_ne_fait_pas_trainer`, `un_vidage_d_octets_ne_traine_pas` (le vidage d'octets) ; `journal/coeur/src/nettoyage/adresses.rs`, `un_vidage_d_octets_n_est_lu_que_deux_fois` (les paires lues, comptées) |
+| **Un mot annonceur cache tout son champ** (décision de sécurité de l'Atelier Master, 12 déc. ; ses formes, décidées après la relecture du nettoyage) : les mots annonceurs et leur forme sont tous dans une seule table, `ANNONCEURS`, où un annonceur de plus s'ajoute ; les essais la lisent pour en tirer leurs formes. « série », « serial », « Seriennummer » (même collés derrière un mot : « deviceSerial » ; et suivis d'une de leurs `SUITES` : « serialNumber », « série n° »), « S/N », « SN », « S.N. », « SN. », « Ser. No. » annoncent toujours. « clé », « key », « numéro », « number », « N° », « Nº », « Service Tag », « Asset Tag », « Product ID » sont aussi des mots ordinaires : ils n'annoncent que suivis d'un signe `:` `=` `#` `→` `->` (même derrière le guillemet qui ferme le mot : `"productId":`), de `MOTS_MAX` mots au plus puis d'un signe (« clé de produit : … », « numéro de téléphone : … »), ou d'un blanc et de morceaux qui ressemblent à un numéro : parmi les `MORCEAUX` premiers (jusqu'au blanc suivant), l'un a un chiffre et au moins `MORCEAU_MIN` signes (lettres, chiffres ou `-`), ou ils ont ensemble au moins `CHIFFRES_MIN` chiffres, de toute écriture (« clé USB 4C4C4544-0047 », « numéro 06 00 00 00 00 », « numéro (555) 000-0000 » sont cachés ; « la clé USB 3.0 », « le numéro 3 sur 12 », « numéro 2 », « clé de voûte » restent lisibles : un numéro de clé ou de matériel a presque toujours un chiffre et quatre signes, ou quatre chiffres, une phrase ordinaire rarement). « is » n'est pas un signe : « product key is X » est caché parce que X ressemble à un numéro, « product key is missing » reste. « key », « number » et les trois en deux mots annoncent aussi collés derrière un mot, suivis d'un signe (`ProductKey=…`, `phoneNumber: …`) ; « clé », « numéro » collés, jamais (« oncle : », « article: 12 »). **Un chiffre collé** derrière n'importe quel annonceur, mot entier ou abréviation, se pèse exactement comme derrière un blanc, par la même règle des morceaux (`ressemble_a_un_numero` : `MORCEAUX`, `MORCEAU_MIN`, `CHIFFRES_MIN` ; décision de l'Atelier Master après le quatrième audit de suivi) : `n°12345678`, `n°06 12 34 56 78`, `N°12 345 678`, `SN7XYZ1234`, `Serial7XYZ1234`, `serie12345678`, `SerialNumber7XYZ1234` sont cachés ; « n°2 », « page n°3 sur 12 », `serial0`, `key1` restent lisibles. Le prix : un nom du code qui ressemble à un numéro part aussi (`key2048`, `serial8250` deviennent `key#numéro-…`, `serial#numéro-…`). **Une lettre collée** derrière un annonceur écrit avec un signe (`S/N`, `N°`, `Nº`, `S.N.`, `Ser. No.` : `ecrit_avec_un_signe`) se pèse de même : aucune lettre ne le prolonge en un autre mot (`N°ABC123`, `S/NABC123`, `S.N.ABC123` sont cachés ; `N°ABC`, `S/NABC` restent). Derrière un annonceur fait de lettres seules, une lettre collée le prolonge en un autre mot (« SNMP », « serialize ») : ce n'est plus lui. **Le point final** d'un mot de la table (« S.N. », « Ser. No. », donc aussi « SN. ») vaut un point juste derrière l'annonceur, qui annonce toujours : ce qui le suit, collé ou non, est caché (`S.N.ABCDEFGH`, `S.N.123`, `Ser.No.ABCDEFGH`, `SN.7`, comme `S.N. ABCDEFGH` ; `finit_par_un_point`). Quand deux mots de la table sont écrits au même endroit, le premier qui annonce l'emporte. **Un point, un tiret, un souligné, ce qui ouvre une valeur** (`(`, `[`, `{`, `<`, un guillemet, `„`, `‚`), **`>` ou `\`** (une balise, un guillemet échappé) juste derrière l'annonceur valent un blanc, pour tout annonceur et sans exception (`SEPARE_LA_VALEUR` ; pour le point, décision de l'Atelier Master après le cinquième audit de suivi) : un mot ordinaire pèse sa valeur comme derrière un blanc (`numéro-12345678`, `N°-12345678`, `clé-12345678`, `N°. 12345678`, `numéro-AB12CD`, `n°(12345678)`, `n°{12345678}`, `numéro"12345678"`, `numéro\"12345678\"`, `<numero>12345678</numero>`, `<key>ABCD-1234-EFGH</key>`, `N°«12345678»` sont cachés ; « la clé-de-voûte », `numéro-ABCD`, `n°(3)` restent) ; un annonceur qui annonce toujours cache tout, comme derrière un blanc (`S/N. ABCDEFGH`, `S/N. 123`, `Serial. 123`, `SN.ABC123`, `serial<7XYZ1234>`, `<serial>7XYZ1234</serial>` sont cachés ; le prix : « fin de la série. Ensuite » devient « fin de la série. #numéro-… », comme « une série de 3 essais »). Derrière une virgule, rien n'est annoncé (`SN, n° 4`). **Un mot fermé** par `”`, `»`, `’`, `›`, `)` ou `]` (`FERMANTS`) annonce comme s'il finissait là (`“serial”: AB12 3456`, `‘serial’: AB12 3456`, `«série» : AB12-3456`, `‹série› : AB12-3456`, `(série) AB12-3456`, `[SerialNumber] 7XYZ123`), si ce qui suit peut suivre un mot annonceur (`«série», vue` reste), ou ou si ce qui est collé derrière le fermant, chiffre ou lettre, ressemble à un numéro, pour tout annonceur (`(n°)12345678`, `[SN]7XYZ1234`, `«série»12345678`, et aussi `[SN]ABC123`, alors que `SNABC123` reste : la lettre y prolonge « SN », sont cachés ; `(n°)2`, `«série»2`, `(série)suite` restent). Un annonceur qui annonce toujours, rencontré parmi ces mots ou ces morceaux, prend la valeur pour lui (« numéro de série : X »). Échappés ou mal lus (`SÃ©rie`, `s%C3%A9rie`, `num?ro`), ils se reconnaissent comme les noms ; un mot de moins de `MAL_LU_MIN` lettres, seulement tel quel. Derrière un annonceur, tout ce qui suit part, jusqu'à la fin du champ, quoi qu'il contienne (lettres, chiffres, blancs de toutes sortes, signes) : on ne cherche plus où finit le numéro. La fin du champ : la fin de la ligne ; `;` ou `|` ; ce qui ferme la valeur si elle s'est ouverte (`"…"`, `«…»`, `(…)`, `[…]`) ; le mot annonceur suivant, sauf dans la balise qui ferme (`</serial>` part avec la valeur). Un signe collé entre deux lettres ou chiffres (`AB12;34`, `"AB12"34`) ne la finit pas. Une valeur annoncée de loin (« série du casque : X ») part avec les mots d'entre deux. **Seul au bout de sa ligne** (derrière lui, rien que des blancs, des `_ - ° .` et au plus un signe permis : « série. » en fin de ligne aussi), un annonceur cache la première ligne non vide qui suit, en entier (`;` et `|` compris), et rien de plus (`SerialNumber\r\n7XYZ123`) ; un mot ordinaire sans signe, seulement si cette ligne commence par des morceaux qui ressemblent à un numéro ; une ligne qui commence par un annonceur qui annonce toujours est à lui. Sans signe, la valeur commence au premier morceau, guillemets et parenthèses compris. Une empreinte déjà posée seule dans son champ reste ; suivie d'autre chose, le tout est refait, et la forme du résultat (le nombre de codes) ne dépend pas du sel. Le mot d'une marque (`#numéro-…`) n'annonce rien, et la fin du champ passe une marque en entier : nettoyer deux fois ne change rien. **Le prix, accepté** : une phrase ordinaire derrière un mot annonceur est cachée aussi (« une série de 3 essais » devient « une série #numéro-… », et derrière un mot fermé : « (voir la série) suite » devient « (voir la série) #… ») ; au doute, on cache trop plutôt que pas assez. Seuls les numéros que rien n'annonce (un compte `S-1-…`, une suite hexadécimale d'au moins `HEXA_MIN` chiffres, un identifiant unique `8-4-4-4-12` caché en entier) se reconnaissent à leur forme | `journal/coeur/src/nettoyage/numeros.rs`, `ANNONCEURS`, `DERRIERE_LA_CLE`, `SEPARE_LA_VALEUR`, `FERMANTS`, `annonce`, `valeur_annoncee`, `ligne_suivante`, `cle_valable`, `finit_par_un_point`, `annonce_derriere`, `suite`, `signe_apres_des_mots`, `ressemble_a_un_numero`, `annonce_toujours`, `morceau`, `fin_du_champ`, `apres_la_cle`, `ecrit_avec_un_signe`, `mot_ecrit`, `hexadecimal`, `guid` ; `journal/coeur/src/nettoyage/marques.rs`, `mot_d_une_marque` | `journal/coeur/tests/essais/numeros.rs`, `tout_le_champ_annonce_part`, `un_mot_ordinaire_suivi_d_un_numero_l_annonce`, `la_fin_du_champ_arrete_la_valeur`, `un_signe_colle_ne_coupe_pas_un_numero`, `le_sel_ne_change_pas_le_nombre_d_empreintes`, `une_phrase_derriere_un_annonceur_est_cachee` (le prix), `ce_qui_n_est_pas_vraiment_annonce_reste`, `une_longue_suite_hexadecimale_devient_son_empreinte` (l'identifiant unique), `trois_morceaux_sont_regardes`, `un_annonceur_seul_sur_sa_ligne_annonce_la_suivante`, `un_annonceur_colle_suivi_d_un_signe_compte`, `des_mots_entre_l_annonceur_et_son_signe`, `les_autres_annonceurs`, `un_annonceur_echappe_ou_mal_lu_annonce`, `un_chiffre_colle_a_un_annonceur_se_pese` (un chiffre collé, `key2048` et `serial8250` compris), `un_point_ou_un_tiret_derriere_l_annonceur_vaut_un_blanc` (le point derrière un annonceur qui annonce toujours compris), `une_ouverture_collee_vaut_un_blanc`, `une_balise_ou_une_accolade_vaut_un_blanc`, `le_point_final_d_un_annonceur_vaut_un_point_derriere_lui`, `un_chiffre_colle_derriere_un_mot_ferme_se_pese`, `une_lettre_collee_derriere_une_abreviation_a_signe_se_pese`, `un_annonceur_entre_guillemets_ou_parentheses_annonce`, `la_suite_d_un_annonceur_reste_avec_lui` ; au hasard, dans `journal/coeur/tests/essais/proprietes.rs` : `un_champ_annonce_ne_survit_pas` (une valeur tirée au hasard derrière chaque forme d'annonce ; les formes sont faites d'après la table `ANNONCEURS` elle-même, par `formes` : chaque annonceur sous toutes ses écritures, suivi d'un signe, d'un blanc, d'un tiret, d'un souligné ou d'un point, de mots puis d'un signe, entre guillemets ou parenthèses (`‘…’` et `‹…›` compris), fermé puis suivi d'un chiffre collé, seul au bout de sa ligne, suivi d'un chiffre collé, d'une ouverture collée (`>` et `\` compris, pour un mot ordinaire ; `{ < „ ‚`, pour tout annonceur), dans une balise (`<mot>…</mot>`), d'une lettre collée (un annonceur écrit avec un signe), collé derrière un mot s'il le permet ; puis quelques écritures que la table ne donne pas (accents, échappés, mal lus) : rien n'en survit, et ce qui suit le champ reste intact ; lancée avec `PROPTEST_CASES=20000`), `chaque_annonceur_a_ses_formes` (chaque forme de chaque annonceur annonce), `un_mot_ordinaire_laisse_la_phrase` (sans ces conditions, la phrase reste, pour chaque mot ordinaire de la table, suivi d'un blanc, d'un tiret, d'un souligné ou d'un point ; tout annonceur suivi d'un morceau collé qui ne ressemble pas à un numéro aussi, sauf un mot qui finit par un point ; et les phrases de `LISIBLES`, dont « n°2 », « page n°3 sur 12 », `serial0`, `key1`, `N°ABC`, `[SN]7`, `n°(3)` ; lancée avec `PROPTEST_CASES=20000`), `un_numero_de_serie_ne_survit_pas`, `un_numero_coupe_par_un_signe_ne_survit_pas`, `le_sel_ne_change_que_les_codes` |
+| Une donnée coupée par un autre blanc que l'espace, ou par plusieurs, se cache comme coupée par une espace. « Un blanc » : tout blanc d'Unicode qui ne finit pas la ligne (`blanc_de_ligne` : l'espace, la tabulation, l'insécable, U+2000 à U+200A, U+202F, U+205F, U+3000…), jamais `\n` ni `\r`. Un numéro annoncé (`série\u{a0}:\u{a0}AB12\t3456` : son champ, ci-dessus) ; un nom en plusieurs mots (`Hélène  Inventée`, `Hélène - Inventée`, mal lu compris) ; un nom de dossier (`Documents\Mon\u{a0}dossier\…`, une clé du registre) ; une adresse matérielle en paires (`AA\tBB\t…`, `AA  BB  …`) | `journal/coeur/src/texte.rs`, `blanc_de_ligne`, `modele_de_dossier` et `modele_de_nom` (une jointure, seule ou plusieurs, dans les modèles), `tel_quel` ; `journal/coeur/src/texte/mal_lu.rs`, `avancer` ; `journal/coeur/src/nettoyage/numeros.rs`, `valeur`, `fin_du_champ` ; `journal/coeur/src/nettoyage/chemins.rs`, `dans_la_phrase`, `separateurs` ; `journal/coeur/src/nettoyage/adresses.rs`, `paires` | `journal/coeur/tests/essais/numeros.rs`, `tout_le_champ_annonce_part`, `journal/coeur/tests/essais/noms.rs`, `un_nom_aux_jointures_doublees_est_cache`, `journal/coeur/tests/essais/chemins.rs`, `un_chemin_aux_blancs_d_unicode_disparait`, `journal/coeur/tests/essais/adresses.rs`, `une_adresse_materielle_aux_blancs_d_unicode_disparait` ; au hasard, des blancs tirés un à un et mêlés : `journal/coeur/tests/essais/proprietes.rs`, `un_champ_annonce_ne_survit_pas`, `un_nom_aux_blancs_doubles_ne_survit_pas`, `un_chemin_aux_blancs_d_unicode_ne_survit_pas`, `une_adresse_materielle_aux_blancs_d_unicode_ne_survit_pas` (lancées avec `PROPTEST_CASES=20000`) |
+| Un nom reste caché quand une lettre illisible (`�`, ou le `?` que Windows met pour une lettre que sa page de code n'a pas) s'y glisse en plus, ou un signe qui ne s'affiche pas (les « ignorables » d'Unicode : U+200B, U+FE0F, U+3164…), ou un signe posé sur une lettre | `journal/coeur/src/texte/mal_lu.rs`, `suit`, `unite` ; `journal/coeur/src/texte.rs`, `accent_a_part`, `invisible` | `journal/coeur/tests/essais/noms.rs`, `un_signe_invisible_ne_coupe_pas_un_nom`, `un_nom_accentue_mal_lu_est_cache` ; au hasard `journal/coeur/tests/essais/proprietes.rs`, `un_nom_ou_s_est_glisse_un_signe_ne_survit_pas` |
+| `\\?\UNC` seul (sans serveur derrière) n'est ni un chemin réseau ni un appareil : il reste tel quel | `journal/coeur/src/nettoyage/appareils.rs`, `apres_le_prefixe`, `journal/coeur/src/nettoyage/reseau.rs`, `peut_commencer` | `journal/coeur/tests/essais/chemins.rs`, `un_prefixe_reseau_seul_reste` ; au hasard `journal/coeur/tests/essais/proprietes.rs`, `un_prefixe_reseau_seul_reste` |
+| Chaque règle du nettoyage est tirée au hasard par les propriétés : une règle de `REGLES` sans ses déclencheurs fait échouer l'essai | `journal/coeur/tests/essais/proprietes.rs`, `DECLENCHEURS`, `piege` | `journal/coeur/tests/essais/proprietes.rs`, `chaque_regle_est_tiree` |
+| Rien n'est écrit tant que les noms à cacher ne sont pas connus, pas même un plantage ; aucun chemin ne laisse passer une donnée privée | `journal/src/ecrivain.rs`, `message` | `journal/src/essais/prive.rs`, `rien_de_prive_par_aucun_chemin`, `rien_avant_de_savoir_quoi_cacher`, `un_nom_de_plus_est_cache_aussitot`, `un_nom_cache_ne_se_dit_pas` |
+| Un plantage n'écrit son message que s'il est tout entier dans le code (sinon, fichier et ligne seulement) | `journal/src/plantage.rs` | `journal/coeur/tests/essais/plantage.rs` ; `journal/tests/essais/plantages.rs` |
+| Les noms sont remplacés par un code (SipHash-2-4 à clé, la clé tirée par Windows et gardée dans `journal-sel`) ; un sel abîmé est refait ; deux lancements qui le créent en même temps n'en gardent qu'un, et s'en servent tous deux (le fichier est créé, jamais remplacé, et tenu seul le temps de l'écrire) | `journal/coeur/src/nettoyage/caches.rs`, `empreinte`, `journal/src/sel.rs`, `lire`, `journal/src/ecrivain.rs`, `sel`, `journal/src/disque/vrai.rs`, `creer_sel` | `journal/coeur/src/nettoyage/caches.rs`, `le_calcul_est_siphash` (la valeur des auteurs de SipHash, écrite en dur) ; `journal/src/essais/sel.rs`, `aller_et_retour_et_refus_d_un_fichier_abime`, `le_sel_abime_est_refait`, `le_sel_cree_par_un_autre_lancement_sert` ; `journal/src/essais/vrai_disque.rs`, `deux_lancements_creent_le_meme_sel` |
+| Le journal ne touche qu'à ses noms de fichiers, dans son dossier : de simples noms (ni `..`, ni `:`, ni nom réservé), le dossier absolu | `journal/src/reglages.rs`, `simple`, `journal/src/disque/vrai.rs`, `chemin` | `journal/src/reglages.rs`, `les_noms_sont_de_simples_noms_de_fichier` ; `journal/src/essais/vrai_disque.rs`, `un_nom_inattendu_est_refuse` |
+| Jamais à travers un lien : le dossier et chaque fichier sont refusés s'ils sont un point de redirection ; le fichier est ouvert sans suivre le lien, puis contrôlé une fois ouvert ; un remplacement passe par un fichier neuf (`create_new`) renommé | `journal/src/disque/vrai.rs`, `vrai_dossier`, `ouvrir_fichier`, `remplacer` | `journal/src/essais/vrai_disque.rs`, `rien_a_travers_un_dossier_qui_est_un_lien`, `aucune_declaration_a_travers_un_lien`, `rien_a_travers_un_journal_qui_est_un_lien` |
+| Fichiers bornés : 2 Mio pour un journal (plus, il n'est pas à nous), 64 octets pour le sel, 4 Kio pour la déclaration ; rotation à 1 Mio | `journal/src/disque/vrai.rs`, `JOURNAL_MAX`, `SEL_MAX`, `lire_octets` ; `journal/coeur/src/tenue.rs`, `TAILLE_MAX` | `journal/src/essais/vrai_disque.rs`, `un_fichier_abime_est_etranger` ; `journal/src/essais/fichiers.rs`, `le_journal_plein_devient_l_ancienne_copie`, `un_journal_qui_ne_peut_pas_tourner_continue_puis_compte` |
+| Plusieurs processus du même logiciel : chaque ligne entière, aucune perdue, une seule première ligne ; seul le lancement principal fait tourner et déclare | `journal/src/disque/vrai.rs`, `commencer` | `journal/tests/essais/a_plusieurs.rs`, `deux_processus_ne_se_perdent_aucune_ligne`, `l_autre_processus_suit_le_journal_qui_tourne`, `seul_le_principal_declare` ; `journal/src/essais/vrai_disque.rs`, `une_seule_premiere_ligne`, `deux_lancements_creent_le_meme_sel` |
+| Le journal détaillé est à part, et s'éteint seul | `journal/src/ecrivain.rs`, `eteindre` | `journal/src/essais/detaille.rs`, `le_detaille_a_son_fichier_a_part`, `le_detaille_s_eteint_seul`, `a_l_ouverture_le_detaille_eteint_s_efface` |
+| Aucun journal pour un programme lancé en administrateur ni pour un service | `journal/src/reglages.rs`, `accepter` | `journal/src/essais/prive.rs`, `pas_de_journal_avec_plus_de_droits` |
+| La déclaration (le fichier qui dit où est le journal) ne se pose que si toutes ses lignes ont été nettoyées ; une déclaration quelconque déjà là ne fait pas planter | `journal/coeur/src/tenue/declaration.rs` | `journal/coeur/tests/essais/declaration.rs`, `la_declaration_se_pose_quand_le_journal_est_sur`, `la_declaration_se_retire_au_moindre_doute_mais_jamais_celle_d_un_autre`, au hasard `tout_chemin_se_relit`, `aucune_declaration_ne_fait_planter` |
+
+### Autres données venues d'ailleurs
+
+| Parade | Code | Essai |
+|---|---|---|
+| Le thème lu dans le registre de l'utilisateur : des valeurs quelconques ne font jamais planter ; la palette n'est prise que complète ; le tampon de lecture est borné | `crates/ic-coeur/src/theme/registre.rs`, `nuances`, `src/bords/systeme/registre.rs`, `lire_octets` | `crates/ic-coeur/src/theme/registre.rs`, `la_palette_donne_sept_nuances`, au hasard `des_valeurs_quelconques_du_registre` |
+| Le code livré ne lance aucun programme, n'ouvre aucune adresse, ne charge aucune bibliothèque par son nom, ne demande aucune élévation | — | `tests/securite.rs`, `le_code_livre_ne_lance_rien_et_n_ouvre_rien` |
+| Aucune crate qui ouvrirait une adresse ou le réseau (`webbrowser`, `open`, `tokio`, `mio`…) : un lien d'egui reste sans effet ; `tokio`, tiré par winit pour le web seulement, n'est permis que sans autre dépendance que `pin-project-lite` (`CRATES_PERMISES`) | `Cargo.toml` (eframe sans ses options) | `tests/securite.rs`, `aucune_crate_n_ouvre_d_adresse_ni_de_connexion` |
+| Une police à laquelle manque un caractère dessine un carré, jamais une panique (réglage d'egui par défaut, jamais changé) | — | relu (aucun `MissingGlyphPolicy` dans le code) |
+
+### Code sûr par défaut
+
+- `unsafe` interdit dans tout l'espace de travail, autorisé seulement dans les bords, chaque bloc
+  commenté (`[workspace.lints]` de `Cargo.toml`, `undocumented_unsafe_blocks`) ; le cœur et le
+  dessin n'appellent jamais Windows (`tests/etages.rs`).
+- `unwrap`, `expect`, `panic`, l'indexation et le découpage de chaînes sans contrôle sont refusés
+  hors des essais (clippy, `-D warnings`, sur GitHub à chaque envoi).
+
+## Ce qui n'est pas couvert
+
+Dit franchement :
+
+- **Un programme malveillant qui tourne déjà avec les droits de l'utilisateur peut presque
+  tout faire** : lire et modifier les fichiers du logiciel, son journal et son sel, son registre,
+  ses réglages ; arrêter le logiciel ; injecter du code dans son processus. Aucune parade ici ne
+  vise ce cas.
+- **Prise du verrou à l'avance** : un programme de la session qui crée `Local\<nom>-une-seule`
+  avant le logiciel l'empêche de démarrer (déni de service), et une fenêtre de classe
+  `<nom>-principal` à lui recevrait les arguments des seconds lancements. Les arguments ne doivent
+  donc jamais porter de secret.
+- **Les arguments transmis sont du texte non fiable** : la bibliothèque les borne et les vérifie,
+  mais c'est le logiciel qui les interprète (`Horloge::recevoir_arguments`) ; il doit les traiter
+  comme une ligne de commande tapée par n'importe qui (liste de ce qui est permis, aucun chemin
+  ni commande exécutés tels quels). Un `WM_COPYDATA` capturé peut être rejoué : il n'est ni signé
+  ni daté.
+- **Un plantage dans le code du logiciel appelé par la fenêtre cachée arrêtait tout le
+  processus** (relecture du 12 décembre 2026, constat 1) : corrigé, et toutes les procédures
+  que Windows appelle sont désormais gardées (voir plus bas).
+- **Un `WM_POWERBROADCAST` fabriqué** par un programme de la même session, avec une adresse
+  fausse, ferait lire une adresse invalide (`src/bords/icone/horloge/principal.rs`, `ICONE`) : le
+  logiciel s'arrêterait. Windows ne le permet pas à un programme aux droits plus faibles ; un
+  programme aux mêmes droits peut de toute façon arrêter le logiciel.
+- **Le sel est rangé à côté du journal** : qui lit le dossier peut essayer un nom deviné et voir
+  s'il donne le même code (6 chiffres hexadécimaux). Le sel protège le journal ou le rapport qui
+  part sans lui (dépannage), pas le dossier lui-même.
+- **La déclaration du journal** contient le chemin complet du journal (donc le dossier du
+  profil). Elle reste sur le PC ; le programme qui la lit (aujourd'hui KVMSoft) doit vérifier que
+  le chemin déclaré est bien un journal attendu avant de le lire ou de l'envoyer ailleurs.
+- **Les mots qui annoncent un numéro** ne sont reconnus qu'en français et en anglais (et
+  « Seriennummer »), et seulement s'ils sont dans la table `ANNONCEURS`
+  (`journal/coeur/src/nettoyage/numeros.rs`). Écrits en pleine chasse (`ＳＮ`, `：`) ou avec une
+  lettre d'un autre alphabet qui leur ressemble (un s cyrillique), ils ne sont pas reconnus : les
+  messages sont écrits par le logiciel et par Windows, pas par un adversaire, et un message
+  traduit dans une autre écriture n'emploie de toute façon aucun mot de la table (relecture du
+  nettoyage, plus bas, constat 7). Les chiffres d'une autre écriture, eux, comptent
+  (`CHIFFRES_MIN`). Un numéro que rien n'annonce n'est caché que s'il a la forme d'un compte,
+  d'une longue suite hexadécimale ou d'un identifiant unique. Restent aussi, volontairement : une
+  lettre collée derrière un annonceur fait de lettres seules (`SNABC123`, `SerialABC123`,
+  `numéroABC123`) : elle le prolonge en un autre mot (« SNMP », « serialize », « numérotation »),
+  ce n'est plus l'annonceur (derrière un annonceur écrit avec un signe, `N°ABC123`, elle se pèse
+  comme un chiffre) ; ce qui est collé derrière un annonceur, ou derrière le guillemet ou la
+  parenthèse qui le ferme, et dont les morceaux ne ressemblent pas à un numéro (`n°123`,
+  `serial0`, `key1`, `N°ABC`, `[SN]7` ; mais pas derrière un mot qui finit par un point : `S.N.123`
+  est caché) : un choix assumé, la règle des morceaux
+  (`ressemble_a_un_numero`) appliquée au collé, pour que les noms du code (`serial0`, `key1`) et
+  les petits numéros (« n°2 », « page n°3 sur 12 ») restent lisibles ; ce n'est pas « comme
+  derrière un blanc » pour un annonceur qui annonce toujours, qui derrière un blanc cache tout
+  (`serial 0` est caché) ; derrière un point, un tiret, un souligné, `>`, `\` ou une ouverture (`(`, `[`, `{`, `<`,
+  un guillemet) collés à un mot ordinaire de la table, une valeur dont les morceaux ne ressemblent
+  pas à un numéro (`numéro-ABCD`, `n°(3)`, `n°{3}`, `numéro>2`), lisible comme derrière un blanc ; une valeur derrière une virgule
+  (`S/N, 7XYZ1234`) : une virgule sépare une énumération (`SN, n° 4`) ; des écritures absentes de
+  la table, rares (`Ser No 12345` sans son point, `N.º 12345678`), et des chiffres tous séparés
+  (`numéro 0 6 1 2 3 4 5 6 7 8` : trois morceaux d'un chiffre) ; ce qui suit un champ ouvert après
+  un signe par un guillemet ou une parenthèse, et refermé (`numéro : (555) 000-0000` garde
+  `000-0000` : la fin du champ du constat 8). Et un annonceur que prolonge une lettre n'est plus
+  le même mot : `séries : AB12-3456` reste lisible, parce que le pluriel prolonge « série » (fixé
+  par `journal/coeur/tests/essais/numeros.rs`, `ce_qui_n_est_pas_vraiment_annonce_reste`). Le
+  reconnaître obligerait à accepter un « s » derrière chaque mot annonceur : « clés : 3 »,
+  « numéros : 4 », « séries : 3 essais » seraient cachés aussi. Un annonceur au pluriel annonce
+  presque toujours une phrase ou un compte ; un numéro de série, lui, s'annonce au singulier.
+- **Un nom écrit avec un signe visible au milieu** n'est pas reconnu : une espace insécable
+  (`Hél ène`), un saut de paragraphe (U+2028), un signe braille vide (U+2800). Ils s'affichent
+  (ou coupent la ligne) : ce n'est plus le même mot à l'écran, comme `Hél-ène`. Seuls les signes
+  qu'Unicode dit « à ignorer », et ceux d'annotation (U+FFF9 à U+FFFB), sont sautés.
+- **Le rapport enregistré** : entre le choix du fichier et son écriture, un programme de la
+  session pourrait remplacer le fichier choisi par un lien ; l'écriture suivrait ce lien. Même
+  cas que le premier point.
+- **Une copie ordinaire depuis un champ** (Ctrl+C) entre dans l'historique du presse-papiers de
+  Windows, comme dans tout logiciel, et l'ancien contenu n'est pas remis : c'est ce que demande
+  l'utilisateur (C-142). Un champ qui montre un secret doit être un champ de mot de passe, que
+  egui refuse de copier ; c'est au logiciel de le choisir.
+- **Les polices** sont lues dans le dossier de Windows (retrouvé par `WINDIR`) et analysées par
+  egui et skrifa, sans essai au hasard de notre part.
+- **Les bibliothèques système** chargées par les dépendances (OpenGL) suivent l'ordre de recherche
+  de Windows : le logiciel doit être installé dans un dossier où l'utilisateur ordinaire ne peut
+  pas écrire (règle de l'installateur, hors de cette bibliothèque).
+- Les essais du verrou et des fenêtres cachées tournent sur ce PC ; l'essai du vrai presse-papiers
+  et celui des vraies fenêtres ne tournent que sur GitHub.
+
+## Les zones sensibles
+
+| Zone | Fichiers | Pourquoi |
+|---|---|---|
+| Arguments d'un autre programme | `src/bords/unique.rs`, `crates/ic-coeur/src/gestes/lancement.rs` (bornes, décodage, ce qui se dit), `src/bords/icone/horloge/principal.rs` (réception), `src/bords/icone/decodage.rs` (jeton) | donnée d'un autre processus, lue à une adresse donnée par Windows (`unsafe`) |
+| Messages Windows de la fenêtre cachée | `src/bords/icone/zone.rs`, `src/bords/icone/horloge/principal.rs` | n'importe quel programme de la session peut poster ou envoyer un message |
+| Presse-papiers | `src/bords/presse_papiers.rs`, `src/bords/systeme/presse_papiers.rs`, `crates/ic-coeur/src/gestes/presse_papiers.rs`, `crates/ic-coeur/src/gestes/signaler/sortie.rs` | contenu écrit par n'importe quel logiciel (aussi celui d'un autre PC, par un KVM) ; texte privé qui sort |
+| Fichiers écrits | `src/bords/fenetres/signaler/sortie.rs`, `src/bords/systeme/enregistrer_sous.rs`, `src/dessin/capture.rs` | écriture sur le disque |
+| Dossier choisi | `src/bords/systeme/dossier.rs` | chemin venu des réglages et de l'utilisateur |
+| Journal | `journal/` (tout) ; surtout `journal/src/disque/vrai.rs`, `journal/src/sel.rs`, `journal/src/ecrivain.rs`, `journal/src/plantage.rs`, `journal/coeur/src/nettoyage/` | données privées, fichiers partagés entre processus, liens |
+| Registre | `src/bords/systeme/registre.rs`, `crates/ic-coeur/src/theme/registre.rs`, `journal/src/bord/appels.rs` | valeurs modifiables par l'utilisateur |
+
+**Zones de très haute sensibilité (règles de sécurité, point 17) : aucune aujourd'hui.** La
+bibliothèque ne tourne jamais avec des droits élevés (le journal refuse même d'écrire pour un
+programme administrateur ou un service), ne reçoit rien du réseau ni d'un autre PC (le
+presse-papiers rempli par un KVM est lu comme n'importe quel presse-papiers, borné et vérifié),
+ne télécharge ni n'installe rien, et ne manipule aucun secret (le sel du journal n'ouvre aucun
+compte). Cela change dès qu'une de ces quatre choses entre dans la bibliothèque.
+
+## Les briques à surveiller
+
+Dépendances du code livré (`Cargo.toml`, versions figées par `Cargo.lock`) :
+
+| Brique | Pourquoi la surveiller |
+|---|---|
+| `egui`, `epaint`, `eframe`, `egui-winit`, `egui_glow` 0.37 | tout le texte affiché, les champs (collage), les polices ; un lien d'egui ne doit jamais ouvrir d'adresse (option `links` coupée) |
+| `winit` 0.30, `raw-window-handle` 0.6 | les fenêtres et leurs messages |
+| `windows` 0.62 | toutes les fonctions de Windows appelées (`unsafe`) |
+| `skrifa` 0.44 | lit les fichiers de polices du PC |
+| `image` 0.25 (PNG seulement) | n'écrit que les captures de documentation ; ne lit aucune image venue d'ailleurs |
+| `std::hash::SipHasher` (dans Rust) | marqué « déprécié » ; le calcul des codes du journal en dépend (`journal/coeur/src/nettoyage/caches.rs`, son `use std::hash::SipHasher`) |
+
+Essais seulement : `proptest`.
+
+Contrôle automatique (`deny.toml`, lancé sur GitHub à chaque envoi) : toute faille connue et toute
+version retirée bloquent ; crates.io seulement (ni Git ni autre registre) ; licences de la liste
+verte seulement ; versions jokers refusées.
+
+Projets d'inspiration à surveiller : aucun pour l'instant.
+
+## Relectures
+
+### 12 décembre 2026 — relecture de sécurité de la refonte (audit A12-2)
+
+- **Par** : Claude Opus, dans une session qui n'a pas écrit ce code (relecture « attaquant »).
+- **Relu** : `src/bords/unique.rs`, `src/bords/unique/codage.rs` et ses essais ;
+  `src/bords/icone/decodage.rs`, `src/bords/icone/zone.rs` (procédure de la fenêtre cachée),
+  `src/bords/icone/horloge/principal.rs` (réception des messages) ; `src/bords/presse_papiers.rs`,
+  `src/bords/systeme/presse_papiers.rs`, `crates/ic-coeur/src/gestes/presse_papiers.rs`,
+  `crates/ic-coeur/src/gestes/signaler/sortie.rs` ; `src/bords/fenetres/signaler/sortie.rs`,
+  `src/bords/systeme/enregistrer_sous.rs`, `src/dessin/capture.rs` ;
+  `src/bords/systeme/dossier.rs` ; `src/bords/systeme/registre.rs`,
+  `crates/ic-coeur/src/theme/registre.rs`, `src/bords/systeme/polices.rs` ; `journal/src/sel.rs`,
+  `journal/src/disque/vrai.rs`, `journal/src/ecrivain.rs` (chemin d'écriture),
+  `journal/src/plantage.rs` (début), `journal/src/reglages.rs` (noms permis),
+  `journal/src/bord/ce_pc.rs`, `journal/coeur/src/nettoyage.rs`,
+  `journal/coeur/src/nettoyage/caches.rs` (le code des noms),
+  `journal/coeur/src/tenue/declaration.rs` (début) ; la liste des essais du journal ; `Cargo.toml`,
+  `Cargo.lock` (recherche d'une crate qui ouvrirait une adresse), `deny.toml`. Recherche dans tout
+  le code livré : lancement de programme, ouverture d'adresse, chargement de bibliothèque,
+  écriture de fichier, lecture du registre et de l'environnement.
+- **Trouvé** (aucun défaut élevé : rien ne donne la main sur le PC, rien de privé ne fuit, aucune
+  donnée extérieure ne fait planter le code de la bibliothèque) :
+  1. *Moyen.* Les fonctions du logiciel appelées depuis la procédure de la fenêtre cachée
+     (`Horloge::recevoir_arguments`, `src/bords/icone/horloge/principal.rs`, `bibliotheque` ; de même les
+     messages transmis au logiciel) ne sont pas protégées contre une panique. La procédure est une
+     fonction `extern "system"` (`src/bords/icone/zone.rs`, `appeler_le_complement`) : une panique qui la traverse
+     arrête tout le processus. Des arguments hostiles qui font paniquer le code du logiciel
+     arrêtent donc le logiciel entier. Correction proposée : appeler `f(args)` sous
+     `catch_unwind(AssertUnwindSafe(…))`, répondre 0 et noter l'échec au journal (comme la boucle
+     des fenêtres le fait déjà, `src/bords/fenetres/boucle.rs`, `surface`) ; de même pour le récepteur
+     des messages. Pas corrigé ici (hors des fichiers de cette relecture, et pas élevé).
+  2. *Faible.* La prise du verrou par un autre programme, et la fenêtre de même classe qui
+     recevrait les arguments (voir « Ce qui n'est pas couvert »). Gardé tel quel : le nom du
+     verrou est une promesse entre deux versions.
+  3. *Faible.* Un `WM_POWERBROADCAST` fabriqué fait lire une adresse fausse
+     (`src/bords/icone/horloge/principal.rs`, `ICONE`). Windows ne laisse pas un programme aux droits plus
+     faibles l'envoyer ; gardé tel quel.
+  4. *Faible.* Le sel est à côté du journal (voir « Ce qui n'est pas couvert »).
+  5. *Aucun essai* ne vérifiait le jeton des messages internes, ni un essai au hasard sur les
+     arguments reçus, le texte du presse-papiers, le dossier de départ et les valeurs du registre.
+- **Corrigé** : aucun défaut du code. Ajoutés, les essais qui manquaient :
+  `src/bords/icone/decodage/essais.rs`, `un_message_interne_sans_le_jeton_est_ignore` et `un_jeton_au_hasard_ne_passe_pas` (jeton) ; trois essais au hasard dans `src/bords/unique/essais.rs`
+  (déplacés depuis, voir plus bas) ; `crates/ic-coeur/src/gestes/presse_papiers.rs`, `des_unites_quelconques_ne_font_rien_de_mal` (au hasard) ;
+  `src/bords/systeme/essais.rs`, `un_chemin_quelconque_ne_donne_une_racine_que_s_il_en_a_une` (au hasard) ; `crates/ic-coeur/src/theme/registre.rs`, `des_valeurs_quelconques_du_registre` (au
+  hasard) ; `tests/securite.rs` (ni programme lancé, ni adresse ouverte, ni filtre des messages
+  baissé). Ce document est créé.
+- **Depuis** : le code relu de `src/bords/unique/codage.rs` et ses essais sont passés sans
+  changement de logique dans `crates/ic-coeur/src/gestes/lancement.rs` et `lancement/essais.rs` (`99fc771`, les
+  règles du second lancement au cœur ; `44527ba`, `Decision` renommé `QueDire`). Mêmes bornes,
+  même `copie_a_lire`, même `decoder_arguments` : l'audit de suivi du 12 déc. a relu ce
+  déplacement et n'y voit pas de nouvelle relecture à faire. Les renvois du tableau des parades
+  pointent sur la nouvelle place ; les essais au hasard ajoutés alors dans `src/bords/unique/essais.rs`
+  sont aujourd'hui `crates/ic-coeur/src/gestes/lancement/essais.rs`, `des_octets_quelconques_ne_font_rien_de_mal`, `tout_argument_fait_l_aller_retour_ou_ne_part_pas` et
+  `src/bords/unique/essais.rs`, `une_copie_quelconque_est_lue_avec_prudence`.
+- **Reste à faire** : le constat 1 (corrigé plus bas) ; l'essai manuel « Win+V n'a rien gardé » de C-137
+  (`docs/COMPORTEMENTS.md`).
+
+### 12 décembre 2026 — correction du constat 1 (une panique du logiciel)
+
+- **Par** : Claude Opus, dans une autre session que la relecture.
+- **Corrigé** (commit « Sécurité : une panique du logiciel ne traverse plus la procédure de la
+  fenêtre cachée ») : dans `src/bords/icone/zone.rs`, l'appel au code du logiciel (récepteur des
+  messages, `recevoir_arguments`), sa fonction de fin de session et toute la procédure
+  `extern "system"` passent sous `catch_unwind` ; une panique est notée au journal, Windows
+  reçoit 0, et le code du logiciel reste en place pour les messages suivants.
+- **Essai** : `un_recepteur_qui_panique_ne_fait_pas_tomber_la_procedure`.
+- **Vu en même temps, pas un défaut** : une liste d'arguments vide (`cbData = 0`) arrive bien
+  (l'adresse envoyée n'est jamais nulle), essayé entre deux processus.
+- **Reste à faire** : d'autres procédures `extern "system"` (`src/bords/signe.rs`,
+  `src/bords/systeme/echelle.rs`) n'ont pas cette garde ; elles n'appellent pas le code du
+  logiciel, à revoir à la prochaine relecture (fait : voir plus bas).
+
+### 12 décembre 2026 — toutes les procédures que Windows appelle sont gardées
+
+- **Par** : Claude Opus, dans la session de l'audit de suivi (racine).
+- **Corrigé** : une seule garde, `sans_panique` (`src/bords/garde.rs`), pour les procédures
+  `extern "system"` qui ne l'avaient pas : la sous-classe du signe de vie
+  (`src/bords/signe.rs`), celle du changement d'échelle (`src/bords/systeme/echelle.rs`) et la
+  recherche d'une fenêtre par son titre (`src/bords/systeme/fenetre.rs`, `fenetre_du_fil`). Une
+  panique y est notée au journal de la sonde ; Windows reçoit une réponse sûre : 0 (message
+  traité) pour les deux sous-classes, « arrêter » pour la recherche (rien trouvé).
+- **Relu** : la procédure de la fenêtre cachée (`src/bords/icone/zone.rs`), sa procédure de
+  plus et sa fonction de fin de session passent aussi par `sans_panique` (le code du logiciel
+  reste en place) ; de même les procédures des essais (`src/bords/systeme/essais.rs`).
+- **Essai** : `une_panique_ne_traverse_pas_la_garde` (`src/bords/garde.rs`) ;
+  `chaque_procedure_de_windows_passe_par_la_garde` (`tests/etages.rs`) exige la garde dans
+  chaque `extern "system" fn` de `src/`.
+
+### 12 décembre 2026 — relecture de sécurité du nettoyage du journal
+
+- **Par** : Claude Opus, une session neuve, qui n'a pas écrit ce code (relecture « attaquant »).
+- **Relu**, en entier : tous les changements du nettoyage depuis `0fece72` jusqu'à `ec7b119`
+  (`journal/coeur/src`, `journal/coeur/tests`), surtout `d119499` (signe collé, invisibles, mal
+  lu), `8d57f8d` (les blancs d'Unicode : numéros, noms, chemins, adresses), `1d641de`
+  (guillemets) et `72973e3` (le principe des annonceurs) ; le code tel qu'il est à `ec7b119`, puis la règle des quatre mots de `5d5e0e1` (recalée à `dcc2723`) :
+  `journal/coeur/src/nettoyage.rs`, chaque règle de `journal/coeur/src/nettoyage/`,
+  `journal/coeur/src/texte.rs` et `texte/mal_lu.rs` ; ce document (« Journal ») et
+  `docs/ORGANIGRAMME-JOURNAL.md` §11.
+- **Méthode** (`securite.md`, points 12 et 17) : pour chaque règle, chercher en attaquant une
+  donnée inventée qui survit (séparateurs, Unicode : pleine chasse, lettres d'un autre
+  alphabet, signes posés ; casse ; annonceurs écrits autrement ; fin de champ trompeuse ; valeur
+  très longue ; nettoyage passé deux fois) et une entrée qui fait planter, boucler ou traîner.
+  Une sonde de plus de soixante messages inventés, lancée par la file (en version optimisée et
+  en mise au point), chaque résultat nettoyé une seconde fois ; des lignes pièges de 64 Kio
+  chronométrées. Aucun plantage, aucune boucle ; tous les messages essayés restent stables au
+  second nettoyage.
+- **Constats** :
+  1. *Moyen, corrigé* (`0ca24cd`). Un identifiant unique (GUID) ne perdait que ses douze
+     derniers chiffres, et ses trois groupes du milieu passaient pour une adresse :
+     `MachineGuid 6f1c2b3a-1234-4abc-9def-0123456789ab` devenait
+     `MachineGuid 6f1c2b3a-<adresse>-#numéro-…`. Les 32 bits du premier groupe, tirés au hasard,
+     suffisent à reconnaître une machine. La règle des suites hexadécimales le reconnaît
+     désormais en entier (`8-4-4-4-12`), même collé à un mot. Essai :
+     `journal/coeur/tests/essais/numeros.rs`, `une_longue_suite_hexadecimale_devient_son_empreinte`
+     (`une_longue_suite_hexadecimale_devient_son_empreinte`).
+  2. *Moyen à élevé, corrigé* (`698b72e`, essai `journal/coeur/tests/essais/numeros.rs`, `un_annonceur_seul_sur_sa_ligne_annonce_la_suivante` `un_annonceur_seul_sur_sa_ligne_annonce_la_suivante`). Un annonceur seul au bout de sa ligne n'annonce rien : la valeur
+     écrite sur la ligne suivante reste. C'est la forme même de la sortie des commandes qui
+     lisent le numéro de série du PC, citée dans un message : `SerialNumber\r\n7XYZ123`,
+     `SerialNumber  \nABC1234` restent tels quels. L'essai `la_fin_du_champ_arrete_la_valeur`
+     (`série\nAB12` reste) le fixe exprès : c'est un choix, que l'Atelier Master tranche.
+     Recommandé : un annonceur qui n'a rien derrière lui sur sa ligne (blancs et signes
+     seulement) prend pour champ la première ligne non vide qui suit.
+  3. *Moyen, corrigé* (`698b72e`, essai `journal/coeur/tests/essais/numeros.rs`, `un_annonceur_colle_suivi_d_un_signe_compte` `un_annonceur_colle_suivi_d_un_signe_compte`). « key », « number », « clé », « numéro » collés derrière un autre mot
+     n'annoncent rien (seuls « serial » et « série » se reconnaissent collés) :
+     `ProductKey=AAAA1-BBBB2-CCCC3-DDDD4-EEEE5`, `licenseKey: ABCD-1234`,
+     `phoneNumber: 0612345678`, `deviceNumber=AB12XY` restent. Pas corrigé : c'est la condition
+     des annonceurs, que la règle des quatre mots (ci-dessous) vient de changer. Recommandé : les accepter collés
+     quand un signe les suit (`:` `=` `#` `→` `->`), comme `serialNumber=`.
+  4. *Moyen, corrigé* (`698b72e`, essai `journal/coeur/tests/essais/numeros.rs`, `des_mots_entre_l_annonceur_et_son_signe` `des_mots_entre_l_annonceur_et_son_signe` ; « is » n'est pas un signe, la règle des morceaux suffit : `journal/coeur/tests/essais/numeros.rs`, `trois_morceaux_sont_regardes`). Un signe qui arrive après des mots d'entre deux n'annonce rien pour
+     « clé », « key », « numéro », « number » : `clé de produit : AAAA1-BBBB2-CCCC3-DDDD4-EEEE5`,
+     `numéro de téléphone : 0612345678`, `product key is AAAA1-BBBB2-CCCC3-DDDD4-EEEE5` restent
+     (la règle des quatre mots, ci-dessous, n'y change rien). « série du casque : X » est
+     déjà annoncé de loin ; recommandé : de même pour ces quatre mots, jusqu'à trois mots avant
+     le signe.
+  5. *Faible, corrigé* (`698b72e`, essai `journal/coeur/tests/essais/numeros.rs`, `les_autres_annonceurs` `les_autres_annonceurs`). Des numéros qu'aucun mot de la liste n'annonce, et qui n'ont pas la forme
+     d'un numéro : `Service Tag: 7XYZ123`, `Asset Tag: ABC123`,
+     `Product ID: 00330-80000-00000-AA123`, `N° ABC123`, `S.N.: ABC123`, `SN. ABC123`,
+     `Ser. No. ABC123`, `Seriennummer: ABC123`. La liste est un choix ; recommandé d'y ajouter au
+     moins « tag » et « product id » suivis d'un signe, et « S.N. ». Écrit dans « Ce qui n'est
+     pas couvert ».
+  6. *Faible, corrigé* (`698b72e`, essai `journal/coeur/tests/essais/numeros.rs`, `un_annonceur_echappe_ou_mal_lu_annonce` `un_annonceur_echappe_ou_mal_lu_annonce`). Un annonceur écrit échappé ou mal lu n'est pas reconnu, alors qu'un nom
+     l'est : `s\u00e9rie : ABC123`, `SÃ©rie : ABC123`, `s%C3%A9rie=ABC123` restent (« serial »
+     n'a pas d'accent et n'est pas touché). Recommandé : chercher « série », « numéro », « clé »
+     comme les noms, accents mal lus compris (`texte::suit`).
+  7. *Sans suite.* Annonceurs en pleine chasse ou en lettres d'un autre alphabet (`ＳＮ: ABC123`,
+     `ѕerial: ABC123` avec un s cyrillique, `serial：ABC123`, `S∕N: ABC123`) : les messages sont
+     écrits par le logiciel et par Windows, pas par un adversaire, et un message traduit dans
+     une autre écriture n'emploie de toute façon aucun mot de la liste. Écrit dans « Ce qui
+     n'est pas couvert ».
+  8. *Sans suite.* Ce qui suit la fin d'un champ reste : `serial: AB12 ;CD34`,
+     `serial: (AB12) 3456`, `serial: 'AB12' CD34`, `serial = AB12\u{2029}CD34`. C'est la fin du
+     champ telle que la parade la décrit (un autre champ) ; un signe collé entre deux morceaux,
+     lui, ne la finit pas.
+  9. *Moyen (lenteur), corrigé* (`e6af95d`, essais `journal/coeur/src/nettoyage/adresses.rs`, `un_vidage_d_octets_n_est_lu_que_deux_fois` `un_vidage_d_octets_n_est_lu_que_deux_fois`, qui compte les paires lues, et `journal/coeur/tests/essais/bornes.rs`, `un_vidage_d_octets_ne_traine_pas` `un_vidage_d_octets_ne_traine_pas` ; le motif `00 ` dans `PIEGES`). Une ligne de nombres de deux chiffres séparés par des blancs
+     (`00 00 00 …`, un vidage d'octets sans lettre, sur les 64 Kio que permet `ENTREE_MAX`) fait
+     relire à `paires` (`journal/coeur/src/nettoyage/adresses.rs`, `paires`) toute la suite à chaque
+     paire : mesuré 0,9 s en version optimisée, 14 s en mise au point (12 ms quand une lettre
+     précède). Ni plantage ni boucle, mais quadratique, et sous le seuil de 20 s de
+     `une_ligne_piege_ne_fait_pas_trainer`. Pas une fuite, donc pas corrigé ici. Correction
+     proposée, étroite : en blancs, ne pas recommencer sur une paire précédée de blancs et d'une
+     paire toute en chiffres elle-même précédée d'un blanc (ce départ-là, qui la contenait, a
+     déjà échoué) ; et le motif `00 ` dans `PIEGES`, avec un seuil plus serré.
+- **La règle des quatre mots « clé », « key », « numéro », « number ».** Le choix d'origine (un
+  signe juste derrière, pour garder « la clé USB ») laissait fuir des cas plausibles :
+  `numéro 4C4C4544-0047`, `clé WXYZ-1234-ABCD`, `clé AAAA1-BBBB2-CCCC3-DDDD4-EEEE5` restaient
+  tels quels. La règle décidée par l'Atelier Master le 12 déc., jugée telle qu'elle est écrite
+  à `dcc2723` (`ressemble_a_un_numero`, `journal/coeur/src/nettoyage/numeros.rs:121`, et
+  `MORCEAU_MIN`) : suivis d'un blanc juste derrière eux, ils annoncent aussi quand le premier
+  morceau (jusqu'au blanc suivant) a un chiffre ASCII et au moins `MORCEAU_MIN` signes (lettres
+  ou chiffres d'Unicode, et `-`). Elle ferme ces trois cas, et tient sur ce qu'on craignait :
+  le morceau va jusqu'au blanc suivant, de toute sorte, et compte sans s'arrêter à `/`, `.` ou
+  `_` (`clé AB1/CD2/EF3` est caché) ; un guillemet devant ne la trompe pas (`clé "AB12-CD"`) ;
+  le blanc est exigé juste derrière le mot, si bien que notre propre marque `#numéro-1a2b3c`
+  (« numéro », un `-`, six signes) n'annonce rien au milieu d'un champ, et le second nettoyage
+  ne change rien (`série : x #numéro-1a2b3c 3456` essayé). Ses trous, essayés sur le code
+  recalé :
+  - un premier morceau de 3 signes, ou sans chiffre, avant le vrai numéro :
+    `clé USB 4C4C4544-0047`, `numéro BIOS 7XYZ123` restent ;
+  - le chiffre seulement dans le second morceau : `clé ABCD EFGH-1234`, une clé de produit tapée
+    avec des espaces dont le premier groupe n'a que des lettres (`clé BCDFG HJKMP Q2RTV`)
+    restent ;
+  - des groupes courts, un numéro de téléphone : `numéro 06 12 34 56 78`,
+    `numéro +33 6 12 34 56 78` (premier morceau `06`, `+33` : 2 signes),
+    `numéro (555) 123-4567` (`(555)` : 3 signes) restent ;
+  - un chiffre d'une autre écriture : le chiffre est cherché en ASCII seulement,
+    `key ４Ｃ４Ｃ-４５` (pleine chasse) reste (faible, comme le constat 7) ;
+  - un séparateur collé qui n'est ni un blanc ni un signe : `numéro-AB12CD` reste (faible) ;
+  - restent hors de la règle : les constats 3 et 4 (`ProductKey=…`, `clé de produit : …`).
+
+  Recommandé : regarder les trois premiers morceaux, et annoncer si l'un compte au moins
+  `MORCEAU_MIN` signes dont un chiffre, **ou** s'ils comptent ensemble au moins 4 chiffres
+  (`char::is_numeric`). Les trois premiers trous et le quatrième se ferment ; « la clé USB 3.0 »
+  (2 chiffres) et « le numéro 3 sur 12 » (3) restent lisibles.
+  *Corrigé* (`698b72e`, essai `journal/coeur/tests/essais/numeros.rs`, `trois_morceaux_sont_regardes` `trois_morceaux_sont_regardes`) ; restent `numéro-AB12CD`
+  (« Ce qui n'est pas couvert »).
+- **Verdict** : rien ne donne la main sur le PC, rien ne plante ni ne boucle ; une fuite
+  étroite corrigée (constat 1). Les constats 2, 3 et 4 sont des fuites plausibles, ouvertes
+  parce qu'elles demandent un choix : à trancher avant la prochaine étape, avec les trous de la
+  règle des quatre mots. Le principe « un mot annonceur cache tout son champ » tient : aucune
+  valeur annoncée sur sa ligne n'a survécu, quels que soient ses blancs, ses signes ou sa
+  longueur.
+- **Suite** (12 déc.) : l'Atelier Master a tranché ; les constats 2 à 6 et 9, et les trous de la
+  règle des quatre mots, sont corrigés (ci-dessus). Les annonceurs et leur forme sont désormais
+  dans une seule table (`ANNONCEURS`, « Journal » plus haut).

@@ -4,7 +4,9 @@
 use super::Caches;
 use super::DossierDuProfil;
 use super::marques::{CHEMIN, SUITE};
-use crate::texte::{a, avant, debut_de_mot, ecrit, entre, lettre, mal_lu, separe, suit, suit_mot, tant_que};
+use crate::texte::{
+    a, avant, blanc_de_ligne, debut_de_mot, ecrit, entre, lettre, mal_lu, separe, suit, suit_mot, tant_que,
+};
 
 /// Les dossiers d'Unix sous lesquels sont les fichiers de quelqu'un, à la racine.
 const RACINES: [&str; 4] = ["mnt", "media", "volumes", "root"];
@@ -56,9 +58,9 @@ pub(super) fn fin(c: &[char], i: usize) -> usize {
         let arret = match x {
             '"' | '<' | '>' | '|' | '»' => true,
             ':' => {
+                // Le `:` d'un lecteur a un séparateur derrière lui : il n'arrête pas.
                 let suivant = a(c, j + 1);
-                let du_lecteur = j > i && lecteur(c, j - 1);
-                !du_lecteur && !separe(suivant) && (!lettre(suivant) || suivant.is_numeric())
+                !separe(suivant) && (!lettre(suivant) || suivant.is_numeric())
             }
             ' ' => ecrit(c, j, " (os error"),
             x => x.is_control(),
@@ -90,12 +92,9 @@ pub(super) fn dossier_connu(c: &[char], i: usize, caches: &Caches) -> Option<(us
 fn remplace(c: &[char], apres: usize, marque: &str) -> (usize, String) {
     let fin = fin(c, apres);
     let suite = entre(c, apres, fin);
-    let dossier = suite.iter().position(|x| separe(*x));
-    let dessous = match dossier {
-        // `…\Nom Prénom\x` quand le profil est `…\Nom` : c'en est un autre.
-        Some(n) => n > 0 || suite.iter().any(|x| !separe(*x)),
-        None => false,
-    };
+    // Un dossier et un nom derrière (`…\Nom Prénom\x` quand le profil est `…\Nom` : c'en est
+    // un autre).
+    let dessous = suite.iter().any(|x| separe(*x)) && suite.iter().any(|x| !separe(*x));
     if dessous {
         (fin, format!("{marque}{SUITE}"))
     } else {
@@ -229,9 +228,10 @@ fn nom(c: &[char], i: usize) -> bool {
     lettre(a(c, i)) || matches!(a(c, i), '.' | '_' | '~' | '-' | '$' | '{')
 }
 
-/// Les séparateurs de dossiers qui suivent un mot, dans sa phrase.
+/// Les séparateurs de dossiers qui suivent un mot, dans sa phrase : un nom de dossier peut
+/// contenir tout blanc de la ligne (une insécable, `U+2007`…), pas seulement l'espace.
 fn dans_la_phrase(c: &[char], mot: usize) -> usize {
-    let phrase = tant_que(c, mot, |x| de_chemin(x) || separe(x) || x == ' ');
+    let phrase = tant_que(c, mot, |x| de_chemin(x) || separe(x) || blanc_de_ligne(x));
     separateurs(c, mot, phrase)
 }
 
@@ -240,7 +240,7 @@ fn dans_la_phrase(c: &[char], mot: usize) -> usize {
 fn separateurs(c: &[char], debut: usize, fin: usize) -> usize {
     let (mut total, mut vrais, mut douteux) = (0, 0, 0);
     for j in debut..=fin {
-        if j == fin || a(c, j) == ' ' {
+        if j == fin || blanc_de_ligne(a(c, j)) {
             total += if vrais > 0 { vrais + douteux } else { 0 };
             (vrais, douteux) = (0, 0);
         }

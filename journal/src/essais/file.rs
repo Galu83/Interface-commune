@@ -3,7 +3,7 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use journal_commun_coeur::forme::{Heure, Niveau};
+use journal_commun_coeur::forme::{Heure, NiveauDeLigne};
 use journal_commun_coeur::tenue::ATTENTE_MAX;
 
 use super::outils::*;
@@ -16,7 +16,7 @@ fn les_lignes_s_ecrivent_dans_l_ordre() {
     j.attention("b", "deux");
     j.erreur("c", "trois\nquatre");
     let heure = Heure::new(2000, 12, 31, 23, 59, 58, 999).unwrap();
-    j.noter_a(heure, Niveau::Info, "d", "venu d'ailleurs");
+    j.noter_a(heure, NiveauDeLigne::Info, "d", "venu d'ailleurs");
     vider(&j);
     assert_eq!(
         b.lignes(JOURNAL),
@@ -92,7 +92,7 @@ fn le_fil_mort_est_relance_une_fois() {
     b.disque.plante.store(1, Ordering::SeqCst);
     j.info("essai", "celui qui plante");
     j.info("essai", "après");
-    attendre("la suite", || b.lignes(JOURNAL).len() == 3);
+    b.attendre("la suite", |b| b.lignes(JOURNAL).len() == 3);
     assert_eq!(
         b.lignes(JOURNAL),
         [
@@ -113,6 +113,7 @@ fn le_fil_mort_deux_fois_compte_les_pertes() {
         j.info("essai", format!("message {n}"));
     }
     attendre_la_fin(&j);
+    assert!(!j.effacer(), "plus personne pour le suivre");
     j.info("essai", "trop tard");
     vider(&j);
     j.arreter();
@@ -132,6 +133,16 @@ fn l_arret_n_attend_pas_un_disque_qui_ne_repond_plus() {
     j.arreter();
     drop(j);
     b.disque.porte.ouvrir();
+}
+
+/// L'arrêt rend la main quand tout est écrit.
+#[test]
+fn l_arret_rend_la_main_quand_tout_est_ecrit() {
+    let b = Banc::new();
+    let j = b.ouvrir();
+    j.info("essai", "le dernier");
+    j.arreter();
+    assert_eq!(b.lignes(JOURNAL), ["[INFO] essai : le dernier"]);
 }
 
 /// À l'arrêt : ce qui attendait, puis les bilans, puis les pertes ; ensuite, plus rien n'entre.
@@ -173,7 +184,7 @@ fn le_dernier_exemplaire_arrete_le_journal() {
     vider(&autre);
     assert_eq!(b.lignes(JOURNAL).len(), 1);
     drop(autre);
-    attendre("le bilan", || b.lignes(JOURNAL).len() == 2);
+    b.attendre("le bilan", |b| b.lignes(JOURNAL).len() == 2);
 }
 
 /// Les erreurs répétées : le bilan vient tout seul, quand le temps passe.

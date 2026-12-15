@@ -25,7 +25,7 @@ journal-commun = { git = "…", rev = "…" }
    son crochet de plantage par-dessus le nôtre) :
 
    ```rust
-   let reglages = Reglages::new("Exemple", env!("CARGO_PKG_VERSION"), dossier, "exemple.log")
+   let reglages = ReglagesDuJournal::new("Exemple", env!("CARGO_PKG_VERSION"), dossier, "exemple.log")
        .copies(&["exemple.log.1"])        // les anciens journaux gardés : un ou deux
        .declarer("exemple", installe)     // seulement si KVMSoft doit le trouver
        .detaille(reglages_du_logiciel.detaille_depuis);
@@ -87,7 +87,7 @@ journal-commun = { git = "…", rev = "…" }
 - Dix plantages par minute sont notés ; les suivants sont comptés.
 - Un dossier de données qui est lui-même un lien ou un point de jonction est refusé : rien n'est
   écrit. Ses dossiers parents ne sont pas contrôlés.
-- Dans les essais du projet : `Reglages::bord(…)` impose l'heure, les noms et les dossiers (le trait
+- Dans les essais du projet : `ReglagesDuJournal::bord(…)` impose l'heure, les noms et les dossiers (le trait
   `Bord`) ; rien n'est alors lu sur le PC. Derrière la fonctionnalité `essais`, à n'allumer que dans
   `[dev-dependencies]` :
   `journal-commun = { git = "…", rev = "…", features = ["essais"] }`.
@@ -127,7 +127,10 @@ plusieurs lignes.
 ## Vérifier
 
 `cargo test -p journal-commun-coeur -p journal-commun` ; `cargo clippy --all-targets -- -D
-warnings`. Les essais écrivent dans `.local/essais/journal`, jamais dans le profil.
+warnings`. Les essais écrivent dans le dossier de compilation (son `tmp/journal`), jamais dans le
+profil ni dans le dépôt.
 
-Une règle de nettoyage de plus : son fichier dans `coeur/src/nettoyage/`, son tableau dans
-`coeur/tests/essais/`, et toujours l'essai de ce qu'elle ne doit **pas** prendre (`intact.rs`).
+Une règle de nettoyage de plus : son fichier dans `coeur/src/nettoyage/` et sa place dans `REGLES`
+(`coeur/src/nettoyage.rs`), une marque neuve dans `MARQUES` (`nettoyage/marques.rs`) ; son tableau
+dans `coeur/tests/essais/` (avec son `mod`), et toujours l'essai de ce qu'elle ne doit **pas**
+prendre (`intact.rs`). Un oubli se voit : `docs/ORGANIGRAMME-JOURNAL.md` §11.

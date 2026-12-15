@@ -3,7 +3,7 @@
 
 use journal_commun_coeur::forme::relire;
 use journal_commun_coeur::rapport::LIGNES_MAX;
-use journal_commun_coeur::tenue::{Contenu, Noms, reconnaitre};
+use journal_commun_coeur::tenue::{ContenuLu, Noms, reconnaitre};
 
 use crate::disque::{Disque, Lu};
 
@@ -30,11 +30,11 @@ fn les_notres(disque: &dyn Disque, nom: &str, logiciel: &'static str) -> Option<
         Lu::Etranger | Lu::Illisible => return None,
     };
     match reconnaitre(&texte, logiciel) {
-        Contenu::Rien => Some(Vec::new()),
-        Contenu::ANous => {
+        ContenuLu::Rien => Some(Vec::new()),
+        ContenuLu::ANous => {
             let lignes = texte.lines().filter(|l| relire(l).is_some());
             Some(lignes.map(str::to_string).collect())
         }
-        Contenu::Inconnu | Contenu::Illisible => None,
+        ContenuLu::Inconnu | ContenuLu::Illisible => None,
     }
 }

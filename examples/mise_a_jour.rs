@@ -3,8 +3,18 @@
 //! logiciel inventé, des valeurs inventées.
 //!
 //! Aucune fenêtre : l'exemple écrit trois captures PNG en clair (à jour, version disponible,
-//! erreur) : `cargo run --example mise_a_jour [-- <dossier>]` (sans dossier : le dossier
-//! temporaire).
+//! erreur) : `cargo run --example mise_a_jour [-- <dossier>]` (sans dossier :
+//! `.local/essais/mise_a_jour` du dépôt).
+
+#![allow(
+    clippy::print_stderr,
+    clippy::print_stdout,
+    reason = "un exemple écrit ce qu'il a fait"
+)]
+
+// Le dossier des essais du dépôt, dit à un seul endroit.
+#[path = "../tests/commun/dossier.rs"]
+mod dossier;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -55,7 +65,7 @@ impl Reglages for Exemple {
 fn principal() -> Result<(), String> {
     let dossier = std::env::args_os()
         .nth(1)
-        .map_or_else(std::env::temp_dir, PathBuf::from);
+        .map_or_else(|| dossier::dossier_des_essais("mise_a_jour"), PathBuf::from);
     let exemple = Exemple {
         identite: Identite {
             nom: "Exemple".into(),

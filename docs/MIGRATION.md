@@ -4,6 +4,32 @@ Pour chaque projet : ajouter la dépendance (voir le README), écrire le trait `
 le code devenu commun, garder ses tests propres, puis faire essayer au propriétaire. Une session
 de travail par projet, sur sa branche.
 
+## Passer à la refonte, et en revenir (la bascule, pour tous)
+
+Le dernier commit de l'ancienne bibliothèque est **8a7287d85a311d583de86d1ce3de23021e46d82d**. Le
+numéro de version reste 0.1.0 : dans `Cargo.toml`, seul `rev` change.
+
+Essayé le 15 déc. sur une copie jetable du `main` de chacun, contre c7f98f9 : avec les seuls
+changements ci-dessous, `cargo clippy --workspace --all-targets -- -D warnings` passe chez les
+trois. Leurs essais à eux n'y ont pas été lancés : chacun les lance sur sa branche.
+
+| Logiciel | `rev` avant | À changer, en plus de `rev` |
+|---|---|---|
+| Vocalis (`interface/`) | 262ae1f | `Reglages` → `ReglagesDuJournal` dans `src/journal.rs` et `src/journal/essais.rs` |
+| KVMSoft (`crates/kvmsoft/`) | 262ae1f | `Reglages` → `ReglagesDuJournal` dans `src/journal.rs`, `src/journal/essais.rs` et `src/journal/essais/rapport.rs` ; dans `src/interface/logiciel/tests/`, retirer la ligne 33 de `pages.rs` (`PAGES_POUR_RECHERCHE`) et écrire 2 à la ligne 15 de `signaler.rs` (`LIGNES_EN_PLUS_MAX`) |
+| PowerPeek (`crates/powerpeek/`) | 8a7287d | `Reglages` → `ReglagesDuJournal` dans `src/journal.rs` et `src/journal_tests.rs` |
+
+Dans l'ordre : Vocalis, KVMSoft, PowerPeek. Chacun, sur une branche à lui :
+1. changer `rev` partout où il est écrit (`interface-commune` et `journal-commun` ensemble, jamais
+   l'un sans l'autre), puis les lignes du tableau ;
+2. lancer ses propres essais (PowerPeek : ses images de référence aussi ; « Rechercher un
+   paramètre » est maintenant toujours montré, `PLAN-REFONTE.md` §5, R3) ;
+3. revenir une fois à l'ancien `rev`, compiler, relire les fichiers écrits par la nouvelle version
+   (`PLAN-REFONTE.md` §6, condition 4), puis repasser au nouveau.
+
+**En revenir** : remettre l'ancien `rev` et défaire les lignes du tableau (annuler le commit du
+logiciel suffit). Aucun fichier du logiciel n'est à reconvertir.
+
 ## Ce qui change depuis la version 0.1.0 (pour tous)
 
 - **Le trait `Logiciel` est coupé en deux.** `Reglages` porte tout ce que demandent les
@@ -11,7 +37,7 @@ de travail par projet, sur sa branche.
   `dessiner_page`, `dessiner_general`, `alerte`, `communs`, `changer`, `place_parametres`,
   `retenir_place`) ; `Logiciel: Reglages` ajoute l'icône, le volet et le petit menu (`etat`,
   `dessiner_rapides`, `largeur_rapides`, `actions_menu`, `lignes_en_plus`, `quitter`,
-  `noter`). À faire : déplacer ces méthodes dans un `impl Reglages for …`. Un logiciel qui ne
+  `noter` ; `dessiner_rapides` et `largeur_rapides` disparaissent à la refonte, voir plus bas). À faire : déplacer ces méthodes dans un `impl Reglages for …`. Un logiciel qui ne
   veut que les Paramètres n'écrit que `Reglages`.
 - **`Identite::glyphe` disparaît**, remplacé par `logo: Option<FaireLogo>` : le vrai logo,
   en RVBA, à la taille demandée (l'en-tête des Paramètres le montre en 32 points, la page À
@@ -82,7 +108,8 @@ de travail par projet, sur sa branche.
   coché avec raccourci à droite, choix segmenté, appareil (icône, nom, %, barre, sous-ligne),
   titre de section, liste de raccourcis, action. Un interrupteur ou un choix segmenté appelle
   `Reglages::changer` sans fermer le volet ; les autres rendent leur clé à
-  `Reglages::action`. `dessiner_rapides` ne sert plus qu'au passage, puis disparaîtra.
+  `Reglages::action`. `dessiner_rapides` ne servait qu'au passage : il disparaît à la refonte
+  (bloc F, voir plus bas).
 - **Les mesures, écrites une fois** dans `mesures` : petit menu comme Windows 11 (lignes de
   32, écart de 2, marge de 4, séparateur de 9, icône 16 centrée à 20, texte à 42) ; volet
   (briques de 36, choix segmenté de 32, écart de 2, section de 28, raccourci de 24, marges 6
@@ -117,6 +144,96 @@ de travail par projet, sur sa branche.
   logiciel, donc jamais montrée.
 - **Licences** : copier `docs/LICENCES.md` (avis MIT d'egui et des crates sans fichier de
   licence) dans l'avis de licence livré avec le logiciel.
+
+## Les noms d'avant (refonte, A12-6 et A12-25, pour tous)
+
+Des types publics différents portaient le même nom (trois `Geste`, trois `Evenement`…). Chacun a
+maintenant un nom à lui ; **les anciens noms restent valables**, à leurs anciens chemins
+(`tests/compatibilite/` le vérifie) : rien à changer. Le nouveau nom est aussi au même chemin, à
+préférer dans le code neuf.
+
+| Ancien chemin | Nouveau nom (même chemin) |
+|---|---|
+| `clics::Evenement`, `clics::Geste` | `EvenementIcone`, `GesteIcone` |
+| `fenetres::Evenement` | `EvenementPerte` |
+| `zone::Evenement`, `zone::Bouton`, `zone::Image` | `EvenementZone`, `BoutonSouris`, `ImageIcone` |
+| `signaler::Geste` | `GesteSignaler` |
+| `briques::Geste` | `GesteBrique` |
+| `alerte::Confirmation`, `briques::Confirmation` | `Alerte` |
+| `capture::Options`, `capture::Image` | `OptionsCapture`, `ImageCapture` |
+| `seuils::Options`, `seuils::Zone` | `OptionsSeuils`, `ZoneSeuils` |
+| `toutes_faites::Bouton`, `Clic` | `BoutonSimple`, `ClicSimple` |
+| `menu_choix::Ligne` | `LigneMenuChoix` |
+| `autres_fenetres::REPRISE` | `APRES_CHANGEMENT_D_AFFICHAGE` (« reprise » désignait aussi `fenetres::Reprise`) |
+
+Gardent leur nom : `zone::Zone`, `fenetres::Reprise`, `menu::Choix`, `menu_choix::Touche`,
+`toutes_faites::Reponse`, `horloge::Reveil`, `clics::Suite`. `parametres::modele::Confirmation`,
+que nul logiciel ne prend, devient `parametres::modele::Conservation`, sans ancien nom (plus bas).
+
+Deux anciens noms de la racine disparaissent **sans ancien nom gardé** : chacun portait le nom
+d'un autre type public d'un autre paquet, et aucun logiciel ne les emploie (KVMSoft, Vocalis et
+PowerPeek relus) :
+
+| Ancien chemin | Seul nom qui reste (même chemin) | Homonyme qu'il cachait |
+|---|---|---|
+| `toutes_faites::Choix` | `toutes_faites::ChoixSimple` | `menu::Choix` (le choix du petit menu) |
+| `menu::Ligne` | `menu::LignePetitMenu` | `journal_commun::Ligne` (une ligne du journal, devenue `LigneDuJournal`, plus bas) |
+
+`menu_choix::Ligne` reste : KVMSoft l'emploie.
+
+`fenetres::Reveil` n'existait que hors de Windows, où la bibliothèque ne compile plus
+(`docs/DECISIONS.md`, n° 14) : il disparaît, sans rien changer sous Windows.
+Le cœur suit : `ic_coeur::parametres::Confirmation` devient `ic_coeur::parametres::Conservation`,
+sans ancien nom (le cœur n'est pas pris par les logiciels). `Confirmation` ne désigne donc plus
+que l'ancien nom de l'`Alerte` du volet. De même, `ic_coeur::gestes::ouverture::Clic` (ce que
+fait un clic sur l'icône) devient `DecisionDuClic`, pour ne plus porter le nom de
+`toutes_faites::Clic`.
+
+Dans le journal commun, quatre noms changent **sans ancien nom gardé** : aucun logiciel ne les
+emploie (KVMSoft, Vocalis et PowerPeek relus) ; seul le code de la bibliothèque y touche.
+
+| Ancien nom | Nouveau nom |
+|---|---|
+| `journal_commun::Niveau`, `journal_commun_coeur::forme::Niveau` | `NiveauDeLigne` |
+| `journal_commun_coeur::tenue::Ouverture` | `OuvertureDuJournal` |
+| `journal_commun_coeur::tenue::Contenu` | `ContenuLu` |
+| `journal_commun_coeur::tenue::Pertes` | `PertesDuJournal` |
+
+Deux autres noms du journal changent aussi, **sans ancien nom gardé** (décision de l'Atelier, 12
+déc.) : ils portaient le nom d'un type de la racine (le trait `Reglages` ; l'alias
+`menu_choix::Ligne`, que KVMSoft emploie).
+
+| Ancien nom | Nouveau nom |
+|---|---|
+| `journal_commun::Reglages` | `ReglagesDuJournal` |
+| `journal_commun::Ligne`, `journal_commun_coeur::Ligne`, `journal_commun_coeur::forme::Ligne` | `LigneDuJournal` |
+
+Aucun logiciel ne prend `Ligne`. Chacun des trois prend `Reglages`, dans le fichier ci-dessous et
+dans les essais de son journal (la liste entière : « Passer à la refonte », plus haut) : à la
+bascule, `Reglages` y devient `ReglagesDuJournal`, dans l'import et à chaque emploi.
+
+| Logiciel | Fichier | La ligne d'import, après |
+|---|---|---|
+| KVMSoft | `crates/kvmsoft/src/journal.rs` (import ligne 16 ; emploi ligne 96) | `use journal_commun::{Refus, ReglagesDuJournal};` |
+| Vocalis | `interface/src/journal.rs` (import ligne 8 ; emplois lignes 35 et 44) | `use journal_commun::{DETAILLE_SECONDES, Refus, ReglagesDuJournal};` |
+| PowerPeek | `crates/powerpeek/src/journal.rs` (import ligne 15 ; emplois lignes 44 et 50) | `use journal_commun::{Refus, ReglagesDuJournal};` |
+
+## La clé d'une fenêtre va au journal (refonte, pour tous)
+
+- Les lignes du journal qui parlent d'une fenêtre la nomment par **sa clé**
+  (`AutresFenetres::ouvrir`, `ouvrir_simple`, `ouvrir_lecture`), plus par son titre, qui peut être
+  un texte de l'utilisateur.
+- **À vérifier dans chaque logiciel** : ses clés sont des noms fixes du code, jamais un texte de
+  l'utilisateur ni le nom d'un appareil. Un essai qui cherche un titre dans le journal cherche
+  maintenant la clé.
+
+## Une fenêtre dont le dessin plante deux fois de suite (refonte, C-143, pour tous)
+
+Une fenêtre du logiciel (ou les Paramètres) dont le dessin fait perdre la boucle des fenêtres deux
+fois de suite est **fermée** au lieu d'être remontrée ; les autres reviennent, et le journal le dit
+avec sa clé. Avant, elle revenait devant et prenait le focus à chaque relance. Rien à changer :
+le contenu l'apprend comme d'habitude (`Contenu::peut_fermer(true)`, puis `fermee`), et la fenêtre
+peut être rouverte.
 
 ## « Signaler un problème » (branche `journal-signaler`, pour tous, en option)
 
@@ -220,7 +337,7 @@ Rien à changer dans le logiciel : il suffit d'épingler la nouvelle version. À
 - Pour le diagnostic : `AutresFenetres::gardees()` (le nombre de fenêtres gardées) et
   `systeme::ressources()` (mémoire privée, objets USER et GDI, poignées du processus).
 
-## Plus aucune image au repos : la fuite de mémoire du pilote OpenGL (branche `fuite-fenetre-cachee`, pour tous)
+## Plus aucune image au repos : la fuite de mémoire du pilote OpenGL (branche `fuite-fenetre-cachee`, reportée dans la refonte, pour tous)
 
 Sous Windows, la fenêtre cachée du volet était dessinée en entier à chaque réveil (winit ne dit
 jamais qu'une fenêtre est cachée) ; avec certains pilotes OpenGL, chaque image garde de la
@@ -235,10 +352,14 @@ le dessin. Les images d'une ouverture ou d'une fermeture ne sont pas du repos et
 comptées : seul compte ce qui arrive après une seconde de calme depuis la dernière ouverture ou
 fermeture (et pas depuis la dernière image : des images rapprochées sont toutes comptées). Au
 repos, `images_au_repos()` doit donc rester à zéro ; un essai peut l'exiger.
-`volet::memoire_egui()` donne la mémoire tenue par egui, mesurée à la deuxième image du
-volet, puis toutes les 60 (`image`, nombre de `textures`, `octets_textures`, `octets_chargeurs` des images chargées) : un
+`volet::memoire_egui()` donne la mémoire tenue par egui, mesurée à la deuxième image du volet,
+puis toutes les 60 (`image`, nombre de `textures`, `octets_textures`, `octets_chargeurs` des images chargées) : un
 essai d'endurance fenêtre ouverte peut ainsi dire si une croissance de la mémoire vient d'egui ou
-d'ailleurs (pilote, logiciel).
+d'ailleurs (pilote, logiciel). Dans la refonte, la marque est posée dans
+`src/bords/systeme/fenetre.rs` (reprise à `systeme::marquer_reduite`) ; les décisions « noter la
+n-ième fois » et « est-ce du repos, et pour quelle cause » vivent dans le cœur
+(`ic_coeur::gestes::sonde::fois_a_noter`, `cause_au_repos`, `CALME`) ; la mesure d'egui, dans
+`src/bords/fenetres/volet/memoire.rs`.
 
 ## Fenêtre principale, roue dentée, interrupteur écrit (branche `claude/ic-double-clic`)
 
@@ -254,15 +375,15 @@ Rien ne change pour un logiciel qui n'en veut pas : tout est facultatif.
   - pour un logiciel à plusieurs icônes (`zone`), `Aiguilleur::avec_logiciel` fait de même.
   Le calcul est dans `clics::suite(geste, principale)`.
 - **`clic_gauche: true`** : le clic gauche (et Entrée ou Espace) ouvre la fenêtre principale
-  au lieu du volet. Pour un logiciel dont la fenêtre est tout l'usage, comme Chat PDC :
+  au lieu du volet. Pour un logiciel dont la fenêtre est tout l'usage :
 
   ```rust
-  impl Logiciel for ChatPdc {
+  impl Logiciel for MonLogiciel {
       fn fenetre_principale(&self) -> Option<FenetrePrincipale> {
           Some(FenetrePrincipale { clic_gauche: true })
       }
       fn ouvrir_fenetre_principale(&self) {
-          // poste.fenetres().ouvrir("principale", Ouverture::new("Chat PDC", [900.0, 640.0]), Fenetre { .. });
+          // poste.fenetres().ouvrir("principale", Ouverture::new("Mon logiciel", [900.0, 640.0]), Fenetre { .. });
       }
       // …
   }
@@ -285,8 +406,22 @@ Rien ne change pour un logiciel qui n'en veut pas : tout est facultatif.
   (`theme::TAILLE_EXPLICATION`), toujours en gris ; les précisions et légendes restent en
   12 px (`theme::TAILLE_PETIT`).
 - **Redite retirée** (audit KVMSoft) : quand les recherches de mise à jour sont actives, la
-  carte n'écrit plus « Dans le dossier « Installateurs », trouvé tout seul. » (déjà dit par la
-  carte du dossier). `Textes::recherches_automatique` et `recherches_dossier` restent, inutilisés.
+  carte « Chercher les mises à jour » n'écrit plus de phrase qui redit le chemin des
+  installateurs : la carte du dossier, juste en dessous, le dit déjà. La phrase retirée
+  dépendait du logiciel, par exemple « Dans le dossier « Installateurs », trouvé tout seul. »
+  ou « Dans le dossier des installateurs, réglé plus bas. ». La carte n'a donc plus
+  d'explication : son titre est centré sur sa hauteur (bloc Transversal).
+  `Textes::recherches_automatique` et `recherches_dossier` restent, inutilisés.
+- **Deux défauts du dessin corrigés** (bloc Transversal, trouvés par l'essai de compatibilité
+  de PowerPeek ; aucun changement d'API) :
+  - la carte « Journal », quand le journal est effaçable, réserve la place de ses deux boutons
+    mesurés dans la langue du moment (« Effacer le journal » recouvrait la fin de
+    l'explication en français) : l'explication passe à la ligne et la carte grandit ;
+  - une carte sans explication centre son titre sur sa hauteur, comme son icône et son
+    contrôle (il restait collé en haut).
+
+  Les images de référence d'un logiciel qui montrent la page « Général » avec le journal
+  effaçable, ou une carte sans explication, changent : à refaire après la montée de version.
 
 ## Les manques de KVMSoft, couverts (branche `manques-kvmsoft`)
 
@@ -544,6 +679,11 @@ Maintenant, sans rien à changer dans un projet :
   suivant (jamais de boucle folle) ; un échec de recréation après une première préparation
   est passager (secours pour ce clic, nouvel essai au suivant), plus jamais définitif ;
 - une fermeture de la fenêtre par Windows est notée aussi ;
+- les lignes du journal de ces pertes ont une seule forme pour toutes les fenêtres
+  (`EvenementPerte::phrase_de`, 12 déc.) : « menu de secours pour ce clic » partout, et un échec
+  se dit « Fenêtre du volet et du petit menu impossible à recréer (…) : menu de secours pour ce
+  clic, nouvel essai au clic suivant. » Un logiciel qui cherchait l'ancien texte dans son journal
+  cherche celui-ci ;
 - `GardeDuFil` : si le fil s'arrête quand même, l'icône passe au menu de secours et le journal
   le dit ; un clic dont la demande ne peut plus partir ouvre aussi le menu de secours ;
 - `sonde::retenir_les_paniques()` (posé par le fil des fenêtres) garde le lieu de la panique
@@ -672,7 +812,7 @@ ont `Reglages::instantane` et `Reglages::remettre`).
   nombre de secondes, `conserver`, `revenir`), en français et en anglais.
 
 Le délai est la constante publique `parametres::modele::DUREE_CONSERVER` (15 s). Le calcul pur
-(compte à rebours, valeurs d'avant, retour) est `parametres::modele::Confirmation`, testé sans
+(compte à rebours, valeurs d'avant, retour) est `parametres::modele::Conservation`, testé sans
 fenêtre. Pour un logiciel qui dessine les Paramètres dans sa propre boucle : `Parametres::dessiner`
 fait tout (il vérifie le délai à chaque image, et demande lui-même la prochaine image à
 chaque seconde) ; à la fermeture, `Parametres::fermer(l)` doit être appelé **avant** l'enregistrement
@@ -891,22 +1031,22 @@ Les pièces :
    au milieu ; lisible en clair et en sombre. `Debranche` : la case pâle d'aujourd'hui.
    **`Case::debranche` marche toujours** : `debranche: true` vaut `etat: EtatCase::Debranche`
    (`Case::etat_montre()` dit ce qui est montré : `etat` s'il n'est pas `Normal`, sinon
-   `debranche`). Les deux l'emportent sur la veille. Passer à `etat` quand on veut : la refonte
-   ne gardera que `etat`.
+   `debranche`). Les deux l'emportent sur la veille. Passer à `etat` quand on veut :
+   `debranche` reste jusqu'après la bascule de la refonte, puis disparaîtra.
 4. **La sous-ligne colorée** : `Brique::ChoixIllustre::ton_sous_ligne: Option<Ton>` ; avec
    `Ton::Attention`, la sous-ligne est écrite dans l'orange (le jaune foncé de Windows en clair,
    le jaune en sombre), précédée du petit triangle ; `Ton::Probleme` : en rouge avec son glyphe.
    `Bon` et `EnCours` colorent sans glyphe ; `None` ou `Normal` : comme avant.
-5. **La confirmation dans le volet** : `Brique::ChoixIllustre::confirmer: Option<Confirmation>`
-   (`Confirmation { titre, phrase, confirmer, annuler }`). Le clic sur ce choix ne rend rien : le
-   volet montre l'alerte **à la place de ses briques** (triangle, titre, phrase, puis
-   [confirmer] [annuler]). « Annuler » est le principal (en accent) ; Entrée, Échap et le bouton
-   annuler retirent l'alerte, les briques reviennent, le volet reste ouvert ; un clic hors du volet
-   le ferme. **Seul le bouton « confirmer » rend la clé du choix** (`Reglages::action`, volet
-   fermé, comme un choix ordinaire). Les boutons ne sont jamais sous la souris du clic qui ouvre
-   l'alerte (l'alerte garde la hauteur des briques, les boutons vont en bas, ou sous le texte, ou
-   plus bas que le point) et ne répondent pas pendant 0,5 s (le second clic d'un double-clic ne
-   confirme jamais).
+5. **La confirmation dans le volet** : `Brique::ChoixIllustre::confirmer: Option<Alerte>`
+   (`Alerte { titre, phrase, confirmer, annuler }` ; son ancien nom `Confirmation` reste
+   valable). Le clic sur ce choix ne rend rien : le volet montre l'alerte **à la place de ses
+   briques** (triangle, titre, phrase, puis [confirmer] [annuler]). « Annuler » est le principal
+   (en accent) ; Entrée, Échap et le bouton annuler retirent l'alerte, les briques reviennent, le
+   volet reste ouvert ; un clic hors du volet le ferme. **Seul le bouton « confirmer » rend la
+   clé du choix** (`Reglages::action`, volet fermé, comme un choix ordinaire). Les boutons ne
+   sont jamais sous la souris du clic qui ouvre l'alerte (l'alerte garde la hauteur des briques,
+   les boutons vont en bas, ou sous le texte, ou plus bas que le point) et ne répondent pas
+   pendant 0,5 s (le second clic d'un double-clic ne confirme jamais).
 6. **Ouvrir le volet depuis le logiciel** : `Poste::ouvrir_volet(Some(cle))` ouvre le volet près
    de l'horloge et y montre l'alerte du choix `cle` ; `None` : le volet seul. Déjà ouvert, il
    reste ouvert (jamais refermé ainsi). Sans fenêtres modernes : rien ne s'ouvre, le journal du
@@ -939,10 +1079,88 @@ qui dit « … ne voit pas … », la `mention` de la pastille, `debranche: true
 - les cases des écrans pas vus passent de `debranche: true` à `etat: EtatCase::PasVue` (garder
   `Debranche` pour un écran vraiment débranché) ;
 - le choix qui les utilise reçoit `ton_sous_ligne: Some(Ton::Attention)` et
-  `confirmer: Some(Confirmation { … })` ; son action ne change pas (elle n'arrive qu'après
+  `confirmer: Some(Alerte { … })` ; son action ne change pas (elle n'arrive qu'après
   « confirmer ») ;
 - le raccourci clavier d'un tel choix peut appeler `poste.ouvrir_volet(Some(cle))` au lieu d'agir
   aussitôt ; une fenêtre ouverte à cause d'un clic prend `.loin_de(systeme::position_souris())`.
+
+## La refonte, bloc F : contrôles et traits (branche `claude/bloc-f-controles`, pour tous)
+
+Changements 2 et 5 de `docs/PLAN-REFONTE.md`, §4. Tous les autres chemins restent
+(`tests/compatibilite.rs` inchangé) : les contrôles, les briques, les pastilles, le menu de
+choix, la barre à seuils, le nuancier, les couleurs et les traits sont rangés dans
+`src/dessin/`, et repris à leur ancien chemin (`interface_commune::briques::Brique`,
+`dessin::carte`, `Logiciel`, `Reglages`…).
+
+- **`Logiciel::dessiner_rapides` et `Logiciel::largeur_rapides` disparaissent** (changement
+  2). Aucun des logiciels ne les écrit (relevé du 25 nov.) : rien à changer. Un logiciel
+  qui les écrirait passe ce contenu en briques (`Logiciel::briques`) : une `Brique::Choix`,
+  un `Interrupteur` ou des `Segments`, que la bibliothèque dessine et place elle-même.
+- **Le niveau d'un appareil du volet s'écrit « 42 % » avec l'espace insécable** (changement 5,
+  C-98, R2). Rien à écrire ; seul un essai du logiciel qui comparerait ce texte doit y mettre
+  `\u{A0}` (« 42\u{A0}% »). Aucune image de référence ne change (`tests/references` vert : les
+  images du volet restent les mêmes).
+
+## La recherche des Paramètres, toujours montrée (branche `recherche-parametres`, pour tous)
+
+Demande du propriétaire (11 déc.). « Rechercher un paramètre » est montré quel que soit le nombre
+de pages ; quand rien ne convient, la colonne dit « Aucun paramètre trouvé ». Rien à changer, sauf :
+
+- **`parametres::modele::PAGES_POUR_RECHERCHE` disparaît.** KVMSoft s'en sert dans un essai
+  (`crates/kvmsoft/src/interface/logiciel/tests/pages.rs`, ligne 33) : retirer cette ligne, le
+  champ est toujours là.
+- **`menu::LIGNES_EN_PLUS_MAX` devient interne** (le petit menu montre deux lignes en plus au plus) :
+  un essai de KVMSoft s'en sert (`tests/signaler.rs`, ligne 15), écrire 2.
+- **`Textes` gagne `aucun_parametre_trouve`** : seul un logiciel qui écrit un `Textes` complet
+  (sans `..textes::FRANCAIS`) l'ajoute.
+- **Nouveau, facultatif : `Reglages::mots_communs(cle)`**, les mots de ce que le logiciel ajoute à
+  l'Accueil, à Général, à Mise à jour ou à À propos (`parametres::modele::{ACCUEIL, GENERAL,
+  MISE_A_JOUR, A_PROPOS}`). Sans elle, ces ajouts ne se trouvent pas par la recherche (une carte
+  « Signaler un problème » dans Général, par exemple). Une page propre garde `Page::avec_mots`.
+
+  ```rust
+  fn mots_communs(&self, cle: &str) -> Vec<String> {
+      match cle {
+          modele::GENERAL => vec!["Un réglage ajouté".into()],
+          _ => Vec::new(),
+      }
+  }
+  ```
+
+À revoir dans chaque logiciel, puisque la recherche se voit désormais partout :
+
+- **KVMSoft** : l'essai ci-dessus ; ses ajouts aux pages communes ;
+- **PowerPeek** : les mots de ses trois pages, trop peu nombreux ; ses ajouts aux pages communes ;
+- **Vocalis** : son Accueil, qui n'a aucun mot ; ses ajouts aux pages communes.
+
+## Les noms rendus internes (branche `socle/internes`, pour tous)
+
+Changements 1 et 3 de `docs/PLAN-REFONTE.md`, §4 : 307 chemins publics qu'aucun des trois logiciels
+ne prenait ne se voient plus (la liste : `docs/REPORT.md` §7). **Rien à changer** dans KVMSoft,
+PowerPeek ni Vocalis, relevés et recompilés sur leur `main` du 11 déc. Les noms cités plus haut pour
+expliquer un fonctionnement (`fenetres::ANTI_REBOND`, `boucle_des_fenetres`, `GardeDuFil`,
+`systeme::sans_focus`, `place::SuiviDePlace`…) en sont : ils se lisent, ils ne se prennent plus.
+
+Un logiciel qui en prenait un (une branche plus ancienne, par exemple) ne compile plus à cette
+ligne :
+
+| Il prenait | Il prend |
+|---|---|
+| `parametres::modele::Page`, `parametres::modele::Valeur` | `Page`, `Valeur`, à la racine |
+| `parametres::modele::Confirmation` (« Conserver ces modifications ? ») | `parametres::modele::Conservation` |
+| `Parametres::{changer_groupe, changer_groupe_a_confirmer, brouillon_a_confirmer}` | les mêmes de `Contexte`, que reçoit chaque page |
+| `parametres::{TAILLE, TAILLE_MIN}` | `mesures::{PARAMETRES_TAILLE, PARAMETRES_TAILLE_MIN}` |
+| `surface::{dessiner_volet, dessiner_menu}` | `surface::dessiner`, ou `dessiner_borne` |
+| `fenetres::ouvrir_le_volet`, `Liens::poser_alerte` | `Poste::ouvrir_volet` |
+| `place::{placer, placer_contre_l_icone}`, les méthodes de `PlacementVolet` | `Logiciel::placement_volet` : la bibliothèque place le volet |
+| `fenetres::{boucle_des_fenetres, Ouvreur}` | `FenetresCommunes::lancer`, ou `superviser_les_fenetres` pour sa propre boucle |
+| `FenetresCommunes::{demandes, ouvrir_le_logiciel}` | `FenetresCommunes::{geste, ouvrir_parametres}` |
+| `Ton::{couleur, glyphe, fond_bandeau}`, `GenreEtat::icone_et_couleur` | les couleurs de `Palette` ; un bandeau par `bandeau::dessiner` |
+| une icône (`icones::…`) | son caractère, dans son propre fichier d'icônes, vérifié par `verification` |
+| une mesure, un délai, une limite | sa propre constante |
+
+Pour tout autre nom, ou s'il lui faut vraiment celui-là : le demander à l'Atelier de la
+bibliothèque. Il redevient public en une ligne, avec la sienne dans `tests/compatibilite/api/`.
 
 ## Pour tous
 

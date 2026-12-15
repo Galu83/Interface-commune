@@ -1,0 +1,255 @@
+//! Les essais des demandes reçues par la fenêtre du volet, sans aucune fenêtre : un [`Volet`]
+//! sans fenêtre Windows (`hwnd` absent), un contexte egui seul.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use eframe::egui;
+
+use super::super::{Etape, Montrer, ParSurface, Sortie, Veilleur};
+use super::Volet;
+use crate::alerte;
+use crate::apparence::Apparence;
+use crate::bords::verrou::verrou;
+use crate::fenetres::{Demande, Garde, Liens, Ouvert, Reception, canal};
+use crate::theme::{ChoixWindows, Surface};
+use crate::{Communs, Etat, GenreEtat, Identite, Logiciel, Reglages, Valeur};
+
+/// Un logiciel inventé, qui garde son journal.
+struct Essai {
+    identite: Identite,
+    journal: Arc<Mutex<Vec<String>>>,
+}
+
+impl Reglages for Essai {
+    fn identite(&self) -> &Identite {
+        &self.identite
+    }
+    fn action(&self, _: &str) {}
+    fn rechercher_mise_a_jour(&self) {}
+    fn communs(&self) -> Communs {
+        Communs::default()
+    }
+    fn changer(&self, _: &str, _: Valeur) {}
+}
+
+impl Logiciel for Essai {
+    fn etat(&self) -> Etat {
+        Etat {
+            genre: GenreEtat::Pret,
+            titre: "Exemple".into(),
+            ligne: "Prêt".into(),
+            detail: None,
+        }
+    }
+    fn quitter(&self) {}
+    fn noter(&self, ligne: String) {
+        if let Ok(mut j) = self.journal.lock() {
+            j.push(ligne);
+        }
+    }
+}
+
+/// La fenêtre du volet à cette étape, sans fenêtre Windows.
+fn volet(reception: &Reception, etape: Etape) -> (Volet<'_>, Arc<Mutex<Vec<String>>>) {
+    let journal = Arc::new(Mutex::new(Vec::new()));
+    let logiciel = Arc::new(Essai {
+        identite: Identite {
+            nom: "Exemple".into(),
+            version: "0.0.0".into(),
+            licence: "MIT".into(),
+            description: "Essai.".into(),
+            icone: |t, _| vec![255; (t * t * 4) as usize],
+            logo: None,
+        },
+        journal: journal.clone(),
+    });
+    let volet = Volet {
+        logiciel,
+        liens: Arc::new(Liens::default()),
+        demandes: reception,
+        apparence: Apparence::de(ChoixWindows::default(), Some(false)),
+        hwnd: None,
+        transparente: false,
+        voilee: None,
+        etape,
+        tailles: ParSurface {
+            volet: egui::vec2(100.0, 100.0),
+            menu: egui::vec2(100.0, 100.0),
+        },
+        borne: None,
+        effets: false,
+        a_eu_le_focus: false,
+        focus_redemande: false,
+        sortie_voulue: None,
+        fin_voulue: false,
+        sortie: Rc::new(RefCell::new(Sortie::default())),
+        creee_a: Instant::now(),
+        premiere: None,
+        vue: 0,
+        veilleur: Veilleur::new(|| {}),
+        marquee_au_reveil: None,
+        activite_a: Instant::now(),
+        pas_lues_notees: false,
+    };
+    (volet, journal)
+}
+
+fn demandee(surface: Surface) -> Montrer {
+    let maintenant = Instant::now();
+    Montrer {
+        surface,
+        icone: [10, 10, 42, 42],
+        ancre: [26, 26],
+        clic: maintenant,
+        recue: maintenant,
+    }
+}
+
+fn montree(surface: Surface) -> Etape {
+    let maintenant = Instant::now();
+    Etape::Montree {
+        m: demandee(surface),
+        debut: maintenant,
+        anime: Duration::ZERO,
+        derniere: maintenant,
+        presentee: true,
+        finie: true,
+        replacer: false,
+        garde: Garde::default(),
+    }
+}
+
+/// C-123 : l'alerte voulue par le logiciel se montre dès que le volet l'est, encore en mise en
+/// place compris ; elle attend quand rien n'est montré, et ne va jamais dans le petit menu.
+#[test]
+fn l_alerte_voulue_se_montre_dans_le_volet_seul() {
+    let (_demandes, reception) = canal();
+    let (mut v, _) = volet(&reception, Etape::Cachee);
+    v.liens.poser_alerte(Some("bureau".into()));
+    let ctx = egui::Context::default();
+    for etape in [Etape::Preparation(0), Etape::Cachee, montree(Surface::Menu)] {
+        v.etape = etape;
+        v.montrer_l_alerte_voulue(&ctx);
+        assert!(alerte::montree(&ctx).is_none());
+    }
+    let mise_en_place = Etape::MiseEnPlace {
+        m: demandee(Surface::Volet),
+        images: 1,
+    };
+    for etape in [mise_en_place, montree(Surface::Volet)] {
+        v.etape = etape;
+        v.liens.poser_alerte(Some("bureau".into()));
+        v.montrer_l_alerte_voulue(&ctx);
+        assert_eq!(alerte::montree(&ctx).map(|m| m.cle).as_deref(), Some("bureau"));
+        assert_eq!(v.liens.prendre_alerte(), None, "prise par le volet");
+        alerte::retirer(&ctx);
+    }
+}
+
+/// C-122, C-123 : le volet qui se cache retire son alerte : rien n'a été confirmé, et il rouvre
+/// sur ses briques.
+#[test]
+fn le_volet_cache_retire_son_alerte() {
+    let (_demandes, reception) = canal();
+    let (mut v, _) = volet(&reception, montree(Surface::Volet));
+    let ctx = egui::Context::default();
+    alerte::montrer(&ctx, "bureau");
+    assert!(alerte::montree(&ctx).is_some());
+    v.cacher_tout_de_suite(&ctx);
+    assert!(matches!(v.etape, Etape::Cachee));
+    assert!(alerte::montree(&ctx).is_none(), "l'alerte survit au volet caché");
+}
+
+/// Les lignes du journal, la ligne `attendue` arrivée (le journal s'écrit sur un autre fil). La
+/// borne ne compte qu'en cas d'échec : l'essai attend la ligne, pas une durée.
+fn journal_avec(journal: &Mutex<Vec<String>>, attendue: &str) -> Vec<String> {
+    let debut = Instant::now();
+    loop {
+        let lignes = verrou(journal).clone();
+        if lignes.iter().any(|l| l.contains(attendue)) {
+            return lignes;
+        }
+        assert!(
+            debut.elapsed() < Duration::from_secs(30),
+            "pas de ligne « {attendue} » : {lignes:?}"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn clic(surface: Surface) -> Demande {
+    let clic = Instant::now();
+    let icone = [10, 10, 42, 42];
+    match surface {
+        Surface::Volet => Demande::Volet { icone, clic },
+        Surface::Menu => Demande::Menu {
+            icone,
+            ancre: [26, 26],
+            clic,
+        },
+    }
+}
+
+/// C-130 : une demande pour la surface encore en mise en place la relance : une image est
+/// demandée, et le journal le dit. Dite montrée mais cachée pour Windows, elle est rouverte.
+#[test]
+fn une_demande_pour_la_surface_deja_montree_n_est_plus_ignoree() {
+    let (_demandes, reception) = canal();
+    let mise_en_place = Etape::MiseEnPlace {
+        m: demandee(Surface::Menu),
+        images: 3,
+    };
+    let (mut v, journal) = volet(&reception, mise_en_place);
+    let ctx = egui::Context::default();
+    let images = Arc::new(AtomicU32::new(0));
+    let i = images.clone();
+    ctx.set_request_repaint_callback(move |_| {
+        i.fetch_add(1, Ordering::AcqRel);
+    });
+    v.recevoir(&ctx, clic(Surface::Menu));
+    assert!(matches!(v.etape, Etape::MiseEnPlace { images: 3, .. }));
+    assert!(images.load(Ordering::Acquire) > 0, "aucune image demandée");
+    journal_avec(&journal, "le petit menu est encore en mise en place");
+
+    v.etape = montree(Surface::Volet);
+    v.recevoir(&ctx, clic(Surface::Volet));
+    assert!(
+        matches!(v.etape, Etape::MiseEnPlace { images: 0, .. }),
+        "pas rouvert"
+    );
+    assert_eq!(v.liens.ouvert(), Ouvert::Surface(Surface::Volet));
+    journal_avec(&journal, "cachée pour Windows : rouvert");
+}
+
+/// C-130 : une ouverture refermée par un clic avant d'apparaître est notée.
+#[test]
+fn une_ouverture_annulee_est_notee() {
+    let (_demandes, reception) = canal();
+    let (mut v, journal) = volet(&reception, Etape::Cachee);
+    let ctx = egui::Context::default();
+    v.liens.fermer.store(true, Ordering::Release);
+    v.mettre_en_place(&ctx, demandee(Surface::Volet), 1);
+    assert!(matches!(v.etape, Etape::Cachee));
+    journal_avec(&journal, "annulée avant d'apparaître (le volet, après 1 image(s)");
+}
+
+/// C-130 : les demandes laissées sans être lues, la fenêtre se fermant, sont notées une seule
+/// fois.
+#[test]
+fn les_demandes_pas_lues_a_la_sortie_sont_notees_une_fois() {
+    let (demandes, reception) = canal();
+    let (mut v, journal) = volet(&reception, Etape::Cachee);
+    let ctx = egui::Context::default();
+    demandes.send(clic(Surface::Volet)).unwrap();
+    v.sortie_voulue = Some(Demande::Quitter);
+    v.lire(&ctx);
+    v.lire(&ctx);
+    journal_avec(&journal, "la fenêtre du volet se ferme");
+    std::thread::sleep(Duration::from_millis(50));
+    let lignes = journal_avec(&journal, "la fenêtre du volet se ferme");
+    assert_eq!(lignes.len(), 1, "{lignes:?}");
+}

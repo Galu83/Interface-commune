@@ -27,7 +27,7 @@ Mots employés :
 ## 1. L'idée en trois phrases
 
 L'Interface commune donne aux logiciels du propriétaire qui vivent près de l'horloge de Windows
-(KVMSoft, Vocalis, PowerPeek, Chat PDC) **la même allure Windows 11 et le même comportement** :
+(KVMSoft, Vocalis, PowerPeek) **la même allure Windows 11 et le même comportement** :
 l'icône, le volet, le petit menu, les Paramètres, les fenêtres et leurs contrôles. Le logiciel ne
 décrit que ce qui lui est propre (son nom, ses pages, ses réglages, ses actions), par deux traits
 (`Reglages` et `Logiciel` : la liste de ce qu'il doit savoir répondre). Tout ce qui se décide
@@ -37,7 +37,7 @@ décide rien.
 
 ## 2. Les principes propres à cette bibliothèque
 
-1. **L'API est un contrat.** Quatre logiciels en dépendent, chacun épinglé sur un commit. Une
+1. **L'API est un contrat.** Trois logiciels en dépendent, chacun épinglé sur un commit. Une
    fonction publique ne disparaît pas sans une étape « dépréciée » (marquée, encore là, avec la
    ligne de remplacement dans `MIGRATION.md`) d'au moins une version. Toute nouveauté arrive en
    option, avec une valeur par défaut qui ne change rien (déjà la pratique : à garder).
@@ -117,7 +117,7 @@ dessin, les six derniers dans les bords.
 #### E. Le modèle des Paramètres
 - **Rôle** : tout ce qui se décide dans les Paramètres sans les dessiner : la liste des pages
   (Accueil facultatif, pages du logiciel, puis Général, Mise à jour, À propos), la navigation, la
-  recherche (dès 7 pages, accents et majuscules sans importance, sections trouvées), le point
+  recherche (toujours montrée, accents et majuscules sans importance, sections trouvées), le point
   d'alerte, la page demandée (`--parametres <page>`, notification), « Annuler » (6 s, un geste =
   une bulle, brouillon entier), « Conserver ces modifications ? » (15 s, une à la fois),
   « Redémarrer maintenant », la présentation de la page Mise à jour (état → icône, titre, ligne
@@ -146,15 +146,11 @@ dessin, les six derniers dans les bords.
 
 #### G. Le volet et le petit menu (dessin)
 - **Rôle** : dessiner le volet (titre = nom du logiciel, version à sa droite, roue en haut à
-  droite, ligne d'état, bandeau, briques, alerte d'un choix à confirmer à la place des briques,
-  pied fixe, défilement au-delà de la hauteur maximale) et le petit menu (lignes de 32 + 2,
-  icône, gras pour « Ouvrir <logiciel> »).
-- **Dans la refonte** : `Case` ne garde que `etat: EtatCase` (`debranche` disparaît) ; l'alerte
-  montrée, aujourd'hui gardée dans la mémoire egui du volet, passe dans l'état de la fenêtre du
-  volet (§ 7), changée par le cœur d'après les gestes ; `Ton` reste dans le thème (bloc C).
+  droite, ligne d'état, briques, pied fixe, défilement au-delà de la hauteur maximale) et le petit
+  menu (lignes de 32 + 2, icône, gras pour « Ouvrir <logiciel> »).
 - **Ne fait pas** : décider de la place ni de l'ordre du menu (bloc D), gérer la fenêtre (bloc J).
-- **Entrées / sorties** : `Etat`, bandeau, briques, lignes du menu → le choix fait (clé, réglage
-  changé, Paramètres, fermer) ; un choix à confirmer ne rend sa clé qu'après « confirmer ».
+- **Entrées / sorties** : `Etat`, briques, lignes du menu → le choix fait (clé, réglage changé,
+  Paramètres, fermer).
 - **Touche le système ?** non.
 - **Test sans matériel** : deux images de suite ne reconstruisent rien ; images de référence ;
   titre coupé par « … » sans passer sous la roue.
@@ -399,7 +395,7 @@ Seuils de la méthode : aucun fichier de plus de 800 lignes (600 visés), aucune
 - **Un essai de bout en bout** : l'exemple `demo` lancé sur un bureau Windows caché, piloté par des
   entrées fabriquées (clic, double-clic, clic droit, Entrée, Échap), qui vérifie ce qui s'ouvre.
 - **Un essai de compatibilité** par logiciel : un petit programme qui reprend les appels de
-  KVMSoft, Vocalis, PowerPeek et Chat PDC à l'API (sans leur code propre) et doit compiler à
+  KVMSoft, Vocalis et PowerPeek à l'API (sans leur code propre) et doit compiler à
   chaque commit. Il dit tout de suite si un changement casse un logiciel.
 
 ## 12. Les doutes

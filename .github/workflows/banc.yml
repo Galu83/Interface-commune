@@ -1,0 +1,73 @@
+name: Banc
+
+# Le banc d'essai des huit vérifications « à la main » (docs/A-LA-MAIN.md, examples/banc) : il
+# lance `demo` sur le bureau de la machine jetable de GitHub, y fait les gestes, change ses vrais
+# réglages (thème, accent, historique du presse-papiers) et lit les compteurs. Jamais sur le PC du
+# propriétaire (le banc refuse sans GITHUB_ACTIONS). Économe : seulement sur un envoi vers une
+# branche `banc/…`, ou à la main.
+#
+# Le journal ne dit que des compteurs et des verdicts (`C-127 : OK …` ou `C-127 : ÉCART …`) ;
+# aucune capture, aucun artefact. Un écart fait échouer le passage.
+on:
+  push:
+    branches: ["banc/**"]
+  workflow_dispatch:
+
+# Un passage à la fois (il prend la souris, le clavier et les réglages de la machine).
+concurrency:
+  group: banc
+  cancel-in-progress: false
+
+# Sécurité, point 11 des règles : lecture seule, aucun secret.
+permissions:
+  contents: read
+
+jobs:
+  banc:
+    name: Les huit vérifications à la main, par le banc
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      # Mesa dessine par le processeur (llvmpipe), pas par le pilote d3d12 de Windows.
+      GALLIUM_DRIVER: llvmpipe
+      # `vraies` : 2 min de repos (C-126), 10 min immobiles par fenêtre (C-132).
+      BANC_DUREES: vraies
+    steps:
+      # v5.1.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      # Actions de tiers épinglées par leur numéro de commit (ici : v2.9.3).
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          cache-on-failure: true
+      # Comme dans sobriete.yml : Mesa (MIT), version et empreinte SHA-256 figées (sécurité, point 9).
+      - name: OpenGL logiciel (Mesa 26.2.6, empreinte vérifiée)
+        shell: pwsh
+        run: |
+          $url = "https://github.com/pal1000/mesa-dist-win/releases/download/26.2.6/mesa3d-26.2.6-release-mingw.7z"
+          Invoke-WebRequest -Uri $url -OutFile mesa.7z
+          $h = (Get-FileHash mesa.7z -Algorithm SHA256).Hash.ToLower()
+          if ($h -ne "da0f71d9181b672c1918f3c342f11118c687f6059a46b16502845160733cc388") { throw "empreinte inattendue : $h" }
+          7z x mesa.7z -omesa -y | Out-Null
+      - name: Compilation de demo et du banc (optimisés)
+        run: cargo build --release --example demo --example banc
+      - name: Mesa, pilote OpenGL du runner
+        shell: pwsh
+        run: |
+          Copy-Item mesa/x64/libgallium_wgl.dll "$env:windir\System32\" -Force
+          $cle = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\OpenGLDrivers\MSOGL"
+          New-Item -Path $cle -Force | Out-Null
+          Set-ItemProperty -Path $cle -Name DLL -Value "libgallium_wgl.dll" -Type String
+          Set-ItemProperty -Path $cle -Name DriverVersion -Value 1 -Type DWord
+          Set-ItemProperty -Path $cle -Name Flags -Value 1 -Type DWord
+          Set-ItemProperty -Path $cle -Name Version -Value 2 -Type DWord
+      - name: Le banc
+        shell: pwsh
+        run: |
+          & "$pwd\target\release\examples\banc.exe" "$env:RUNNER_TEMP\banc"
+          exit $LASTEXITCODE

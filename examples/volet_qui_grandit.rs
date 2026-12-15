@@ -5,6 +5,12 @@
 //!
 //! `cargo run --example volet_qui_grandit [dossier]` (Windows : il faut les polices Segoe).
 
+#![allow(clippy::print_stdout, reason = "un exemple écrit ce qu'il a fait")]
+
+// Le dossier des essais du dépôt, dit à un seul endroit.
+#[path = "../tests/commun/dossier.rs"]
+mod dossier;
+
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -78,7 +84,7 @@ fn main() -> Result<(), String> {
     let dossier = std::env::args_os()
         .nth(1)
         .map(PathBuf::from)
-        .unwrap_or_else(|| std::env::temp_dir().join("volet-qui-grandit"));
+        .unwrap_or_else(|| dossier::dossier_des_essais("volet-qui-grandit"));
     let l = Appareils {
         identite: Identite {
             nom: "Démo".into(),
