@@ -762,7 +762,7 @@ Seuils de la méthode : aucun fichier de plus de 800 lignes (600 visés), aucune
 | La tolérance des images de référence (aujourd'hui : 6 par canal, 1 pixel sur 5 000) suffira-t-elle quand le dessin sera réécrit (arrondis différents) ? Si non, une décision écrite par image. | l'Atelier Master, au bloc F |
 | Une boucle par programme (winit) : aucune autre voie aujourd'hui ; à revoir à winit 0.31. | veille |
 | Les essais en vraies fenêtres (SendInput) ne tournent pas tant que la limite de dépense des Actions est atteinte ; quatre comportements ne s'essaient que là, deux qu'à la main. | le propriétaire (forfait GitHub), par l'Atelier Master |
-| Le numéro de version de la bascule (0.2.0 ?). | l'Atelier |
+| Le numéro de version de la bascule : **0.1.0, gardé** (15 déc., `DECISIONS.md` n° 29). | l'Atelier |
 
 ## 13. Les comportements, bloc par bloc
 

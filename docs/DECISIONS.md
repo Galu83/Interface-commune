@@ -466,3 +466,9 @@ par `verifier-branche`.
       échec sans la correction. Une recherche provisoire, 12 000 textes pièges et 500 sels chacun,
       retrouve le défaut sans elle et ne trouve plus rien avec. Ni état global, ni dérogation
       neuve.
+
+## La bascule
+
+29. **Le numéro de version reste 0.1.0 à la bascule** (15 déc., décision de l'Atelier) : les
+    logiciels prennent la bibliothèque par son `rev`, jamais par son numéro. Un autre numéro leur
+    ferait changer une ligne de plus, à l'aller comme au retour, sans rien leur apprendre.

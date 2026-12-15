@@ -226,6 +226,15 @@ L'ordre de bascule des logiciels : **Vocalis** d'abord (il prend le moins), puis
 - Après la bascule : `refonte` est fusionnée dans `main` par l'Atelier, l'ancien code reste
   lisible dans l'histoire de Git ; le dernier commit de l'ancienne bibliothèque est noté dans
   `MIGRATION.md`.
+- **La façon** (essayée le 15 déc. dans une copie de travail détachée, rien d'envoyé) :
+  - la bascule est **un seul commit de fusion** sur `main`, dont le contenu est exactement celui de
+    `refonte` : `git commit-tree refonte^{tree} -p main -p refonte`, puis une avance rapide de
+    `main`. Une fusion ordinaire serait en conflit sur `src/apparence.rs` et `src/surface.rs` ; le
+    seul commit de `main` absent de `refonte` (8a7287d) y est déjà reporté (64ec556) ;
+  - le retour est `git revert -m 1 <la fusion>` : `main` retrouve exactement le contenu de 8a7287d,
+    et l'envoi est ordinaire, sans rien forcer ;
+  - une seconde bascule annule ce retour (`git revert <le retour>`) : le contenu redevient celui de
+    `refonte`. Refaire la fusion ne suffirait pas : Git la croirait déjà faite.
 
 ## 8. Les sessions à lancer
 

@@ -4,6 +4,32 @@ Pour chaque projet : ajouter la dépendance (voir le README), écrire le trait `
 le code devenu commun, garder ses tests propres, puis faire essayer au propriétaire. Une session
 de travail par projet, sur sa branche.
 
+## Passer à la refonte, et en revenir (la bascule, pour tous)
+
+Le dernier commit de l'ancienne bibliothèque est **8a7287d85a311d583de86d1ce3de23021e46d82d**. Le
+numéro de version reste 0.1.0 : dans `Cargo.toml`, seul `rev` change.
+
+Essayé le 15 déc. sur une copie jetable du `main` de chacun, contre c7f98f9 : avec les seuls
+changements ci-dessous, `cargo clippy --workspace --all-targets -- -D warnings` passe chez les
+trois. Leurs essais à eux n'y ont pas été lancés : chacun les lance sur sa branche.
+
+| Logiciel | `rev` avant | À changer, en plus de `rev` |
+|---|---|---|
+| Vocalis (`interface/`) | 262ae1f | `Reglages` → `ReglagesDuJournal` dans `src/journal.rs` et `src/journal/essais.rs` |
+| KVMSoft (`crates/kvmsoft/`) | 262ae1f | `Reglages` → `ReglagesDuJournal` dans `src/journal.rs`, `src/journal/essais.rs` et `src/journal/essais/rapport.rs` ; dans `src/interface/logiciel/tests/`, retirer la ligne 33 de `pages.rs` (`PAGES_POUR_RECHERCHE`) et écrire 2 à la ligne 15 de `signaler.rs` (`LIGNES_EN_PLUS_MAX`) |
+| PowerPeek (`crates/powerpeek/`) | 8a7287d | `Reglages` → `ReglagesDuJournal` dans `src/journal.rs` et `src/journal_tests.rs` |
+
+Dans l'ordre : Vocalis, KVMSoft, PowerPeek. Chacun, sur une branche à lui :
+1. changer `rev` partout où il est écrit (`interface-commune` et `journal-commun` ensemble, jamais
+   l'un sans l'autre), puis les lignes du tableau ;
+2. lancer ses propres essais (PowerPeek : ses images de référence aussi ; « Rechercher un
+   paramètre » est maintenant toujours montré, `PLAN-REFONTE.md` §5, R3) ;
+3. revenir une fois à l'ancien `rev`, compiler, relire les fichiers écrits par la nouvelle version
+   (`PLAN-REFONTE.md` §6, condition 4), puis repasser au nouveau.
+
+**En revenir** : remettre l'ancien `rev` et défaire les lignes du tableau (annuler le commit du
+logiciel suffit). Aucun fichier du logiciel n'est à reconvertir.
+
 ## Ce qui change depuis la version 0.1.0 (pour tous)
 
 - **Le trait `Logiciel` est coupé en deux.** `Reglages` porte tout ce que demandent les
@@ -182,7 +208,8 @@ déc.) : ils portaient le nom d'un type de la racine (le trait `Reglages` ; l'al
 | `journal_commun::Reglages` | `ReglagesDuJournal` |
 | `journal_commun::Ligne`, `journal_commun_coeur::Ligne`, `journal_commun_coeur::forme::Ligne` | `LigneDuJournal` |
 
-Aucun logiciel ne prend `Ligne`. Chacun des trois prend `Reglages`, dans un seul fichier : à la
+Aucun logiciel ne prend `Ligne`. Chacun des trois prend `Reglages`, dans le fichier ci-dessous et
+dans les essais de son journal (la liste entière : « Passer à la refonte », plus haut) : à la
 bascule, `Reglages` y devient `ReglagesDuJournal`, dans l'import et à chaque emploi.
 
 | Logiciel | Fichier | La ligne d'import, après |

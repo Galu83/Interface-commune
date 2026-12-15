@@ -1,28 +1,27 @@
 # État
 
-- **Bascule : où on en est** (11 déc. 2026) : le report de `main` est complet
-  (`docs/REPORT.md`), la condition 1 est remplie ; **les conditions 2 et 4 (les trois logiciels compilés avec la
-  refonte, puis revenus à l'ancienne version) sont remplies** : Vocalis et KVMSoft sur c1d6d3e,
-  PowerPeek sur 41a364b, tout passe ; pas essayé : les vraies fenêtres à la main ; **la condition 5 (semaine d'essai du
-  propriétaire) est retirée par décision du propriétaire** (`PLAN-REFONTE.md` §6) ; **le socle est
-  fini** (11 déc.) ; **les tests de mutation d'`ic-coeur` sont faits** (12 déc. : 97 % de vues, les
-  42 restantes équivalentes ou hors du cœur, `docs/MUTATIONS.md`), **et ceux du journal commun**
-  (12 déc. : `journal-commun-coeur` 86,9 % → 97,9 %, les 34 restantes équivalentes ;
-  `journal-commun` 79,4 % → 90,6 %, les 37 restantes équivalentes ou liées au PC) ; reste l'audit indépendant complet
-  (méthode, §4 bis), qui doit dire « à la hauteur ».
+- **Bascule : où on en est** (15 déc. 2026) : **prête, pas encore faite**.
+  - Conditions du `PLAN-REFONTE.md` §6 : 1 remplie (`docs/REPORT.md` §5, et les huit vérifications
+    en vraies fenêtres faites par le banc) ; 2 et 4 remplies le 11 déc. (Vocalis et KVMSoft sur
+    c1d6d3e, PowerPeek sur 41a364b), et **à refaire par chaque logiciel** sur le commit de la
+    bascule : le 15 déc., les trois passent `clippy -D warnings` contre c7f98f9, sans leurs essais
+    (`MIGRATION.md`, « Passer à la refonte ») ; 5 retirée par le propriétaire ; 6 tenue.
+  - L'audit indépendant (méthode, §4 bis) : « à la hauteur » aux suivis n° 5 et 6
+    (`docs/audits/`).
+  - La façon de basculer et d'en revenir est écrite et essayée : `PLAN-REFONTE.md` §7.
+  - **Non prouvé** : voir « Les huit vérifications » plus bas.
 
 ## Points ouverts
 
 - **L'audit complet du 12 déc.** (cc3c646, 38 défauts) **et son audit de suivi** (0fece72,
   « pas à la hauteur » : 10 « en partie », 36 défauts nouveaux A12b, bloquant A12b-27 ;
   `docs/audits/2026-12-12-suivi.md`) : tout est corrigé, chaque défaut avec son commit dans
-  `docs/audits/SUIVI.md`. Seul l'audit de suivi suivant les ferme ; un « en partie » qui ne
-  serait pas fermé y devient bloquant. Le tour des vraies fenêtres à la main attend son verdict
-  « à la hauteur ».
+  `docs/audits/SUIVI.md`. Les suivis n° 5 et 6 ont dit « à la hauteur » (13 déc.). Le tour des
+  vraies fenêtres, regardées une à une, reste à faire.
 - **Sobriété** (A12-3, 12 déc.) : méthode, budgets et chiffres côte à côte avec l'ancienne version
   dans `docs/SOBRIETE.md` ; mesurée sur GitHub seulement (workflow `sobriete.yml`) : **tous les
-  budgets tenus** (mémoire au repos 64,4 Mo contre 64,3 ; zéro image au repos ; volet à froid
-  4,1 ms dans les deux versions).
+  budgets tenus**, encore le 15 déc. sur c7f98f9 (passage n° 49519569064 : mémoire au repos 64,5 Mo
+  contre 64,3 ; zéro image et zéro réveil au repos ; volet à froid 4,4 ms contre 4,2).
 - **Le report de `main` dans la refonte : complet** (lots 0 à 8, 11 déc.) jusqu'à d59c147. Ce que
   `main` reçoit ensuite se reporte aussitôt (`docs/REPORT.md` §2). L'API de `main` est gardée nom
   par nom (`tests/compatibilite/api/`), sauf les deux méthodes retirées exprès et les noms que
