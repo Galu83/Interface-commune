@@ -130,7 +130,8 @@ pub(crate) fn depuis(debut: usize, trouve: Option<(usize, String)>) -> Option<Mo
 const RELUES: usize = 1024;
 
 /// Tout ce que `regle` reconnaît dans le texte, sans rien y changer : elle reçoit les lettres et une
-/// position. Une marque déjà posée (`<adresse>`, `#numéro-1a2b3c`…) se passe : rien n'y commence.
+/// position. Une marque déjà posée (`<adresse>`, `#numéro-1a2b3c`…) se passe : rien n'y commence,
+/// même si le texte d'origine l'écrivait déjà (`C:\… Zorglub\x` : `docs/SECURITE.md` le déclare).
 ///
 /// Une donnée peut en entamer une autre de la même règle (`a\b\C:/x` finit au `:`) : celle qui
 /// commence dans les [`RELUES`] dernières lettres prises, et va plus loin, est prise aussi.

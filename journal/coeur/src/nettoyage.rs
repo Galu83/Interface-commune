@@ -121,11 +121,16 @@ pub fn nettoyer(texte: &str, caches: &Caches, sel: &Sel) -> Nettoye {
 /// remplace ; elle reçoit les noms à cacher et le sel, qu'elle s'en serve ou non.
 type Regle = fn(&[char], usize, &Caches, &Sel) -> Option<Morceau>;
 
-/// Les règles (celles de l'organigramme, §2). Chacune lit le texte d'origine, sans rien savoir des
-/// autres ; leur ordre ne dit que la marque posée quand deux commencent à la même lettre. Une
-/// donnée privée de plus : sa règle prend sa place ici, et nulle part ailleurs ; oubliée ici, le
+/// Les règles (celles de l'organigramme, §2). Chacune lit le texte d'origine. Leur ordre compte :
+/// - quand deux commencent à la même lettre, la première donne la marque ;
+/// - les numéros passent après les règles qui repèrent un chemin, une adresse ou un appareil :
+///   [`morceau_d_un_nom`] regarde ce qu'elles ont trouvé. Plus tôt, `D:\Série : accès refusé`
+///   perdrait l'erreur. Une règle neuve qui repère un nom où « série » peut être écrit passe donc
+///   avant eux.
+///
+/// Une donnée privée de plus : sa règle prend sa place ici, et nulle part ailleurs ; oubliée ici, le
 /// compilateur dit qu'elle ne sert à rien. Une marque neuve qu'elle pose va dans
-/// `marques::MARQUES`.
+/// `marques::MARQUES`, et une donnée qu'elle reconnaît dans `SEULES` (`tests/essais/formes.rs`).
 const REGLES: [Regle; 6] = [
     |c, i, _, sel| depuis(i, appareils::ici(c, i, sel)),
     |c, i, _, _| depuis(i, reseau::ici(c, i)),

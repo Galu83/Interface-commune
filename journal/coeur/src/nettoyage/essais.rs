@@ -15,7 +15,7 @@ use formes::{COLLES, DEBUTS, RESEAU, SEULES, TROUVEES};
 use proptest::prelude::*;
 
 use super::*;
-use crate::texte::lettre;
+use crate::texte::{a, ecrit, lettre};
 
 fn caches() -> Caches {
     let mut c = Caches::default();
@@ -27,22 +27,36 @@ fn caches() -> Caches {
     c
 }
 
-/// Les mots d'un texte, de trois lettres au moins.
+/// Les mots d'un texte, même d'une lettre : les paires d'une adresse matérielle en sont.
 fn mots(texte: &str) -> impl Iterator<Item = &str> {
-    texte.split(|x| !lettre(x)).filter(|m| m.chars().count() >= 3)
+    texte.split(|x| !lettre(x)).filter(|m| !m.is_empty())
 }
 
-/// Ce qu'une règle reconnaît seule et qui se lit pourtant dans le résultat.
-fn se_lit_encore(texte: &str) -> Vec<String> {
+/// Où le texte d'origine écrit déjà une marque. Rien n'y commence : c'est la seconde exception.
+fn dans_une_marque(c: &[char]) -> Vec<bool> {
+    let (mut dedans, mut i) = (vec![false; c.len()], 0);
+    while i < c.len() {
+        let n = marques::longueur(c, i).unwrap_or(0);
+        dedans[i..i + n].fill(true);
+        i += n.max(1);
+    }
+    dedans
+}
+
+/// Ce qu'une règle reconnaît seule et qui se lit pourtant dans le résultat ; hors des marques du
+/// texte d'origine si `sauf_les_marques`.
+fn se_lit_encore(texte: &str, sauf_les_marques: bool) -> Vec<String> {
     let (caches, sel) = (caches(), Sel::new([7; 16]));
     let c: Vec<char> = visibles(texte).chars().collect();
     let texte_de = |debut, fin| entre(&c, debut, fin).iter().collect::<String>();
     let (mut pris, mut neufs, mut reconnus) = (vec![false; c.len()], String::new(), Vec::new());
     let mut trouves = Vec::new();
+    let passe = dans_une_marque(&c);
     for regle in REGLES {
         // La règle seule, essayée à chaque lettre : sans `reperer`, qui en saute pour aller vite, et
         // que cet essai doit donc pouvoir prendre en faute. `trouves` ne sert qu'à l'exception.
         let seule: Vec<Morceau> = (0..c.len())
+            .filter(|i| !(sauf_les_marques && passe[*i]))
             .filter_map(|i| {
                 regle(&c, i, &caches, &sel).filter(|m| m.fin > i && !morceau_d_un_nom(&c, i, m, &trouves))
             })
@@ -66,7 +80,14 @@ fn se_lit_encore(texte: &str) -> Vec<String> {
     while let Some(x) = lu.get(i) {
         // `C:\…` aussi quand elle suit une lettre : `vu\\?\C:\x` devient `vuC:\…`.
         let lecteur = entre(&lu, i + 1, i + 4) == [':', '\\', '…'];
-        let marque = marques::longueur(&lu, i).or(lecteur.then_some(4));
+        // Une empreinte aussi, et le `1B1C:0A51` d'un appareil : avec la lettre collée, ils feraient un
+        // mot (`…44c` et `clé`).
+        let empreinte = [(0, 14), (9, 23)]
+            .into_iter()
+            .find(|(devant, _)| ecrit(&lu, i + devant, "#numéro-") && (*devant == 0 || a(&lu, i + 4) == ':'));
+        let marque = marques::longueur(&lu, i)
+            .or(lecteur.then_some(4))
+            .or(empreinte.map(|(_, longueur)| longueur));
         reste.push(if marque.is_some() { '\0' } else { *x });
         i += marque.unwrap_or(1);
     }
@@ -83,10 +104,59 @@ fn se_lit_encore(texte: &str) -> Vec<String> {
 fn tout_ce_qu_une_regle_reconnait_est_cache() {
     let fautes: Vec<_> = TROUVEES
         .iter()
-        .map(|(texte, _)| (texte, se_lit_encore(texte)))
+        .map(|(texte, _)| (texte, se_lit_encore(texte, true)))
         .filter(|(_, mots)| !mots.is_empty())
         .collect();
     assert!(fautes.is_empty(), "{} fautes : {fautes:#?}", fautes.len());
+}
+
+/// Une règle oubliée dans `SEULES` (ou `RESEAU`) ne serait jamais essayée collée à autre chose :
+/// chacune doit y être la première à reconnaître une donnée au moins, à la première lettre où l'une
+/// d'elles reconnaît. La première, car la règle des chemins rend aussi ce que reconnaît celle des
+/// appareils, et celle du réseau reconnaît aussi le milieu d'un chemin aux `\\` doublés.
+#[test]
+fn chaque_regle_a_sa_donnee_dans_la_liste() {
+    let (caches, sel) = (caches(), Sel::new([7; 16]));
+    let premiere = |donnee: &str| {
+        let c: Vec<char> = donnee.chars().collect();
+        (0..c.len()).find_map(|i| {
+            REGLES
+                .iter()
+                .position(|regle| regle(&c, i, &caches, &sel).is_some())
+        })
+    };
+    let servies: Vec<usize> = SEULES
+        .iter()
+        .chain(RESEAU)
+        .filter_map(|d| premiere(d.0))
+        .collect();
+    for rang in 0..REGLES.len() {
+        assert!(
+            servies.contains(&rang),
+            "la règle n° {} de `REGLES` n'a aucune donnée dans `SEULES` (tests/essais/formes.rs)",
+            rang + 1
+        );
+    }
+}
+
+/// La seconde exception : une marque écrite dans le texte d'origine. Une donnée collée derrière elle
+/// par un séparateur est cachée ; derrière un blanc, elle se lit, et l'exception sert encore.
+#[test]
+fn une_marque_du_texte_d_origine_laisse_lire_ce_qui_la_suit() {
+    let propre = |texte: &str| nettoyer(texte, &caches(), &Sel::new([7; 16])).texte().to_string();
+    for texte in [
+        r"C:\… Zorglub\plan.txt",
+        r"%TEMP%\… Zorglub\plan.txt",
+        r"<réseau> Zorglub\plan.txt",
+        "<adresse>:8080/Zorglub/x",
+    ] {
+        assert_eq!(propre(texte), texte);
+        assert!(se_lit_encore(texte, true).is_empty(), "{texte}");
+    }
+    assert!(!se_lit_encore(r"C:\… Zorglub\plan.txt", false).is_empty());
+    for texte in [r"C:\…\Zorglub\plan.txt", r"%APPDATA%\…\Zorglub.txt"] {
+        assert!(!propre(texte).contains("Zorglub"), "{texte} → {}", propre(texte));
+    }
 }
 
 /// L'exception, des deux côtés : l'erreur derrière un dossier « Série » se lit, une donnée au même
@@ -133,7 +203,19 @@ const LONGUES: [&str; 6] = [
     r"\\?\hid#vid_1b1c&pid_0a51&mi_01&col02#7&1a2b3c4d&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}\zorglub-commun-plan",
 ];
 
-/// Des données de la liste, collées bout à bout.
+/// Des marques, comme un texte d'origine peut en écrire.
+const DEJA_POSEES: [&str; 8] = [
+    r"C:\… ",
+    r"%TEMP%\… ",
+    r"%USERPROFILE%",
+    "<réseau> ",
+    "<adresse>",
+    "<chemin>",
+    "#numéro-1a2b3c ",
+    "<nom#1a2b3c>",
+];
+
+/// Des données de la liste, collées bout à bout, derrière une marque parfois.
 fn collees() -> impl Strategy<Value = String> {
     // Des données plus longues que ce que `reperer` relit, aussi.
     let donnees: Vec<&str> = SEULES.iter().chain(RESEAU).map(|d| d.0).chain(LONGUES).collect();
@@ -150,8 +232,9 @@ fn collees() -> impl Strategy<Value = String> {
         ";fin",
         " puis ",
     ];
+    let debuts: Vec<&str> = DEBUTS.iter().copied().chain(DEJA_POSEES).collect();
     let une = (
-        prop::sample::select(DEBUTS),
+        prop::sample::select(debuts),
         prop::sample::select(COLLES),
         prop::sample::select(donnees),
         prop::sample::select(fins),
@@ -164,7 +247,7 @@ proptest! {
 
     #[test]
     fn tout_ce_qu_une_regle_reconnait_est_cache_au_hasard(texte in collees()) {
-        let restes = se_lit_encore(&texte);
+        let restes = se_lit_encore(&texte, true);
         prop_assert!(restes.is_empty(), "{:?} : {:?} → {:?}", restes, texte,
             nettoyer(&texte, &caches(), &Sel::new([7; 16])).texte());
     }
