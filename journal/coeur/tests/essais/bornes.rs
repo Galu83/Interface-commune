@@ -53,6 +53,7 @@ const PIEGES: &[&str] = &[
     "@",
     ".",
     "%",
+    "?",
     "#",
     "<",
     "é",
@@ -212,10 +213,15 @@ fn une_suite_illisible_ne_fait_pas_trainer() {
         }
     }
     let mele = "\u{FFFD}Ã\u{FFFD}\u{FFFD}a".repeat(500);
-    for texte in ["\u{FFFD}".repeat(ENTREE_MAX / 3), mele] {
+    // Un `?` est une lettre qu'une page de code n'a pas : un texte d'un autre alphabet en devient une
+    // longue suite, que rien ne raccourcit.
+    let remplacee = "?".repeat(ENTREE_MAX / 2);
+    let coupee = "????????????a".repeat(200);
+    for texte in ["\u{FFFD}".repeat(ENTREE_MAX / 3), mele, remplacee, coupee] {
         let depart = Instant::now();
         let _ = nettoyer(&texte, &beaucoup, &sel());
         let duree = depart.elapsed();
-        assert!(duree < Duration::from_secs(40), "{duree:?}");
+        let debut: String = texte.chars().take(13).collect();
+        assert!(duree < Duration::from_secs(40), "{debut}… : {duree:?}");
     }
 }

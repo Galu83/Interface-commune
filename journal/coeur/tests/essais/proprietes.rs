@@ -400,6 +400,36 @@ proptest! {
         prop_assert_eq!(sans_codes(&lu), format!("{avant}<nom#*>{apres}"), "{:?} → {:?}", texte, lu);
     }
 
+    /// Un nom dont la moitié des lettres au plus sont illisibles, chacune écrite d'un signe ou de
+    /// deux, où qu'elles soient et même toutes de suite, ne survit pas.
+    #[test]
+    fn un_nom_a_moitie_illisible_ne_survit_pas(
+        nom in prop::sample::select(vec!["Exemple", "Poste-Invente", "Hélène Inventée", "Casque de Zoé"]),
+        debut in any::<prop::sample::Index>(),
+        suivies in any::<bool>(),
+        tirage in prop::collection::vec((any::<u16>(), prop::sample::select(vec!["?", "??", "Ã", "Ã?"])), 16),
+        avant in prop::sample::select(vec!["", "vu ", "(", "« ", "\""]),
+    ) {
+        let lettres: Vec<char> = nom.chars().collect();
+        let mut places: Vec<usize> = (0..lettres.len()).filter(|n| lettres[*n].is_alphanumeric()).collect();
+        let permis = places.len() / 2;
+        if suivies {
+            let premiere = debut.index(places.len());
+            places.rotate_left(premiere);
+        } else {
+            places.sort_by_key(|n| tirage[*n].0);
+        }
+        places.truncate(permis);
+        let ecrit: String = lettres.iter().enumerate().map(|(n, x)| {
+            if places.contains(&n) { tirage[n].1.to_string() } else { x.to_string() }
+        }).collect();
+        let texte = format!("{avant}{ecrit} vu");
+        let lu = propre(&texte);
+        // Un signe illisible peut rester au bout : il ne dit rien du nom.
+        let sans_signes = sans_codes(&lu).replace(['?', 'Ã'], "");
+        prop_assert_eq!(sans_signes, format!("{avant}<nom#*> vu"), "{:?} → {:?}", texte, lu);
+    }
+
     /// `\\?\UNC` seul, sans serveur derrière, reste tel quel : rien de privé, ni un appareil.
     #[test]
     fn un_prefixe_reseau_seul_reste(

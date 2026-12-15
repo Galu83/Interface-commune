@@ -28,17 +28,25 @@ pub(crate) fn ici(c: &[char], i: usize) -> bool {
 /// lettres au plus peuvent être de celles que personne n'a su lire.
 pub(super) fn suit(c: &[char], i: usize, modele: &[char]) -> Option<usize> {
     let permis = modele.iter().filter(|x| x.is_alphanumeric()).count() / 2;
-    // Les places possibles dans le modèle, chacune avec le moins de lettres inconnues.
-    let mut places = vec![(0, 0)];
+    // Deux lettres illisibles de suite comptent pour une au moins : au-delà, ce n'est pas ce nom.
+    let debut = (i..=i + 2 * permis)
+        .take_while(|j| unite(c, *j).0.is_none())
+        .count();
+    if debut > 2 * permis {
+        return None;
+    }
+    // Les places possibles dans le modèle, en ordre, chacune avec le moins de lettres inconnues ;
+    // et celles d'après la lettre lue.
+    let (mut places, mut suivantes) = (apres_un_debut_illisible(modele, debut, permis), Vec::new());
     // Combien d'inconnues se suivent, jusqu'ici.
-    let (mut j, mut suite) = (i, 0);
+    let (mut j, mut suite) = (i + debut, debut);
     let mut trouve = None;
     // Une lettre échappée prend douze signes au plus : au-delà, ce n'est plus le nom.
     let trop_loin = c.len().min(i + 12 * modele.len());
     while j < trop_loin {
         let (lue, fin) = unite(c, j);
-        let mut suivantes: Vec<(usize, usize)> = Vec::new();
-        for (place, inconnues) in places {
+        suivantes.clear();
+        for &(place, inconnues) in &places {
             let inconnues = inconnues + usize::from(lue.is_none());
             // Une lettre illisible peut n'en remplacer aucune : la seconde moitié de la lettre
             // d'avant (une lettre mal lue laisse un ou deux signes, et ne compte qu'une fois), ou
@@ -67,16 +75,30 @@ pub(super) fn suit(c: &[char], i: usize, modele: &[char]) -> Option<usize> {
             break;
         }
         suite = if lue.is_none() { suite + 1 } else { 0 };
-        (places, j) = (suivantes, fin);
+        std::mem::swap(&mut places, &mut suivantes);
+        j = fin;
     }
     trouve
 }
 
-/// Garde cette place, avec le moins de lettres inconnues.
+/// Les places possibles derrière `illisibles` lettres illisibles qui commencent un nom, d'un coup :
+/// les essayer une à une coûterait, à chaque lettre d'une suite de `?` et pour chaque nom, le carré de
+/// la longueur du nom. Chaque paire compte pour une si elle remplace une lettre au plus, et pour
+/// deux si elle en remplace deux.
+fn apres_un_debut_illisible(modele: &[char], illisibles: usize, permis: usize) -> Vec<(usize, usize)> {
+    let remplacables = modele.iter().take(illisibles.min(permis));
+    let remplacees = remplacables.take_while(|x| x.is_alphanumeric()).count();
+    (0..=remplacees)
+        .map(|place| (place, place.max(illisibles.div_ceil(2))))
+        .collect()
+}
+
+/// Garde cette place, avec le moins de lettres inconnues. Les places arrivent en ordre, la même
+/// deux fois de suite au plus près : seule la dernière gardée peut être la même.
 fn ajouter(places: &mut Vec<(usize, usize)>, place: usize, inconnues: usize) {
-    match places.iter_mut().find(|(p, _)| *p == place) {
-        Some((_, n)) => *n = inconnues.min(*n),
-        None => places.push((place, inconnues)),
+    match places.last_mut() {
+        Some((derniere, n)) if *derniere == place => *n = inconnues.min(*n),
+        _ => places.push((place, inconnues)),
     }
 }
 
@@ -202,13 +224,12 @@ fn en_utf8(premier: u8, fin: usize, lire: impl Fn(usize) -> Option<(u8, usize)>)
         0xF0..=0xF4 => 4,
         _ => return None,
     };
-    let (mut octets, mut fin) = (vec![premier], fin);
-    while octets.len() < taille {
-        let (o, apres) = lire(fin)?;
-        octets.push(o);
-        fin = apres;
+    let (mut octets, mut fin) = ([premier, 0, 0, 0], fin);
+    for octet in octets.iter_mut().take(taille).skip(1) {
+        (*octet, fin) = lire(fin)?;
     }
-    Some((std::str::from_utf8(&octets).ok()?.chars().next()?, fin))
+    let lue = std::str::from_utf8(octets.get(..taille)?).ok()?;
+    Some((lue.chars().next()?, fin))
 }
 
 /// L'octet que Windows 1252 montre ainsi, au-delà de l'ASCII.
