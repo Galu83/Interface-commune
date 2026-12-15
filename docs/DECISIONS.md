@@ -444,12 +444,13 @@ par `verifier-branche`.
       (une mise en place, une seule fois) ; au second, +3 au plus, et aucun fil de plus ; moins de
       1,4 Mo de mémoire à chaque tour ; aucune ouverture ni fermeture ratée. **L'origine de ces +6
       n'est pas identifiée**, ni celle des trois fils sans nom apparus au même tour (passage 10) :
-      la bibliothèque nomme les siens. Les passages 12 et 14 (49508136032, celui
-      qui fait foi), en vraies durées, tiennent ce critère.
+      la bibliothèque nomme les siens. Les passages 12, 14 et 15 (49534130978,
+      celui qui fait foi), en vraies durées, tiennent ce critère.
     - **Le banc n'écarte la fenêtre du volet que voilée** : la bibliothèque la montre ainsi un
       instant pour en ouvrir une autre, et le banc pouvait la prendre pour la fenêtre neuve (ce qui
       explique les trois ouvertures dites ratées au passage 11). Sans voile, elle compterait, et l'ouverture serait
-      ratée. Vu aux passages 13 et 14 : 5 ouvertures chacun avec le volet voilé, aucune ratée.
+      ratée. Vu aux passages 13 et 14 (5 ouvertures chacun avec le volet voilé) et 15 (1), aucune
+      ratée.
 
 ## Le masquage ne dépend pas du sel
 

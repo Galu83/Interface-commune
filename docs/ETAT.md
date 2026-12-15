@@ -16,6 +16,10 @@
 
 ## Points ouverts
 
+- **Le suivi n° 7 (15 déc.) : « pas à la hauteur »**, pour quatre défauts mineurs hors de la
+  bibliothèque (A12h-1 à A12h-4). Corrigés selon nous (`docs/audits/SUIVI.md`), avec un recul du
+  nettoyage du journal que cet audit n'avait pas vu (un chemin réseau collé derrière un signe).
+  L'audit n° 8 les juge, avec tout le diff depuis 95e7116.
 - **L'audit complet du 12 déc.** (cc3c646, 38 défauts) **et son audit de suivi** (0fece72,
   « pas à la hauteur » : 10 « en partie », 36 défauts nouveaux A12b, bloquant A12b-27 ;
   `docs/audits/2026-12-12-suivi.md`) : tout est corrigé, chaque défaut avec son commit dans
@@ -47,7 +51,7 @@
   que la façon 2 du bloc J les annonce : `fenetres::{Supervise, superviser_les_fenetres, Fin,
   Perte, Reprise, Evenement}`.
 - **Les huit vérifications en vraies fenêtres : faites par le banc** (C-123, C-126, C-127, C-130,
-  C-131, C-132, C-137, C-138 ; GitHub, passage n° 49508136032, 15 déc., 0 écart ;
+  C-131, C-132, C-137, C-138 ; GitHub, passage n° 49534130978, 15 déc., 0 écart ;
   `docs/A-LA-MAIN.md`). **Non prouvé**, à savoir pour l'audit de la bascule : un matériel réel
   (carte graphique, plusieurs écrans, échelle), le vrai clic sur l'icône, le refus dit sous les
   boutons (C-138), la liste de Win+V elle-même (C-137), l'origine des +6 objets USER, des +6
