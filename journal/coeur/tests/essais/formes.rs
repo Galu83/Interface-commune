@@ -182,6 +182,163 @@ pub const RESEAU: &[Donnee] = &[
     ("\\\\?\\UNC\\zorglub\\commun", &["zorglub", "commun"]),
 ];
 
+/// Ce que la comparaison au hasard a trouvé : plusieurs données collées bout à bout, dont une
+/// version a laissé lire un morceau. Chacune reste ici pour de bon.
+pub const TROUVEES: &[Donnee] = &[
+    (
+        "mot ….//02 00 5E AA BB CC\\\\nas.//02 00 5E AA BB CCmot ….Casque de Zoé",
+        &["5e", "aa", "bb", "cc"],
+    ),
+    ("lu 2001:db8::77lu", &["2001", "db8", "77"]),
+    (
+        "/?\\\\\\\\\\\\Mon Dossier Zorglub\\plan.txt : lua\\b/\\\\192.0.2.77\\communxC://\\\\zorglub\\commun, privé\\plan.txt\"",
+        &["privé"],
+    ),
+    (
+        "12\\\\\\\\\\\\zorglub\\commun, privé\\plan.txt\\/?\\\\\\Hélène Inventée\\\\plan.txt",
+        &["privé", "plan"],
+    ),
+    (
+        "a\\b./HKCU\\Software\\Zorglub)http://\\\\zorglub\\commun, privé\\plan.txt »",
+        &["privé", "plan"],
+    ),
+    (
+        "a%b%02-00-5e-aa-bb-cc50%\\helene_inventee : lua\\b.\\\\-zorglub (os error 5)",
+        &["5e", "aa", "bb", "cc"],
+    ),
+    (
+        "..\\\\\\\\zorglub\\commun, privé\\plan.txt\\/.//\\\\Hélène Inventée\\\\plan.txt : lu’\\\\https://example.com/zorglub »",
+        &["privé", "plan"],
+    ),
+    (
+        "{zorglub@example.com12/\\\\zorglub\\commun, privé\\plan.txt\"",
+        &["privé", "plan"],
+    ),
+    (
+        "a\\b.../helene_inventee\\1://\\\\zorglub\\commun, privé\\plan.txt)mot\\\\?\\hid#vid_1b1c&pid_0001#7&aa11 : lu",
+        &["privé", "plan"],
+    ),
+    (
+        ".\\\\\\\\//zorglub/commun/plan.txt\\\\?/\\\\Mon Dossier Zorglub\\\\plan.txt\\$\\\\\\\\//zorglub/commun/plan.txt\"",
+        &["zorglub", "commun", "plan"],
+    ),
+    (
+        "a\\b\\\\zorglub\\commun, privé\\plan.txt\\/.\\\\\\\\Mon Dossier Zorglub\\plan.txt\\50 %/helene_inventee, vu",
+        &["privé", "plan"],
+    ),
+    (
+        "12\\\\\\\\//zorglub/commun/plan.txt\\\\.\\\\\\\\Hélène Inventée\\\\plan.txt (os error 5)mot…\\\\helene_inventee, vu",
+        &["zorglub", "commun", "plan"],
+    ),
+    (
+        "./\\\\zorglub:8080\\commun\\/?\\\\\\\\\\\\Mon Dossier Zorglub\\\\plan.txt\"xC:/Casque de Zoé puis a b",
+        &["commun"],
+    ),
+    (
+        "http://C:\\Users\\exemple\\Zorglub, vu\\\\\\\\\\\\[2001:db8::77]\\commun)",
+        &["commun"],
+    ),
+    (
+        "(fin)\\zorglub@example.com\\1://\\\\zorglub\\commun, privé\\plan.txt (os error 5)",
+        &["privé", "plan"],
+    ),
+    (
+        "mot??\\\\\\\\192.0.2.77:8080)fin ?/helene_inventee\\/\\\\zorglub\\commun, privé\\plan.txt",
+        &["privé", "plan"],
+    ),
+    (
+        "12//\\\\zorglub:8080\\commun\\/.\\\\\\\\Casque de Zoé)....\\\\série : ZB12 3456\"",
+        &["commun"],
+    ),
+    (
+        "C:\\a b.../helene_inventee)|/zorglub@example.comé\\\\\\\\zorglub\\commun, privé\\plan.txt : lu",
+        &["privé", "plan"],
+    ),
+    (
+        "a\\b./zorglub.local:8080/plan;finmot..//D:\\Comptes\\Hélène Inventée\\x\\lu .//\\\\[2001:db8::77]\\commun, vu",
+        &["commun"],
+    ),
+    (
+        "_/POSTE-INVENTE\\\\\\\\\\\\zorglub\\commun, privé\\plan.txt »",
+        &["privé", "plan"],
+    ),
+    (
+        "http:\\helene_inventee/mnt/a.\\\\Hélène Inventéea%b%//0123456789ab",
+        &["inventée"],
+    ),
+    (
+        "\"\\zorglub@example.com12/\\\\zorglub\\commun, privé\\plan.txtC:helene_inventee\"",
+        &["privé", "plan"],
+    ),
+    ("...\\\\\\\\Hélène Inventée02-00-5e-aa-bb-cc)", &["inventée"]),
+    (
+        ".\\\\\\\\\\\\-zorglub\\\\?\\\\\\\\\\\\Mon Dossier Zorglub\\\\plan.txt puis a b",
+        &["zorglub"],
+    ),
+    (
+        "a b\\c d.02-00-5e-aa-bb-cc;finlu ..\\\\\\zorglub\\/.\\\\\\Mon Dossier Zorglub\\\\plan.txt\\",
+        &["zorglub"],
+    ),
+    (
+        "lu .\\//zorglub/commun/plan.txt\\\\./POSTE-INVENTE puis a bmot \\S/N ZB12-3456\"",
+        &["zorglub", "commun", "plan"],
+    ),
+    (
+        "..\\\\zorglub\\commun, privé\\plan.txt\\\\./\\\\Mon Dossier Zorglub\\plan.txt\\'\\\\\\zorglub\\commun, privé\\plan.txt : lu",
+        &["privé", "plan"],
+    ),
+    (
+        "lu ../\\\\-zorglub\\\\?\\\\Mon Dossier Zorglub\\\\plan.txt;fin",
+        &["zorglub"],
+    ),
+    (
+        "mot.\\\\\\\\C:\\Zorglub\\plan.txt : lux /S/N ZB12-3456;finé\\\\\\\\//zorglub:8080/commun puis a b",
+        &["commun"],
+    ),
+    (
+        "(fin)série : ZB12 3456;fina\\b./C:\\\\Mon Dossier\\\\Zorglub plan.txt (os error 5)motclé de produit : ZB12 3456 (os error 5)",
+        &["zb12", "3456"],
+    ),
+    (
+        "lu ./S/N ZB12-3456;fin+/\\\\zorglub@SSL\\commun\"é\\\\\\\\zorglub puis a b",
+        &["zorglub"],
+    ),
+    (
+        "|/S/N ZB12-3456;fin~\\\\//zorglub/commun/plan.txt : lua b\\c d.192.0.2.77:8080 (os error 5)",
+        &["192", "77"],
+    ),
+    (
+        "--//clé de produit : ZB12 3456;finHKCU\\a./02:00:5E:AA:BB:CC\"a\\bHélène Inventée",
+        &["hélène", "inventée"],
+    ),
+    (
+        "*\\\\\\\\\\\\?\\hid#vid_1b1c&pid_0001#7&aa11\\mot (2).\\série : ZB12 345612\\\\clé de produit : ZB12 3456;fin",
+        &["zb12", "3456"],
+    ),
+    (
+        "a\\bCasque de Zoé\\/.\\\\\\\\Mon Dossier Zorglub\\plan.txt (os error 5){\\\\Casque de Zoé\"",
+        &["casque", "zoé"],
+    ),
+    (
+        "é\\\\\\\\zorglub:8080\\commun\\\\?//\\\\Mon Dossier Zorglub\\\\plan.txt--/\\\\zorglub\\commun, privé\\plan.txt, vu",
+        &["commun"],
+    ),
+    ("a\\b...//Casque de Zoé0123456789ab (os error 5)", &["zoé"]),
+    (
+        "...S/N ZB12-3456\\mot..\\\\\\\\Casque de Zoé;fin12/\\\\[2001:db8::77]\\commun »",
+        &["commun"],
+    ),
+    (
+        "12\\\\\\zorglub\\\\.\\\\\\Hélène Inventée\\\\plan.txt;fin",
+        &["zorglub"],
+    ),
+    (
+        "a%b%/HKCU\\Software\\Zorglub\\\\?\\2001:db8::77x \\\\\\\\Mon Dossier Zorglub\\\\plan.txt puis a b",
+        &["77"],
+    ),
+    ("%//2001:db8::77\\/./2001:db8::77lu .\\\\POSTE-INVENTE", &["77"]),
+];
+
 /// Toutes les formes : le début, ce qui colle, la donnée, et ce qui ne doit pas en rester.
 pub fn formes() -> impl Iterator<Item = (&'static str, &'static str, Donnee)> {
     let suites: Vec<_> = COLLES

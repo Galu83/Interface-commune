@@ -122,12 +122,12 @@ fn une_adresse_materielle_disparait() {
             "ex:01:02:03:04:05, 02:00:00:aa:bb:g0, 02:00:00:aa:bb:cg",
             "ex:01:02:03:04:05, 02:00:00:aa:bb:g0, 02:00:00:aa:bb:cg",
         ),
-        // Collée à une lettre : entre `:`, l'adresse part quand même ; entre blancs ou points, ce
-        // n'en est pas une.
+        // Collée à une lettre derrière elle, une adresse en paires part quand même ; pas celle en
+        // trois groupes.
         ("02:00:00:aa:bb:ccx", "<adresse>x"),
         (
             "02 00 00 aa bb ccx, 0200.00aa.bbccx",
-            "02 00 00 aa bb ccx, 0200.00aa.bbccx",
+            "<adresse>x, 0200.00aa.bbccx",
         ),
     ]);
     rien_ne_reste("reçu 02:00:00:aa:bb:cc/02:00:00:aa:bb:cd", &["aa:bb", "cc", "cd"]);
@@ -147,11 +147,11 @@ fn une_adresse_materielle_aux_blancs_d_unicode_disparait() {
             "vu 02 \u{2007}00\u{3000}00\u{202f}aa\u{2009}bb  cc ici",
             "vu <adresse> ici",
         ),
-        // Jamais au-delà de la ligne ; des nombres sans lettre restent des nombres ; collée à une
-        // lettre, ce n'en est pas une.
+        // Jamais au-delà de la ligne ; des nombres sans lettre restent des nombres ; collée à un
+        // mot devant elle, ce n'en est pas une.
         ("vu 02 00 00\naa bb cc", "vu 02 00 00\naa bb cc"),
         ("vu 10\t20\t30\t40\t50\t60", "vu 10\t20\t30\t40\t50\t60"),
-        ("vu 02\t00\t00\taa\tbb\tccx", "vu 02\t00\t00\taa\tbb\tccx"),
+        ("vu 02\t00\t00\taa\tbb\tccx", "vu <adresse>x"),
         ("vux1A 2B 3C 4D 5E 6F", "vux1A 2B 3C 4D 5E 6F"),
         // La lettre n'est demandée qu'entre des blancs : `_` et `.` n'en ont pas besoin.
         ("puce 10_20_30_40_50_60 vue", "puce <adresse> vue"),

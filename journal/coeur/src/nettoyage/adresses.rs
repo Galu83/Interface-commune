@@ -203,7 +203,10 @@ fn suite_de_paires(c: &[char], i: usize, signe: char) -> (usize, usize) {
     let (mut fin, mut lues) = (i + 2, 1);
     loop {
         let paire = apres_le_signe(fin);
-        if paire == fin || !(hexa(a(c, paire)) && hexa(a(c, paire + 1))) || colle(signe, a(c, paire + 2)) {
+        // La paire qui finit l'adresse, même collée au mot suivant (`AA BB CC DD EE FFlu`).
+        let derniere = lues + 1 == OCTETS;
+        let collee = !derniere && colle(signe, a(c, paire + 2));
+        if paire == fin || !(hexa(a(c, paire)) && hexa(a(c, paire + 1))) || collee {
             break;
         }
         (fin, lues) = (paire + 2, lues + 1);
@@ -288,7 +291,8 @@ fn ipv6(c: &[char], i: usize) -> Option<usize> {
     }
     let texte: String = entre(c, i, fin).iter().collect();
     let avec_ipv4 = a(c, fin) == '.';
-    if lettre(a(c, fin)) && !avec_ipv4 {
+    // Collée au mot suivant (`2001:db8::1lu`), avec un chiffre ; sans lui, c'est du code (`fa::de`).
+    if lettre(a(c, fin)) && !avec_ipv4 && !texte.contains(|x: char| x.is_ascii_digit()) {
         return None;
     }
     let groupes: Vec<&str> = texte.split(':').filter(|g| !g.is_empty()).collect();

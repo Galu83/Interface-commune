@@ -205,7 +205,7 @@ fn une_donnee_n_est_jamais_coupee() {
         // Un port dans un chemin ; une adresse au bout d'un chemin qui porte déjà une marque.
         (r"D:\x vers \\nas:8080\commun : lu", r"D:\… : lu"),
         (r"a\#numéro-a1b2c3\b\00:1A:2B:3C:4D:5E", "<chemin>"),
-        (r"mot\//nas:8080/commun puis", "<chemin>"),
+        (r"mot\//nas:8080/commun puis", "<chemin> puis"),
         // La marque qui remplace une donnée ne finit pas le numéro annoncé devant elle.
         (r"série : AB12;fin\\a\b et c\d", "série : #*"),
         // Un nom de variable qui contient une adresse ; un nom collé à une adresse.

@@ -1,7 +1,7 @@
 //! Les noms à cacher : le nom de session, le nom du PC, ceux que donne le logiciel.
 
 use super::caches::Nom;
-use super::{Caches, Sel, adresses, marques};
+use super::{Caches, Sel, adresses, marques, numeros};
 use crate::texte::{a, avant, debut_de_mot, entre, lettre, mal_lu, suit, tant_que};
 
 pub(super) fn ici(c: &[char], i: usize, caches: &Caches, sel: &Sel) -> Option<(usize, String)> {
@@ -28,8 +28,10 @@ fn apres_un_signe_code(c: &[char], i: usize) -> bool {
 
 /// Où finit ce nom s'il est écrit à `i`, en mot entier, ou en nom court (`EXEMPL~1`).
 fn ou_finit(c: &[char], i: usize, nom: &Nom) -> Option<usize> {
-    // Une adresse collée derrière lui n'en fait pas un mot plus long.
-    let finit = |fin: &usize| !lettre(a(c, *fin)) || adresses::ici(c, *fin).is_some();
+    // Une adresse ou un numéro collés derrière lui n'en font pas un mot plus long.
+    let finit = |fin: &usize| {
+        !lettre(a(c, *fin)) || adresses::ici(c, *fin).is_some() || numeros::longue_suite(c, *fin)
+    };
     let entier = suit(c, i, &nom.modele).filter(finit);
     entier.or_else(|| {
         let tilde = suit(c, i, nom.court.as_ref()?)?;

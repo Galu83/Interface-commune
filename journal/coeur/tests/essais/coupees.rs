@@ -4,7 +4,7 @@
 
 use proptest::prelude::*;
 
-use super::formes::{Donnee, RESEAU, formes, restes};
+use super::formes::{Donnee, RESEAU, TROUVEES, formes, restes};
 use super::{propre, sans_codes};
 
 /// Ce qui reste lisible, et pourquoi ; aussi dans `docs/SECURITE.md`, « Ce qui n'est pas couvert ».
@@ -47,6 +47,17 @@ fn rien_ne_reste_d_une_donnee_collee() {
         fautes.join("\n")
     );
     assert_eq!(servies.len(), 3, "une exception ne sert plus : {servies:?}");
+}
+
+/// Ce que le hasard a trouvé une fois ne revient pas.
+#[test]
+fn ce_que_le_hasard_a_trouve_ne_revient_pas() {
+    let fautes: Vec<_> = TROUVEES
+        .iter()
+        .map(|d| (d, sans_codes(&propre(d.0))))
+        .filter(|(d, lu)| !restes(lu, d).is_empty())
+        .collect();
+    assert!(fautes.is_empty(), "{fautes:#?}");
 }
 
 /// Les données de la liste sont bien cachées seules : sans cela, l'essai d'au-dessus ne dirait rien.

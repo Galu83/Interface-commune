@@ -183,6 +183,19 @@ fn de_chemin(x: char) -> bool {
     lettre(x) || "._-~$&+@!#{}')".contains(x)
 }
 
+/// Où finit le mot d'un chemin, le port d'un serveur compris (`a\\nas:8080\x`) : un seul, pour ne
+/// pas relire sans fin une longue ligne qui en serait pleine.
+fn fin_du_mot(c: &[char], i: usize) -> usize {
+    let mot = |j| tant_que(c, j, |x| de_chemin(x) || separe(x));
+    let fin = mot(i);
+    let port = tant_que(c, fin + 1, |x| x.is_ascii_digit());
+    if a(c, fin) == ':' && port > fin + 1 && separe(a(c, port)) {
+        mot(port)
+    } else {
+        fin
+    }
+}
+
 /// Un chemin qui ne part pas d'un lecteur : `~\…`, `/mnt/…`, ou un mot à deux `\` ou plus.
 fn relatif(c: &[char], i: usize) -> Option<usize> {
     let x = avant(c, i);
@@ -197,7 +210,7 @@ fn relatif(c: &[char], i: usize) -> Option<usize> {
         _ => {}
     }
     // Un signe collé devant (`'Documents…`, `-x`, `/x`) part avec le chemin.
-    let mot = tant_que(c, i, |x| de_chemin(x) || separe(x));
+    let mot = fin_du_mot(c, i);
     let inverses = separateurs(c, i, mot);
     if inverses == 0 {
         return None;
@@ -218,9 +231,7 @@ fn relatif(c: &[char], i: usize) -> Option<usize> {
 pub(super) fn dernier_dossier(c: &[char], i: usize, fin_lue: usize) -> usize {
     let bout = fin(c, fin_lue);
     let d_unix = || (i..fin_lue).any(|j| a(c, j) == '/' && sous_une_racine(c, j));
-    // Le port d'un serveur (`a\\//nas:8080/x`).
-    let port = || a(c, fin_lue) == ':' && separe(a(c, tant_que(c, fin_lue + 1, |x| x.is_ascii_digit())));
-    let continue_plus_loin = || separateurs(c, fin_lue, bout) > 0 || d_unix() || port();
+    let continue_plus_loin = || separateurs(c, fin_lue, bout) > 0 || d_unix();
     let suite = entre(c, i, fin_lue).contains(&'\\') && continue_plus_loin();
     if suite { bout } else { fin_lue }
 }

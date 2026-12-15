@@ -156,6 +156,11 @@ pub(super) fn annonce_un_numero(c: &[char], i: usize, apres: usize) -> bool {
     })
 }
 
+/// Une longue suite de chiffres hexadécimaux commence-t-elle à `i`, même collée à un mot ?
+pub(super) fn longue_suite(c: &[char], i: usize) -> bool {
+    tant_que(c, i, |x| x.is_ascii_hexdigit()) - i >= HEXA_MIN
+}
+
 /// Douze chiffres hexadécimaux et plus d'une traite, même collés à un mot ; ou un identifiant
 /// unique entier (GUID).
 fn hexadecimal(c: &[char], i: usize) -> Option<usize> {
@@ -443,16 +448,19 @@ fn valeur(c: &[char], i: usize) -> (usize, Option<char>) {
 /// avant la fin restent.
 fn fin_du_champ(c: &[char], valeur: Valeur) -> usize {
     let mut fin = valeur.debut;
+    let mut derriere_une_marque = false;
     while let Some(&x) = c.get(fin) {
         if fin_de_ligne(x) {
             break;
         }
         if let Some(n) = marques::longueur(c, fin) {
             fin += n;
+            derriere_une_marque = true;
             continue;
         }
         let suit = || lettre(a(c, fin + 1)) || marques::longueur(c, fin + 1).is_some();
-        let colle = lettre(avant(c, fin)) && suit();
+        let colle = (derriere_une_marque || lettre(avant(c, fin))) && suit();
+        derriere_une_marque = false;
         let coupe = (matches!(x, ';' | '|') || Some(x) == valeur.ferme) && !colle;
         let balise = entre(c, fin.saturating_sub(2), fin) == ['<', '/'];
         let annonceur = || !lettre(avant(c, fin)) && !balise && valeur_annoncee(c, fin).is_some();

@@ -126,11 +126,13 @@ type Regle = fn(&[char], usize, &Caches, &Sel) -> Option<(usize, String)>;
 /// Les règles, dans l'ordre où elles passent (celui de l'organigramme, §2). Une donnée privée de
 /// plus : sa règle prend sa place ici, et nulle part ailleurs ; oubliée ici, le compilateur dit
 /// qu'elle ne sert à rien. Une marque neuve qu'elle pose va dans `marques::MARQUES`.
-const REGLES: [Regle; 4] = [
-    |c, i, caches, sel| sans_couper(c, i, appareils::ici(c, i, sel)?, caches, sel),
+const REGLES: [Regle; 3] = [
     // Ensemble, pour que la première donnée commencée dans la ligne l'emporte : cherchées à part,
     // l'une couperait l'autre, et la moitié qui reste ne se reconnaîtrait plus.
     |c, i, caches, sel| {
+        if let Some(appareil) = appareils::ici(c, i, sel) {
+            return sans_couper(c, i, appareil, caches, sel);
+        }
         let trouve = un_chemin(c, i, caches)
             .or_else(|| adresses::ici(c, i))
             .or_else(|| un_nom_entame(c, i, caches, sel))?;
