@@ -85,6 +85,26 @@ mod banc {
         poignees: u64,
     }
 
+    /// Ce qui a raté dans une suite d'ouvertures et de fermetures (C-131).
+    #[derive(Default)]
+    struct Ratees {
+        ecarts: usize,
+        ouvertures: usize,
+        tardives: usize,
+        fermetures: usize,
+        lentes: usize,
+    }
+
+    impl Ratees {
+        fn ajouter(&mut self, o: &Ratees) {
+            self.ecarts += o.ecarts;
+            self.ouvertures += o.ouvertures;
+            self.tardives += o.tardives;
+            self.fermetures += o.fermetures;
+            self.lentes += o.lentes;
+        }
+    }
+
     fn lire_ligne(texte: &str) -> Option<Ligne> {
         if !texte.starts_with('+') {
             return None;
@@ -517,11 +537,22 @@ mod banc {
 
         /// Ouvre puis ferme `n` fois ; rend les écarts de place, taille, titre ou icône, et les
         /// ratés.
-        fn ouvrir_fermer(&self, args: &[&str], n: usize, modele: &mut Option<Fenetre>) -> (usize, usize) {
-            let (mut ecarts, mut rates) = (0, 0);
+        /// Ouvre puis ferme `n` fois ; compte les fenêtres changées et ce qui a raté. Une
+        /// ouverture qui ne vient pas en 6 s est attendue encore 10 s (« tardive », puis fermée) ;
+        /// une fermeture qui ne se voit pas en 6 s est attendue encore 10 s (« lente »).
+        fn ouvrir_fermer(&self, args: &[&str], n: usize, modele: &mut Option<Fenetre>) -> Ratees {
+            let mut r = Ratees::default();
             for _ in 0..n {
+                let avant: Vec<isize> = self.vues().iter().map(|f| f.h).collect();
                 let Some(f) = self.ouvrir(args) else {
-                    rates += 1;
+                    r.ouvertures += 1;
+                    let tardive = attendre(Duration::from_secs(10), || {
+                        self.vues().into_iter().find(|f| !avant.contains(&f.h))
+                    });
+                    if let Some((f, _)) = tardive {
+                        r.tardives += 1;
+                        let _ = self.fermer_et_attendre(f.h);
+                    }
                     continue;
                 };
                 match modele {
@@ -529,47 +560,68 @@ mod banc {
                     Some(m) => {
                         let place = (0..4).all(|i| (f.rect[i] - m.rect[i]).abs() <= 2);
                         if !place || f.titre != m.titre || f.icone {
-                            ecarts += 1;
+                            r.ecarts += 1;
                         }
                     }
                 }
                 if !self.fermer_et_attendre(f.h) {
-                    rates += 1;
+                    r.fermetures += 1;
+                    if attendre(Duration::from_secs(10), || self.vue(f.h).is_none().then_some(())).is_some() {
+                        r.lentes += 1;
+                    }
                 }
             }
-            (ecarts, rates)
+            r
         }
 
         fn c131(&mut self) {
             let (mut bonjour, mut parametres) = (None, None);
-            let (e0, r0) = self.ouvrir_fermer(&["--action", "fenetre"], 5, &mut bonjour);
-            let (e1, r1) = self.ouvrir_fermer(&["--parametres"], 1, &mut parametres);
+            let mut r = self.ouvrir_fermer(&["--action", "fenetre"], 5, &mut bonjour);
+            r.ajouter(&self.ouvrir_fermer(&["--parametres"], 1, &mut parametres));
             pause(1000);
             let debut = self.lignes().len();
+            let notes = self.notes().len();
             let l1 = self.nouvelle_ligne();
-            let (e2, r2) = self.ouvrir_fermer(&["--action", "fenetre"], 50, &mut bonjour);
-            let (e3, r3) = self.ouvrir_fermer(&["--parametres"], 20, &mut parametres);
+            r.ajouter(&self.ouvrir_fermer(&["--action", "fenetre"], 50, &mut bonjour));
+            r.ajouter(&self.ouvrir_fermer(&["--parametres"], 20, &mut parametres));
+            pause(1000);
+            // Ce qui est resté ouvert est compté, puis fermé, avant la dernière ligne.
+            let restees = self.vues().len();
+            self.tout_fermer();
             pause(1000);
             let l2 = self.nouvelle_ligne();
             let gardees = self.lignes().iter().skip(debut).map(|l| l.gardees).max();
             let gardees = gardees.unwrap_or_default().max(l2.gardees);
             let memoire = l2.memoire as i64 - l1.memoire as i64;
-            let ecarts = e0 + e1 + e2 + e3;
-            let rates = r0 + r1 + r2 + r3;
+            let autres_notes: Vec<String> = self
+                .notes()
+                .into_iter()
+                .skip(notes)
+                .filter(|n| !n.starts_with("action "))
+                .collect();
+            let premiere = autres_notes
+                .first()
+                .map(|n| format!(" (la 1re : « {} »)", n.chars().take(90).collect::<String>()))
+                .unwrap_or_default();
             let ok = gardees <= 4
                 && memoire < 1400
                 && l2.user <= l1.user + 5
                 && l2.gdi <= l1.gdi + 5
                 && l2.poignees <= l1.poignees + 10
-                && ecarts == 0
-                && rates == 0;
+                && r.ecarts == 0
+                && r.ouvertures == 0
+                && r.fermetures == 0
+                && restees == 0;
             self.verdict(
                 "C-131",
                 ok,
                 &format!(
-                    "70 ouvertures (50 « Bonjour », 20 Paramètres) après mise en route : gardées ≤ {gardees}, \
+                    "70 ouvertures (50 « Bonjour », 20 Paramètres) après mise en route : gardées ≤ {gardees} ({}→{}), \
                      mémoire privée {memoire:+} Ko ({}→{}), USER {}→{}, GDI {}→{} (à 5 près : une fuite par ouverture en donnerait 70), poignées {}→{} ; \
-                     place, taille ou titre changés {ecarts}, ouvertures ou fermetures ratées {rates}",
+                     place, taille ou titre changés {} ; ouvertures ratées {} (dont venues après 6 s : {}), fermetures ratées {} (dont faites après 6 s : {}), \
+                     restées ouvertes {restees} ; autres notes {}{premiere}",
+                    l1.gardees,
+                    l2.gardees,
                     l1.memoire,
                     l2.memoire,
                     l1.user,
@@ -577,7 +629,13 @@ mod banc {
                     l1.gdi,
                     l2.gdi,
                     l1.poignees,
-                    l2.poignees
+                    l2.poignees,
+                    r.ecarts,
+                    r.ouvertures,
+                    r.tardives,
+                    r.fermetures,
+                    r.lentes,
+                    autres_notes.len()
                 ),
             );
         }
@@ -663,6 +721,17 @@ mod banc {
             let accent_p = Self::suivre(&p, Some(&v), Duration::from_secs(3), assez(ap)).map(|d| d + envoi);
             let (av2, ap2) = (bord::points_d_accent(&pv(&v)), bord::points_d_accent(&pp(&p)));
             self.tout_fermer();
+            // Les fenêtres de winit du processus, montrées ou non : chacune reçoit les messages
+            // diffusés par Windows.
+            let de_winit = bord::fenetres(self.pid(), false)
+                .iter()
+                .filter(|f| f.classe == "Window Class")
+                .count();
+            let sans_accent = if av2 < 10 {
+                " : le volet de demo n'a aucun élément d'accent, non prouvé"
+            } else {
+                ""
+            };
             let (g, im) = self.reveils_du_theme(clair);
             let gardees = self.nouvelle_ligne().gardees;
             let vite = |d: Option<f64>| d.is_some_and(|d| d < 0.7);
@@ -679,8 +748,8 @@ mod banc {
                 ok,
                 &format!(
                     "clair→sombre : volet {}, Paramètres {} (clarté {cv:.0}/{cp:.0}) ; registre seul, sans message : \
-                     volet suivi en {} ; accent : volet {} ({av}→{av2} points), Paramètres {} ({ap}→{ap2} points) ; \
-                     tout fermé ({gardees} fenêtre(s) gardée(s)), reveils gagnés : rien {}, thème {}/{}/{}, \
+                     volet suivi en {} ; accent : volet {} ({av}→{av2} points{sans_accent}), Paramètres {} ({ap}→{ap2} points) ; \
+                     tout fermé ({gardees} fenêtre(s) gardée(s), {de_winit} fenêtre(s) de winit), reveils gagnés : rien {}, thème {}/{}/{}, \
                      taille du pointeur {}/{}, WM_SETTINGCHANGE sans rapport {}/{} (images gagnées aux mêmes pas : \
                      {im:?})",
                     secondes(theme_v),
@@ -1083,9 +1152,12 @@ mod banc {
             pause(3000);
             let l0 = self.nouvelle_ligne();
             let p0 = self.cpu();
+            let f0 = bord::fils(self.pid());
             std::thread::sleep(self.immobile);
+            let f1 = bord::fils(self.pid());
             let l1 = self.nouvelle_ligne();
             let p1 = self.cpu();
+            let gourmands = bord::fils_gourmands(&f0, &f1, 3);
             let encore = self.vue(f.h).is_some();
             self.tout_fermer();
             let memoire = l1.memoire as i64 - l0.memoire as i64;
@@ -1093,7 +1165,7 @@ mod banc {
             (
                 ok,
                 format!(
-                    "{quoi} : images {}→{}, mémoire {memoire:+} Ko, processeur +{:.3} s, encore ouvert {}",
+                    "{quoi} : images {}→{}, mémoire {memoire:+} Ko, processeur +{:.3} s (fils : {gourmands}), encore ouvert {}",
                     l0.images,
                     l1.images,
                     p1 - p0,
