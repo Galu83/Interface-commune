@@ -34,14 +34,14 @@ pub struct Annonceur {
     pub mot: &'static str,
     /// Peut-il être collé derrière un autre mot ?
     pub colle: Colle,
-    /// N'annonce-t-il une valeur que suivi d'un signe (`clé : …`), de [`MOTS_MAX`] mots au plus
+    /// N'annonce-t-il une valeur que suivi d'un signe (`clé : …`), de `MOTS_MAX` mots au plus
     /// puis d'un signe (`clé de produit : …`), ou d'un blanc et de morceaux qui ressemblent à un
-    /// numéro (`clé USB 4C4C-4544`, voir [`ressemble_a_un_numero`]) ? Sans cela, c'est un mot
+    /// numéro (`clé USB 4C4C-4544`, voir `ressemble_a_un_numero`) ? Sans cela, c'est un mot
     /// ordinaire (« la clé USB », « le numéro 3 sur 12 »). Sinon, il annonce toujours tout ce qui
-    /// le suit, et s'il est suivi d'une de ses [`SUITES`] (« serialNumber », « série n° »), ce
+    /// le suit, et s'il est suivi d'une de ses `SUITES` (« serialNumber », « série n° »), ce
     /// qui suit celle-ci. Un chiffre collé derrière n'importe quel annonceur se pèse toujours,
     /// lui, et une lettre collée derrière un annonceur écrit avec un signe (voir
-    /// [`cle_valable`]).
+    /// `cle_valable`).
     pub signe: bool,
 }
 

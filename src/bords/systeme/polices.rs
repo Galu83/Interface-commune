@@ -80,7 +80,7 @@ pub fn polices() -> Result<FontDefinitions, String> {
 /// La police d'icônes **déjà chargée** a-t-elle ce caractère ? Rien n'est relu sur le disque :
 /// les polices que `polices()` a lues au démarrage (Segoe Fluent Icons, sinon Segoe MDL2 Assets)
 /// sont posées une fois dans un contexte d'egui, comme dans une fenêtre, et **le dessin seul
-/// répond** ([`crate::dessin::polices::icone_posee`], qui retient la liste des caractères) : une
+/// répond** (`crate::dessin::polices::icone_posee`, qui retient la liste des caractères) : une
 /// seule réponse, ici comme dans les fenêtres. Sans police (absente du PC) : `false`. Sert à
 /// retomber sur une lettre quand un glyphe manque, jamais à dessiner un carré vide.
 pub fn icone_disponible(c: char) -> bool {

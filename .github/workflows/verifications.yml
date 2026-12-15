@@ -56,6 +56,10 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Contrôle du code
         run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Documentation du code, sans avertissement
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --no-deps --workspace
       # Le runner n'a pas de carte graphique : Windows n'y offre qu'OpenGL 1.1, et egui veut
       # 2.0 ou plus. Mesa (MIT, dessin par le processeur) le remplace, déclaré comme pilote
       # du runner ; version et empreinte SHA-256 figées (sécurité, point 9).
