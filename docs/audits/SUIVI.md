@@ -321,6 +321,10 @@ marques avec une donnée collée. **A12j-2 bloquera s'il reste « en partie » a
 | A12j-2 (reste) | mineur, 5a | `journal/coeur` | La déclaration disait cachée une donnée collée à `#numéro-…` ou à `%USERPROFILE%`, et l'essai l'excusait sans le dire | corrigé selon nous, commit 9fa927f |
 | A12k-1 | mineur, 1 | `journal/coeur` | Le commentaire de `morceau_d_un_nom` disait « la seule exception » : il y en a deux | corrigé selon nous, commit 9fa927f |
 
+Relu par l'Atelier Master le 15 déc. : l'essai excusait encore un dossier du profil devant un blanc, alors
+que `docs/SECURITE.md` ne le disait pas. Rien ne s'y lit : l'excuse est resserrée. Le tirage des signes
+collés a montré qu'un signe derrière `C:\…` laisse lire la suite : déclaré.
+
 Remarques traitées dans la même passe : R-1 et R-2 (un essai de temps qui compare deux lignes, et ne dépend
 plus de la machine), R-3 (la longueur des noms, `docs/MUTATIONS.md`), R-4 (l'essai tire les marques de
 `MARQUES`), R-5 (`journal/LISEZ-MOI.md`), R-6 (l'arrondi d'un début illisible). Ce que le nettoyage rend ne

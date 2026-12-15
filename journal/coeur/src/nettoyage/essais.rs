@@ -35,11 +35,13 @@ fn mots(texte: &str) -> impl Iterator<Item = &str> {
 /// La seconde exception, telle que `docs/SECURITE.md` la déclare, et pas plus large : derrière quelle
 /// marque, écrite de `debut` à `fin`, et suivie de quoi, une donnée peut se lire.
 fn exception_declaree(c: &[char], debut: usize, fin: usize) -> bool {
+    let blanc = a(c, fin).is_whitespace();
     match (a(c, debut), a(c, fin - 1)) {
-        // `#numéro-…`, et un dossier du profil (`%TEMP%`) : quoi qui les suive.
-        ('#', _) | ('%', '%') => true,
-        // `C:\…`, `%TEMP%\…` : un blanc, ou `:`.
-        (_, '…') => a(c, fin).is_whitespace() || a(c, fin) == ':',
+        // `#numéro-…`, et un dossier du profil (`%TEMP%`) : ce qui leur est collé, jamais un blanc.
+        ('#', _) | ('%', '%') => fin < c.len() && !blanc,
+        // `C:\…`, `%TEMP%\…` : un blanc ou un signe (une lettre ou un séparateur
+        // derrière eux, et ce n'est plus une marque).
+        (_, '…') => fin < c.len(),
         // `<adresse>`, `<nom#…>` : rien.
         _ => false,
     }
@@ -155,7 +157,7 @@ fn chaque_regle_a_sa_donnee_dans_la_liste() {
 }
 
 /// La seconde exception : une marque écrite dans le texte d'origine. Derrière un
-/// chemin abrégé et un blanc (ou `:`), une donnée se lit ; collée par un séparateur, elle est cachée,
+/// chemin abrégé et un blanc ou un signe, une donnée se lit ; collée par un séparateur, elle est cachée,
 /// sauf derrière `#numéro-…`. Chaque forme déclarée sert encore.
 #[test]
 fn une_marque_du_texte_d_origine_laisse_lire_ce_qui_la_suit() {
@@ -164,6 +166,7 @@ fn une_marque_du_texte_d_origine_laisse_lire_ce_qui_la_suit() {
         r"C:\… Zorglub\plan.txt",
         r"%TEMP%\… Zorglub\plan.txt",
         r"C:\…:8080\Zorglub",
+        r"C:\…-Zorglub\plan.txt",
         r"#numéro-1a2b3c\Zorg\lub\plan.txt",
         r"#numéro-1a2b3c\\zorglub\commun",
     ] {
@@ -177,6 +180,9 @@ fn une_marque_du_texte_d_origine_laisse_lire_ce_qui_la_suit() {
     assert!(se_lit_encore(colle, true).is_empty());
     assert!(!se_lit_encore(colle, false).is_empty());
     for texte in [
+        r"#numéro-1a2b3c Zorg\lub\plan.txt",
+        r"%USERPROFILE% Zorg\lub\plan.txt",
+        "%USERPROFILE% zorglub@example.com",
         r"C:\…\Zorglub\plan.txt",
         r"%APPDATA%\…\Zorglub.txt",
         r"%USERPROFILE%\Zorglub\plan.txt",
@@ -185,7 +191,11 @@ fn une_marque_du_texte_d_origine_laisse_lire_ce_qui_la_suit() {
         r"<adresse>\Zorglub\plan.txt",
         r"<nom#1a2b3c>\Zorglub\plan.txt",
     ] {
-        assert!(!propre(texte).contains("Zorglub"), "{texte} → {}", propre(texte));
+        assert!(
+            !propre(texte).to_lowercase().contains("zorg"),
+            "{texte} → {}",
+            propre(texte)
+        );
     }
 }
 
@@ -233,8 +243,8 @@ const LONGUES: [&str; 6] = [
     r"\\?\hid#vid_1b1c&pid_0a51&mi_01&col02#7&1a2b3c4d&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}\zorglub-commun-plan",
 ];
 
-/// Toutes les marques, comme un texte d'origine peut en écrire : collées à la suite, devant un blanc
-/// ou un port.
+/// Toutes les marques, comme un texte d'origine peut en écrire : collées à la suite, devant un blanc,
+/// un signe ou un port.
 fn deja_posees() -> Vec<String> {
     let fixes = marques::MARQUES.into_iter();
     let dossiers = DossierDuProfil::TOUS.into_iter().map(DossierDuProfil::marque);
@@ -242,7 +252,7 @@ fn deja_posees() -> Vec<String> {
     fixes
         .chain(dossiers)
         .chain(autres)
-        .flat_map(|marque| ["", " ", ":8080", ":8080/"].map(|suite| format!("{marque}{suite}")))
+        .flat_map(|marque| ["", " ", "-", ".", ":8080", ":8080/"].map(|suite| format!("{marque}{suite}")))
         .collect()
 }
 

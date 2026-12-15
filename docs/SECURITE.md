@@ -168,14 +168,16 @@ Dit franchement :
     chemin déjà caché. Un logiciel n'écrit donc jamais lui-même une de nos marques
     (`docs/MIGRATION.md`). Ce qui se lit alors, et que l'essai de la garantie excuse, rien de plus
     (`exception_declaree`, `journal/coeur/src/nettoyage/essais.rs`) :
-    - derrière un chemin abrégé (`C:\…`, `%TEMP%\…`) et un blanc ou `:` : `C:\… Zorglub\plan.txt`,
-      `C:\…:8080\Zorglub` ;
-    - derrière `#numéro-…`, quoi qui le suive, même un séparateur : `#numéro-1a2b3c\Zorg\lub\plan.txt` ;
+    - derrière un chemin abrégé (`C:\…`, `%TEMP%\…`) et un blanc, `:` ou un autre signe qu'un
+      séparateur : `C:\… Zorglub\plan.txt`, `C:\…:8080\Zorglub`, `C:\…-Zorglub\plan.txt` ;
+    - derrière `#numéro-…`, une donnée collée, même par un séparateur :
+      `#numéro-1a2b3c\Zorg\lub\plan.txt` ;
     - derrière un dossier du profil (`%USERPROFILE%`, `%LOCALAPPDATA%`, `%APPDATA%`, `%TEMP%`), une
       donnée collée sans séparateur, en partie : `%USERPROFILE%zorglub@example.com` devient
       `%USERPROFILE%zorglub@<adresse>`.
-    Collée par un séparateur derrière toute autre marque (`C:\…\Zorglub\x`, `%TEMP%\Zorglub\x`,
-    `<réseau>\Zorglub\x`), la donnée est cachée ;
+    La donnée est cachée derrière `#numéro-…` ou un dossier du profil et un blanc
+    (`%TEMP% Zorg\lub\plan.txt`), et collée par un séparateur à toute autre marque que `#numéro-…`
+    (`C:\…\Zorglub\x`, `%TEMP%\Zorglub\x`, `<réseau>\Zorglub\x`) ;
   - le nom d'une machine que le logiciel n'a pas donné à cacher, seul ou avec un port
     (`zorglub:8080`, `qarvo.example`) ; le nom d'un dossier, d'un fichier ou d'un appareil seul ; un
     numéro de téléphone que rien n'annonce (aussi dans `journal/LISEZ-MOI.md`) ;
