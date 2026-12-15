@@ -100,6 +100,33 @@ fn un_chemin_reseau_disparait() {
     ]);
 }
 
+/// Un signe collé entre un mot et un chemin réseau ne laisse pas passer le chemin. Restent à part
+/// les séparateurs, et `%`, qui ferme le nom d'une variable (`docs/SECURITE.md`).
+#[test]
+fn un_signe_colle_ne_cache_pas_un_chemin_reseau() {
+    let signes = (' '..='~').filter(|s| !s.is_alphanumeric() && !matches!(s, '/' | '\\' | '%'));
+    for signe in signes.chain(['»', '’', '–', '¿']) {
+        for chemin in [
+            r"\\nas-inventé\commun\x.txt",
+            r"\\\\nas-inventé\\commun\\x.txt",
+            "//nas-inventé/commun/x.txt",
+            r"\\nas-inventé",
+        ] {
+            let lu = propre(&format!("mot{signe}{chemin}"));
+            for prive in ["nas", "commun", "x.txt"] {
+                assert!(!lu.contains(prive), "{signe:?} devant {chemin} : {lu}");
+            }
+        }
+    }
+    verifier(&[
+        (r"mot?\\nas-inventé\partage", "mot?<réseau>"),
+        (r"mot ??\\nas-inventé", "mot ??<réseau>"),
+        (r"fin.\\nas-inventé", "fin.<réseau>"),
+        // Le point d'un dossier ne finit pas un mot : rien ne dit un serveur.
+        (r"..\\dossier", r"..\\dossier"),
+    ]);
+}
+
 /// `\\?\UNC` seul, sans serveur derrière, ne dit rien de privé : ni chemin réseau, ni appareil.
 #[test]
 fn un_prefixe_reseau_seul_reste() {

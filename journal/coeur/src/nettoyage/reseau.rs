@@ -39,7 +39,8 @@ pub(super) fn ici(c: &[char], i: usize) -> Option<(usize, String)> {
 }
 
 /// Ni au milieu d'un chemin écrit avec des séparateurs doublés (`C:\\dossier\\fichier`), ni après
-/// le `:` d'une adresse Web, ni après le `?` ou le `.` d'un préfixe (`\\\\?\\UNC`).
+/// le `:` d'une adresse Web, ni après le `?` ou le `.` d'un préfixe (`\\\\?\\UNC`) ou d'un dossier
+/// (`..\\x`). Derrière le `?` ou le `.` qui finit un mot, un chemin peut commencer.
 fn peut_commencer(c: &[char], i: usize) -> bool {
     match avant(c, i) {
         ':' => {
@@ -48,6 +49,12 @@ fn peut_commencer(c: &[char], i: usize) -> bool {
             let adresse = lettre(x) && a(c, i) == '/';
             !lecteur && !adresse
         }
-        x => !separe(x) && !lettre(x) && !matches!(x, '%' | '.' | '…' | '?'),
+        '?' => {
+            // `\\?\` ou `\??\` : un séparateur est devant, avant un ou deux `?`.
+            let double = avant(c, i - 1) == '?';
+            !separe(avant(c, if double { i - 2 } else { i - 1 }))
+        }
+        '.' => lettre(avant(c, i - 1)),
+        x => !separe(x) && !lettre(x) && !matches!(x, '%' | '…'),
     }
 }
