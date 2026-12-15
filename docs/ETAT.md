@@ -576,11 +576,10 @@ Master ; rien n'est commité, le message est dans `MESSAGE-COMMIT.txt`.)
   nouvelles, aucune autre changée. Reporté dans `refonte` (fusion de `main`, 25 nov.) : la
   décision (débranché l'emporte sur la veille) et l'opacité dans le cœur
   (`ic_coeur::theme::{etat_case, OPACITE_DEBRANCHE}`), le dessin dans `src/dessin/pastilles.rs`.
-- **Pas vérifié** : l'affichage dans de vraies fenêtres (interdit pendant les essais
-  automatiques). À essayer à la main avec l'exemple (`cargo run --example demo`, petit menu :
-  « Ouvrir une fenêtre », « Fenêtre simple », « Fenêtre de lecture », Paramètres).
-- **En attente** : les vérifications GitHub ne démarrent pas (limite de dépense des Actions du
-  compte atteinte) ; à relancer quand c'est réglé.
+- **Pas vérifié, ce jour-là** : l'affichage dans de vraies fenêtres (interdit pendant les essais
+  automatiques), et les vérifications GitHub, alors arrêtées. Depuis, elles tournent, essais en
+  vraies fenêtres compris (`verifications.yml`, `banc.yml`) ; ce qui reste non prouvé est dans les
+  « Points ouverts ».
 - **Refonte à part (A, choisie par le propriétaire le 24 nov.)**, sur la branche `refonte` :
   la conception est dans `docs/ORGANIGRAMME.md` (version 2, 25 nov. : deux crates, API gardée) ;
   l'ordre des blocs, les dates, la migration et les conditions de bascule sont dans

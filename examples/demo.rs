@@ -12,13 +12,13 @@
 //! Dans le volet, l'interrupteur « Mode essai » est allumé au départ : il montre l'accent.
 //!
 //! Le PC inventé ne voit pas ses écrans : le volet a un bandeau, et le choix « Bureau »
-//! demande une confirmation (l'alerte du volet) ; « Revoir l'alerte » dans le petit menu
-//! rouvre le volet sur elle (`Poste::ouvrir_volet`).
+//! demande une confirmation (l'alerte du volet) ; `demo --action alerte` rouvre le volet sur elle
+//! (`Poste::ouvrir_volet`).
 //!
-//! « Signaler un problème » dans le petit menu ouvre la fenêtre commune : le rapport (inventé) met
-//! une seconde à venir ; une description qui contient « échec » le fait échouer.
+//! `demo --action signaler` ouvre la fenêtre commune « Signaler un problème » : le rapport (inventé)
+//! met une seconde à venir ; une description qui contient « échec » le fait échouer.
 //!
-//! « Fenêtre simple » s'ouvre loin de la souris (`Ouverture::loin_de`).
+//! `demo --action simple` ouvre la « Fenêtre simple », loin de la souris (`Ouverture::loin_de`).
 //!
 //! `--compteurs <fichier>` ajoute au fichier, toutes les 5 s, une ligne de compteurs : images du
 //! volet, réveils de sa logique, fenêtres gardées, mémoire privée, objets USER et GDI, poignées ;
@@ -401,9 +401,8 @@ mod demo {
         });
     }
 
-    /// Ajoute une ligne au fichier de `--compteurs` ; dit si elle est écrite.
-    /// Ajoute une ligne, d'un seul envoi : en deux, la ligne d'un autre fil s'y collerait, et le
-    /// banc perdrait l'une ou l'autre.
+    /// Ajoute une ligne au fichier de `--compteurs`, d'un seul envoi (en deux, la ligne d'un autre
+    /// fil s'y collerait, et le banc perdrait l'une ou l'autre) ; dit si elle est écrite.
     fn ajouter(fichier: &std::path::Path, ligne: &str) -> bool {
         use std::io::Write;
         std::fs::OpenOptions::new()

@@ -406,7 +406,6 @@ Seuils de la méthode : aucun fichier de plus de 800 lignes (600 visés), aucune
 | Les pages du logiciel sont dessinées par le logiciel (`dessiner_page`). PowerPeek voudrait une description pure des pages. Faut-il une seconde façon, facultative, à côté de l'actuelle ? | l'Atelier Master, avec l'Atelier de PowerPeek |
 | Les images de référence : au pixel près ou avec une tolérance (police lissée différente d'un PC à l'autre) ? | essai sur la vérification GitHub |
 | Une boucle par programme (winit) : aucune autre voie aujourd'hui ; à revoir à winit 0.31. | veille |
-| Les essais en vraies fenêtres (SendInput) ne tournent pas tant que la limite de dépense des Actions est atteinte. | le propriétaire (forfait GitHub), par l'Atelier Master |
 
 ---
 
