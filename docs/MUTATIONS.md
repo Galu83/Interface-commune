@@ -576,6 +576,29 @@ cas ajoutés. Aucune vue par une propriété seule.
 - **`reseau.rs`, `>` en `>=` dans `ici`**, équivalente : sans séparateur derrière le serveur, son nom
   ne s'est arrêté ni sur un séparateur ni sur une lettre, donc la lettre demandée ensuite n'y est pas.
 
+Après le huitième audit de suivi (A12i : repérer sur le texte d'origine, puis remplacer en une
+fois) : toutes les lignes changées de `journal/coeur/src` depuis 4a03311 (`--in-diff`), depuis une
+copie `git archive` de 35becea hors du dépôt, en quatre tranches (`--shard k/4`, `--jobs 2`,
+`--timeout 60`), 4 à 6 minutes chacune ; puis les fonctions aux mutations non vues relancées avec les
+essais ajoutés, 4 minutes.
+
+| | Passage | Avec les essais ajoutés |
+|---|---|---|
+| Mutations essayées (sans les 8 qui ne compilent pas) | 273 | 273 |
+| Vues (trop lentes comptées vues : 4) | 260 (95,2 %) | 267 (97,8 %) |
+| Non vues | 13 | 6, sans effet trouvé |
+
+- Vues maintenant par `chemins::un_chemin_relatif_s_arrete_ou_il_faut` (`dernier_dossier`,
+  `devant_un_prefixe`, `fin_du_serveur`) et par
+  `un_mot_qui_annonce_dans_un_nom_laisse_lire_l_erreur` (`morceau_d_un_nom`).
+- **`texte.rs`, `<` en `<=` et `>` en `>=` dans `reperer` (2)**, équivalentes : au bout du texte
+  aucune règle ne trouve rien ; un morceau qui finit où le précédent finit est réuni avec lui.
+- **`chemins.rs`, `>` en `>=` dans `variable`**, équivalente : un morceau vide ne change rien.
+- **`nettoyage.rs`, dans `morceau_d_un_nom` (3)** : la condition « la règle a trouvé un mot qui
+  annonce » (`>` en `>=`, `&&` en `||`) et « le nom va plus loin que ce mot » (`>` en `>=`). Aucune
+  entrée trouvée qu'elles changent ; gardées, car sans elles un numéro qui dépasserait le nom
+  pourrait être laissé.
+
 ### Comparer deux versions du nettoyage
 
 À refaire dès qu'une règle change de place ou de bornes : les essais ne voient que les formes
@@ -587,18 +610,39 @@ chaque version laisse lire (`restes`, empreintes retirées), et montrer celles o
 plus. Deux sources : `formes()` avec des fins collées (` : lu`, `, vu`, un guillemet…), puis une à
 trois données de la liste tirées au hasard et mises bout à bout.
 
-Après le huitième audit de suivi (A12i, 15 décembre 2026), 3 180 180 lignes :
+Un tirage ne dit rien au-delà de ses lignes : toujours trois, de plusieurs millions de lignes
+chacun, avec des graines jamais prises, sur un code qui ne bouge plus. Une règle changée après un
+tirage, et les trois se refont. Chaque ligne moins bien cachée se classe : **une règle reconnaît la
+donnée seule dans le texte d'origine**, c'est un défaut ; **aucune ne la reconnaît**, l'ancienne
+version la cachait par hasard : la règle s'élargit si la forme peut arriver dans un vrai journal,
+sinon `docs/SECURITE.md` la déclare.
+
+Après le huitième audit de suivi (A12i, 15 décembre 2026), sur 35becea, graines 4711, 5822 et 6933
+(chacune en quatre quarts), 24 810 810 lignes :
 
 | Face à | Mieux cachées | Moins bien |
 |---|---|---|
-| 8a7287d (avant la refonte) | 1 466 635 | 26 |
-| 95e7116 | 1 383 226 | 129 |
-| 4a03311 | 1 375 456 | 78 |
+| 8a7287d (avant la refonte) | 11 970 256 | 2 |
+| 95e7116 | 11 337 359 | 4 |
+| 4a03311 | 11 243 703 | 4 |
 
-Aucune perte dans la liste écrite. Les autres, relues par famille : toujours plusieurs données
-collées bout à bout sans rien entre elles (`…plan.txt\/?\\\Nom…`), jamais une donnée seule. La
-comparaison d'avant (776c596) disait « aucun n'est moins bien caché » : elle n'essayait que des
-serveurs d'un seul mot, et n'était pas gardée.
+Aucune ligne de la première sorte. Les autres, quatre lignes en tout, sont déjà déclarées : un nom collé à
+un mot (`Nom Prénommot`, `bnom`), un serveur derrière un mot (`é//serveur/partage`). La donnée partait
+avec un chemin voisin, pris autrefois plus large.
+
+Les corrections d'avant, jugées sur un seul tirage, disaient trop : 08316cd annonçait « plus aucune
+ligne » sur 3 270 270, et d80e67b en laissait 39 sur quatre tirages de 8 270 270.
+
+Ce que le changement fait aux lignes ordinaires, face à d80e67b, sur deux fois 2 000 000 de lignes
+assemblées de phrases de journal inventées : sans donnée privée, 6 changent (toutes
+`S-1 et SN` suivi d'une autre ligne, cachée en plus) ; avec des données écrites normalement, 88 701
+changent : 85 790 gardent plus de texte (`\\nas injoignable ; copie vers D:\x` garde « injoignable ;
+copie vers » ; le plus souvent, seulement le ` : ` devant la marque d'un numéro), 1 891 en gardent
+moins et 1 020 changent seulement de marque.
+
+Le temps, sur 64 Kio : 80 ms au plus pour les lignes pièges des essais, comme 4a03311 ; 315 ms au pire
+trouvé (`hid\hid\…` par suites de 1 100 lettres, 1,5 ms avant), quatre fois le temps de 16 Kio : il
+reste proportionnel à la longueur.
 
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 

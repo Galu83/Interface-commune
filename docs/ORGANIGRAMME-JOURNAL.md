@@ -41,10 +41,18 @@ trois blocs du bord (ils touchent à Windows ou au disque).
   de ce qui devait disparaître ne survit », « nettoyer deux fois ne change plus rien », « aucune
   ligne ne fait planter ni traîner »).
 
-Il retire d'abord les lettres qu'on ne voit pas (elles couperaient un nom en deux). Ce qu'il
-remplace, toujours dans cet ordre (chemins et adresses ensemble : le premier commencé dans la ligne
-l'emporte), **puis** seulement la ligne trop longue est coupée. Ce qu'une règle retire ne coupe
-jamais une autre donnée : elle part avec :
+Il retire d'abord les lettres qu'on ne voit pas (elles couperaient un nom en deux). Puis **il repère
+tout, et remplace ensuite, en une fois** :
+1. chaque règle lit seule le texte d'origine, et dit les morceaux qu'elle y reconnaît ;
+2. les morceaux qui se chevauchent sont réunis en un seul, sous la marque du premier commencé ;
+3. tout est remplacé d'un coup.
+
+Donc **tout ce qu'une règle reconnaît est caché**, quoi que trouvent les autres : aucune ne peut
+découvrir la fin d'une donnée qu'une autre aurait entamée. Le texte obtenu repasse par les règles
+jusqu'à ce que rien ne change (4 passages au plus) : cela ne peut que cacher davantage. Une seule
+exception : un mot qui annonce un numéro, quand il n'est qu'un morceau d'un nom déjà repéré
+(`D:\Série : accès refusé`), laisse lire l'erreur qui suit, sauf si elle ressemble à un numéro.
+**Puis** seulement la ligne trop longue est coupée.
 
 | Reconnu | Devient | Vient de |
 |---|---|---|

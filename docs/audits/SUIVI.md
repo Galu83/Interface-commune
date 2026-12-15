@@ -281,7 +281,7 @@ limité à `journal/coeur` et aux documents touchés.
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A12i-1 | **majeur**, 5a | `journal/coeur` | Derrière `...`, `…`, un point ou `%` collés, la règle réseau retire le premier mot et laisse lire la suite d'un chemin, d'un nom ou d'une adresse | ouvert |
-| A12i-2 | mineur, 5b | `journal/coeur` | L'essai des signes collés ne tire que des serveurs d'un seul mot | ouvert |
-| A12i-3 | mineur, 6 | racine | `SECURITE.md` : « quel que soit le signe » est faux, et ce qui reste lisible n'est pas tout dit | ouvert |
-| A12i-4 | mineur, 5a | `journal/coeur` | Deux adresses matérielles séparées par une insécable : la fin de la seconde reste lisible | ouvert |
+| A12i-1 | **majeur**, 5a | `journal/coeur` | Derrière `...`, `…`, un point ou `%` collés, la règle réseau retire le premier mot et laisse lire la suite d'un chemin, d'un nom ou d'une adresse | corrigé selon nous, commits 72b45c8 à b18beb2 |
+| A12i-2 | mineur, 5b | `journal/coeur` | L'essai des signes collés ne tire que des serveurs d'un seul mot | corrigé selon nous, commits 72b45c8 à b18beb2 |
+| A12i-3 | mineur, 6 | racine | `SECURITE.md` : « quel que soit le signe » est faux, et ce qui reste lisible n'est pas tout dit | corrigé selon nous, commits 72b45c8 à b18beb2 |
+| A12i-4 | mineur, 5a | `journal/coeur` | Deux adresses matérielles séparées par une insécable : la fin de la seconde reste lisible | corrigé selon nous, commits 72b45c8 à b18beb2 |

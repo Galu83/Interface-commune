@@ -86,7 +86,7 @@ Les captures (`interface_commune::capture`) ne servent qu'à la documentation : 
 | Une donnée coupée par un autre blanc que l'espace, ou par plusieurs, se cache comme coupée par une espace. « Un blanc » : tout blanc d'Unicode qui ne finit pas la ligne (`blanc_de_ligne` : l'espace, la tabulation, l'insécable, U+2000 à U+200A, U+202F, U+205F, U+3000…), jamais `\n` ni `\r`. Un numéro annoncé (`série\u{a0}:\u{a0}AB12\t3456` : son champ, ci-dessus) ; un nom en plusieurs mots (`Hélène  Inventée`, `Hélène - Inventée`, mal lu compris) ; un nom de dossier (`Documents\Mon\u{a0}dossier\…`, une clé du registre) ; une adresse matérielle en paires (`AA\tBB\t…`, `AA  BB  …`) | `journal/coeur/src/texte.rs`, `blanc_de_ligne`, `modele_de_dossier` et `modele_de_nom` (une jointure, seule ou plusieurs, dans les modèles), `tel_quel` ; `journal/coeur/src/texte/mal_lu.rs`, `avancer` ; `journal/coeur/src/nettoyage/numeros.rs`, `valeur`, `fin_du_champ` ; `journal/coeur/src/nettoyage/chemins.rs`, `dans_la_phrase`, `separateurs` ; `journal/coeur/src/nettoyage/adresses.rs`, `paires` | `journal/coeur/tests/essais/numeros.rs`, `tout_le_champ_annonce_part`, `journal/coeur/tests/essais/noms.rs`, `un_nom_aux_jointures_doublees_est_cache`, `journal/coeur/tests/essais/chemins.rs`, `un_chemin_aux_blancs_d_unicode_disparait`, `journal/coeur/tests/essais/adresses.rs`, `une_adresse_materielle_aux_blancs_d_unicode_disparait` ; au hasard, des blancs tirés un à un et mêlés : `journal/coeur/tests/essais/proprietes.rs`, `un_champ_annonce_ne_survit_pas`, `un_nom_aux_blancs_doubles_ne_survit_pas`, `un_chemin_aux_blancs_d_unicode_ne_survit_pas`, `une_adresse_materielle_aux_blancs_d_unicode_ne_survit_pas` (lancées avec `PROPTEST_CASES=20000`) |
 | Un nom reste caché quand une lettre illisible (`�`, ou le `?` que Windows met pour une lettre que sa page de code n'a pas) s'y glisse en plus, ou un signe qui ne s'affiche pas (les « ignorables » d'Unicode : U+200B, U+FE0F, U+3164…), ou un signe posé sur une lettre | `journal/coeur/src/texte/mal_lu.rs`, `suit`, `unite` ; `journal/coeur/src/texte.rs`, `accent_a_part`, `invisible` | `journal/coeur/tests/essais/noms.rs`, `un_signe_invisible_ne_coupe_pas_un_nom`, `un_nom_accentue_mal_lu_est_cache` ; au hasard `journal/coeur/tests/essais/proprietes.rs`, `un_nom_ou_s_est_glisse_un_signe_ne_survit_pas` |
 | `\\?\UNC` seul (sans serveur derrière) n'est ni un chemin réseau ni un appareil : il reste tel quel | `journal/coeur/src/nettoyage/appareils.rs`, `apres_le_prefixe`, `journal/coeur/src/nettoyage/reseau.rs`, `peut_commencer` | `journal/coeur/tests/essais/chemins.rs`, `un_prefixe_reseau_seul_reste` ; au hasard `journal/coeur/tests/essais/proprietes.rs`, `un_prefixe_reseau_seul_reste` |
-| **Aucune règle ne coupe une autre donnée en deux** : ce qui se cache seul se cache encore collé derrière un signe, des points, un chemin ou `\\` (`...\\Mon Dossier\\x`, `\\Nom Prénom`, `50%\\00:11:…`, `mot?\\serveur`, `Nom Prénom\a\b`). Chemins et adresses se cherchent ensemble, le premier commencé l'emporte, et il part jusqu'au bout de toute donnée qu'il entamerait. Les exceptions : « Ce qui n'est pas couvert ». `\\?\UNC\serveur` se cache toujours, même collé à un mot | `journal/coeur/src/nettoyage.rs`, `sans_couper`, `un_nom_entame`, `COUPEE_MAX` ; `journal/coeur/src/nettoyage/reseau.rs`, `ici`, `peut_commencer`, `points_d_un_dossier` | la liste des formes : `journal/coeur/tests/essais/formes.rs`, vérifiée par `journal/coeur/tests/essais/coupees.rs`, `rien_ne_reste_d_une_donnee_collee` ; au hasard : `une_donnee_collee_n_est_jamais_coupee` ; le texte exact : `journal/coeur/tests/essais/chemins.rs`, `une_donnee_n_est_jamais_coupee`, `un_signe_colle_ne_cache_pas_un_chemin_reseau` |
+| **Tout ce qu'une règle reconnaît, seule, dans le texte d'origine est caché dans le résultat.** Chaque règle lit le texte d'origine ; les morceaux qui se chevauchent sont réunis, puis remplacés d'un coup : aucune règle ne peut découvrir ce qu'une autre cachait (`...\\Mon Dossier\\x`, `\\Nom Prénom`, `50%\\00:11:…`, `mot?\\serveur`, `Nom Prénom\a\b`). Une seule exception, nommée : `morceau_d_un_nom` (`D:\Série : accès refusé` se lit, `D:\Série : AB12 3456` est caché). `\\?\UNC\serveur` se cache toujours, même collé à un mot | `journal/coeur/src/nettoyage.rs`, `REGLES`, `tout_reperer`, `morceau_d_un_nom` ; `journal/coeur/src/texte.rs`, `reperer`, `reunir`, `poser` | la garantie elle-même, chaque règle essayée à chaque lettre : `journal/coeur/src/nettoyage/essais.rs`, `tout_ce_qu_une_regle_reconnait_est_cache`, au hasard `tout_ce_qu_une_regle_reconnait_est_cache_au_hasard` ; l'exception, des deux côtés : `un_mot_qui_annonce_dans_un_nom_laisse_lire_l_erreur` ; la liste des formes : `journal/coeur/tests/essais/formes.rs`, vérifiée par `journal/coeur/tests/essais/coupees.rs`, `rien_ne_reste_d_une_donnee_collee`, `ce_que_le_hasard_a_trouve_ne_revient_pas` ; au hasard : `une_donnee_collee_n_est_jamais_coupee` ; le texte exact : `journal/coeur/tests/essais/chemins.rs`, `une_donnee_n_est_jamais_coupee`, `un_signe_colle_ne_cache_pas_un_chemin_reseau` |
 | Chaque règle du nettoyage est tirée au hasard par les propriétés : une règle sans ses déclencheurs fait échouer l'essai | `journal/coeur/tests/essais/proprietes.rs`, `DECLENCHEURS`, `piege` | `journal/coeur/tests/essais/proprietes.rs`, `chaque_regle_est_tiree` |
 | Rien n'est écrit tant que les noms à cacher ne sont pas connus, pas même un plantage ; aucun chemin ne laisse passer une donnée privée | `journal/src/ecrivain.rs`, `message` | `journal/src/essais/prive.rs`, `rien_de_prive_par_aucun_chemin`, `rien_avant_de_savoir_quoi_cacher`, `un_nom_de_plus_est_cache_aussitot`, `un_nom_cache_ne_se_dit_pas` |
 | Un plantage n'écrit son message que s'il est tout entier dans le code (sinon, fichier et ligne seulement) | `journal/src/plantage.rs` | `journal/coeur/tests/essais/plantage.rs` ; `journal/tests/essais/plantages.rs` |
@@ -136,24 +136,27 @@ Dit franchement :
 - **Un plantage dans le code du logiciel appelé par la fenêtre cachée arrêtait tout le
   processus** (relecture du 12 décembre 2026, constat 1) : corrigé, et toutes les procédures
   que Windows appelle sont désormais gardées (voir plus bas).
-- **Ce que le nettoyage du journal laisse lire** (les quatre premiers sont nommés dans
+- **Ce que le nettoyage du journal laisse lire** (les trois premiers sont nommés dans
   `journal/coeur/tests/essais/coupees.rs`, `exception`, qui échoue si l'un ne sert plus) :
-  - toute donnée collée à une lettre ou à un chiffre (`motC:\x`, `motNom`) : c'est un autre mot ;
-  - un serveur derrière un mot ou les points d'un dossier (`mot\\serveur`,
-    `mot//serveur/partage`, `..\\serveur`, `.//serveur/partage`). Avec un partage écrit avec `\`,
-    c'est un chemin relatif : il part, jusqu'à la première virgule s'il n'a pas de blanc
-    (`mot\\serveur\a, b\c` garde `, b\c`) ;
+  - toute donnée collée à une lettre ou à un chiffre, devant elle (`motC:\x`, `motNom`) ou, pour un
+    nom, derrière lui (`Nomhttp:`) : c'est un autre mot ;
+  - un serveur derrière un mot et ses séparateurs (`mot\\serveur`, `mot//serveur/partage`). Avec un
+    partage écrit avec `\`, c'est un chemin relatif : il part, jusqu'au dernier `\` de la phrase ;
   - une adresse IPv4 derrière un mot et son point (`objet.1.2.3.4`) ;
-  - ce qu'annoncent plusieurs mots dont le premier finit une adresse Web (`http://clé de
-    produit : …`) ;
   - `//serveur` seul, sans partage : `//mot` est un commentaire ;
   - un dossier ou un fichier que rien ne dit être un chemin : un seul `\` et aucun autre dans la
     phrase (`dossier\x`), un chemin d'Unix hors des dossiers connus (`/srv/x`), un chemin depuis la
     racine dont le premier dossier a un blanc (`\Mon dossier\x`) ;
-  - un numéro derrière un dossier de chemin complet au nom qui l'annonce, s'il ne ressemble pas à un
-    numéro (`D:\Série : ABC`) : sans cela, l'erreur écrite là ne se lirait plus ;
-  - deux données collées l'une à l'autre sans rien entre elles : la seconde peut garder son début ou
-    sa fin (26 lignes sur 3 180 180 de la comparaison, `docs/MUTATIONS.md`).
+  - un numéro derrière un nom déjà caché qui contient le mot qui l'annonce, s'il ne ressemble pas à un
+    numéro (`D:\Série : ABC`, `nas-serial.example.com : ABC`) : sans cela, l'erreur écrite là ne se
+    lirait plus ;
+  - la fin d'une donnée qui commence dans une autre de la même sorte, à plus de 1 024 lettres de la
+    fin de celle-ci (`RELUES`, `journal/coeur/src/texte.rs`) : tout relire prendrait un temps qui
+    croît comme le carré de la ligne.
+  Ce que les tirages montrent, sans rien prouver de plus (`docs/MUTATIONS.md`, « Comparer deux
+  versions ») : sur 24 810 810 lignes tirées avec trois graines, 2 laissent lire une donnée que
+  8a7287d (avant la refonte) cachait. Dans les deux, un nom collé à un mot, que 8a7287d emportait
+  par hasard avec le chemin voisin.
 - **Un `WM_POWERBROADCAST` fabriqué** par un programme de la même session, avec une adresse
   fausse, ferait lire une adresse invalide (`src/bords/icone/horloge/principal.rs`, `ICONE`) : le
   logiciel s'arrêterait. Windows ne le permet pas à un programme aux droits plus faibles ; un
