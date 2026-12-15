@@ -93,6 +93,8 @@ mod banc {
         tardives: usize,
         fermetures: usize,
         lentes: usize,
+        /// Pour chaque ouverture ratée : où, pourquoi, et quand la fenêtre est venue.
+        causes: Vec<String>,
     }
 
     impl Ratees {
@@ -102,6 +104,7 @@ mod banc {
             self.tardives += o.tardives;
             self.fermetures += o.fermetures;
             self.lentes += o.lentes;
+            self.causes.extend(o.causes.iter().cloned());
         }
     }
 
@@ -143,6 +146,8 @@ mod banc {
         au_repos: Vec<isize>,
         /// Les boîtes « Enregistrer sous » ouvertes par un clic sur le bouton (Tab n'y a pas mené).
         ouvertures_au_clic: std::cell::Cell<usize>,
+        /// Les ouvertures pendant lesquelles la fenêtre du volet a été vue montrée sous son voile.
+        volets_voiles: std::cell::Cell<usize>,
         taille_volet: (i32, i32),
         repos: Duration,
         immobile: Duration,
@@ -210,6 +215,7 @@ mod banc {
                 volet: None,
                 au_repos: Vec::new(),
                 ouvertures_au_clic: std::cell::Cell::new(0),
+                volets_voiles: std::cell::Cell::new(0),
                 taille_volet: (0, 0),
                 repos: Duration::from_secs(if courtes { 20 } else { 120 }),
                 immobile: Duration::from_secs(if courtes { 20 } else { 600 }),
@@ -334,17 +340,48 @@ mod banc {
 
         // --- Les fenêtres ouvertes par un second lancement ---
 
-        /// Lance `args`, attend la fenêtre neuve qui se montre (et sa place posée).
-        fn ouvrir(&self, args: &[&str]) -> Option<Fenetre> {
+        /// La première fenêtre visible absente d'`avant`. La fenêtre du volet n'en est pas une tant
+        /// que Windows la dit voilée : pour ouvrir une autre fenêtre, la bibliothèque la montre
+        /// ainsi quelques millisecondes (`systeme::reveiller`), et rien n'apparaît à l'écran. Sans
+        /// voile, elle compterait, et l'ouverture serait ratée.
+        fn neuve(&self, avant: &[isize], voile_vu: &std::cell::Cell<bool>) -> Option<Fenetre> {
+            self.vues().into_iter().find(|f| {
+                let volet = Some(f.h) == self.volet && bord::voilee(f.h);
+                if volet {
+                    voile_vu.set(true);
+                }
+                !volet && !avant.contains(&f.h)
+            })
+        }
+
+        /// Lance `args`, attend la fenêtre neuve qui se montre (et sa place posée) ; sinon, dit ce
+        /// qui a manqué.
+        fn ouvrir_ou_dire(&self, args: &[&str]) -> Result<Fenetre, String> {
             let avant: Vec<isize> = self.vues().iter().map(|f| f.h).collect();
             if !self.demander(args) {
-                return None;
+                return Err("le second lancement a fini en erreur".into());
             }
-            let (f, _) = attendre(Duration::from_secs(6), || {
-                self.vues().into_iter().find(|f| !avant.contains(&f.h))
-            })?;
+            let voile_vu = std::cell::Cell::new(false);
+            let neuve = attendre(Duration::from_secs(6), || self.neuve(&avant, &voile_vu));
+            if voile_vu.get() {
+                self.volets_voiles.set(self.volets_voiles.get() + 1);
+            }
+            let Some((f, d)) = neuve else {
+                return Err("aucune fenêtre en 6 s".into());
+            };
             pause(400);
-            self.vue(f.h)
+            self.vue(f.h).ok_or_else(|| {
+                let laquelle = if Some(f.h) == self.volet {
+                    "le volet, sans voile,"
+                } else {
+                    "une fenêtre"
+                };
+                format!("{laquelle} vue à {} ms, plus visible 400 ms après", d.as_millis())
+            })
+        }
+
+        fn ouvrir(&self, args: &[&str]) -> Option<Fenetre> {
+            self.ouvrir_ou_dire(args).ok()
         }
 
         fn fermer_et_attendre(&self, h: isize) -> bool {
@@ -535,25 +572,34 @@ mod banc {
 
         // --- C-131 : ouvrir et fermer sans cesse ne fait pas monter la mémoire ---
 
-        /// Ouvre puis ferme `n` fois ; rend les écarts de place, taille, titre ou icône, et les
-        /// ratés.
         /// Ouvre puis ferme `n` fois ; compte les fenêtres changées et ce qui a raté. Une
-        /// ouverture qui ne vient pas en 6 s est attendue encore 10 s (« tardive », puis fermée) ;
+        /// ouverture ratée est attendue encore 10 s (« tardive », puis fermée) et dit sa cause ;
         /// une fermeture qui ne se voit pas en 6 s est attendue encore 10 s (« lente »).
         fn ouvrir_fermer(&self, args: &[&str], n: usize, modele: &mut Option<Fenetre>) -> Ratees {
             let mut r = Ratees::default();
-            for _ in 0..n {
+            for i in 1..=n {
                 let avant: Vec<isize> = self.vues().iter().map(|f| f.h).collect();
-                let Some(f) = self.ouvrir(args) else {
-                    r.ouvertures += 1;
-                    let tardive = attendre(Duration::from_secs(10), || {
-                        self.vues().into_iter().find(|f| !avant.contains(&f.h))
-                    });
-                    if let Some((f, _)) = tardive {
-                        r.tardives += 1;
-                        let _ = self.fermer_et_attendre(f.h);
+                let depart = Instant::now();
+                let f = match self.ouvrir_ou_dire(args) {
+                    Ok(f) => f,
+                    Err(cause) => {
+                        r.ouvertures += 1;
+                        let tardive = attendre(Duration::from_secs(10), || {
+                            self.neuve(&avant, &std::cell::Cell::new(false))
+                        });
+                        let suite = match tardive {
+                            Some((f, _)) => {
+                                r.tardives += 1;
+                                let venue = depart.elapsed().as_millis();
+                                let _ = self.fermer_et_attendre(f.h);
+                                format!("là {venue} ms après la demande")
+                            }
+                            None => "jamais venue".into(),
+                        };
+                        r.causes
+                            .push(format!("{} n° {i} sur {n} : {cause}, {suite}", args.join(" ")));
+                        continue;
                     }
-                    continue;
                 };
                 match modele {
                     None => *modele = Some(f.clone()),
@@ -649,8 +695,9 @@ mod banc {
                     "deux tours de 70 ouvertures (50 « Bonjour », 20 Paramètres), gardées ≤ {gardees} ; \
                      1er tour (+{MISE_EN_PLACE} au plus) : {}, fenêtres : {}, fils : {} ; \
                      2e tour (+{ENSUITE} au plus, aucun fil de plus) : {}, fenêtres : {}, fils : {} ; \
-                     place, taille ou titre changés {} ; ouvertures ratées {} (dont venues après 6 s : {}), \
-                     fermetures ratées {} (dont faites après 6 s : {}), restées ouvertes {restees}",
+                     place, taille ou titre changés {} ; ouvertures ratées {} (dont venues ensuite : {}){}, \
+                     fermetures ratées {} (dont faites après 6 s : {}), restées ouvertes {restees} ; \
+                     volet montré sous son voile pendant {} ouverture(s)",
                     dire(&l1, &l2),
                     bord::differences(&fenetres1, &fenetres2),
                     bord::differences(&fils1, &fils2),
@@ -660,8 +707,10 @@ mod banc {
                     r.ecarts,
                     r.ouvertures,
                     r.tardives,
+                    r.causes.iter().map(|c| format!(" [{c}]")).collect::<String>(),
                     r.fermetures,
-                    r.lentes
+                    r.lentes,
+                    self.volets_voiles.get()
                 ),
             );
         }

@@ -31,7 +31,7 @@ jobs:
       # Mesa dessine par le processeur (llvmpipe), pas par le pilote d3d12 de Windows.
       GALLIUM_DRIVER: llvmpipe
       # `vraies` : 2 min de repos (C-126), 10 min immobiles par fenêtre (C-132).
-      BANC_DUREES: courtes
+      BANC_DUREES: vraies
     steps:
       # v5.1.0
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09

@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::CloseHandle;
 use windows::Win32::Foundation::{FILETIME, HANDLE, HGLOBAL, HWND, LPARAM, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CAPTUREBLT, ClientToScreen, CreateCompatibleBitmap,
     CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, HGDIOBJ, ReleaseDC,
@@ -196,6 +197,22 @@ pub fn fenetres(pid: u32, visibles: bool) -> Vec<Fenetre> {
             })
         })
         .collect()
+}
+
+/// Windows dit-il cette fenêtre voilée (montrée, mais jamais dessinée à l'écran) ? Faux s'il ne
+/// répond pas.
+pub fn voilee(h: isize) -> bool {
+    let mut v = 0u32;
+    // SAFETY: valeur locale passée avec sa taille exacte ; simple question sur une fenêtre.
+    let lu = unsafe {
+        DwmGetWindowAttribute(
+            HWND(h as *mut _),
+            DWMWA_CLOAKED,
+            (&raw mut v).cast(),
+            size_of_val(&v) as u32,
+        )
+    };
+    lu.is_ok() && v != 0
 }
 
 /// La fenêtre cachée de l'icône de `demo`.
