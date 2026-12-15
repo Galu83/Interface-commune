@@ -32,19 +32,34 @@ fn mots(texte: &str) -> impl Iterator<Item = &str> {
     texte.split(|x| !lettre(x)).filter(|m| !m.is_empty())
 }
 
-/// Où le texte d'origine écrit déjà une marque. Rien n'y commence : c'est la seconde exception.
+/// La seconde exception, telle que `docs/SECURITE.md` la déclare, et pas plus large : derrière quelle
+/// marque, écrite de `debut` à `fin`, et suivie de quoi, une donnée peut se lire.
+fn exception_declaree(c: &[char], debut: usize, fin: usize) -> bool {
+    match (a(c, debut), a(c, fin - 1)) {
+        // `#numéro-…`, et un dossier du profil (`%TEMP%`) : quoi qui les suive.
+        ('#', _) | ('%', '%') => true,
+        // `C:\…`, `%TEMP%\…` : un blanc, ou `:`.
+        (_, '…') => a(c, fin).is_whitespace() || a(c, fin) == ':',
+        // `<adresse>`, `<nom#…>` : rien.
+        _ => false,
+    }
+}
+
+/// Où le texte d'origine écrit déjà une marque, derrière laquelle une donnée peut se lire.
 fn dans_une_marque(c: &[char]) -> Vec<bool> {
     let (mut dedans, mut i) = (vec![false; c.len()], 0);
     while i < c.len() {
-        let n = marques::longueur(c, i).unwrap_or(0);
-        dedans[i..i + n].fill(true);
-        i += n.max(1);
+        let fin = i + marques::longueur(c, i).unwrap_or(0);
+        if fin > i {
+            dedans[i..fin].fill(exception_declaree(c, i, fin));
+        }
+        i = fin.max(i + 1);
     }
     dedans
 }
 
-/// Ce qu'une règle reconnaît seule et qui se lit pourtant dans le résultat ; hors des marques du
-/// texte d'origine si `sauf_les_marques`.
+/// Ce qu'une règle reconnaît seule et qui se lit pourtant dans le résultat ; hors de ce que
+/// l'exception des marques déclare si `sauf_les_marques`.
 fn se_lit_encore(texte: &str, sauf_les_marques: bool) -> Vec<String> {
     let (caches, sel) = (caches(), Sel::new([7; 16]));
     let c: Vec<char> = visibles(texte).chars().collect();
@@ -139,22 +154,37 @@ fn chaque_regle_a_sa_donnee_dans_la_liste() {
     }
 }
 
-/// La seconde exception : une marque écrite dans le texte d'origine. Une donnée collée derrière elle
-/// par un séparateur est cachée ; derrière un blanc, elle se lit, et l'exception sert encore.
+/// La seconde exception : une marque écrite dans le texte d'origine. Derrière un
+/// chemin abrégé et un blanc (ou `:`), une donnée se lit ; collée par un séparateur, elle est cachée,
+/// sauf derrière `#numéro-…`. Chaque forme déclarée sert encore.
 #[test]
 fn une_marque_du_texte_d_origine_laisse_lire_ce_qui_la_suit() {
     let propre = |texte: &str| nettoyer(texte, &caches(), &Sel::new([7; 16])).texte().to_string();
     for texte in [
         r"C:\… Zorglub\plan.txt",
         r"%TEMP%\… Zorglub\plan.txt",
-        r"<réseau> Zorglub\plan.txt",
-        "<adresse>:8080/Zorglub/x",
+        r"C:\…:8080\Zorglub",
+        r"#numéro-1a2b3c\Zorg\lub\plan.txt",
+        r"#numéro-1a2b3c\\zorglub\commun",
     ] {
         assert_eq!(propre(texte), texte);
         assert!(se_lit_encore(texte, true).is_empty(), "{texte}");
+        assert!(!se_lit_encore(texte, false).is_empty(), "{texte}");
     }
-    assert!(!se_lit_encore(r"C:\… Zorglub\plan.txt", false).is_empty());
-    for texte in [r"C:\…\Zorglub\plan.txt", r"%APPDATA%\…\Zorglub.txt"] {
+    // Collée à un dossier du profil, une donnée se lit en partie.
+    let colle = "%USERPROFILE%zorglub@example.com";
+    assert_eq!(propre(colle), "%USERPROFILE%zorglub@<adresse>");
+    assert!(se_lit_encore(colle, true).is_empty());
+    assert!(!se_lit_encore(colle, false).is_empty());
+    for texte in [
+        r"C:\…\Zorglub\plan.txt",
+        r"%APPDATA%\…\Zorglub.txt",
+        r"%USERPROFILE%\Zorglub\plan.txt",
+        r"<réseau>\Zorglub\plan.txt",
+        r"<chemin>\Zorglub\plan.txt",
+        r"<adresse>\Zorglub\plan.txt",
+        r"<nom#1a2b3c>\Zorglub\plan.txt",
+    ] {
         assert!(!propre(texte).contains("Zorglub"), "{texte} → {}", propre(texte));
     }
 }
@@ -203,17 +233,18 @@ const LONGUES: [&str; 6] = [
     r"\\?\hid#vid_1b1c&pid_0a51&mi_01&col02#7&1a2b3c4d&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}\zorglub-commun-plan",
 ];
 
-/// Des marques, comme un texte d'origine peut en écrire.
-const DEJA_POSEES: [&str; 8] = [
-    r"C:\… ",
-    r"%TEMP%\… ",
-    r"%USERPROFILE%",
-    "<réseau> ",
-    "<adresse>",
-    "<chemin>",
-    "#numéro-1a2b3c ",
-    "<nom#1a2b3c>",
-];
+/// Toutes les marques, comme un texte d'origine peut en écrire : collées à la suite, devant un blanc
+/// ou un port.
+fn deja_posees() -> Vec<String> {
+    let fixes = marques::MARQUES.into_iter();
+    let dossiers = DossierDuProfil::TOUS.into_iter().map(DossierDuProfil::marque);
+    let autres = [r"C:\…", r"%TEMP%\…", "#numéro-1a2b3c", "<nom#1a2b3c>"];
+    fixes
+        .chain(dossiers)
+        .chain(autres)
+        .flat_map(|marque| ["", " ", ":8080", ":8080/"].map(|suite| format!("{marque}{suite}")))
+        .collect()
+}
 
 /// Des données de la liste, collées bout à bout, derrière une marque parfois.
 fn collees() -> impl Strategy<Value = String> {
@@ -232,14 +263,19 @@ fn collees() -> impl Strategy<Value = String> {
         ";fin",
         " puis ",
     ];
-    let debuts: Vec<&str> = DEBUTS.iter().copied().chain(DEJA_POSEES).collect();
+    let debuts: Vec<String> = DEBUTS
+        .iter()
+        .map(|d| d.to_string())
+        .chain(deja_posees())
+        .collect();
     let une = (
         prop::sample::select(debuts),
         prop::sample::select(COLLES),
         prop::sample::select(donnees),
         prop::sample::select(fins),
     );
-    prop::collection::vec(une.prop_map(|(a, b, c, d)| [a, b, c, d].concat()), 1..5).prop_map(|m| m.concat())
+    prop::collection::vec(une.prop_map(|(a, b, c, d)| [a.as_str(), b, c, d].concat()), 1..5)
+        .prop_map(|m| m.concat())
 }
 
 proptest! {

@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use journal_commun_coeur::nettoyage::{ENTREE_MAX, MESSAGE_MAX, plantage, sans_citations};
-use journal_commun_coeur::{Rapport, borner, nettoyer};
+use journal_commun_coeur::{Caches, Rapport, borner, nettoyer};
 
 use super::{caches, propre, sel};
 
@@ -202,16 +202,47 @@ fn un_plantage_au_texte_sans_fin_ne_traine_pas() {
     assert!(depart.elapsed() < Duration::from_secs(20));
 }
 
-/// Une suite de lettres que personne n'a su lire (un fichier binaire cité dans un message), et 256
-/// noms à y chercher.
-#[test]
-fn une_suite_illisible_ne_fait_pas_trainer() {
+/// Les noms des essais, et d'autres jusqu'à la limite, 256.
+fn beaucoup_de_noms() -> Caches {
     let mut beaucoup = caches();
     for n in 0.. {
         if beaucoup.nom(&format!("appareil inventé {n}")).is_err() {
             break;
         }
     }
+    beaucoup
+}
+
+/// Une longue suite illisible ne coûte guère plus qu'une ligne aussi longue où une lettre sur deux se
+/// lit (`a?a?…`). La comparaison ne dépend pas de la machine ; l'ancien calcul, qui relisait la suite
+/// à chaque lettre, en demandait au moins dix fois plus.
+#[test]
+fn une_suite_illisible_coute_comme_une_autre_ligne() {
+    let beaucoup = beaucoup_de_noms();
+    // Le meilleur de trois : un autre travail du PC ne fausse pas la mesure.
+    let temps = |motif: &str| {
+        let texte = motif.repeat(1024 / motif.len());
+        (0..3)
+            .map(|_| {
+                let depart = Instant::now();
+                let _ = nettoyer(&texte, &beaucoup, &sel());
+                depart.elapsed()
+            })
+            .min()
+            .unwrap_or_default()
+    };
+    let ordinaire = temps("a?");
+    for motif in ["?", "Ã?", "????????????a"] {
+        let duree = temps(motif);
+        assert!(duree < ordinaire * 6, "{motif} : {duree:?}, a? : {ordinaire:?}");
+    }
+}
+
+/// Une suite de lettres que personne n'a su lire (un fichier binaire cité dans un message), et 256
+/// noms à y chercher.
+#[test]
+fn une_suite_illisible_ne_fait_pas_trainer() {
+    let beaucoup = beaucoup_de_noms();
     let mele = "\u{FFFD}Ã\u{FFFD}\u{FFFD}a".repeat(500);
     // Un `?` est une lettre qu'une page de code n'a pas : un texte d'un autre alphabet en devient une
     // longue suite, que rien ne raccourcit.

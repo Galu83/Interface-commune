@@ -165,11 +165,12 @@ fn tout_reperer(c: &[char], caches: &Caches, sel: &Sel) -> Vec<Morceau> {
     })
 }
 
-/// La seule exception : un mot qui annonce un numéro n'en annonce pas s'il n'est qu'un morceau d'un
-/// nom déjà repéré, le dossier d'un chemin complet (`D:\Série : accès refusé`), une adresse
-/// (`nas-serial.example.com : absent`) ou un identifiant d'appareil, et que rien derrière ce nom ne
-/// ressemble à un numéro. Sans elle, l'erreur ne se lirait plus. `trouves` : ce que les règles
-/// d'avant ont repéré.
+/// La première des deux exceptions à la garantie (l'autre : `reperer`, dans `src/texte.rs`, passe une
+/// marque que le texte d'origine écrivait déjà). Un mot qui annonce un numéro n'en annonce pas s'il
+/// n'est qu'un morceau d'un nom déjà repéré, le dossier d'un chemin complet (`D:\Série : accès
+/// refusé`), une adresse (`nas-serial.example.com : absent`) ou un identifiant d'appareil, et que rien
+/// derrière ce nom ne ressemble à un numéro. Sans elle, l'erreur ne se lirait plus. `trouves` : ce que
+/// les règles d'avant ont repéré.
 fn morceau_d_un_nom(c: &[char], i: usize, numero: &Morceau, trouves: &[Morceau]) -> bool {
     let x = avant(c, i);
     let annonce = numero.debut > i && numero.neuf.starts_with('#');
