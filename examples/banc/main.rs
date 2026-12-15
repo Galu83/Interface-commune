@@ -963,7 +963,22 @@ mod banc {
             let apres = Self::avis(s.h);
             let rien_dit = annule && (apres.0 < 25 || apres.1 == avant.1);
             // 5. Un dossier interdit.
-            let (refus, dit_refus) = self.refus(&uia, s);
+            let windows = PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into()));
+            let (mut refus, ecrit, mut dit_refus) = self.refus(&uia, s, &windows, "le dossier de Windows");
+            if ecrit {
+                // Écrire dans le dossier de Windows est permis sur cette machine (administrateur, sans
+                // UAC) : un dossier que personne ne peut écrire, refusé à tous par son ACL.
+                let interdit = self.dossier.join("interdit");
+                let _ = std::fs::create_dir_all(&interdit);
+                let pose = Command::new("icacls")
+                    .arg(&interdit)
+                    .args(["/deny", "*S-1-1-0:(OI)(CI)(W)"])
+                    .output()
+                    .is_ok_and(|o| o.status.success());
+                let (r, _, d) = self.refus(&uia, s, &interdit, "un dossier interdit en écriture à tous");
+                refus = r && pose;
+                dit_refus = format!("{dit_refus} ; ACL posée {} ; {d}", oui(pose));
+            }
             self.uia = Some(uia);
             let nom_juste = nom == NOM || Some(nom.as_str()) == NOM.strip_suffix(".txt");
             let ok = nom_juste && enregistre && accents && ailleurs && souvenu && rien_dit && refus;
@@ -995,15 +1010,14 @@ mod banc {
         }
 
         /// Enregistrer dans le dossier de Windows ; rend si le refus est dit sous les boutons.
-        fn refus(&self, uia: &Uia, s: &Fenetre) -> (bool, String) {
-            let windows = PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into()));
+        fn refus(&self, uia: &Uia, s: &Fenetre, windows: &Path, quoi: &str) -> (bool, bool, String) {
             let cible = windows.join(NOM);
             let _ = std::fs::remove_file(&cible);
             let (b, avant) = self.ouvrir_la_boite(s);
             let Some(b) = b else {
-                return (false, "dossier interdit : la boîte ne s'est pas ouverte".into());
+                return (false, false, format!("{quoi} : la boîte ne s'est pas ouverte"));
             };
-            let envoye = self.enregistrer_dans(uia, b, &windows);
+            let envoye = self.enregistrer_dans(uia, b, windows);
             pause(2000);
             // Windows peut refuser lui-même, dans une boîte à lui, avant de rendre le chemin.
             let sienne = self.boite(Some(b));
@@ -1032,8 +1046,9 @@ mod banc {
             let par_windows = sienne.is_some() && !dit;
             (
                 !ecrit && (dit || par_windows),
+                ecrit,
                 format!(
-                    "dossier interdit : envoyé {}, fichier écrit {}, {}",
+                    "{quoi} : envoyé {}, fichier écrit {}, {}",
                     oui(envoye),
                     oui(ecrit),
                     if dit {
