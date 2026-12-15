@@ -640,9 +640,38 @@ changent : 85 790 gardent plus de texte (`\\nas injoignable ; copie vers D:\x` g
 copie vers » ; le plus souvent, seulement le ` : ` devant la marque d'un numéro), 1 891 en gardent
 moins et 1 020 changent seulement de marque.
 
-Le temps, sur 64 Kio : 80 ms au plus pour les lignes pièges des essais, comme 4a03311 ; 315 ms au pire
-trouvé (`hid\hid\…` par suites de 1 100 lettres, 1,5 ms avant), quatre fois le temps de 16 Kio : il
-reste proportionnel à la longueur.
+Après le neuvième audit de suivi (A12j, 15 décembre 2026), seule la lecture d'un nom mal écrit a
+changé de calcul, et aucun résultat ne devait changer. Face à c07d7e1, **0 écart
+sur 20 000 000 de lignes** : 11 000 000 de noms mal lus (chaque lettre remplacée au hasard par `?`, `??`,
+`�`, `Ã?`, `%C3?`…, plusieurs de suite compris ; graines 3107, 4219, 5323, 6427, 55191 et 55192), et
+9 000 000 faites des formes de la liste, de marques déjà posées et de lettres illisibles (graines 71511,
+71512, 82631, 82632, 93771 et 93772).
+
+Mutations des quatre fonctions changées (`suit`, `apres_un_debut_illisible`, `ajouter`, `en_utf8` de
+`texte/mal_lu.rs`), sur 3783b96 : 57 essayées, 1 ne compile pas, 49 vues (dont 1 trop lente), 7 non vues.
+L'une changeait un résultat (la plus longue suite illisible au début d'un nom) : son essai est ajouté,
+`un_nom_accentue_mal_lu_est_cache`, et la voit. Quatre autres ne
+changent que la vitesse (la limite de ce qui se lit d'un coup, deux fois ; la borne de douze signes ; une
+place gardée en double). Les deux dernières sont déjà expliquées plus haut : une place complète meurt à
+la lettre suivante ; et `suite % 2 != 1` admet un signe glissé de plus, donc cache davantage (aucun essai
+ne fige un nom qui passe).
+
+**Le temps dépend de la longueur de la ligne et du nombre de noms à cacher.** En millisecondes, sur
+64 Kio, version optimisée, un seul PC : ce sont les rapports qui comptent.
+
+| Ligne | 5 noms, c07d7e1 | 5 noms | 256 noms, c07d7e1 | 256 noms |
+|---|---|---|---|---|
+| `?` répété | 304 | 28 | 29 774 | 1 045 |
+| `Ã?` répété | 210 | 34 | 12 091 | 748 |
+| `????????????a` répété (la pire trouvée à 256 noms) | 178 | 55 | 22 094 | 6 806 |
+| `%C3?` répété | 56 | 57 | 3 255 | 3 133 |
+| `a?` répété | 36 | 32 | 1 888 | 1 988 |
+| `é` répété (rien qui ressemble à un nom) | 13 | 9 | 13 | 9 |
+
+Les 256 noms de cet essai commencent tous par le même mot, que la ligne imite : c'est voulu, c'est le
+pire. Une ligne qui ne ressemble à aucun nom ne dépend pas de leur nombre. Avec peu de noms, la
+pire ligne trouvée reste `hid\hid\…` par suites de 1 100 lettres : 315 ms (1,5 ms avant que chaque règle
+lise le texte d'origine), proportionnel à la longueur.
 
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 

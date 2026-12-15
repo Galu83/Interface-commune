@@ -1180,6 +1180,13 @@ ligne :
 Pour tout autre nom, ou s'il lui faut vraiment celui-là : le demander à l'Atelier de la
 bibliothèque. Il redevient public en une ligne, avec la sienne dans `tests/compatibilite/api/`.
 
+## Le journal : ne pas abréger un chemin soi-même (branche `journal/a12j`, pour tous)
+
+Rien à changer dans le code qui appelle le journal. Une règle à suivre : un logiciel note un chemin
+**entier**, et laisse le nettoyage l'abréger. S'il écrit lui-même `C:\… Mon dossier\plan.txt`, le
+nettoyage prend `C:\…` pour sa propre marque, et la suite reste lisible. De même pour `<adresse>`,
+`<réseau>`, `<chemin>` et `%TEMP%\…` : ne jamais les écrire soi-même.
+
 ## Pour tous
 
 - `deny.toml` : `allow-git` pour ce dépôt seul.

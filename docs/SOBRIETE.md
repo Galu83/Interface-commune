@@ -14,7 +14,7 @@ Chaque essai lance le fil des fenêtres comme le fait `Horloge`
 |---|---|
 | `preparation_ms` | du lancement du fil des fenêtres à la fenêtre du volet prête (`Liens::surface_prete`) : polices, fenêtre, OpenGL, images de mise en place |
 | `memoire_prete_mo` | mémoire privée, 2 s après la préparation, rien d'ouvert |
-| `volet_froid_montre_ms`, `volet_froid_fini_ms` | première ouverture du volet : du clic (la demande) à la première image montrée (le voile levé), puis à la fin de l'animation |
+| `volet_froid_montre_ms`, `volet_froid_fini_ms` | première ouverture du volet : du clic (la demande) à la première image montrée (le voile levé), puis à la dernière image. Les effets d'animation de Windows sont coupés sur le serveur : ce temps ne mesure **aucun fondu** (voir « Le rythme d'un fondu ») |
 | `images_volet_ouvert_par_s` | images complètes par seconde, volet ouvert et à sa place, sans rien toucher (10 s, à partir d'1 s après la fin de l'animation) |
 | `volet_reste_ouvert` | 1 si le volet est resté ouvert pendant ce comptage (sinon le chiffre d'avant ne vaut rien) |
 | `memoire_volet_ouvert_mo` | mémoire privée, volet ouvert |
@@ -95,6 +95,25 @@ Serveur : AMD EPYC 9V45, 4 processeurs logiques, 16 Go de mémoire, Windows Serv
 | `memoire_pointe_mo` | 64.9 (64.6–66.4) | 65.1 (64.3–68.1) | tenu (≤ 68.8) |
 
 Chaque case : médiane (plus petit–plus grand), sur 7 essais.
+
+## Le rythme d'un fondu
+
+Les relevés `_fini_ms` ci-dessus ne disent rien du fondu : sur le serveur de GitHub, les effets
+d'animation de Windows sont coupés, et la fenêtre se montre d'un coup. Mesuré à part le 15 décembre 2026
+(passage n° 49626509115, branche `mesure/fondu`, partie de c07d7e1), effets remis pour l'essai, 5 essais
+par réglage ; « livré » ne synchronise pas l'échange d'images avec l'écran, « synchronisé » le fait :
+
+| relevé | livré | synchronisé |
+|---|---|---|
+| ouverture du volet, durée (83 ms voulues) | 86,5 ms | 113,2 ms |
+| ouverture, écart entre deux images : médian, pire | 16,4 ms ; 17,0 ms | 16,6 ms ; 41,3 ms |
+| fermeture du volet, durée | 86,7 ms | 95,9 ms |
+| fermeture, écart entre deux images : médian, pire | 16,6 ms ; 20,3 ms | 16,6 ms ; 40,3 ms |
+| l'échange d'images le plus long (ouverture) | 0,7 ms | 39,7 ms |
+
+Le petit menu donne les mêmes ordres de grandeur. Une image toutes les 16 ms suffit donc, et l'échange
+non synchronisé ne fait jamais attendre. Ce n'est pas un budget : le serveur n'a pas de vrai écran, et le
+blocage qui suit un écran retiré ne peut pas y être reproduit.
 
 ## Les budgets retenus
 

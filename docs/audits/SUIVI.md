@@ -281,7 +281,26 @@ limité à `journal/coeur` et aux documents touchés.
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A12i-1 | **majeur**, 5a | `journal/coeur` | Derrière `...`, `…`, un point ou `%` collés, la règle réseau retire le premier mot et laisse lire la suite d'un chemin, d'un nom ou d'une adresse | corrigé selon nous, commits 72b45c8 à b18beb2 |
-| A12i-2 | mineur, 5b | `journal/coeur` | L'essai des signes collés ne tire que des serveurs d'un seul mot | corrigé selon nous, commits 72b45c8 à b18beb2 |
-| A12i-3 | mineur, 6 | racine | `SECURITE.md` : « quel que soit le signe » est faux, et ce qui reste lisible n'est pas tout dit | corrigé selon nous, commits 72b45c8 à b18beb2 |
-| A12i-4 | mineur, 5a | `journal/coeur` | Deux adresses matérielles séparées par une insécable : la fin de la seconde reste lisible | corrigé selon nous, commits 72b45c8 à b18beb2 |
+| A12i-1 | **majeur**, 5a | `journal/coeur` | Derrière `...`, `…`, un point ou `%` collés, la règle réseau retire le premier mot et laisse lire la suite d'un chemin, d'un nom ou d'une adresse | fermé (suivi n° 9), commits 72b45c8 à b18beb2 |
+| A12i-2 | mineur, 5b | `journal/coeur` | L'essai des signes collés ne tire que des serveurs d'un seul mot | fermé (suivi n° 9), commits 72b45c8 à b18beb2 |
+| A12i-3 | mineur, 6 | racine | `SECURITE.md` : « quel que soit le signe » est faux, et ce qui reste lisible n'est pas tout dit | fermé (suivi n° 9), commits 72b45c8 à b18beb2 |
+| A12i-4 | mineur, 5a | `journal/coeur` | Deux adresses matérielles séparées par une insécable : la fin de la seconde reste lisible | fermé (suivi n° 9), commits 72b45c8 à b18beb2 |
+
+## Neuvième audit de suivi (15 déc., sur `main` c07d7e1, diff 4a03311..c07d7e1)
+
+Rapport : `docs/audits/2026-12-15-suivi-9.md`. **Pas à la hauteur**, de peu : A12i-1 à A12i-4 sont
+fermés, les six conditions passent, le nouveau principe du nettoyage est bon et reste. Quatre défauts
+neufs dans `journal/coeur` ; deux, mineurs, bloquent par la baisse de leur note. Décisions de l'Atelier
+Master : corriger A12j-1 d'abord, sans changer ce qui est caché ; déclarer A12j-2 plutôt que relire nos
+propres marques ; puis un audit n° 10 limité à ce diff et à ces quatre défauts. D'ici là, aucune
+version publique d'un logiciel avec ce journal.
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A12j-1 | moyen, 5a | `journal/coeur` | 64 Kio de `?` coûtent la longueur fois le nombre de noms : 38 s avec 256 noms | corrigé selon nous, commit b9714f9 |
+| A12j-2 | mineur, 5a | `journal/coeur` | Une marque déjà dans le texte d'origine échappe à la garantie | déclaré et tiré par l'essai, commit 3783b96 |
+| A12j-3 | mineur, 4 (bloquant par la note) | `journal/coeur` | Oublier `SEULES` passe en silence | corrigé selon nous, commit 3783b96 |
+| A12j-4 | mineur, 1 (bloquant par la note) | `journal/coeur` | Le commentaire de `REGLES` dit que l'ordre ne compte pas | corrigé selon nous, commit 3783b96 |
+
+Remarques du rapport traitées dans la même passe : R-1 et R-5 (`docs/SECURITE.md`), R-4 (la phrase sur
+les pertes ne vaut que pour nos tirages), R-6 (la garantie compte les mots de moins de trois lettres).
