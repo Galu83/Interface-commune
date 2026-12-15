@@ -83,6 +83,11 @@ pub fn message_de_windows(message: u32) -> bool {
     est_un_message_du_theme(message) && signaler(super::choix_windows())
 }
 
+/// Le délai du réveil d'une fenêtre qui suit le thème. Jamais zéro : egui fait **deux** images
+/// pour une demande immédiate (`request_repaint`, « pour laisser les choses se poser ») ; avec un
+/// délai, une seule (C-127 : un changement, un réveil).
+const UNE_IMAGE: std::time::Duration = std::time::Duration::from_millis(1);
+
 /// Le thème lu sur un message : compté comme un changement s'il diffère du dernier lu.
 fn signaler(lu: ChoixWindows) -> bool {
     let a_reveiller: Vec<(egui::Context, egui::ViewportId)> = {
@@ -102,7 +107,7 @@ fn signaler(lu: ChoixWindows) -> bool {
         // prochaine image.
         crate::bords::lanceur::lancer("thème : réveil", move || {
             for (contexte, fenetre) in a_reveiller {
-                contexte.request_repaint_of(fenetre);
+                contexte.request_repaint_after_for(UNE_IMAGE, fenetre);
             }
         });
     }
@@ -153,4 +158,55 @@ pub(super) fn inscrites(numero: u64) -> usize {
         .iter()
         .filter(|s| s.numero == numero)
         .count()
+}
+
+#[cfg(test)]
+mod essais {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    use ic_coeur::theme::Rgb;
+
+    use super::*;
+    use crate::bords::ignorer::ignorer;
+
+    /// C-127 : un vrai changement du thème ne réveille la fenêtre qui le suit que pour **une**
+    /// image. egui fait deux images pour une demande immédiate (`request_repaint`) : la logique
+    /// du volet tournait deux fois par changement.
+    #[test]
+    fn un_changement_du_theme_ne_fait_qu_une_image() {
+        let ctx = egui::Context::default();
+        // Un contexte neuf demande ses premières images : passées, il est au repos.
+        let passe = || {
+            // Une passe de la logique, comme celle du volet caché au repos.
+            ignorer(
+                ctx.run_logic(&egui::RawInput::default(), |_| {}),
+                "rien à faire de ce que la passe demande",
+            );
+        };
+        passe();
+        passe();
+        assert!(!ctx.has_requested_repaint(), "au repos");
+        let (envoi, demandes) = mpsc::channel();
+        ctx.set_request_repaint_callback(move |_| {
+            ignorer(envoi.send(()), "l'essai a pu finir avant");
+        });
+        let _abonnement = Abonnement::de(&ctx);
+        // Un thème qu'aucun autre essai ne lit : il compte pour un changement.
+        let n = std::process::id().to_le_bytes();
+        let lu = ChoixWindows {
+            sombre: true,
+            barre_sombre: false,
+            accent: Some(Rgb(n[0], n[1], 0x5A)),
+            nuances: None,
+        };
+        assert!(signaler(lu.clone()), "un changement");
+        assert!(!signaler(lu), "le même thème relu : rien");
+        demandes
+            .recv_timeout(Duration::from_secs(5))
+            .expect("la fenêtre est réveillée");
+        assert!(ctx.has_requested_repaint(), "une image demandée");
+        passe();
+        assert!(!ctx.has_requested_repaint(), "et une seule");
+    }
 }
