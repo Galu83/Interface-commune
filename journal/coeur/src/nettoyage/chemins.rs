@@ -3,6 +3,7 @@
 
 use super::Caches;
 use super::DossierDuProfil;
+use super::adresses;
 use super::marques::{CHEMIN, SUITE};
 use crate::texte::{
     a, avant, blanc_de_ligne, debut_de_mot, ecrit, entre, lettre, mal_lu, separe, suit, suit_mot, tant_que,
@@ -117,7 +118,12 @@ pub(super) fn ici(c: &[char], i: usize) -> Option<(usize, String)> {
     match a(c, i) {
         '%' => {
             let nom = entre_pourcents(c, i).filter(|fin| separe(a(c, *fin)))?;
-            let marque: String = c.get(i..nom)?.iter().collect();
+            // Son nom reste, sauf s'il contient une adresse (`50%00-11-…50%\x`).
+            let marque: String = if (i..nom).any(|j| adresses::ici(c, j).is_some()) {
+                CHEMIN.to_string()
+            } else {
+                c.get(i..nom)?.iter().collect()
+            };
             Some(remplace(c, nom, &marque)).filter(|(fin, _)| *fin > nom)
         }
         x if separe(x) => sans_lecteur(c, i),
@@ -188,23 +194,35 @@ fn relatif(c: &[char], i: usize) -> Option<usize> {
             return Some(fin(c, i));
         }
         '/' if sous_une_racine(c, i) => return Some(fin(c, i)),
-        // Un signe collé devant (`'Documents…`, `-x`, `/x`) part avec le chemin.
-        x if de_chemin(x) || separe(x) => {}
-        _ => return None,
+        _ => {}
     }
+    // Un signe collé devant (`'Documents…`, `-x`, `/x`) part avec le chemin.
     let mot = tant_que(c, i, |x| de_chemin(x) || separe(x));
-    let dans_le_mot = separateurs(c, i, mot);
-    if dans_le_mot == 0 {
+    let inverses = separateurs(c, i, mot);
+    if inverses == 0 {
         return None;
     }
-    let phrase = dans_la_phrase(c, mot);
+    // `a\b/c` : un `/` de plus vaut un `\` de plus.
+    let dans_le_mot = inverses + usize::from(entre(c, i, mot).contains(&'/'));
     // `\\x\y` est l'affaire du chemin réseau, `\d \w` celle de personne.
     let depuis_la_racine = a(c, i) == '\\' && (separe(a(c, i + 1)) || dans_le_mot == 1);
-    if depuis_la_racine || (dans_le_mot == 1 && phrase == 0) {
+    if depuis_la_racine || (dans_le_mot == 1 && dans_la_phrase(c, mot) == 0) {
         return None;
     }
-    // Un nom de dossier avec des blancs : dans le doute, la phrase qui suit part avec.
-    Some(if phrase == 0 { mot } else { fin(c, i) })
+    Some(dernier_dossier(c, i, mot))
+}
+
+/// Où finit un chemin de `i` à `fin`, une fois compté ce qui le continue plus loin sur la ligne,
+/// même derrière un blanc ou une virgule (`a\b c, d\e`) : dans le doute, la phrase qui suit part
+/// avec. Sans rien d'un chemin derrière lui, il s'arrête où il est.
+pub(super) fn dernier_dossier(c: &[char], i: usize, fin_lue: usize) -> usize {
+    let bout = fin(c, fin_lue);
+    let d_unix = || (i..fin_lue).any(|j| a(c, j) == '/' && sous_une_racine(c, j));
+    // Le port d'un serveur (`a\\//nas:8080/x`).
+    let port = || a(c, fin_lue) == ':' && separe(a(c, tant_que(c, fin_lue + 1, |x| x.is_ascii_digit())));
+    let continue_plus_loin = || separateurs(c, fin_lue, bout) > 0 || d_unix() || port();
+    let suite = entre(c, i, fin_lue).contains(&'\\') && continue_plus_loin();
+    if suite { bout } else { fin_lue }
 }
 
 /// `/mnt/…` et les autres [`RACINES`] d'Unix.
@@ -226,11 +244,7 @@ fn ruche(c: &[char], i: usize) -> Option<(usize, String)> {
         return None;
     }
     let mot = tant_que(c, cle, |x| de_chemin(x) || separe(x));
-    let fin = if dans_la_phrase(c, mot) == 0 {
-        mot
-    } else {
-        fin(c, cle)
-    };
+    let fin = dernier_dossier(c, i, mot);
     let ruche: String = entre(c, i, apres).iter().collect();
     Some((fin, format!(r"{ruche}\{CHEMIN}")))
 }

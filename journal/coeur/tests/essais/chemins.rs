@@ -151,9 +151,9 @@ fn un_signe_colle_ne_cache_pas_un_chemin_reseau() {
         // Le préfixe ne peut annoncer qu'un chemin réseau, même collé à un mot.
         (r"mot\\?\UNC\nas-inventé\x", "mot<réseau>"),
         (r"..\\?\UNC\nas-inventé\x", "..<réseau>"),
-        // Les points d'un dossier ne finissent pas une phrase : rien ne dit un serveur.
-        (r"..\\dossier", r"..\\dossier"),
-        (r"lu .\\dossier", r"lu .\\dossier"),
+        // Les points d'un dossier non plus ne retiennent pas ce qui suit.
+        (r"..\\dossier", "..<réseau>"),
+        (r"lu .\\dossier", "lu .<réseau>"),
         // Une variable garde son nom, sa suite part.
         (r"lu %INVENTE%\\dossier", r"lu %INVENTE%\…"),
         // Les deux `?` du préfixe `\??\` retiennent le chemin, même loin dans la ligne.
@@ -198,6 +198,21 @@ fn une_donnee_n_est_jamais_coupee() {
         (r"D:\Série : AB12 3456", r"D:\…"),
         (r"D:\Série : absent (os error 5)", r"D:\… : absent (os error 5)"),
         (r"D:\Clés\série.txt : absent", r"D:\… : absent"),
+        (r"\\nas\Série : absent", "<réseau> : absent"),
+        ("nas-serial.example.com : absent", "<adresse> : absent"),
+        (r"D:\x.txt, série : ABCDEF", r"D:\…"),
+        (r"D:\x.txt (série : ABCDEF", r"D:\…"),
+        // Un port dans un chemin ; une adresse au bout d'un chemin qui porte déjà une marque.
+        (r"D:\x vers \\nas:8080\commun : lu", r"D:\… : lu"),
+        (r"a\#numéro-a1b2c3\b\00:1A:2B:3C:4D:5E", "<chemin>"),
+        (r"mot\//nas:8080/commun puis", "<chemin>"),
+        // La marque qui remplace une donnée ne finit pas le numéro annoncé devant elle.
+        (r"série : AB12;fin\\a\b et c\d", "série : #*"),
+        // Un nom de variable qui contient une adresse ; un nom collé à une adresse.
+        (r"a%02-00-5e-aa-bb-cc50%\x", r"a<chemin>\…"),
+        (r"Hélène Inventée02-00-5e-aa-bb-cc", "<nom#*><adresse>"),
+        // Ce qui commence juste derrière n'est pas coupé : il garde sa marque.
+        (r"\\[2001:db8::7]Exemple", "<réseau><nom#*>"),
     ]);
 }
 

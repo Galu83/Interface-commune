@@ -66,8 +66,7 @@ fn fin_du_serveur(c: &[char], i: usize) -> Option<usize> {
 }
 
 /// Ni au milieu d'un mot ou d'un chemin aux séparateurs doublés, ni après le `:` d'une adresse Web,
-/// le `?` d'un préfixe (`\\\\?\\UNC`) ou les points d'un dossier (`..\\x`). Derrière tout autre
-/// signe, un chemin peut commencer.
+/// ni après un préfixe (`\\\\?\\UNC`, `\\.\`). Derrière tout autre signe, un chemin peut commencer.
 fn peut_commencer(c: &[char], i: usize) -> bool {
     match avant(c, i) {
         ':' => !(lettre(avant(c, i - 1)) && entre(c, i, i + 2) == ['/', '/']),
@@ -77,17 +76,8 @@ fn peut_commencer(c: &[char], i: usize) -> bool {
             let devant = if double { i - 2 } else { i - 1 };
             !separe(avant(c, devant)) || (!double && !separe(avant(c, devant - 1)))
         }
-        '.' => !points_d_un_dossier(c, i),
+        // Le préfixe d'un appareil, `\\.\`.
+        '.' => !(separe(avant(c, i - 1)) && separe(avant(c, i - 2))),
         x => !separe(x) && !lettre(x),
     }
-}
-
-/// Juste avant `i`, `.` ou `..`, seuls au début ou derrière un blanc, ou le `.` du préfixe `\\.\`.
-/// Collés à autre chose (`fin.`, `(fin).`), ou plus longs (`...`), les points finissent une phrase.
-fn points_d_un_dossier(c: &[char], i: usize) -> bool {
-    let deux = avant(c, i - 1) == '.';
-    let debut = if deux { i - 2 } else { i - 1 };
-    let devant = avant(c, debut);
-    let prefixe = !deux && separe(devant) && separe(avant(c, debut - 1));
-    devant == '\0' || devant.is_whitespace() || prefixe
 }

@@ -17,15 +17,11 @@ fn exception(devant: &str, donnee: &str) -> Option<&'static str> {
     let separe = |x: char| matches!(x, '\\' | '/');
     let seul = devant.trim_end_matches(separe);
     let serveur = donnee.starts_with(separe) && !donnee.starts_with(r"\\?");
-    let points = seul.rsplit(char::is_whitespace).next();
-    if serveur && (mot(seul) || points.is_some_and(|p| matches!(p, "." | ".."))) {
-        return Some("un serveur derrière un mot ou les points d'un dossier");
+    if serveur && mot(seul) {
+        return Some("un serveur derrière un mot");
     }
-    if donnee.starts_with("192.") && devant.strip_suffix('.').is_some_and(mot) {
-        return Some("une adresse IPv4 derrière un mot et son point");
-    }
-    (donnee.starts_with("clé") && devant.ends_with("://"))
-        .then_some("des mots qui annoncent, dans une adresse Web")
+    (donnee.starts_with("192.") && devant.strip_suffix('.').is_some_and(mot))
+        .then_some("une adresse IPv4 derrière un mot et son point")
 }
 
 /// Toutes les formes de la liste, sauf les exceptions nommées ; et chacune d'elles sert encore.
@@ -50,7 +46,7 @@ fn rien_ne_reste_d_une_donnee_collee() {
         fautes.len(),
         fautes.join("\n")
     );
-    assert_eq!(servies.len(), 4, "une exception ne sert plus : {servies:?}");
+    assert_eq!(servies.len(), 3, "une exception ne sert plus : {servies:?}");
 }
 
 /// Les données de la liste sont bien cachées seules : sans cela, l'essai d'au-dessus ne dirait rien.

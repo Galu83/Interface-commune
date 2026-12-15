@@ -21,7 +21,7 @@ pub use caches::{Caches, DossierDuProfil, NOMS_MAX, NomRefuse, Sel};
 pub use numeros::{ANNONCEURS, Annonceur, Colle};
 pub use plantage::{plantage, sans_citations};
 
-use crate::texte::{avant, couper, entre, lettre, remplacer, separe, tant_que, visibles};
+use crate::texte::{a, avant, couper, entre, lettre, remplacer, separe, tant_que, visibles};
 
 /// Le message le plus long gardé, en caractères (coupé **après** le nettoyage) : la ligne la plus
 /// longue, qu'il ne peut pas dépasser.
@@ -134,7 +134,9 @@ const REGLES: [Regle; 4] = [
         let trouve = un_chemin(c, i, caches)
             .or_else(|| adresses::ici(c, i))
             .or_else(|| un_nom_entame(c, i, caches, sel))?;
-        sans_couper(c, i, trouve, caches, sel)
+        let (fin, neuf) = sans_couper(c, i, trouve, caches, sel)?;
+        let bout = chemins::dernier_dossier(c, i, fin);
+        sans_couper(c, i, (bout, neuf), caches, sel)
     },
     |c, i, _, sel| numeros::ici(c, i, sel),
     |c, i, caches, sel| noms::ici(c, i, caches, sel),
@@ -179,11 +181,15 @@ fn sans_couper(
     let tout_annonce = seul || neuf.ends_with(marques::CHEMIN);
     let annonce = |j, fin| {
         let blanc = avant(c, j).is_whitespace() || ",;(".contains(avant(c, j));
-        let suite = tant_que(c, fin, |x| !lettre(x));
-        tout_annonce || blanc || numeros::ressemble_a_un_numero(c, suite)
+        // Le serveur lui-même (`\\S/N AB12`, qui a son propre `/`).
+        let serveur = j == mot && mot > i;
+        tout_annonce || blanc || serveur || numeros::annonce_un_numero(c, j, fin)
     };
+    // Ce qui commence juste derrière une marque finie par une lettre (`#numéro-…`) y serait collé,
+    // et ne se reconnaîtrait plus : il part aussi.
+    let collee = neuf.ends_with(lettre);
     let mut j = i + 1;
-    while j < fin {
+    while j < fin || (collee && j == fin && lettre(a(c, j))) {
         // Plus loin de la fin, tout relire à chaque lettre traînerait.
         j = j.max(fin.saturating_sub(COUPEE_MAX));
         if let Some(n) = marques::longueur(c, j) {

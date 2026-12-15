@@ -184,10 +184,10 @@ pub const RESEAU: &[Donnee] = &[
 
 /// Toutes les formes : le début, ce qui colle, la donnée, et ce qui ne doit pas en rester.
 pub fn formes() -> impl Iterator<Item = (&'static str, &'static str, Donnee)> {
-    let seules = COLLES
+    let suites: Vec<_> = COLLES
         .iter()
-        .flat_map(|colle| SEULES.iter().map(move |d| (*colle, *d)));
-    let suites: Vec<_> = seules.chain(RESEAU.iter().map(|d| ("", *d))).collect();
+        .flat_map(|colle| SEULES.iter().chain(RESEAU).map(move |d| (*colle, *d)))
+        .collect();
     DEBUTS.iter().flat_map(move |debut| {
         suites
             .clone()

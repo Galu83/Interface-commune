@@ -167,12 +167,7 @@ fn paires(c: &[char], i: usize) -> Option<usize> {
         _ if blanc_de_ligne(signe) => en_mot && avec_lettre,
         _ => en_mot,
     };
-    // La dernière paire en commence peut-être une autre (`AA BB CC DD EE FF 00:11:…`) : sans elle,
-    // la seconde adresse ne se reconnaîtrait plus. Elles partent ensemble.
-    sur.then(|| match a(c, fin) {
-        autre @ (':' | '-') => suite_de_paires(c, fin - 2, autre).0,
-        _ => fin,
-    })
+    sur.then_some(fin)
 }
 
 /// Le signe qui suit la paire écrite à `i`, si une suite de paires peut commencer là. En blancs,

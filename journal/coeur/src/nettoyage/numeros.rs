@@ -145,6 +145,17 @@ pub(super) fn ici(c: &[char], i: usize, sel: &Sel) -> Option<(usize, String)> {
     Some((fin, format!("{devant}{marque}")))
 }
 
+/// Ce qui est écrit à `i` annonce-t-il, au-delà de `apres`, une valeur qui ressemble à un numéro :
+/// tout de suite, ou derrière un signe (`clé de produit : …`) ?
+pub(super) fn annonce_un_numero(c: &[char], i: usize, apres: usize) -> bool {
+    let numero = |j| ressemble_a_un_numero(c, tant_que(c, j, |x| !lettre(x)));
+    annonce(c, i).is_some_and(|(debut, fin)| {
+        let debut = debut.max(apres);
+        let signe = (debut..fin).find(|j| signe_seul(a(c, *j)));
+        numero(debut) || signe.is_some_and(numero)
+    })
+}
+
 /// Douze chiffres hexadécimaux et plus d'une traite, même collés à un mot ; ou un identifiant
 /// unique entier (GUID).
 fn hexadecimal(c: &[char], i: usize) -> Option<usize> {
@@ -358,7 +369,7 @@ fn signe_apres_des_mots(c: &[char], debut: usize) -> bool {
 /// ligne) ressemblent-ils à un numéro ? L'un a un chiffre et au moins [`MORCEAU_MIN`] signes
 /// (lettres, chiffres, `-`) ; ou ils ont ensemble au moins [`CHIFFRES_MIN`] chiffres, de toute
 /// écriture. Un annonceur qui annonce toujours arrête le compte : la suite est à lui.
-pub(super) fn ressemble_a_un_numero(c: &[char], debut: usize) -> bool {
+fn ressemble_a_un_numero(c: &[char], debut: usize) -> bool {
     let (mut j, mut chiffres) = (debut, 0);
     for _ in 0..MORCEAUX {
         let (fin, dedans, numero) = morceau(c, j);
@@ -422,13 +433,14 @@ fn valeur(c: &[char], i: usize) -> (usize, Option<char>) {
     }
 }
 
-/// La fin du champ d'une valeur : la fin de la ligne ; `;` ou `|` ; ce qui la ferme si elle
-/// s'est ouverte (`"…"`, `(…)`) ; ou le mot annonceur suivant, sauf dans la balise qui ferme
-/// (`<serial>7XYZ1234</serial>` part en entier). Un signe collé entre deux lettres
-/// ou chiffres (`AB12;34`, `"AB12"34`) ne la finit pas : sans cela, la fin de la valeur resterait
-/// lisible. Une valeur sur la ligne suivante va jusqu'au bout de cette ligne, quoi qu'elle
-/// contienne. Une marque déjà posée (`#numéro-1a2b3c`) se passe en entier : le mot qu'elle
-/// contient n'annonce rien. Les blancs juste avant la fin restent.
+/// La fin du champ d'une valeur : la fin de la ligne ; `;` ou `|` ; ce qui la ferme si elle s'est
+/// ouverte (`"…"`, `(…)`) ; ou le mot annonceur suivant, sauf dans la balise qui ferme
+/// (`<serial>7XYZ1234</serial>` part en entier). Un signe collé entre deux lettres ou chiffres
+/// (`AB12;34`, `"AB12"34`) ne la finit pas : sans cela, la fin de la valeur resterait lisible. Une
+/// marque compte comme la donnée qu'elle remplace (`AB12;<chemin>`). Une valeur sur la ligne
+/// suivante va jusqu'au bout de cette ligne, quoi qu'elle contienne. Une marque déjà posée
+/// (`#numéro-1a2b3c`) se passe en entier : le mot qu'elle contient n'annonce rien. Les blancs juste
+/// avant la fin restent.
 fn fin_du_champ(c: &[char], valeur: Valeur) -> usize {
     let mut fin = valeur.debut;
     while let Some(&x) = c.get(fin) {
@@ -439,7 +451,8 @@ fn fin_du_champ(c: &[char], valeur: Valeur) -> usize {
             fin += n;
             continue;
         }
-        let colle = lettre(avant(c, fin)) && lettre(a(c, fin + 1));
+        let suit = || lettre(a(c, fin + 1)) || marques::longueur(c, fin + 1).is_some();
+        let colle = lettre(avant(c, fin)) && suit();
         let coupe = (matches!(x, ';' | '|') || Some(x) == valeur.ferme) && !colle;
         let balise = entre(c, fin.saturating_sub(2), fin) == ['<', '/'];
         let annonceur = || !lettre(avant(c, fin)) && !balise && valeur_annoncee(c, fin).is_some();
