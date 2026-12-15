@@ -254,10 +254,10 @@ mutations de `morceau`, `a_empreinte`, `releve` et `pas_de_veille`.
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A12h-1 | mineur, 5b | racine | Dans le banc, une mesure absente vaut zéro, et zéro passe (compteurs non lus, temps de processeur refusé, liste de fils vide) | corrigé selon nous, commit 17bce41 |
-| A12h-2 | mineur, 6 | racine | `CARTE.md` ne cite pas `theme_winit` | corrigé selon nous, commit 995b5af |
-| A12h-3 | mineur, 6 | racine | `ORGANIGRAMME.md` §12 garde un doute périmé sur les essais SendInput | corrigé selon nous, commit 995b5af |
-| A12h-4 | mineur, 1 | racine | L'en-tête de `examples/demo.rs` met dans le petit menu deux actions qui n'y sont pas | corrigé selon nous, commit 995b5af |
+| A12h-1 | mineur, 5b | racine | Dans le banc, une mesure absente vaut zéro, et zéro passe (compteurs non lus, temps de processeur refusé, liste de fils vide) | fermé au suivi n° 8 (17bce41) |
+| A12h-2 | mineur, 6 | racine | `CARTE.md` ne cite pas `theme_winit` | fermé au suivi n° 8 (995b5af) |
+| A12h-3 | mineur, 6 | racine | `ORGANIGRAMME.md` §12 garde un doute périmé sur les essais SendInput | fermé au suivi n° 8 (995b5af) |
+| A12h-4 | mineur, 1 | racine | L'en-tête de `examples/demo.rs` met dans le petit menu deux actions qui n'y sont pas | fermé au suivi n° 8 (995b5af) |
 
 **Un recul manqué par cet audit**, trouvé le 15 déc. à la lecture par l'Atelier de PowerPeek : depuis
 d119499, un chemin réseau collé derrière un « ? » (`mot?\\serveur\partage`) restait lisible au
@@ -267,3 +267,21 @@ et « % » collés devant. Ce qui reste lisible est dans `docs/SECURITE.md`, « 
 **L'audit de suivi n° 8 couvre les quatre A12h et tout le diff depuis 95e7116** (décision de
 l'Atelier Master, 15 déc.), et non plus eux seuls. À cause de ce recul, Vocalis et KVMSoft livrent sur
 le `main` qui porte ces corrections, et non sur 95e7116.
+
+## Huitième audit de suivi (15 déc., sur `main` 4a03311, diff 95e7116..4a03311)
+
+Rapport : `docs/audits/2026-12-15-suivi-8.md`. **Pas à la hauteur** : la correction du chemin réseau
+collé (c7a40ed, 776c596) a créé un recul majeur au journal. A12h-1 à A12h-4 sont fermés ; les six
+conditions passent ; le banc et la sobriété valent encore. La comparaison de 776c596 (« aucun n'est
+moins bien caché ») était fausse : elle n'essayait pas les formes du recul. Décisions de l'Atelier
+Master : corriger la cause, pas les exemples ; couvrir aussi ces formes en début de texte ; un essai
+au hasard garde la règle elle-même ; la comparaison avec 8a7287d est refaite et ses formes restent
+dans le dépôt ; aucun logiciel ne livre sur 4a03311 ni ne revient à 95e7116 ; puis un audit n° 9
+limité à `journal/coeur` et aux documents touchés.
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A12i-1 | **majeur**, 5a | `journal/coeur` | Derrière `...`, `…`, un point ou `%` collés, la règle réseau retire le premier mot et laisse lire la suite d'un chemin, d'un nom ou d'une adresse | ouvert |
+| A12i-2 | mineur, 5b | `journal/coeur` | L'essai des signes collés ne tire que des serveurs d'un seul mot | ouvert |
+| A12i-3 | mineur, 6 | racine | `SECURITE.md` : « quel que soit le signe » est faux, et ce qui reste lisible n'est pas tout dit | ouvert |
+| A12i-4 | mineur, 5a | `journal/coeur` | Deux adresses matérielles séparées par une insécable : la fin de la seconde reste lisible | ouvert |
