@@ -9,7 +9,6 @@ use windows::Win32::UI::Accessibility::{
     CUIAutomation, IUIAutomation, IUIAutomationElement, IUIAutomationInvokePattern,
     IUIAutomationValuePattern, TreeScope_Descendants, UIA_InvokePatternId, UIA_ValuePatternId,
 };
-use windows::core::BSTR;
 
 pub struct Uia(IUIAutomation);
 
@@ -49,17 +48,14 @@ impl Uia {
         }
     }
 
-    /// Écrit dans le champ « Nom du fichier ».
-    pub fn ecrire_nom(&self, boite: isize, texte: &str) -> bool {
+    /// Donne le clavier au champ « Nom du fichier » (le banc y tape ensuite, comme une personne :
+    /// une valeur posée par UIA n'est pas reprise par la boîte).
+    pub fn focaliser_nom(&self, boite: isize) -> bool {
         let Some(e) = self.element(boite, "1001") else {
             return false;
         };
         // SAFETY: voir `element`.
-        unsafe {
-            e.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
-                .and_then(|v| v.SetValue(&BSTR::from(texte)))
-                .is_ok()
-        }
+        unsafe { e.SetFocus() }.is_ok()
     }
 
     /// Appuie sur un bouton de la boîte (« 1 » : Enregistrer, « 2 » : Annuler).

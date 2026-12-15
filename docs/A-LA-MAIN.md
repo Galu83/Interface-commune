@@ -5,10 +5,43 @@ réglages de Windows. Huit lignes de `COMPORTEMENTS.md` attendent une vérificat
 (C-123, C-126, C-127, C-130, C-131, C-132, C-137, C-138), et l'ensemble des fenêtres n'a jamais
 été regardé en vrai depuis la refonte.
 
-**Jamais pendant les essais automatiques, jamais seul** : ces vérifications ouvrent une icône et
-des fenêtres sur le bureau. Elles se font quand le propriétaire est d'accord et présent : par
-lui, ou par une session qui pilote l'écran avec son accord. Trois d'entre elles touchent à ses
-réglages ou à ses dossiers (C-127, C-137, C-138) : **lui seul** les fait.
+**À la main, jamais pendant les essais automatiques, jamais seul** : ces vérifications ouvrent une
+icône et des fenêtres sur le bureau. Faites à la main, elles se font quand le propriétaire est
+d'accord et présent : par lui, ou par une session qui pilote l'écran avec son accord. Trois
+d'entre elles touchent à ses réglages ou à ses dossiers (C-127, C-137, C-138) : **lui seul** les
+fait. Le banc d'essai les fait toutes, sur une machine jetable (ci-dessous).
+
+## Le banc d'essai (GitHub)
+
+Les huit se font désormais **par le banc** (`examples/banc`, workflow `.github/workflows/banc.yml`),
+sur une machine Windows jetable de GitHub, jamais sur le PC du propriétaire : le banc refuse de
+tourner sans `GITHUB_ACTIONS=true`. Il lance `demo --compteurs`, fait les gestes ci-dessous (le
+message de rappel de l'icône, comme l'Explorateur le poste ; `SendInput` pour le clavier et la
+souris ; UI Automation pour la boîte « Enregistrer sous » de Windows), change les vrais réglages
+de cette machine (clair ou sombre, accent, historique du presse-papiers, taille du pointeur) et
+lit les compteurs. Les fenêtres d'egui ne se lisent pas par UI Automation (eframe sans
+AccessKit) : ce qu'elles montrent se lit aux points de l'écran, en mémoire seulement (clarté,
+teinte d'accent, encre de la ligne d'avis), jamais gardés ni envoyés.
+
+Le journal du passage ne dit que des compteurs et des verdicts, une ligne par vérification :
+`C-127 : OK <preuve>` ou `C-127 : ÉCART <ce qui manque>` ; un écart fait échouer le passage.
+
+**Le relancer** : envoyer la branche à vérifier vers une branche neuve `banc/…`
+(`git push origin HEAD:refs/heads/banc/<nom>`), ou lancer « Banc » à la main dans l'onglet
+Actions. Puis `gh run list --workflow banc.yml`, et `gh run view <numéro> --log`, en ne gardant
+que les lignes `C-…`. `BANC_DUREES: vraies` (dans `banc.yml`) garde les vraies durées (2 min de
+repos pour C-126, 10 min par fenêtre pour C-132) ; `courtes` (20 s) sert à mettre le banc au
+point et finit toujours en échec : ce n'est pas une preuve.
+
+**Les actions que le petit menu ne montre pas.** Le petit menu n'a que deux actions propres
+(règle de l'interface Windows 11, point 10 : « une ou deux » ; `ACTIONS_PROPRES_MAX` dans le
+cœur) : celui de `demo` montre « Dire bonjour » et « Ouvrir une fenêtre ». « Revoir l'alerte »,
+« Fenêtre de lecture » et « Signaler un problème » se demandent par un second lancement,
+`demo --action <clé>` (`alerte`, `lecture`, `signaler`). C'est le même chemin de code que le clic
+sur une ligne du menu : la ligne choisie appelle `Reglages::action(clé)` (`volet::faire`), et
+`--action` appelle la même méthode de `demo`, qui fait la même chose (seul le fil diffère : celui
+de l'icône au lieu de celui des fenêtres, une fois le menu caché). Chaque action faite est notée
+dans le fichier des compteurs (`note : action <clé>`).
 
 ## Préparer
 

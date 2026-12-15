@@ -570,3 +570,10 @@ pub fn ecart(a: &[[u8; 3]], b: &[[u8; 3]]) -> f64 {
         .count();
     changes as f64 / a.len() as f64
 }
+
+/// Les points rouges (un refus) et verts (une réussite) d'une ligne d'avis.
+pub fn rouges_verts(p: &[[u8; 3]]) -> (usize, usize) {
+    let rouge = |c: &&[u8; 3]| c[0] > 150 && c[1] < 100 && c[2] < 100;
+    let vert = |c: &&[u8; 3]| c[1] > 90 && c[0] < 90 && c[2] < 90;
+    (p.iter().filter(rouge).count(), p.iter().filter(vert).count())
+}

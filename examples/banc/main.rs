@@ -749,9 +749,13 @@ mod banc {
 
         /// La ligne d'avis, sous les boutons : son encre et son empreinte.
         fn avis(h: isize) -> (usize, u64) {
-            let z = bord::zone_cliente(h);
-            let p = bord::points([z[0] + 24, z[3] - 44, z[2] - 24, z[3] - 18]);
+            let p = Self::points_de_l_avis(h);
             (bord::encre(&p), bord::empreinte(&p))
+        }
+
+        fn points_de_l_avis(h: isize) -> Vec<[u8; 3]> {
+            let z = bord::zone_cliente(h);
+            bord::points([z[0] + 24, z[3] - 44, z[2] - 24, z[3] - 18])
         }
 
         /// Lit la copie qui vient d'être faite.
@@ -885,12 +889,18 @@ mod banc {
 
         /// Enregistre sous `dossier\NOM` (le chemin entier tapé dans le nom, puis Enregistrer).
         fn enregistrer_dans(&self, uia: &Uia, boite: isize, dossier: &Path) -> bool {
-            let ok =
-                uia.ecrire_nom(boite, &dossier.join(NOM).display().to_string()) && uia.appuyer(boite, "1");
-            // Une liste de complétion ouverte prend le premier appui : un second, si la boîte est là.
+            let _ = bord::premier_plan(boite);
+            let ok = uia.focaliser_nom(boite);
+            pause(300);
+            bord::touche_avec(VK_A.0, &[VK_CONTROL.0]);
+            let ok = ok && bord::taper(&dossier.join(NOM).display().to_string());
+            pause(500);
+            bord::touche(VK_RETURN.0);
+            // Une liste de complétion ouverte prend la première Entrée : une seconde, si la boîte est là.
             pause(1500);
-            if ok && self.vue(boite).is_some() && self.boite_dans(Duration::ZERO, Some(boite)).is_none() {
-                return uia.appuyer(boite, "1");
+            if self.vue(boite).is_some() && self.boite_dans(Duration::ZERO, Some(boite)).is_none() {
+                let _ = bord::premier_plan(boite);
+                bord::touche(VK_RETURN.0);
             }
             ok
         }
@@ -923,6 +933,7 @@ mod banc {
                 .as_deref()
                 .is_some_and(|t| comparable(t) == comparable(rapport));
             let (encre_reussite, _) = Self::avis(s.h);
+            let (_, verts_reussite) = bord::rouges_verts(&Self::points_de_l_avis(s.h));
             let _ = std::fs::remove_file(&fichier);
             // 2. Un autre dossier, choisi dans la boîte ; 3. la boîte s'en souvient.
             let autre = self.dossier.join("autre dossier");
@@ -961,7 +972,7 @@ mod banc {
                 ok,
                 &format!(
                     "nom proposé « {nom} » ; enregistré dans les Téléchargements de la machine {} ; relu, accents \
-                     justes {} ; avis de réussite ({encre_reussite} points d'encre) ; autre dossier choisi {} et \
+                     justes {} ; avis de réussite ({encre_reussite} points d'encre, {verts_reussite} verts) ; autre dossier choisi {} et \
                      retrouvé à la réouverture {} ; Annuler ne dit rien {} ({} points) ; {dit_refus} ; boîtes ouvertes \
                      {}/4 avant le dossier interdit ({} au clic sur le bouton) ; 2e boîte : nom écrit et appuyé {}, \
                      restée ouverte {}, fichier dans l'autre dossier {} / les Téléchargements {} ; 3e : {} / {}",
@@ -1008,10 +1019,13 @@ mod banc {
                 self.disparue(b);
             }
             pause(1200);
-            let ecrit = cible.exists();
+            let telechargements = dossier_telechargements().join(NOM);
+            let ecrit = cible.exists() || telechargements.exists();
             let _ = std::fs::remove_file(&cible);
+            let _ = std::fs::remove_file(&telechargements);
             let (encre, empreinte) = Self::avis(s.h);
-            let dit = encre >= 25 && empreinte != avant.1;
+            let (rouges, verts) = bord::rouges_verts(&Self::points_de_l_avis(s.h));
+            let dit = encre >= 25 && empreinte != avant.1 && rouges >= 20;
             // La boîte de Windows essaie d'écrire avant de rendre le chemin : elle refuse elle-même un
             // dossier interdit, et la bibliothèque ne le reçoit pas. Alors le refus sous les boutons
             // n'est pas joignable ainsi : il faut seulement que rien ne soit écrit ni dit réussi.
@@ -1023,13 +1037,15 @@ mod banc {
                     oui(envoye),
                     oui(ecrit),
                     if dit {
-                        format!("refus dit sous les boutons ({encre} points d'encre)")
+                        format!(
+                            "refus dit sous les boutons ({encre} points d'encre, {rouges} rouges, {verts} verts)"
+                        )
                     } else if par_windows {
                         "refusé par la boîte de Windows elle-même, rien dit sous les boutons (le refus sous les \
                          boutons n'est pas joignable ainsi : non prouvé)"
                             .to_string()
                     } else {
-                        "aucun refus vu".to_string()
+                        format!("aucun refus vu ({encre} points d'encre, {rouges} rouges, {verts} verts)")
                     }
                 ),
             )
