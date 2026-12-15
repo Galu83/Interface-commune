@@ -400,7 +400,9 @@ par `verifier-branche`.
 
 27. **Le banc d'essai et le thème sans winit** (15 déc.) :
     - **Le banc** (`examples/banc/`, lancé seulement sur GitHub par `.github/workflows/banc.yml`) :
-      quatre `#![allow]` au haut de `examples/banc/main.rs`, pour tout le banc. `expect_used`,
+      le lancement, l'ordre et les verdicts dans `banc.rs`, chaque vérification dans son fichier
+      (`banc/`), ce qui touche Windows dans `bord/`, par sujet. Quatre `#![allow]` au haut de
+      `examples/banc/main.rs`, la racine, valent pour tous ces fichiers. `expect_used`,
       `panic`, `indexing_slicing` et `too_many_lines` : un banc d'essai, que tout échec arrête.
       `let_underscore_must_use` : un appel de Windows raté se voit à ce que le banc relève
       ensuite. `print_stdout` : il écrit ses verdicts. `unsafe_code` : les gestes, le

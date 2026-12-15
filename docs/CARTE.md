@@ -98,6 +98,7 @@ que les logiciels n'aient rien à changer.
 | `examples/volet_pastilles.rs`, `volet_qui_grandit.rs` | le volet en captures sans fenêtre : pastilles, écrans pas vus, bandeau, alerte ; le volet qui grandit jusqu'à sa hauteur maximale |
 | `examples/mesure_ouverture.rs` | mesure l'ouverture du volet et du petit menu, image par image, fenêtre voilée (rien à l'écran) |
 | `examples/mesure_sobriete.rs` | mesure la sobriété (mémoire, images au repos, ouverture) contre l'ancienne version, sur GitHub seulement (`ESSAI_SOBRIETE`, workflow `sobriete.yml`, `docs/SOBRIETE.md`) |
+| `examples/banc/` | le banc des huit vérifications en vraies fenêtres (`docs/A-LA-MAIN.md`), sur GitHub seulement (workflow `banc.yml`) : `banc.rs` (lancement, ordre, verdicts), `banc/` (une vérification ou un groupe par fichier, les compteurs, les fenêtres), `bord.rs` et `bord/` (ce qu'il demande à Windows, par sujet), `boite.rs` (la boîte « Enregistrer sous ») |
 
 Tests (toutes les crates, journal compris) : `cargo test --workspace -q` ; avant un envoi : `cargo fmt --all --check`,
 `cargo clippy --workspace --all-targets -- -D warnings`, `cargo deny check`, et la documentation
