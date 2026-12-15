@@ -3,10 +3,10 @@
 
 use super::Caches;
 use super::DossierDuProfil;
-use super::adresses;
 use super::marques::{CHEMIN, SUITE};
 use crate::texte::{
-    a, avant, blanc_de_ligne, debut_de_mot, ecrit, entre, lettre, mal_lu, separe, suit, suit_mot, tant_que,
+    Morceau, a, avant, blanc_de_ligne, debut_de_mot, depuis, ecrit, entre, lettre, mal_lu, separe, suit,
+    suit_mot, tant_que,
 };
 
 /// Les dossiers d'Unix sous lesquels sont les fichiers de quelqu'un, à la racine.
@@ -56,6 +56,10 @@ pub(super) fn lecteur(c: &[char], i: usize) -> bool {
 pub(super) fn fin(c: &[char], i: usize) -> usize {
     let mut j = i;
     while let Some(&x) = c.get(j) {
+        if let Some(apres) = entre_crochets(c, j) {
+            j = apres;
+            continue;
+        }
         let arret = match x {
             '"' | '<' | '>' | '|' | '»' => true,
             ':' => {
@@ -77,6 +81,15 @@ pub(super) fn fin(c: &[char], i: usize) -> usize {
         j -= 1;
     }
     j
+}
+
+/// Où finit l'adresse IPv6 d'un serveur, écrite entre crochets à `i` (`[2001:db8::1]`).
+pub(super) fn entre_crochets(c: &[char], i: usize) -> Option<usize> {
+    if a(c, i) != '[' {
+        return None;
+    }
+    let adresse = tant_que(c, i + 1, |x| lettre(x) || matches!(x, ':' | '.' | '%'));
+    (adresse > i + 1 && a(c, adresse) == ']').then_some(adresse + 1)
 }
 
 /// Un dossier donné par l'appelant, sous toutes ses écritures.
@@ -105,32 +118,30 @@ fn remplace(c: &[char], apres: usize, marque: &str) -> (usize, String) {
     }
 }
 
-/// Tout autre chemin.
-pub(super) fn ici(c: &[char], i: usize) -> Option<(usize, String)> {
+/// Tout autre chemin. Le nom d'une variable ou d'une ruche du registre reste, hors du morceau : une
+/// donnée qu'il contiendrait est l'affaire de sa propre règle.
+pub(super) fn ici(c: &[char], i: usize) -> Option<Morceau> {
     let debut = i + prefixe(c, i);
     if lecteur(c, debut) {
-        return du_lecteur(c, debut);
+        return depuis(i, du_lecteur(c, debut));
     }
     // Derrière son lecteur (`C:`), ce n'est pas un chemin à part.
     if avant(c, i) == ':' && i >= 2 && lecteur(c, i - 2) {
         return None;
     }
     match a(c, i) {
-        '%' => {
-            let nom = entre_pourcents(c, i).filter(|fin| separe(a(c, *fin)))?;
-            // Son nom reste, sauf s'il contient une adresse (`50%00-11-…50%\x`).
-            let marque: String = if (i..nom).any(|j| adresses::ici(c, j).is_some()) {
-                CHEMIN.to_string()
-            } else {
-                c.get(i..nom)?.iter().collect()
-            };
-            Some(remplace(c, nom, &marque)).filter(|(fin, _)| *fin > nom)
-        }
-        x if separe(x) => sans_lecteur(c, i),
+        '%' => variable(c, i),
+        x if separe(x) => depuis(i, sans_lecteur(c, i)),
         _ => None,
     }
     .or_else(|| ruche(c, i))
-    .or_else(|| Some((relatif(c, i)?, CHEMIN.to_string())))
+    .or_else(|| depuis(i, relatif(c, i).map(|fin| (fin, CHEMIN.to_string()))))
+}
+
+/// `%NOM%\…` : la suite de la variable.
+fn variable(c: &[char], i: usize) -> Option<Morceau> {
+    let nom = entre_pourcents(c, i).filter(|fin| separe(a(c, *fin)))?;
+    depuis(nom, Some(remplace(c, nom, ""))).filter(|m| m.fin > nom)
 }
 
 /// `X:\…`.
@@ -244,7 +255,7 @@ fn sous_une_racine(c: &[char], i: usize) -> bool {
 }
 
 /// `HKCU\…` : la ruche reste (elle ne dit rien de personne), sa suite part.
-fn ruche(c: &[char], i: usize) -> Option<(usize, String)> {
+fn ruche(c: &[char], i: usize) -> Option<Morceau> {
     if separe(avant(c, i)) || !debut_de_mot(c, i) {
         return None;
     }
@@ -256,8 +267,7 @@ fn ruche(c: &[char], i: usize) -> Option<(usize, String)> {
     }
     let mot = tant_que(c, cle, |x| de_chemin(x) || separe(x));
     let fin = dernier_dossier(c, i, mot);
-    let ruche: String = entre(c, i, apres).iter().collect();
-    Some((fin, format!(r"{ruche}\{CHEMIN}")))
+    depuis(apres, Some((fin, format!(r"\{CHEMIN}"))))
 }
 
 /// Ce qui est à `i` peut-il commencer un nom de dossier ?

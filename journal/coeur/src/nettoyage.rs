@@ -21,7 +21,7 @@ pub use caches::{Caches, DossierDuProfil, NOMS_MAX, NomRefuse, Sel};
 pub use numeros::{ANNONCEURS, Annonceur, Colle};
 pub use plantage::{plantage, sans_citations};
 
-use crate::texte::{a, avant, couper, entre, lettre, remplacer, separe, tant_que, visibles};
+use crate::texte::{Morceau, avant, couper, depuis, entre, poser, reperer, reunir, separe, visibles};
 
 /// Le message le plus long gardé, en caractères (coupé **après** le nettoyage) : la ligne la plus
 /// longue, qu'il ne peut pas dépasser.
@@ -30,13 +30,10 @@ pub const MESSAGE_MAX: usize = crate::forme::LIGNE_MAX;
 /// Le texte le plus long donné au nettoyage, en octets (64 Kio) : voir [`borner`].
 pub const ENTREE_MAX: usize = 64 * 1024;
 
-/// Les passages au plus : ce que retire une règle peut en découvrir une autre ; presque toujours,
-/// le deuxième passage ne trouve plus rien.
+/// Les passages au plus. Le premier trouve tout ce que les règles reconnaissent dans le texte
+/// d'origine ; les suivants, ce qui ne se reconnaît qu'à côté d'une marque. Ils ne peuvent que
+/// cacher davantage, et presque toujours le deuxième ne trouve rien.
 const PASSAGES: usize = 4;
-
-/// À combien de lettres au plus de la fin d'un chemin ou d'une adresse commence une donnée qu'ils
-/// couperaient : voir [`sans_couper`].
-const COUPEE_MAX: usize = 256;
 
 /// Un message nettoyé. Seul ce module sait en fabriquer un : le compilateur empêche d'écrire au
 /// journal une ligne qui n'est pas passée par lui.
@@ -119,93 +116,73 @@ pub fn nettoyer(texte: &str, caches: &Caches, sel: &Sel) -> Nettoye {
     Nettoye(couper(&propre, MESSAGE_MAX))
 }
 
-/// Une règle : à la lettre `i` du message, ce qu'elle reconnaît (jusqu'où) et par quoi elle le
+/// Une règle : à la lettre `i` du message, ce qu'elle reconnaît (d'où à où) et par quoi elle le
 /// remplace ; elle reçoit les noms à cacher et le sel, qu'elle s'en serve ou non.
-type Regle = fn(&[char], usize, &Caches, &Sel) -> Option<(usize, String)>;
+type Regle = fn(&[char], usize, &Caches, &Sel) -> Option<Morceau>;
 
-/// Les règles, dans l'ordre où elles passent (celui de l'organigramme, §2). Une donnée privée de
-/// plus : sa règle prend sa place ici, et nulle part ailleurs ; oubliée ici, le compilateur dit
-/// qu'elle ne sert à rien. Une marque neuve qu'elle pose va dans `marques::MARQUES`.
-const REGLES: [Regle; 3] = [
-    // Ensemble, pour que la première donnée commencée dans la ligne l'emporte : cherchées à part,
-    // l'une couperait l'autre, et la moitié qui reste ne se reconnaîtrait plus.
+/// Les règles (celles de l'organigramme, §2). Chacune lit le texte d'origine, sans rien savoir des
+/// autres ; leur ordre ne dit que la marque posée quand deux commencent à la même lettre. Une
+/// donnée privée de plus : sa règle prend sa place ici, et nulle part ailleurs ; oubliée ici, le
+/// compilateur dit qu'elle ne sert à rien. Une marque neuve qu'elle pose va dans
+/// `marques::MARQUES`.
+const REGLES: [Regle; 6] = [
+    |c, i, _, sel| depuis(i, appareils::ici(c, i, sel)),
+    |c, i, _, _| depuis(i, reseau::ici(c, i)),
     |c, i, caches, sel| {
-        if let Some(appareil) = appareils::ici(c, i, sel) {
-            return sans_couper(c, i, appareil, caches, sel);
-        }
-        let trouve = un_chemin(c, i, caches)
-            .or_else(|| adresses::ici(c, i))
-            .or_else(|| un_nom_entame(c, i, caches, sel))?;
-        let (fin, neuf) = sans_couper(c, i, trouve, caches, sel)?;
-        let bout = chemins::dernier_dossier(c, i, fin);
-        sans_couper(c, i, (bout, neuf), caches, sel)
+        // Un identifiant d'appareil a des `\`, mais n'est pas un chemin : il garde sa marque.
+        depuis(
+            i,
+            appareils::ici(c, i, sel).or_else(|| chemins::dossier_connu(c, i, caches)),
+        )
+        .or_else(|| chemins::ici(c, i))
     },
+    |c, i, _, _| depuis(i, adresses::ici(c, i)),
     |c, i, _, sel| numeros::ici(c, i, sel),
-    |c, i, caches, sel| noms::ici(c, i, caches, sel),
+    |c, i, caches, sel| depuis(i, noms::ici(c, i, caches, sel)),
 ];
 
-/// Toutes les règles, une fois, dans l'ordre de `REGLES`.
+/// Toutes les règles, une fois : repérer d'abord tout ce qu'elles reconnaissent, puis remplacer
+/// d'un coup. Aucune ne peut ainsi découvrir ce qu'une autre cachait.
 fn un_passage(texte: &str, caches: &Caches, sel: &Sel) -> String {
-    REGLES.iter().fold(texte.to_string(), |t, regle| {
-        remplacer(&t, |c, i| regle(c, i, caches, sel))
+    let c: Vec<char> = texte.chars().collect();
+    poser(&c, &tout_reperer(&c, caches, sel))
+}
+
+/// Les morceaux du texte à cacher, en ordre, et disjoints.
+fn tout_reperer(c: &[char], caches: &Caches, sel: &Sel) -> Vec<Morceau> {
+    REGLES.iter().fold(Vec::new(), |mut trouves, regle| {
+        let neufs = reperer(c, |c, i| {
+            regle(c, i, caches, sel).filter(|m| !morceau_d_un_nom(c, i, m, &trouves))
+        });
+        trouves.extend(neufs);
+        reunir(trouves)
     })
 }
 
-/// Un chemin, réseau ou non.
-fn un_chemin(c: &[char], i: usize, caches: &Caches) -> Option<(usize, String)> {
-    reseau::ici(c, i)
-        .or_else(|| chemins::dossier_connu(c, i, caches))
-        .or_else(|| chemins::ici(c, i))
-}
-
-/// Un nom à cacher dont un chemin prendrait la fin (`Nom Prénom\a\b`), ou qu'il suivrait sans rien
-/// entre eux (`Nom\\?\C:\a`, qui deviendrait `NomC:\…`) : il part avec lui.
-fn un_nom_entame(c: &[char], i: usize, caches: &Caches, sel: &Sel) -> Option<(usize, String)> {
-    let (nom, _) = noms::ici(c, i, caches, sel)?;
-    (i + 1..=nom).find_map(|j| un_chemin(c, j, caches).filter(|(fin, _)| *fin > nom))
-}
-
-/// Ce qu'une règle a trouvé à `i` (un appareil, un chemin, une adresse), mené jusqu'au bout : jamais
-/// au milieu d'une donnée qu'une autre règle aurait cachée en entier (`\\Nom Prénom`,
-/// `\\00:11:…`). La moitié qui resterait ne se reconnaîtrait plus : elle part avec le reste.
-fn sans_couper(
-    c: &[char],
-    i: usize,
-    (mut fin, neuf): (usize, String),
-    caches: &Caches,
-    sel: &Sel,
-) -> Option<(usize, String)> {
-    // Le mot qui annonce un numéro part avec la phrase derrière un chemin (`D:\x, série : …`) : le
-    // numéro aussi. Un dossier d'un chemin complet (`D:\Série : …`), seulement devant ce qui
-    // ressemble à un numéro : sans cela, l'erreur qui suit ne se lirait plus.
-    let mot = tant_que(c, i, separe);
-    let seul = mot > i && !entre(c, mot, fin).iter().any(|x| separe(*x));
-    let tout_annonce = seul || neuf.ends_with(marques::CHEMIN);
-    let annonce = |j, fin| {
-        let blanc = avant(c, j).is_whitespace() || ",;(".contains(avant(c, j));
-        // Le serveur lui-même (`\\S/N AB12`, qui a son propre `/`).
-        let serveur = j == mot && mot > i;
-        tout_annonce || blanc || serveur || numeros::annonce_un_numero(c, j, fin)
-    };
-    // Ce qui commence juste derrière une marque finie par une lettre (`#numéro-…`) y serait collé,
-    // et ne se reconnaîtrait plus : il part aussi.
-    let collee = neuf.ends_with(lettre);
-    let mut j = i + 1;
-    while j < fin || (collee && j == fin && lettre(a(c, j))) {
-        // Plus loin de la fin, tout relire à chaque lettre traînerait.
-        j = j.max(fin.saturating_sub(COUPEE_MAX));
-        if let Some(n) = marques::longueur(c, j) {
-            j += n;
-            continue;
-        }
-        let bouts = [
-            un_chemin(c, j, caches),
-            adresses::ici(c, j),
-            noms::ici(c, j, caches, sel),
-            numeros::ici(c, j, sel).filter(|_| annonce(j, fin)),
-        ];
-        fin = bouts.into_iter().flatten().fold(fin, |f, (bout, _)| f.max(bout));
-        j += 1;
+/// La seule exception : un mot qui annonce un numéro n'en annonce pas s'il n'est qu'un morceau d'un
+/// nom déjà repéré, le dossier d'un chemin complet (`D:\Série : accès refusé`), une adresse
+/// (`nas-serial.example.com : absent`) ou un identifiant d'appareil, et que rien derrière ce nom ne
+/// ressemble à un numéro. Sans elle, l'erreur ne se lirait plus. `trouves` : ce que les règles
+/// d'avant ont repéré.
+fn morceau_d_un_nom(c: &[char], i: usize, numero: &Morceau, trouves: &[Morceau]) -> bool {
+    let x = avant(c, i);
+    let annonce = numero.debut > i && numero.neuf.starts_with('#');
+    if !annonce || x.is_whitespace() || ",;(".contains(x) {
+        return false;
     }
-    Some((fin, neuf))
+    let devant = trouves.partition_point(|m| m.debut < i);
+    let nom = trouves
+        .get(..devant)
+        .and_then(<[Morceau]>::last)
+        .filter(|m| m.fin > i);
+    nom.is_some_and(|m| {
+        // Le serveur lui-même (`\\S/N AB12`) n'est le dossier de personne ; d'un chemin sans
+        // lecteur, rien ne dit où il finit.
+        let serveur = m.neuf == marques::RESEAU && entre(c, m.debut, i).iter().all(|x| separe(*x));
+        let sans_lecteur = m.neuf.ends_with(marques::CHEMIN);
+        !serveur && !sans_lecteur && !numeros::annonce_un_numero(c, i, m.fin)
+    })
 }
+
+#[cfg(test)]
+mod essais;

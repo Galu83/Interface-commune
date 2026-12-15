@@ -112,34 +112,87 @@ pub(crate) fn visibles(texte: &str) -> String {
         .collect()
 }
 
-/// Le texte, où chaque endroit que `regle` reconnaît est remplacé : elle reçoit les lettres et
-/// une position, et rend où finit ce qu'elle remplace, et par quoi. Une marque déjà posée
-/// (`<adresse>`, `#numéro-1a2b3c`…) passe telle quelle.
+/// Un morceau du texte à remplacer : de `debut` à `fin`, par `neuf`.
+pub(crate) struct Morceau {
+    pub debut: usize,
+    pub fin: usize,
+    pub neuf: String,
+}
+
+/// Ce qu'une règle a trouvé à `debut` même : où il finit, et ce qui le remplace.
+pub(crate) fn depuis(debut: usize, trouve: Option<(usize, String)>) -> Option<Morceau> {
+    trouve.map(|(fin, neuf)| Morceau { debut, fin, neuf })
+}
+
+/// Les dernières lettres d'une donnée que sa règle relit. Toutes les relire ferait croître le temps
+/// comme le carré d'une longue ligne (`hid#hid#hid#…`).
+const RELUES: usize = 64;
+
+/// Tout ce que `regle` reconnaît dans le texte, sans rien y changer : elle reçoit les lettres et une
+/// position. Une marque déjà posée (`<adresse>`, `#numéro-1a2b3c`…) se passe : rien n'y commence.
+///
+/// Une donnée peut en entamer une autre de la même règle (`a\b\C:/x` finit au `:`) : celle qui
+/// commence dans les [`RELUES`] dernières lettres prises, et va plus loin, est prise aussi.
+pub(crate) fn reperer(c: &[char], mut regle: impl FnMut(&[char], usize) -> Option<Morceau>) -> Vec<Morceau> {
+    let (mut trouves, mut i) = (Vec::new(), 0);
+    // Jusqu'où va ce qui est déjà pris.
+    let mut pris = 0;
+    while i < c.len() {
+        if let Some(n) = marques::longueur(c, i) {
+            i += n;
+            continue;
+        }
+        let trouve = regle(c, i).filter(|m| m.fin > i.max(pris));
+        i += 1;
+        if let Some(morceau) = trouve {
+            pris = morceau.fin;
+            i = i.max(pris.saturating_sub(RELUES));
+            trouves.push(morceau);
+        }
+    }
+    trouves
+}
+
+/// Les morceaux dans l'ordre du texte, ceux qui se chevauchent réunis en un seul : il part de l'un
+/// au bout de l'autre, sous ce que pose le premier commencé (à égalité, le premier de la liste).
+pub(crate) fn reunir(mut morceaux: Vec<Morceau>) -> Vec<Morceau> {
+    morceaux.sort_by_key(|m| m.debut);
+    let mut reunis: Vec<Morceau> = Vec::with_capacity(morceaux.len());
+    for morceau in morceaux {
+        match reunis.last_mut() {
+            Some(dernier) if morceau.debut < dernier.fin => dernier.fin = dernier.fin.max(morceau.fin),
+            _ => reunis.push(morceau),
+        }
+    }
+    reunis
+}
+
+/// Le texte, chaque morceau remplacé : en ordre, et aucun n'en chevauche un autre.
+pub(crate) fn poser(c: &[char], morceaux: &[Morceau]) -> String {
+    let (mut sortie, mut lu) = (String::with_capacity(c.len()), 0);
+    for morceau in morceaux {
+        sortie.extend(entre(c, lu, morceau.debut));
+        sortie.push_str(&morceau.neuf);
+        lu = morceau.fin;
+    }
+    sortie.extend(entre(c, lu, c.len()));
+    sortie
+}
+
+/// Le texte, où chaque endroit qu'une seule règle reconnaît est remplacé, l'un après l'autre : rien
+/// ne commence dans ce qui est déjà pris.
 pub(crate) fn remplacer(
     texte: &str,
     mut regle: impl FnMut(&[char], usize) -> Option<(usize, String)>,
 ) -> String {
     let c: Vec<char> = texte.chars().collect();
-    let mut sortie = String::with_capacity(texte.len());
-    let mut i = 0;
-    while let Some(&x) = c.get(i) {
-        if let Some(n) = marques::longueur(&c, i) {
-            sortie.extend(entre(&c, i, i + n));
-            i += n;
-            continue;
-        }
-        match regle(&c, i) {
-            Some((fin, neuf)) if fin > i => {
-                sortie.push_str(&neuf);
-                i = fin;
-            }
-            Some(_) | None => {
-                sortie.push(x);
-                i += 1;
-            }
-        }
-    }
-    sortie
+    let mut pris = 0;
+    let seuls = reperer(&c, |c, i| {
+        let trouve = if i < pris { None } else { depuis(i, regle(c, i)) };
+        pris = trouve.as_ref().map_or(pris, |m| m.fin);
+        trouve
+    });
+    poser(&c, &seuls)
 }
 
 /// Le texte, `max` caractères au plus ; coupé, il finit par `…`.

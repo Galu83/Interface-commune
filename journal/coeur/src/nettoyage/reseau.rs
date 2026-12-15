@@ -47,8 +47,7 @@ pub(super) fn ici(c: &[char], i: usize) -> Option<(usize, String)> {
 /// ressemble à un serveur. Une adresse IPv6 s'écrit entre crochets.
 fn fin_du_serveur(c: &[char], i: usize) -> Option<usize> {
     let fin = if a(c, i) == '[' {
-        let adresse = tant_que(c, i + 1, |x| lettre(x) || matches!(x, ':' | '.' | '%'));
-        (adresse > i + 1 && a(c, adresse) == ']').then_some(adresse + 1)?
+        chemins::entre_crochets(c, i)?
     } else {
         let nom = tant_que(c, i, |x| matches!(x, '_' | '-'));
         lettre(a(c, nom)).then(|| {

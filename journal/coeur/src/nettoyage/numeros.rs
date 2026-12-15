@@ -8,7 +8,9 @@
 //! longue suite hexadécimale) se reconnaissent à leur forme.
 
 use super::{Sel, marques};
-use crate::texte::{JOINTURE, a, avant, blanc_de_ligne, entre, lettre, plier, suit, suit_mot, tant_que};
+use crate::texte::{
+    JOINTURE, Morceau, a, avant, blanc_de_ligne, entre, lettre, plier, suit, suit_mot, tant_que,
+};
 
 /// Une suite hexadécimale compte comme un numéro à partir de cette longueur.
 const HEXA_MIN: usize = 12;
@@ -138,11 +140,12 @@ const OUVRANTS: [(char, char); 7] = [
     ('[', ']'),
 ];
 
-pub(super) fn ici(c: &[char], i: usize, sel: &Sel) -> Option<(usize, String)> {
+/// Le numéro écrit ou annoncé à `i` : le morceau ne contient que sa valeur, pas le mot qui
+/// l'annonce.
+pub(super) fn ici(c: &[char], i: usize, sel: &Sel) -> Option<Morceau> {
     let (debut, fin) = annonce(c, i).or_else(|| Some((i, compte(c, i).or_else(|| hexadecimal(c, i))?)))?;
-    let devant: String = entre(c, i, debut).iter().collect();
-    let marque = marques::numero(&sel.empreinte(entre(c, debut, fin).iter().copied()));
-    Some((fin, format!("{devant}{marque}")))
+    let neuf = marques::numero(&sel.empreinte(entre(c, debut, fin).iter().copied()));
+    Some(Morceau { debut, fin, neuf })
 }
 
 /// Ce qui est écrit à `i` annonce-t-il, au-delà de `apres`, une valeur qui ressemble à un numéro :
@@ -442,25 +445,20 @@ fn valeur(c: &[char], i: usize) -> (usize, Option<char>) {
 /// ouverte (`"…"`, `(…)`) ; ou le mot annonceur suivant, sauf dans la balise qui ferme
 /// (`<serial>7XYZ1234</serial>` part en entier). Un signe collé entre deux lettres ou chiffres
 /// (`AB12;34`, `"AB12"34`) ne la finit pas : sans cela, la fin de la valeur resterait lisible. Une
-/// marque compte comme la donnée qu'elle remplace (`AB12;<chemin>`). Une valeur sur la ligne
-/// suivante va jusqu'au bout de cette ligne, quoi qu'elle contienne. Une marque déjà posée
-/// (`#numéro-1a2b3c`) se passe en entier : le mot qu'elle contient n'annonce rien. Les blancs juste
-/// avant la fin restent.
+/// valeur sur la ligne suivante va jusqu'au bout de cette ligne, quoi qu'elle contienne. Une marque
+/// déjà posée (`#numéro-1a2b3c`) se passe en entier : le mot qu'elle contient n'annonce rien. Les
+/// blancs juste avant la fin restent.
 fn fin_du_champ(c: &[char], valeur: Valeur) -> usize {
     let mut fin = valeur.debut;
-    let mut derriere_une_marque = false;
     while let Some(&x) = c.get(fin) {
         if fin_de_ligne(x) {
             break;
         }
         if let Some(n) = marques::longueur(c, fin) {
             fin += n;
-            derriere_une_marque = true;
             continue;
         }
-        let suit = || lettre(a(c, fin + 1)) || marques::longueur(c, fin + 1).is_some();
-        let colle = (derriere_une_marque || lettre(avant(c, fin))) && suit();
-        derriere_une_marque = false;
+        let colle = lettre(avant(c, fin)) && lettre(a(c, fin + 1));
         let coupe = (matches!(x, ';' | '|') || Some(x) == valeur.ferme) && !colle;
         let balise = entre(c, fin.saturating_sub(2), fin) == ['<', '/'];
         let annonceur = || !lettre(avant(c, fin)) && !balise && valeur_annoncee(c, fin).is_some();

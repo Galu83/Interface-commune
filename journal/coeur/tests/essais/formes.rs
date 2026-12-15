@@ -337,6 +337,164 @@ pub const TROUVEES: &[Donnee] = &[
         &["77"],
     ),
     ("%//2001:db8::77\\/./2001:db8::77lu .\\\\POSTE-INVENTE", &["77"]),
+    (
+        "fin,\\\\zorglub@example.com)fin ?\\\\\\zorglub@SSL\\commun\\\\?//\\\\[2001:db8::77]\\commun;fin",
+        &["commun"],
+    ),
+    (
+        "C:\\a b.txt //02 00 5E AA BB CC\u{a0}02:00:5E:DD:EE:FF\\\\.\\\\\\zorglub@SSL\\commun puis a béHélène Inventée\\",
+        &["hélène", "inventée"],
+    ),
+    (
+        "mot ...zorglub.local:8080/plan\\\\.\\\\\\\\\\\\[2001:db8::77]\\commun;fin",
+        &["commun"],
+    ),
+    (
+        "fin,zorglub.local:8080/plan)a\\b//\\\\[2001:db8::77]\\commun;fin",
+        &["commun"],
+    ),
+    (
+        "http:/\\\\zorglub)mot../\\\\?\\C:\\Zorglub\\plan.txt\\/.\\\\\\\\[2001:db8::77]\\commun\\",
+        &["commun"],
+    ),
+    (
+        "~\\02-00-5e-aa-bb-cc : lumot ...zorglub.local:8080/plan\\\\.//\\\\[2001:db8::77]\\commun;fin",
+        &["commun"],
+    ),
+    (
+        "%%zorglub.local:8080/plan\\12\\\\\\\\[2001:db8::77]\\commun puis a bmot (2).\\\\\\\\C:\\Users\\exemple\\Zorglub, vu",
+        &["commun"],
+    ),
+    (
+        "*/\\\\zorglub puis a b[x]/\\\\2001-db8--77.ipv6-literal.net\\commun\\/./\\\\[2001:db8::77]\\commun »",
+        &["commun"],
+    ),
+    (
+        "\nzorglub.local:8080/plan\\mot/\\\\[2001:db8::77]\\commun;fin",
+        &["commun"],
+    ),
+    (
+        "a\\b.zorglub.local:8080/plan\\\\.\\\\\\zorglub@SSL\\commun\\é02 00 5E AA BB CC, vu",
+        &["5e", "aa", "bb", "cc"],
+    ),
+    (
+        "–\\\\2001:db8::77, vufin!Documents\\Zorglub Mon\\plan.txt\\\\./\\\\[2001:db8::77]\\commun puis a b",
+        &["commun"],
+    ),
+    (
+        "a\\b.../helene_inventee\\/.\\\\https://example.com/zorglub, vu122001:db8::77, vu",
+        &["2001"],
+    ),
+    (
+        "-//Hélène Inventée@C:\\Users\\exemple\\Zorglub puis a b12\\\\zorglub@example.com (os error 5)",
+        &["hélène"],
+    ),
+    (
+        "%%zorglub.local:8080/plana\\b\\\\\\[2001:db8::77]\\commun, vu50 %\\\\Casque de Zoé, vu",
+        &["commun"],
+    ),
+    (
+        "x zorglub.local:8080/plan\\12//\\\\[2001:db8::77]\\commun »a:/POSTE-INVENTE (os error 5)",
+        &["commun"],
+    ),
+    (
+        "=zorglub.local:8080/plan)a\\b\\\\\\\\\\\\[2001:db8::77]\\commun\nfin",
+        &["commun"],
+    ),
+    (
+        "&\\\\\\\\192.0.2.77:8080 puis a b /\\\\zorglub@SSL\\commun\\\\?\\\\\\\\[2001:db8::77]\\commun\"",
+        &["commun"],
+    ),
+    (
+        "« zorglub.local:8080/plan\\mot//\\\\[2001:db8::77]\\commun\nfin",
+        &["commun"],
+    ),
+    (
+        "lu %NOM%Casque de Zoé@C:\\Users\\exemple\\Zorglub, vu",
+        &["casque"],
+    ),
+    (
+        "mot?\\\\\\\\\\\\zorglub\\commun\\plan.txt\\/?\\\\\\\\\\\\[2001:db8::77]\\commun\\/?\\\\[2001:db8::77]\\commun (os error 5)",
+        &["commun"],
+    ),
+    (
+        "fin,\\\\02 00 5E AA BB CC\u{a0}02:00:5E:DD:EE:FF\\\\nas.C:\\Users\\exemple\\Zorglub\\\\?/\\\\[2001:db8::77]\\commun;fin",
+        &["commun"],
+    ),
+    (
+        "’\\Casque de Zoé@C:\\Users\\exemple\\Zorglub)$02 00 5E AA BB CC\u{a0}02:00:5E:DD:EE:FF)",
+        &["casque"],
+    ),
+    (
+        "ézorglub.local:8080/plan\\\\.\\\\\\[2001:db8::77]\\commun (os error 5)",
+        &["commun"],
+    ),
+    (
+        "\"\\\\Hélène Inventée)« \\\\zorglub\\commun, privé\\plan.txt\\\\?//\\\\[2001:db8::77]\\commun",
+        &["commun"],
+    ),
+    (
+        "_zorglub.local:8080/plan\\\\.\\\\\\[2001:db8::77]\\commun",
+        &["commun"],
+    ),
+    (
+        "a\\b/02 00 5E AA BB CC\u{a0}02:00:5E:DD:EE:FF puis a b~\\a.\\\\\\\\C:\\Users\\exemple\\Zorglub\\/.\\\\\\[2001:db8::77]\\commun\\",
+        &["commun"],
+    ),
+    (
+        "xC://\\\\[2001:db8::77]\\commun puis a b'//C:\\Zorglub\\plan.txt\\/?\\\\\\[2001:db8::77]\\commun\nfin",
+        &["commun"],
+    ),
+    (
+        "..\\\\\\\\02 00 5E AA BB CC)a%b%\\\\\\\\_zorglub\\commun\\/?\\\\\\\\\\\\[2001:db8::77]\\commun »",
+        &["commun"],
+    ),
+    (
+        "lu %NOM%/HKCU\\Software\\Zorglub\nfin\"zorglub.local:8080/plan\\é\\\\\\[2001:db8::77]\\commun;fin",
+        &["commun"],
+    ),
+    (
+        "a\\b...\\\\192.0.2.77:8080, vuC:\\a b.txt //C:/Zorglub Mon/plan.txt\\\\?//\\\\[2001:db8::77]\\commun (os error 5)",
+        &["commun"],
+    ),
+    (
+        "C:\\\\\\\\192.0.2.77:8080a%b%\\\\\\\\C:/Zorglub Mon/plan.txt\\/?\\\\\\\\[2001:db8::77]\\commun\nfin",
+        &["commun"],
+    ),
+    ("+/Casque de Zoé@C:\\Users\\exemple\\Zorglub\"", &["casque"]),
+    (
+        "C:zorglub.local:8080/plan)a\\b\\\\\\\\[2001:db8::77]\\commun\\",
+        &["commun"],
+    ),
+    (
+        "fin;zorglub.local:8080/plan\\\\./\\\\[2001:db8::77]\\commun puis a b",
+        &["commun"],
+    ),
+    (
+        "motzorglub.local:8080/plan\\mot\\\\\\[2001:db8::77]\\commun\nfin",
+        &["commun"],
+    ),
+    (
+        "12\\Casque de Zoé@D:\\Comptes\\Hélène Inventée\\x (os error 5)",
+        &["casque"],
+    ),
+    (
+        "mot ….zorglub.local:8080/plan)a\\b\\\\\\\\[2001:db8::77]\\commun, vu",
+        &["commun"],
+    ),
+];
+
+/// Trouvées aussi au hasard, mais aucune règle ne les reconnaît : un serveur collé à un mot. Elles
+/// sont déclarées dans `docs/SECURITE.md`, « Ce qui n'est pas couvert ».
+pub const DECLAREES: &[Donnee] = &[
+    (
+        "é\\\\\\\\-zorglub\\\\?\\\\\\Hélène Inventée\\\\plan.txt\"lu=\\Hélène  Inventée, lu\nfin",
+        &["zorglub"],
+    ),
+    (
+        "12///zorglub:8080/commun\\/?/\\\\zorglub)\\.\\Hélène  Inventée, lu : lu",
+        &["commun"],
+    ),
 ];
 
 /// Toutes les formes : le début, ce qui colle, la donnée, et ce qui ne doit pas en rester.

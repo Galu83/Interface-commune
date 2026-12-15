@@ -155,14 +155,15 @@ fn un_signe_colle_ne_cache_pas_un_chemin_reseau() {
         (r"..\\dossier", "..<réseau>"),
         (r"lu .\\dossier", "lu .<réseau>"),
         // Une variable garde son nom, sa suite part.
-        (r"lu %INVENTE%\\dossier", r"lu %INVENTE%\…"),
+        (r"lu %INVENTE%\dossier", r"lu %INVENTE%\…"),
+        (r"lu %INVENTE%\\dossier", "lu %INVENTE%<réseau>"),
         // Les deux `?` du préfixe `\??\` retiennent le chemin, même loin dans la ligne.
         (r"voir \??\\UNC", r"voir \??\\UNC"),
         (r"voir C:\??\\x", r"voir C:\…"),
     ]);
     // Le plus long nom de variable que les règles lisent : 64 signes.
     let variable = format!("lu %{}%", "NOM_".repeat(16));
-    assert_eq!(propre(&format!(r"{variable}\\dossier")), format!(r"{variable}\…"));
+    assert_eq!(propre(&format!(r"{variable}\dossier")), format!(r"{variable}\…"));
 }
 
 /// Ce qu'une règle retire n'en coupe jamais une autre : chaque forme d'ici laissait lire sa fin, ou
@@ -176,7 +177,7 @@ fn une_donnee_n_est_jamais_coupee() {
         (r"…\\Hélène Inventée, vu", "…<réseau>, vu"),
         (r"mot...\\C:\Zorglub\plan.txt : lu", r"mot...\\C:\… : lu"),
         (r"50%\\00:1A:2B:3C:4D:5E, vu", "50%<réseau>, vu"),
-        (r"\\série : AB12 3456", "<réseau>"),
+        (r"\\série : AB12 3456", "<réseau> : #*"),
         // Un port, une adresse IPv6, un souligné.
         (r"\\nas-inventé:8080\commun\x : lu", "<réseau> : lu"),
         (r"\\[2001:db8::77]\commun : lu", "<réseau> : lu"),
@@ -185,8 +186,8 @@ fn une_donnee_n_est_jamais_coupee() {
         // Le préfixe d'un appareil, puis un nom à blancs.
         (r"\\.\Zorglub Privé\x : lu", "#* : lu"),
         // Un chemin commencé au milieu d'un nom ou d'une adresse.
-        (r"lu Hélène Inventée\a\b.txt, vu", "lu <chemin>, vu"),
-        (r"lu Hélène Inventée\\?\C:\a", r"lu C:\…"),
+        (r"lu Hélène Inventée\a\b.txt, vu", "lu <nom#*>, vu"),
+        (r"lu Hélène Inventée\\?\C:\a", r"lu <nom#*>C:\…"),
         (r"02:00:5E:AA:BB:CC\a\b, vu", "<adresse>, vu"),
         // Un chemin relatif entre apostrophes, derrière un tiret ou un séparateur seul.
         (r"lu 'Documents\Mes lettres\x.txt", "lu <chemin>"),
@@ -194,14 +195,14 @@ fn une_donnee_n_est_jamais_coupee() {
         (r"lu \Documents\Privé\x", "lu <chemin>"),
         (r"un \d ou \w, \d+ \w+", r"un \d ou \w, \d+ \w+"),
         // Le numéro qu'annonce un mot parti avec un chemin ; l'erreur derrière un dossier reste.
-        (r"D:\x.txt, série : AB12 3456", r"D:\…"),
-        (r"D:\Série : AB12 3456", r"D:\…"),
+        (r"D:\x.txt, série : AB12 3456", r"D:\… : #*"),
+        (r"D:\Série : AB12 3456", r"D:\… : #*"),
         (r"D:\Série : absent (os error 5)", r"D:\… : absent (os error 5)"),
         (r"D:\Clés\série.txt : absent", r"D:\… : absent"),
         (r"\\nas\Série : absent", "<réseau> : absent"),
         ("nas-serial.example.com : absent", "<adresse> : absent"),
-        (r"D:\x.txt, série : ABCDEF", r"D:\…"),
-        (r"D:\x.txt (série : ABCDEF", r"D:\…"),
+        (r"D:\x.txt, série : ABCDEF", r"D:\… : #*"),
+        (r"D:\x.txt (série : ABCDEF", r"D:\… : #*"),
         // Un port dans un chemin ; une adresse au bout d'un chemin qui porte déjà une marque.
         (r"D:\x vers \\nas:8080\commun : lu", r"D:\… : lu"),
         (r"a\#numéro-a1b2c3\b\00:1A:2B:3C:4D:5E", "<chemin>"),
@@ -209,7 +210,7 @@ fn une_donnee_n_est_jamais_coupee() {
         // La marque qui remplace une donnée ne finit pas le numéro annoncé devant elle.
         (r"série : AB12;fin\\a\b et c\d", "série : #*"),
         // Un nom de variable qui contient une adresse ; un nom collé à une adresse.
-        (r"a%02-00-5e-aa-bb-cc50%\x", r"a<chemin>\…"),
+        (r"a%02-00-5e-aa-bb-cc50%\x", r"a%<adresse>50%\…"),
         (r"Hélène Inventée02-00-5e-aa-bb-cc", "<nom#*><adresse>"),
         // Ce qui commence juste derrière n'est pas coupé : il garde sa marque.
         (r"\\[2001:db8::7]Exemple", "<réseau><nom#*>"),
