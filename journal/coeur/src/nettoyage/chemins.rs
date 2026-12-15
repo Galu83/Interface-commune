@@ -58,9 +58,11 @@ pub(super) fn fin(c: &[char], i: usize) -> usize {
         let arret = match x {
             '"' | '<' | '>' | '|' | '»' => true,
             ':' => {
-                // Le `:` d'un lecteur a un séparateur derrière lui : il n'arrête pas.
+                // Le `:` d'un lecteur, ou d'un port (`:8080/`), a un séparateur derrière lui : il
+                // n'arrête pas.
                 let suivant = a(c, j + 1);
-                !separe(suivant) && (!lettre(suivant) || suivant.is_numeric())
+                let port = tant_que(c, j + 1, |x| x.is_ascii_digit());
+                !separe(a(c, port)) && (!lettre(suivant) || suivant.is_numeric())
             }
             ' ' => ecrit(c, j, " (os error"),
             x => x.is_control(),
@@ -107,6 +109,10 @@ pub(super) fn ici(c: &[char], i: usize) -> Option<(usize, String)> {
     let debut = i + prefixe(c, i);
     if lecteur(c, debut) {
         return du_lecteur(c, debut);
+    }
+    // Derrière son lecteur (`C:`), ce n'est pas un chemin à part.
+    if avant(c, i) == ':' && i >= 2 && lecteur(c, i - 2) {
+        return None;
     }
     match a(c, i) {
         '%' => {
@@ -181,12 +187,9 @@ fn relatif(c: &[char], i: usize) -> Option<usize> {
         '~' if separe(a(c, i + 1)) && nom(c, tant_que(c, i, |x| x == '~' || separe(x))) => {
             return Some(fin(c, i));
         }
-        '/' => {
-            let racine = tant_que(c, i, separe);
-            let apres = RACINES.iter().find_map(|r| suit_mot(c, racine, r))?;
-            return (separe(a(c, apres)) && nom(c, apres + 1)).then(|| fin(c, i));
-        }
-        x if lettre(x) || x == '.' => {}
+        '/' if sous_une_racine(c, i) => return Some(fin(c, i)),
+        // Un signe collé devant (`'Documents…`, `-x`, `/x`) part avec le chemin.
+        x if de_chemin(x) || separe(x) => {}
         _ => return None,
     }
     let mot = tant_que(c, i, |x| de_chemin(x) || separe(x));
@@ -195,11 +198,20 @@ fn relatif(c: &[char], i: usize) -> Option<usize> {
         return None;
     }
     let phrase = dans_la_phrase(c, mot);
-    if dans_le_mot == 1 && phrase == 0 {
+    // `\\x\y` est l'affaire du chemin réseau, `\d \w` celle de personne.
+    let depuis_la_racine = a(c, i) == '\\' && (separe(a(c, i + 1)) || dans_le_mot == 1);
+    if depuis_la_racine || (dans_le_mot == 1 && phrase == 0) {
         return None;
     }
     // Un nom de dossier avec des blancs : dans le doute, la phrase qui suit part avec.
     Some(if phrase == 0 { mot } else { fin(c, i) })
+}
+
+/// `/mnt/…` et les autres [`RACINES`] d'Unix.
+fn sous_une_racine(c: &[char], i: usize) -> bool {
+    let racine = tant_que(c, i, separe);
+    let dossier = RACINES.iter().find_map(|r| suit_mot(c, racine, r));
+    dossier.is_some_and(|apres| separe(a(c, apres)) && nom(c, apres + 1))
 }
 
 /// `HKCU\…` : la ruche reste (elle ne dit rien de personne), sa suite part.
@@ -230,7 +242,7 @@ fn nom(c: &[char], i: usize) -> bool {
 
 /// Les séparateurs de dossiers qui suivent un mot, dans sa phrase : un nom de dossier peut
 /// contenir tout blanc de la ligne (une insécable, `U+2007`…), pas seulement l'espace.
-fn dans_la_phrase(c: &[char], mot: usize) -> usize {
+pub(super) fn dans_la_phrase(c: &[char], mot: usize) -> usize {
     let phrase = tant_que(c, mot, |x| de_chemin(x) || separe(x) || blanc_de_ligne(x));
     separateurs(c, mot, phrase)
 }
@@ -258,13 +270,6 @@ fn separateurs(c: &[char], debut: usize, fin: usize) -> usize {
         }
     }
     total
-}
-
-/// Un `%NOM%` finit-il juste avant `i` ?
-pub(super) fn finit_une_variable(c: &[char], i: usize) -> bool {
-    (i.saturating_sub(VARIABLE_MAX + 2)..i.saturating_sub(2))
-        .rfind(|j| a(c, *j) == '%')
-        .is_some_and(|j| entre_pourcents(c, j) == Some(i))
 }
 
 /// Où finit `%NOM%` à `i`.

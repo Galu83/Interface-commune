@@ -167,7 +167,12 @@ fn paires(c: &[char], i: usize) -> Option<usize> {
         _ if blanc_de_ligne(signe) => en_mot && avec_lettre,
         _ => en_mot,
     };
-    sur.then_some(fin)
+    // La dernière paire en commence peut-être une autre (`AA BB CC DD EE FF 00:11:…`) : sans elle,
+    // la seconde adresse ne se reconnaîtrait plus. Elles partent ensemble.
+    sur.then(|| match a(c, fin) {
+        autre @ (':' | '-') => suite_de_paires(c, fin - 2, autre).0,
+        _ => fin,
+    })
 }
 
 /// Le signe qui suit la paire écrite à `i`, si une suite de paires peut commencer là. En blancs,
@@ -246,10 +251,12 @@ fn groupes(c: &[char], i: usize) -> Option<usize> {
 // ---------------------------------------------------------------------------------------------
 // Adresses IP
 
-/// Quatre nombres et plus séparés par des points, leur port avec.
+/// Quatre nombres et plus séparés par des points, leur port avec. Derrière un mot et son point
+/// (`objet.1.2.3.4`), c'est la suite d'un autre nom.
 fn ipv4(c: &[char], i: usize) -> Option<usize> {
     let x = avant(c, i);
-    if x.is_ascii_digit() || x == '.' || !a(c, i).is_ascii_digit() {
+    let suite_d_un_nom = x == '.' && lettre(avant(c, i - 1));
+    if x.is_ascii_digit() || suite_d_un_nom || !a(c, i).is_ascii_digit() {
         return None;
     }
     let mut fin = tant_que(c, i, |x| x.is_ascii_digit() || x == '.');

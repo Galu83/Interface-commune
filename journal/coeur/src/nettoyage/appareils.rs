@@ -51,15 +51,13 @@ fn apres_le_prefixe(c: &[char], i: usize) -> Option<usize> {
     if long == 0 || fichier || ecran(c, debut) {
         return None;
     }
-    let fin = if famille(c, debut).is_some()
-        || !entre(c, debut, fin_de_valeur(c, debut))
-            .iter()
-            .any(|x| separe(*x))
-    {
-        fin_de_valeur(c, debut)
-    } else {
+    let mot = fin_de_valeur(c, debut);
+    let dossiers = entre(c, debut, mot).iter().any(|x| separe(*x)) || chemins::dans_la_phrase(c, mot) > 0;
+    let fin = if dossiers && famille(c, debut).is_none() {
         // `\\?\Volume{…}\Mon dossier\x`, `\\.\pipe\…` : des espaces peuvent suivre.
         chemins::fin(c, debut)
+    } else {
+        mot
     };
     (fin > debut).then_some(fin)
 }

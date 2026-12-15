@@ -358,7 +358,7 @@ fn signe_apres_des_mots(c: &[char], debut: usize) -> bool {
 /// ligne) ressemblent-ils à un numéro ? L'un a un chiffre et au moins [`MORCEAU_MIN`] signes
 /// (lettres, chiffres, `-`) ; ou ils ont ensemble au moins [`CHIFFRES_MIN`] chiffres, de toute
 /// écriture. Un annonceur qui annonce toujours arrête le compte : la suite est à lui.
-fn ressemble_a_un_numero(c: &[char], debut: usize) -> bool {
+pub(super) fn ressemble_a_un_numero(c: &[char], debut: usize) -> bool {
     let (mut j, mut chiffres) = (debut, 0);
     for _ in 0..MORCEAUX {
         let (fin, dedans, numero) = morceau(c, j);

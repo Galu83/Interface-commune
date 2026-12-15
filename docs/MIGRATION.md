@@ -38,6 +38,9 @@ Chacun, sur une branche à lui (l'ordre Vocalis, KVMSoft, PowerPeek n'est plus d
   (« écran n° 2 du bureau : allumé »). « série » et « serial » annoncent toujours ; « sans-numero »,
   suivi d'un de ces signes, annonce aussi. La règle ne s'assouplit pas : chaque logiciel relit ses
   lignes et change ses mots (« l'écran 2 »), et ses essais qui lisent le journal avec.
+  Depuis la correction d'A12i, un chemin emporte aussi ce qui le touche : le signe collé devant un
+  chemin relatif (`'a\b\c` devient `<chemin>`), le numéro annoncé derrière un chemin
+  (`D:\x.txt, série : …`), et la phrase derrière `\\serveur` si elle contient un autre `\`.
 
 **En revenir** : remettre l'ancien `rev` et défaire les lignes du tableau (annuler le commit du
 logiciel suffit). Aucun fichier du logiciel n'est à reconvertir.

@@ -165,6 +165,42 @@ fn un_signe_colle_ne_cache_pas_un_chemin_reseau() {
     assert_eq!(propre(&format!(r"{variable}\\dossier")), format!(r"{variable}\…"));
 }
 
+/// Ce qu'une règle retire n'en coupe jamais une autre : chaque forme d'ici laissait lire sa fin, ou
+/// son début.
+#[test]
+fn une_donnee_n_est_jamais_coupee() {
+    verifier(&[
+        // Derrière `\\`, un nom à blancs, un nom connu, un lecteur, une adresse.
+        (r#"lu "...\\Mon Dossier Zorglub\\plan.txt""#, "lu \"<chemin>\""),
+        (r"lu \\Mon Dossier Zorglub\\plan.txt", "lu <réseau>"),
+        (r"…\\Hélène Inventée, vu", "…<réseau>, vu"),
+        (r"mot...\\C:\Zorglub\plan.txt : lu", r"mot...\\C:\… : lu"),
+        (r"50%\\00:1A:2B:3C:4D:5E, vu", "50%<réseau>, vu"),
+        (r"\\série : AB12 3456", "<réseau>"),
+        // Un port, une adresse IPv6, un souligné.
+        (r"\\nas-inventé:8080\commun\x : lu", "<réseau> : lu"),
+        (r"\\[2001:db8::77]\commun : lu", "<réseau> : lu"),
+        (r"\\_nas\commun", "<réseau>"),
+        (r"\\[], \\[x, \\__", r"\\[], \\[x, \\__"),
+        // Le préfixe d'un appareil, puis un nom à blancs.
+        (r"\\.\Zorglub Privé\x : lu", "#* : lu"),
+        // Un chemin commencé au milieu d'un nom ou d'une adresse.
+        (r"lu Hélène Inventée\a\b.txt, vu", "lu <chemin>, vu"),
+        (r"lu Hélène Inventée\\?\C:\a", r"lu C:\…"),
+        (r"02:00:5E:AA:BB:CC\a\b, vu", "<adresse>, vu"),
+        // Un chemin relatif entre apostrophes, derrière un tiret ou un séparateur seul.
+        (r"lu 'Documents\Mes lettres\x.txt", "lu <chemin>"),
+        (r"lu -Documents\Privé\x", "lu <chemin>"),
+        (r"lu \Documents\Privé\x", "lu <chemin>"),
+        (r"un \d ou \w, \d+ \w+", r"un \d ou \w, \d+ \w+"),
+        // Le numéro qu'annonce un mot parti avec un chemin ; l'erreur derrière un dossier reste.
+        (r"D:\x.txt, série : AB12 3456", r"D:\…"),
+        (r"D:\Série : AB12 3456", r"D:\…"),
+        (r"D:\Série : absent (os error 5)", r"D:\… : absent (os error 5)"),
+        (r"D:\Clés\série.txt : absent", r"D:\… : absent"),
+    ]);
+}
+
 /// `\\?\UNC` seul, sans serveur derrière, ne dit rien de privé : ni chemin réseau, ni appareil.
 #[test]
 fn un_prefixe_reseau_seul_reste() {
@@ -330,7 +366,7 @@ fn un_chemin_sans_lecteur_disparait_aussi() {
         ("dossier ~/ vide, /mnt/ seul", "dossier ~/ vide, /mnt/ seul"),
         // Collé à un mot, ce n'est pas un profil (sauf `/c/…` à la façon d'Unix).
         ("ab/home/autre/x", "ab/home/autre/x"),
-        (r"/é\Users\autre\x", r"/é\Users\autre\x"),
+        (r"/é\Users\autre\x", "<chemin>"),
         (r"lu /device/", r"lu /device/"),
     ]);
 }
@@ -373,8 +409,8 @@ fn une_cle_du_registre_garde_sa_ruche() {
         (r"HKCU:\Software\Privé", r"HKCU:\<chemin>"),
         (r"HKCU\nom", r"HKCU\<chemin>"),
         (r"HKCU, HKLM\ et HKCUX\a", r"HKCU, HKLM\ et HKCUX\a"),
-        // Derrière un séparateur, ce n'est pas une ruche.
-        (r"/HKCU\Software\Invente", r"/HKCU\Software\Invente"),
+        // Derrière un séparateur, ce n'est pas une ruche, mais reste un chemin.
+        (r"/HKCU\Software\Invente", "<chemin>"),
     ]);
 }
 

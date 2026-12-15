@@ -88,6 +88,7 @@ fn une_adresse_ip_disparait() {
         ("adresse 2001:db8::1: absente", "adresse <adresse>: absente"),
         // Derrière un point, c'est la suite d'un autre nom.
         ("objet.1.2.3.4 et 1.2.3", "objet.1.2.3.4 et 1.2.3"),
+        ("vu...192.0.2.1, .192.0.2.1", "vu...<adresse>, .<adresse>"),
         // Le deux-points de la phrase reste ; un chemin du code n'est pas une adresse.
         ("lu :1:2:3:4:5:6:7:8", "lu :<adresse>"),
         ("lu :1:2:3:4:5 vu", "lu :1:2:3:4:5 vu"),
@@ -109,6 +110,9 @@ fn une_adresse_materielle_disparait() {
         ("02 00 00 aa bb cc", "<adresse>"),
         ("02_00_00_aa_bb_cc, 02.00.00.aa.bb.cc", "<adresse>, <adresse>"),
         ("2:0:0:a:b:c", "<adresse>"),
+        // Deux adresses qu'un blanc sépare, la première écrite avec le même blanc.
+        ("00 1A 2B 3C 4D 5E\u{a0}11:22:33:44:55:66 vu", "<adresse> vu"),
+        ("00 1A 2B 3C 4D 5E 11-22-33-44-55-66 vu", "<adresse> vu"),
         // Huit octets, une empreinte de certificat : plus longues, toujours masquées.
         ("02:00:00:aa:bb:cc:dd:ee", "<adresse>"),
         ("02:00:00:aa:bb:cc:dd:ee:ff:00:11:22:33:44 fin", "<adresse> fin"),

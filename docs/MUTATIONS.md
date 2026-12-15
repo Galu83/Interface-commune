@@ -576,6 +576,30 @@ cas ajoutés. Aucune vue par une propriété seule.
 - **`reseau.rs`, `>` en `>=` dans `ici`**, équivalente : sans séparateur derrière le serveur, son nom
   ne s'est arrêté ni sur un séparateur ni sur une lettre, donc la lettre demandée ensuite n'y est pas.
 
+### Comparer deux versions du nettoyage
+
+À refaire dès qu'une règle change de place ou de bornes : les essais ne voient que les formes
+auxquelles on a pensé. Dans un dossier jetable, sous `.local/essais/` : chaque version extraite par
+`git archive <commit> journal/coeur`, son paquet renommé (`j0`, `j1`…, avec une version différente,
+sans `[lints]` ni `[dev-dependencies]`), et un petit programme qui les prend tous et inclut la
+liste par `#[path = "…/tests/essais/formes.rs"]`. Pour chaque ligne, compter les mots privés que
+chaque version laisse lire (`restes`, empreintes retirées), et montrer celles où la neuve en laisse
+plus. Deux sources : `formes()` avec des fins collées (` : lu`, `, vu`, un guillemet…), puis une à
+trois données de la liste tirées au hasard et mises bout à bout.
+
+Après le huitième audit de suivi (A12i, 15 décembre 2026), 3 180 180 lignes :
+
+| Face à | Mieux cachées | Moins bien |
+|---|---|---|
+| 8a7287d (avant la refonte) | 1 466 635 | 26 |
+| 95e7116 | 1 383 226 | 129 |
+| 4a03311 | 1 375 456 | 78 |
+
+Aucune perte dans la liste écrite. Les autres, relues par famille : toujours plusieurs données
+collées bout à bout sans rien entre elles (`…plan.txt\/?\\\Nom…`), jamais une donnée seule. La
+comparaison d'avant (776c596) disait « aucun n'est moins bien caché » : elle n'essayait que des
+serveurs d'un seul mot, et n'était pas gardée.
+
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 
 Premier passage : 12 décembre 2026 (nuit), sur f336c78, 490 mutations (dont 41 dans

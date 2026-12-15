@@ -1,6 +1,8 @@
 //! Des messages tirés au hasard : rien de ce qui devait disparaître ne survit, nettoyer deux
 //! fois ne change plus rien, aucun message ne fait planter.
 
+use std::collections::BTreeSet;
+
 use journal_commun_coeur::nettoyage::{ANNONCEURS, Annonceur, Colle, MESSAGE_MAX, plantage, sans_citations};
 use journal_commun_coeur::rapport::Windows;
 use journal_commun_coeur::{Rapport, Sel, borner, nettoyer};
@@ -8,7 +10,7 @@ use proptest::prelude::*;
 
 use super::{caches, propre, sans_codes, sel};
 
-/// Pour chaque règle de `REGLES` (`src/nettoyage.rs`), son module, et des morceaux du générateur
+/// Pour chaque règle du nettoyage (`src/nettoyage.rs`), son module, et des morceaux du générateur
 /// qui, mis bout à bout, la font jouer. Une règle neuve sans sa ligne ici n'est pas tirée au
 /// hasard : `chaque_regle_est_tiree` le dit.
 const DECLENCHEURS: [(&str, &[&str]); 6] = [
@@ -126,27 +128,19 @@ fn valeur_au_hasard() -> impl Strategy<Value = String> {
 /// Ce qui n'est ni une lettre, ni un chiffre, ni un accent.
 const PAS_UNE_LETTRE: &str = "[^\\p{L}\\p{N}\\p{M}]{0,6}";
 
-/// Chaque règle de `REGLES` a ses déclencheurs, et ils la font jouer : une règle neuve oubliée
+/// Chaque règle du nettoyage a ses déclencheurs, et ils la font jouer : une règle neuve oubliée
 /// dans le générateur ne serait jamais tirée au hasard.
 #[test]
 fn chaque_regle_est_tiree() {
     let dossier = std::env::var_os("CARGO_MANIFEST_DIR").unwrap();
     let source = std::fs::read_to_string(std::path::Path::new(&dossier).join("src/nettoyage.rs")).unwrap();
-    let debut = source.find("const REGLES").unwrap();
-    let liste = &source[debut..debut + source[debut..].find("];").unwrap()];
-    let mut regles: Vec<&str> = liste
-        .match_indices("::")
-        .filter_map(|(n, _)| {
-            let avant = &liste[..n];
-            let mot = avant
-                .rfind(|x: char| !x.is_alphanumeric() && x != '_')
-                .map_or(avant, |d| &avant[d + 1..]);
-            (!mot.is_empty()).then_some(mot)
-        })
+    // Chaque règle est la fonction `ici` de son module.
+    let regles: BTreeSet<&str> = source
+        .match_indices("::ici(")
+        .map(|(n, _)| source[..n].rsplit(|x: char| !x.is_alphanumeric()).next().unwrap())
         .collect();
-    regles.dedup();
-    let tirees: Vec<&str> = DECLENCHEURS.iter().map(|(regle, _)| *regle).collect();
-    assert_eq!(regles, tirees, "les règles de REGLES et celles du générateur");
+    let tirees = DECLENCHEURS.iter().map(|(regle, _)| *regle).collect();
+    assert_eq!(regles, tirees, "les règles du nettoyage et celles du générateur");
     for (regle, morceaux) in DECLENCHEURS {
         let texte = morceaux.concat();
         assert_ne!(
@@ -159,7 +153,7 @@ fn chaque_regle_est_tiree() {
 
 /// Les tirages par propriété : `PROPTEST_CASES` en demande davantage (jamais moins de 2 048), et
 /// les tirages écartés suivent (un sur huit au plus).
-fn tirages() -> ProptestConfig {
+pub fn tirages() -> ProptestConfig {
     let defaut = ProptestConfig::default();
     let cases = defaut.cases.max(2048);
     ProptestConfig {

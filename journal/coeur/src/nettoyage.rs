@@ -1,8 +1,8 @@
 //! Le nettoyage : retirer d'un message tout ce qui mènerait à l'utilisateur ou à son matériel.
 //!
-//! Les règles passent toujours dans le même ordre, celui de `REGLES` (un fichier chacune) :
-//! appareils Windows, chemins réseau, dossiers et chemins, adresses, numéros, noms ; puis seulement
-//! le message trop long est coupé. Dans le doute, on remplace.
+//! Les règles passent toujours dans le même ordre, celui de `REGLES` : appareils Windows, chemins
+//! et adresses (ensemble), numéros, noms ; puis seulement le message trop long est coupé. Ce qu'une
+//! règle retire ne coupe jamais une autre donnée en deux. Dans le doute, on remplace.
 //!
 //! [`Nettoye`] ne se fabrique qu'ici, et [`crate::composer`] n'accepte que lui : écrire une ligne
 //! qui n'est pas nettoyée ne se compile pas.
@@ -21,7 +21,7 @@ pub use caches::{Caches, DossierDuProfil, NOMS_MAX, NomRefuse, Sel};
 pub use numeros::{ANNONCEURS, Annonceur, Colle};
 pub use plantage::{plantage, sans_citations};
 
-use crate::texte::{couper, remplacer, visibles};
+use crate::texte::{avant, couper, entre, lettre, remplacer, separe, tant_que, visibles};
 
 /// Le message le plus long gardé, en caractères (coupé **après** le nettoyage) : la ligne la plus
 /// longue, qu'il ne peut pas dépasser.
@@ -33,6 +33,10 @@ pub const ENTREE_MAX: usize = 64 * 1024;
 /// Les passages au plus : ce que retire une règle peut en découvrir une autre ; presque toujours,
 /// le deuxième passage ne trouve plus rien.
 const PASSAGES: usize = 4;
+
+/// À combien de lettres au plus de la fin d'un chemin ou d'une adresse commence une donnée qu'ils
+/// couperaient : voir [`sans_couper`].
+const COUPEE_MAX: usize = 256;
 
 /// Un message nettoyé. Seul ce module sait en fabriquer un : le compilateur empêche d'écrire au
 /// journal une ligne qui n'est pas passée par lui.
@@ -122,11 +126,16 @@ type Regle = fn(&[char], usize, &Caches, &Sel) -> Option<(usize, String)>;
 /// Les règles, dans l'ordre où elles passent (celui de l'organigramme, §2). Une donnée privée de
 /// plus : sa règle prend sa place ici, et nulle part ailleurs ; oubliée ici, le compilateur dit
 /// qu'elle ne sert à rien. Une marque neuve qu'elle pose va dans `marques::MARQUES`.
-const REGLES: [Regle; 6] = [
-    |c, i, _, sel| appareils::ici(c, i, sel),
-    |c, i, _, _| reseau::ici(c, i),
-    |c, i, caches, _| chemins::dossier_connu(c, i, caches).or_else(|| chemins::ici(c, i)),
-    |c, i, _, _| adresses::ici(c, i),
+const REGLES: [Regle; 4] = [
+    |c, i, caches, sel| sans_couper(c, i, appareils::ici(c, i, sel)?, caches, sel),
+    // Ensemble, pour que la première donnée commencée dans la ligne l'emporte : cherchées à part,
+    // l'une couperait l'autre, et la moitié qui reste ne se reconnaîtrait plus.
+    |c, i, caches, sel| {
+        let trouve = un_chemin(c, i, caches)
+            .or_else(|| adresses::ici(c, i))
+            .or_else(|| un_nom_entame(c, i, caches, sel))?;
+        sans_couper(c, i, trouve, caches, sel)
+    },
     |c, i, _, sel| numeros::ici(c, i, sel),
     |c, i, caches, sel| noms::ici(c, i, caches, sel),
 ];
@@ -136,4 +145,59 @@ fn un_passage(texte: &str, caches: &Caches, sel: &Sel) -> String {
     REGLES.iter().fold(texte.to_string(), |t, regle| {
         remplacer(&t, |c, i| regle(c, i, caches, sel))
     })
+}
+
+/// Un chemin, réseau ou non.
+fn un_chemin(c: &[char], i: usize, caches: &Caches) -> Option<(usize, String)> {
+    reseau::ici(c, i)
+        .or_else(|| chemins::dossier_connu(c, i, caches))
+        .or_else(|| chemins::ici(c, i))
+}
+
+/// Un nom à cacher dont un chemin prendrait la fin (`Nom Prénom\a\b`), ou qu'il suivrait sans rien
+/// entre eux (`Nom\\?\C:\a`, qui deviendrait `NomC:\…`) : il part avec lui.
+fn un_nom_entame(c: &[char], i: usize, caches: &Caches, sel: &Sel) -> Option<(usize, String)> {
+    let (nom, _) = noms::ici(c, i, caches, sel)?;
+    (i + 1..=nom).find_map(|j| un_chemin(c, j, caches).filter(|(fin, _)| *fin > nom))
+}
+
+/// Ce qu'une règle a trouvé à `i` (un appareil, un chemin, une adresse), mené jusqu'au bout : jamais
+/// au milieu d'une donnée qu'une autre règle aurait cachée en entier (`\\Nom Prénom`,
+/// `\\00:11:…`). La moitié qui resterait ne se reconnaîtrait plus : elle part avec le reste.
+fn sans_couper(
+    c: &[char],
+    i: usize,
+    (mut fin, neuf): (usize, String),
+    caches: &Caches,
+    sel: &Sel,
+) -> Option<(usize, String)> {
+    // Le mot qui annonce un numéro part avec la phrase derrière un chemin (`D:\x, série : …`) : le
+    // numéro aussi. Un dossier d'un chemin complet (`D:\Série : …`), seulement devant ce qui
+    // ressemble à un numéro : sans cela, l'erreur qui suit ne se lirait plus.
+    let mot = tant_que(c, i, separe);
+    let seul = mot > i && !entre(c, mot, fin).iter().any(|x| separe(*x));
+    let tout_annonce = seul || neuf.ends_with(marques::CHEMIN);
+    let annonce = |j, fin| {
+        let blanc = avant(c, j).is_whitespace() || ",;(".contains(avant(c, j));
+        let suite = tant_que(c, fin, |x| !lettre(x));
+        tout_annonce || blanc || numeros::ressemble_a_un_numero(c, suite)
+    };
+    let mut j = i + 1;
+    while j < fin {
+        // Plus loin de la fin, tout relire à chaque lettre traînerait.
+        j = j.max(fin.saturating_sub(COUPEE_MAX));
+        if let Some(n) = marques::longueur(c, j) {
+            j += n;
+            continue;
+        }
+        let bouts = [
+            un_chemin(c, j, caches),
+            adresses::ici(c, j),
+            noms::ici(c, j, caches, sel),
+            numeros::ici(c, j, sel).filter(|_| annonce(j, fin)),
+        ];
+        fin = bouts.into_iter().flatten().fold(fin, |f, (bout, _)| f.max(bout));
+        j += 1;
+    }
+    Some((fin, neuf))
 }

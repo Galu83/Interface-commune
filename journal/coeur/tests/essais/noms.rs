@@ -287,7 +287,7 @@ fn une_racine_de_disque_n_est_pas_un_dossier_a_cacher() {
     c.dossier(r"\ab\", journal_commun_coeur::nettoyage::DossierDuProfil::Profil);
     c.dossier(r"D:\a", journal_commun_coeur::nettoyage::DossierDuProfil::Profil);
     let lu = journal_commun_coeur::nettoyer(r"lu \ab\x et D:\a\x", &c, &sel());
-    assert_eq!(lu.texte(), r"lu \ab\x et %USERPROFILE%\…");
+    assert_eq!(lu.texte(), r"lu <chemin> et %USERPROFILE%\…");
 }
 
 /// Une longue suite de lettres illisibles se ramène à deux : un nom n'y échappe pas pour autant.
