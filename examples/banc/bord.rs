@@ -57,13 +57,21 @@ impl Fenetre {
     }
 }
 
+/// La garde des procédures que Windows appelle (copie de `src/bords/garde.rs`, l'exemple n'y a
+/// pas accès) : une panique qui en sortirait arrêterait tout le processus.
+fn sans_panique<R>(sure: R, f: impl FnOnce() -> R) -> R {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or(sure)
+}
+
 /// Les fenêtres de premier niveau du processus `pid` ; `visibles` : seulement celles qui se voient.
 pub fn fenetres(pid: u32, visibles: bool) -> Vec<Fenetre> {
     let mut toutes: Vec<HWND> = Vec::new();
     unsafe extern "system" fn une(h: HWND, l: LPARAM) -> BOOL {
-        // SAFETY: `l` est l'adresse du Vec ci-dessous, vivant pendant EnumWindows.
-        unsafe { (*(l.0 as *mut Vec<HWND>)).push(h) };
-        BOOL(1)
+        sans_panique(BOOL(0), || {
+            // SAFETY: `l` est l'adresse du Vec ci-dessous, vivant pendant EnumWindows.
+            unsafe { (*(l.0 as *mut Vec<HWND>)).push(h) };
+            BOOL(1)
+        })
     }
     // SAFETY: le rappel ne fait que remplir le Vec local.
     let _ = unsafe { EnumWindows(Some(une), LPARAM(&mut toutes as *mut Vec<HWND> as isize)) };
