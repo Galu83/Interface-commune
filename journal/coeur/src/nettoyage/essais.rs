@@ -116,6 +116,8 @@ fn un_mot_qui_annonce_dans_un_nom_laisse_lire_l_erreur() {
         (r"\\Série : ABCDEF", "ABCDEF"),
         ("nas-serial.example.com : AB12 3456", "AB12"),
         (r"a\b\Série : ABCDEF", "ABCDEF"),
+        // Le nom commence au mot qui annonce : il n'en est pas un morceau.
+        ("\"serial.example.com : ABCDEF", "ABCDEF"),
     ] {
         assert!(!propre(texte).contains(cache), "{texte} → {}", propre(texte));
     }

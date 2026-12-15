@@ -166,6 +166,22 @@ fn un_signe_colle_ne_cache_pas_un_chemin_reseau() {
     assert_eq!(propre(&format!(r"{variable}\dossier")), format!(r"{variable}\…"));
 }
 
+/// Où s'arrête un chemin relatif, et ce qui le continue : un préfixe collé derrière ses séparateurs,
+/// un dossier d'Unix, rien d'autre.
+#[test]
+fn un_chemin_relatif_s_arrete_ou_il_faut() {
+    verifier(&[
+        (r"lu a\b\??\x, vu", "lu <chemin>"),
+        // Pas un préfixe : un seul séparateur devant un seul `?`, ou rien derrière.
+        (r"lu a\b\?\x, vu", r"lu a\b\?\x, vu"),
+        (r"lu a\b\\?x, vu", r"lu a\b\\?x, vu"),
+        // `mnt` n'est une racine d'Unix que derrière un `/`.
+        (r"HKCU\mnt\x puis lu", r"HKCU\<chemin> puis lu"),
+        // Le `:` d'une phrase n'est pas celui d'un port.
+        (r"\\nas-inventé: absent", "<réseau>: absent"),
+    ]);
+}
+
 /// Ce qu'une règle retire n'en coupe jamais une autre : chaque forme d'ici laissait lire sa fin, ou
 /// son début.
 #[test]
