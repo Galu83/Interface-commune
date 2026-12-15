@@ -402,13 +402,15 @@ mod demo {
     }
 
     /// Ajoute une ligne au fichier de `--compteurs` ; dit si elle est écrite.
+    /// Ajoute une ligne, d'un seul envoi : en deux, la ligne d'un autre fil s'y collerait, et le
+    /// banc perdrait l'une ou l'autre.
     fn ajouter(fichier: &std::path::Path, ligne: &str) -> bool {
         use std::io::Write;
         std::fs::OpenOptions::new()
             .create(true)
             .append(true)
             .open(fichier)
-            .and_then(|mut f| writeln!(f, "{ligne}"))
+            .and_then(|mut f| f.write_all(format!("{ligne}\n").as_bytes()))
             .is_ok()
     }
 

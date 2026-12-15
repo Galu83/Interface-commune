@@ -2,6 +2,8 @@
 //! son fichier.
 
 mod compteurs;
+#[cfg(test)]
+mod essais;
 mod fenetres;
 mod icone;
 mod immobile;
@@ -18,24 +20,13 @@ use windows::Win32::Foundation::HANDLE;
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 
 use crate::boite::Uia;
-use crate::bord::{self, attendre, pause};
-
-/// Une ligne de compteurs de `demo --compteurs`.
-#[derive(Debug, Clone, Copy, Default)]
-struct Ligne {
-    images: u64,
-    reveils: u64,
-    gardees: u64,
-    memoire: u64,
-    user: u64,
-    gdi: u64,
-    poignees: u64,
-}
+use crate::bord::{self, Mesure, attendre, pause};
+use compteurs::Compteurs;
 
 struct Banc {
     demo: Child,
     exe: PathBuf,
-    compteurs: PathBuf,
+    compteurs: Compteurs,
     dossier: PathBuf,
     cachee: isize,
     volet: Option<isize>,
@@ -107,7 +98,7 @@ impl Banc {
         let mut b = Banc {
             demo,
             exe,
-            compteurs,
+            compteurs: Compteurs(compteurs),
             dossier: dossier.to_path_buf(),
             cachee: cachee.map(|(f, _)| f.h).unwrap_or_default(),
             volet: None,
@@ -126,8 +117,13 @@ impl Banc {
         }
         // La mise en route (préparation du volet au repos), puis une ligne de compteurs.
         pause(8000);
-        let _ = b.nouvelle_ligne();
-        b.au_repos = b.vues().iter().map(|f| f.h).collect();
+        // Ce que le départ ne lit pas, les vérifications ne le liront pas non plus, et le diront.
+        let _ = b.compteurs.nouvelle_ligne();
+        let vues = b.vues();
+        if let Err(e) = &vues {
+            println!("demo : {e}");
+        }
+        b.au_repos = vues.iter().flatten().map(|f| f.h).collect();
         println!(
             "demo : en marche, {} fenêtre(s) visible(s) au repos, UIA {}",
             b.au_repos.len(),
@@ -140,16 +136,20 @@ impl Banc {
         self.demo.id()
     }
 
-    fn cpu(&self) -> f64 {
+    fn cpu(&self) -> Mesure<f64> {
         bord::processeur(HANDLE(self.demo.as_raw_handle()))
     }
 
-    fn verdict(&mut self, code: &str, ok: bool, preuve: &str) {
-        if ok {
-            println!("{code} : OK {preuve}");
-        } else {
-            println!("{code} : ÉCART {preuve}");
+    /// Écrit le verdict d'une vérification. Arrêtée par une mesure absente, elle a pu laisser des
+    /// fenêtres ouvertes : elles sont fermées.
+    fn verdict(&mut self, code: &str, juge: &Juge) {
+        let (ok, ligne) = verdict(code, juge);
+        println!("{ligne}");
+        if !ok {
             self.ecarts.push(code.to_string());
+        }
+        if juge.is_err() {
+            self.tout_fermer();
         }
     }
 
@@ -167,6 +167,18 @@ impl Banc {
             "demo : fermé {}",
             if fini { "par sa fenêtre" } else { "par son handle" }
         );
+    }
+}
+
+/// Ce qu'une vérification a jugé (tenu ou non, et la preuve), ou la mesure qui lui a manqué.
+type Juge = Mesure<(bool, String)>;
+
+/// Le verdict et sa ligne au journal : une mesure absente est un écart, jamais un OK.
+fn verdict(code: &str, juge: &Juge) -> (bool, String) {
+    match juge {
+        Ok((true, preuve)) => (true, format!("{code} : OK {preuve}")),
+        Ok((false, preuve)) => (false, format!("{code} : ÉCART {preuve}")),
+        Err(raison) => (false, format!("{code} : ÉCART mesure absente : {raison}")),
     }
 }
 

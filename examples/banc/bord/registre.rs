@@ -1,6 +1,6 @@
 //! Le registre (de l'utilisateur de la machine jetable) et l'annonce de ses changements.
 
-use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, LPARAM, WPARAM};
 use windows::Win32::System::Registry::{
     HKEY_CURRENT_USER, REG_BINARY, REG_DWORD, RRF_RT_REG_DWORD, RegGetValueW, RegSetKeyValueW,
 };
@@ -9,6 +9,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SystemParametersInfoW, WM_SETTINGCHANGE,
 };
 use windows::core::HSTRING;
+
+use super::Mesure;
 
 pub fn ecrire_dword(cle: &str, valeur: &str, v: u32) -> bool {
     // SAFETY: textes terminés par zéro, donnée locale de 4 octets.
@@ -40,11 +42,12 @@ pub fn ecrire_octets(cle: &str, valeur: &str, v: &[u8]) -> bool {
     .is_ok()
 }
 
-pub fn lire_dword(cle: &str, valeur: &str) -> Option<u32> {
+/// Le nombre écrit là ; `None` si Windows dit que la valeur n'y est pas.
+pub fn lire_dword(cle: &str, valeur: &str) -> Mesure<Option<u32>> {
     let mut v = 0u32;
     let mut n = 4u32;
     // SAFETY: tampon local de 4 octets.
-    unsafe {
+    let r = unsafe {
         RegGetValueW(
             HKEY_CURRENT_USER,
             &HSTRING::from(cle),
@@ -54,9 +57,12 @@ pub fn lire_dword(cle: &str, valeur: &str) -> Option<u32> {
             Some((&raw mut v).cast()),
             Some(&mut n),
         )
+    };
+    match r {
+        ERROR_SUCCESS => Ok(Some(v)),
+        ERROR_FILE_NOT_FOUND => Ok(None),
+        e => Err(format!("registre non lu : {valeur} (erreur {})", e.0)),
     }
-    .is_ok()
-    .then_some(v)
 }
 
 /// Diffuse `WM_SETTINGCHANGE` à toutes les fenêtres, avec ce nom (`None` : sans nom).

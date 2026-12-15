@@ -6,11 +6,13 @@ use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DestroyWindow, EnumChildWindows, EnumWindows, FindWindowExW, FindWindowW, GetClassNameW,
     GetClientRect, GetForegroundWindow, GetSystemMetrics, GetWindowRect, GetWindowTextW,
-    GetWindowThreadProcessId, HWND_MESSAGE, IsIconic, IsWindowVisible, PostMessageW, SM_CXSCREEN,
+    GetWindowThreadProcessId, HWND_MESSAGE, IsIconic, IsWindow, IsWindowVisible, PostMessageW, SM_CXSCREEN,
     SM_CYSCREEN, SW_SHOWNOACTIVATE, ShowWindow, WM_CLOSE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
     WS_POPUP,
 };
 use windows::core::{BOOL, PCWSTR, w};
+
+use super::Mesure;
 
 /// La classe de la fenêtre cachée de l'icône de `demo`.
 pub const CLASSE_CACHEE: &str = "Exemple-interface-commune-principal";
@@ -23,6 +25,8 @@ pub struct Fenetre {
     pub titre: String,
     pub rect: [i32; 4],
     pub icone: bool,
+    /// Elle se voit (pour Windows : voilée, elle compte encore).
+    pub montree: bool,
 }
 
 impl Fenetre {
@@ -55,7 +59,7 @@ unsafe extern "system" fn ramasser(h: HWND, l: LPARAM) -> BOOL {
 /// La classe de chaque fenêtre du processus `pid`, visible ou non : premier niveau, leurs
 /// enfants, et les fenêtres « message seul » (notées « (message) … »). Pour voir ce qui est
 /// apparu ou parti entre deux relevés.
-pub fn classes_des_fenetres(pid: u32) -> Vec<String> {
+pub fn classes_des_fenetres(pid: u32) -> Mesure<Vec<String>> {
     let classe = |h: HWND| {
         let mut c = [0u16; 256];
         // SAFETY: tampon local.
@@ -68,16 +72,14 @@ pub fn classes_des_fenetres(pid: u32) -> Vec<String> {
         unsafe { GetWindowThreadProcessId(h, Some(&mut p)) };
         p == pid
     };
-    let mut toutes: Vec<HWND> = Vec::new();
-    let l = LPARAM(&mut toutes as *mut Vec<HWND> as isize);
-    // SAFETY: le rappel ne fait que remplir le Vec local.
-    let _ = unsafe { EnumWindows(Some(ramasser), l) };
+    let mut toutes = premier_niveau()?;
     toutes.retain(|&h| du_processus(h));
     let mut noms: Vec<String> = Vec::new();
     for h in toutes {
         noms.push(classe(h));
         let mut enfants: Vec<HWND> = Vec::new();
-        // SAFETY: le rappel ne fait que remplir le Vec local.
+        // SAFETY: le rappel ne fait que remplir le Vec local. Ce que rend cet appel ne veut rien
+        // dire (Windows le documente ainsi).
         let _ = unsafe {
             EnumChildWindows(
                 Some(h),
@@ -103,7 +105,7 @@ pub fn classes_des_fenetres(pid: u32) -> Vec<String> {
         }
         derniere = Some(h);
     }
-    noms
+    Ok(noms)
 }
 
 /// Y a-t-il dans `apres` quelque chose qui n'était pas dans `avant`, ou en plus grand nombre ?
@@ -129,41 +131,56 @@ pub fn differences(avant: &[String], apres: &[String]) -> String {
     if d.is_empty() { "rien".into() } else { d.join(", ") }
 }
 
-/// Les fenêtres de premier niveau du processus `pid` ; `visibles` : seulement celles qui se voient.
-pub fn fenetres(pid: u32, visibles: bool) -> Vec<Fenetre> {
+/// Toutes les fenêtres de premier niveau du bureau.
+fn premier_niveau() -> Mesure<Vec<HWND>> {
     let mut toutes: Vec<HWND> = Vec::new();
     // SAFETY: le rappel ne fait que remplir le Vec local.
-    let _ = unsafe { EnumWindows(Some(ramasser), LPARAM(&mut toutes as *mut Vec<HWND> as isize)) };
-    toutes
-        .into_iter()
-        .filter_map(|h| {
-            let mut p = 0u32;
-            let mut c = [0u16; 256];
-            let mut t = [0u16; 256];
-            let mut r = RECT::default();
-            // SAFETY: tampons locaux ; simples questions sur une fenêtre.
-            let (nc, nt, vue, icone) = unsafe {
-                GetWindowThreadProcessId(h, Some(&mut p));
-                let _ = GetWindowRect(h, &mut r);
-                (
-                    GetClassNameW(h, &mut c),
-                    GetWindowTextW(h, &mut t),
-                    IsWindowVisible(h).as_bool(),
-                    IsIconic(h).as_bool(),
-                )
-            };
-            if p != pid || (visibles && !vue) {
-                return None;
-            }
-            Some(Fenetre {
-                h: h.0 as isize,
-                classe: String::from_utf16_lossy(c.get(..nc.max(0) as usize).unwrap_or_default()),
-                titre: String::from_utf16_lossy(t.get(..nt.max(0) as usize).unwrap_or_default()),
-                rect: [r.left, r.top, r.right, r.bottom],
-                icone,
-            })
-        })
-        .collect()
+    unsafe { EnumWindows(Some(ramasser), LPARAM(&mut toutes as *mut Vec<HWND> as isize)) }
+        .map_err(|e| format!("fenêtres non lues (erreur 0x{:08X})", e.code().0))?;
+    Ok(toutes)
+}
+
+/// Les fenêtres de premier niveau du processus `pid`, montrées ou non. Une fenêtre détruite
+/// pendant la lecture n'y est pas ; une fenêtre vivante que Windows ne décrit pas est une erreur.
+pub fn fenetres(pid: u32) -> Mesure<Vec<Fenetre>> {
+    let mut siennes = Vec::new();
+    for h in premier_niveau()? {
+        let mut p = 0u32;
+        let mut c = [0u16; 256];
+        let mut t = [0u16; 256];
+        let mut r = RECT::default();
+        // SAFETY: tampon local ; simple question sur une fenêtre.
+        unsafe { GetWindowThreadProcessId(h, Some(&mut p)) };
+        if p != pid {
+            continue;
+        }
+        // SAFETY: tampons locaux ; simples questions sur une fenêtre.
+        let (place, nc, nt, montree, icone, vivante) = unsafe {
+            (
+                GetWindowRect(h, &mut r).is_ok(),
+                GetClassNameW(h, &mut c),
+                GetWindowTextW(h, &mut t),
+                IsWindowVisible(h).as_bool(),
+                IsIconic(h).as_bool(),
+                IsWindow(Some(h)).as_bool(),
+            )
+        };
+        if !vivante {
+            continue;
+        }
+        if !place || nc <= 0 {
+            return Err("une fenêtre de demo non lue (place ou classe)".into());
+        }
+        siennes.push(Fenetre {
+            h: h.0 as isize,
+            classe: String::from_utf16_lossy(c.get(..nc as usize).unwrap_or_default()),
+            titre: String::from_utf16_lossy(t.get(..nt.max(0) as usize).unwrap_or_default()),
+            rect: [r.left, r.top, r.right, r.bottom],
+            icone,
+            montree,
+        });
+    }
+    Ok(siennes)
 }
 
 /// Windows dit-il cette fenêtre voilée (montrée, mais jamais dessinée à l'écran) ? Faux s'il ne
@@ -184,7 +201,8 @@ pub fn voilee(h: isize) -> bool {
 
 /// La fenêtre cachée de l'icône de `demo`.
 pub fn fenetre_cachee(pid: u32) -> Option<Fenetre> {
-    fenetres(pid, false)
+    fenetres(pid)
+        .ok()?
         .into_iter()
         .find(|f| f.classe == CLASSE_CACHEE)
 }
@@ -252,13 +270,14 @@ impl Drop for SansFocus {
 }
 
 /// La zone cliente d'une fenêtre, en points de l'écran : [gauche, haut, droite, bas].
-pub fn zone_cliente(h: isize) -> [i32; 4] {
+pub fn zone_cliente(h: isize) -> Mesure<[i32; 4]> {
     let mut r = RECT::default();
     let mut p = POINT::default();
     // SAFETY: structures locales.
-    unsafe {
-        let _ = GetClientRect(HWND(h as *mut _), &mut r);
-        let _ = ClientToScreen(HWND(h as *mut _), &mut p);
-    }
-    [p.x, p.y, p.x + r.right, p.y + r.bottom]
+    let lue = unsafe {
+        GetClientRect(HWND(h as *mut _), &mut r).is_ok()
+            && ClientToScreen(HWND(h as *mut _), &mut p).as_bool()
+    };
+    lue.then_some([p.x, p.y, p.x + r.right, p.y + r.bottom])
+        .ok_or_else(|| "zone d'une fenêtre non lue".into())
 }

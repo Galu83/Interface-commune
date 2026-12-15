@@ -5,18 +5,24 @@ use windows::Win32::Graphics::Gdi::{
     DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, GetDIBits, HGDIOBJ, ReleaseDC, SRCCOPY, SelectObject,
 };
 
-/// Les points d'un rectangle de l'écran, en [r, g, b].
-pub fn points(r: [i32; 4]) -> Vec<[u8; 3]> {
-    let (l, h) = ((r[2] - r[0]).max(1), (r[3] - r[1]).max(1));
+use super::Mesure;
+
+/// Les points d'un rectangle de l'écran, en [r, g, b] : il y en a toujours au moins un, ou une
+/// erreur (aucun point lu passerait pour « aucune encre », « rien n'a changé »).
+pub fn points(r: [i32; 4]) -> Mesure<Vec<[u8; 3]>> {
+    let (l, h) = (r[2] - r[0], r[3] - r[1]);
+    if l <= 0 || h <= 0 {
+        return Err("points de l'écran non lus (rectangle vide)".into());
+    }
     let mut bits = vec![0u8; (l * h * 4) as usize];
     // SAFETY: contextes et image créés ici, rendus avant la fin ; tampon de la taille demandée
     // (32 bits par point, de haut en bas).
-    unsafe {
+    let lus = unsafe {
         let ecran = GetDC(None);
         let memoire = CreateCompatibleDC(Some(ecran));
         let image = CreateCompatibleBitmap(ecran, l, h);
         let avant = SelectObject(memoire, HGDIOBJ(image.0));
-        let _ = BitBlt(memoire, 0, 0, l, h, Some(ecran), r[0], r[1], SRCCOPY | CAPTUREBLT);
+        let copies = BitBlt(memoire, 0, 0, l, h, Some(ecran), r[0], r[1], SRCCOPY | CAPTUREBLT).is_ok();
         SelectObject(memoire, avant);
         let mut info = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
@@ -30,7 +36,7 @@ pub fn points(r: [i32; 4]) -> Vec<[u8; 3]> {
             },
             ..Default::default()
         };
-        GetDIBits(
+        let lignes = GetDIBits(
             memoire,
             image,
             0,
@@ -42,19 +48,21 @@ pub fn points(r: [i32; 4]) -> Vec<[u8; 3]> {
         let _ = DeleteObject(HGDIOBJ(image.0));
         let _ = DeleteDC(memoire);
         ReleaseDC(None, ecran);
+        copies && lignes == h
+    };
+    if !lus {
+        return Err("points de l'écran non lus (refusés par Windows)".into());
     }
-    bits.as_chunks::<4>()
+    Ok(bits
+        .as_chunks::<4>()
         .0
         .iter()
         .map(|p| [p[2], p[1], p[0]])
-        .collect()
+        .collect())
 }
 
-/// La clarté moyenne (0 à 255).
+/// La clarté moyenne (0 à 255) de points lus ([`points`]).
 pub fn clarte(p: &[[u8; 3]]) -> f64 {
-    if p.is_empty() {
-        return 0.0;
-    }
     let s: f64 = p
         .iter()
         .map(|c| 0.299 * f64::from(c[0]) + 0.587 * f64::from(c[1]) + 0.114 * f64::from(c[2]))

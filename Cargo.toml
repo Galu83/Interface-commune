@@ -111,5 +111,12 @@ windows = { version = "0.62", features = [
 name = "presse_papiers_station"
 harness = false
 
+# Le banc d'essai : ses essais (une mesure absente est un écart, A12h-1) tournent avec les autres.
+# Ils ne lancent ni le banc, ni `demo`.
+[[example]]
+name = "banc"
+path = "examples/banc/main.rs"
+test = true
+
 [lints]
 workspace = true

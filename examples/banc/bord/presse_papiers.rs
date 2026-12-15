@@ -10,10 +10,10 @@ use windows::Win32::System::DataExchange::{
 use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
 use windows::core::{PCWSTR, w};
 
-use super::attendre;
+use super::{Mesure, attendre};
 
 /// Ce que le presse-papiers porte : le texte, et les trois formats de la discrétion.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Copie {
     pub texte: Option<String>,
     pub exclu_du_suivi: bool,
@@ -29,16 +29,18 @@ fn ouvrir_presse_papiers() -> bool {
     .is_some()
 }
 
-pub fn vider_presse_papiers() -> bool {
+/// Vide le presse-papiers. S'il ne l'est pas, la copie d'avant passerait pour celle qu'on attend.
+pub fn vider_presse_papiers() -> Mesure<()> {
     if !ouvrir_presse_papiers() {
-        return false;
+        return Err("presse-papiers non ouvert".into());
     }
     // SAFETY: le presse-papiers est ouvert par ce fil.
-    unsafe {
+    let vide = unsafe {
         let ok = EmptyClipboard().is_ok();
         let _ = CloseClipboard();
         ok
-    }
+    };
+    vide.then_some(()).ok_or_else(|| "presse-papiers non vidé".into())
 }
 
 fn donnees(format: u32) -> Option<Vec<u8>> {
@@ -59,9 +61,9 @@ fn donnees(format: u32) -> Option<Vec<u8>> {
     }
 }
 
-pub fn lire_presse_papiers() -> Copie {
+pub fn lire_presse_papiers() -> Mesure<Copie> {
     if !ouvrir_presse_papiers() {
-        return Copie::default();
+        return Err("presse-papiers non ouvert".into());
     }
     let dword = |nom: PCWSTR| {
         // SAFETY: un nom constant terminé par zéro.
@@ -89,5 +91,5 @@ pub fn lire_presse_papiers() -> Copie {
     };
     // SAFETY: ouvert plus haut par ce fil.
     let _ = unsafe { CloseClipboard() };
-    copie
+    Ok(copie)
 }

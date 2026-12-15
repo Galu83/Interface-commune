@@ -2,8 +2,9 @@
 
 use std::time::{Duration, Instant};
 
-use super::{Banc, Ligne};
-use crate::bord::{self, Fenetre, attendre, pause};
+use super::compteurs::Ligne;
+use super::{Banc, Juge};
+use crate::bord::{self, Fenetre, Mesure, attendre, pause};
 
 /// Ce qui a raté dans une suite d'ouvertures et de fermetures (C-131).
 #[derive(Default)]
@@ -32,12 +33,12 @@ impl Banc {
     /// Ouvre puis ferme `n` fois ; compte les fenêtres changées et ce qui a raté. Une
     /// ouverture ratée est attendue encore 10 s (« tardive », puis fermée) et dit sa cause ;
     /// une fermeture qui ne se voit pas en 6 s est attendue encore 10 s (« lente »).
-    fn ouvrir_fermer(&self, args: &[&str], n: usize, modele: &mut Option<Fenetre>) -> Ratees {
+    fn ouvrir_fermer(&self, args: &[&str], n: usize, modele: &mut Option<Fenetre>) -> Mesure<Ratees> {
         let mut r = Ratees::default();
         for i in 1..=n {
-            let avant: Vec<isize> = self.vues().iter().map(|f| f.h).collect();
+            let avant = self.poignees()?;
             let depart = Instant::now();
-            let f = match self.ouvrir_ou_dire(args) {
+            let f = match self.ouvrir(args) {
                 Ok(f) => f,
                 Err(cause) => {
                     r.ouvertures += 1;
@@ -69,55 +70,66 @@ impl Banc {
             }
             if !self.fermer_et_attendre(f.h) {
                 r.fermetures += 1;
-                if attendre(Duration::from_secs(10), || self.vue(f.h).is_none().then_some(())).is_some() {
+                if self.disparue_avant(f.h, Duration::from_secs(10)).is_some() {
                     r.lentes += 1;
                 }
             }
         }
-        r
+        Ok(r)
     }
 
     /// Un tour de C-131 : 50 « Bonjour » et 20 Paramètres, puis ce qui est resté ouvert,
     /// compté et fermé.
-    fn tour(&self, bonjour: &mut Option<Fenetre>, parametres: &mut Option<Fenetre>) -> (Ratees, usize) {
-        let mut r = self.ouvrir_fermer(&["--action", "fenetre"], 50, bonjour);
-        r.ajouter(&self.ouvrir_fermer(&["--parametres"], 20, parametres));
+    fn tour(
+        &self,
+        bonjour: &mut Option<Fenetre>,
+        parametres: &mut Option<Fenetre>,
+    ) -> Mesure<(Ratees, usize)> {
+        let mut r = self.ouvrir_fermer(&["--action", "fenetre"], 50, bonjour)?;
+        r.ajouter(&self.ouvrir_fermer(&["--parametres"], 20, parametres)?);
         pause(1000);
-        let restees = self.vues().len();
+        let restees = self.vues()?.len();
         self.tout_fermer();
         pause(1000);
-        (r, restees)
+        Ok((r, restees))
     }
 
     /// Ce que `demo` tient : ses compteurs, les classes de ses fenêtres, les noms de ses fils.
-    fn releve(&self) -> (Ligne, Vec<String>, Vec<String>) {
-        let l = self.nouvelle_ligne();
-        let fils = bord::fils(self.pid()).into_iter().map(|f| f.nom).collect();
-        (l, bord::classes_des_fenetres(self.pid()), fils)
+    fn releve(&self) -> Mesure<(Ligne, Vec<String>, Vec<String>)> {
+        let l = self.compteurs.nouvelle_ligne()?;
+        let fils = bord::fils(self.pid())?.into_iter().map(|f| f.nom).collect();
+        Ok((l, bord::classes_des_fenetres(self.pid())?, fils))
     }
 
     /// Deux tours de 70 ouvertures. Le premier a le droit à une mise en place, une seule fois ;
     /// le second ne doit presque rien ajouter : une fuite par ouverture y ferait +70. Critère
     /// écrit après l'écart des passages 7, 9 et 10 (`docs/A-LA-MAIN.md`, C-131).
     pub(super) fn c131(&mut self) {
+        let juge = self.juger_les_ouvertures();
+        self.verdict("C-131", &juge);
+    }
+
+    fn juger_les_ouvertures(&self) -> Juge {
         const MEMOIRE: i64 = 1400;
         const MISE_EN_PLACE: i64 = 10;
         const ENSUITE: i64 = 3;
         let (mut bonjour, mut parametres) = (None, None);
-        let mut r = self.ouvrir_fermer(&["--action", "fenetre"], 5, &mut bonjour);
-        r.ajouter(&self.ouvrir_fermer(&["--parametres"], 1, &mut parametres));
+        let mut r = self.ouvrir_fermer(&["--action", "fenetre"], 5, &mut bonjour)?;
+        r.ajouter(&self.ouvrir_fermer(&["--parametres"], 1, &mut parametres)?);
         pause(1000);
-        let debut = self.lignes().len();
-        let (l1, fenetres1, fils1) = self.releve();
-        let (r1, restees1) = self.tour(&mut bonjour, &mut parametres);
-        let (l2, fenetres2, fils2) = self.releve();
-        let (r2, restees2) = self.tour(&mut bonjour, &mut parametres);
-        let (l3, fenetres3, fils3) = self.releve();
+        let debut = self.compteurs.lignes()?.len();
+        let (l1, fenetres1, fils1) = self.releve()?;
+        let (r1, restees1) = self.tour(&mut bonjour, &mut parametres)?;
+        let (l2, fenetres2, fils2) = self.releve()?;
+        let (r2, restees2) = self.tour(&mut bonjour, &mut parametres)?;
+        let (l3, fenetres3, fils3) = self.releve()?;
         r.ajouter(&r1);
         r.ajouter(&r2);
         let restees = restees1 + restees2;
-        let gardees = self.lignes().iter().skip(debut).map(|l| l.gardees).max();
-        let gardees = gardees.unwrap_or_default().max(l3.gardees);
+        let mut gardees = l3.gardees;
+        for l in self.compteurs.lignes()?.into_iter().skip(debut) {
+            gardees = gardees.max(l?.gardees);
+        }
         let gain = |a: u64, b: u64| b as i64 - a as i64;
         let tient = |a: &Ligne, b: &Ligne, marge: i64| {
             gain(a.memoire, b.memoire) < MEMOIRE
@@ -145,10 +157,9 @@ impl Banc {
                 b.poignees
             )
         };
-        self.verdict(
-            "C-131",
+        Ok((
             ok,
-            &format!(
+            format!(
                 "deux tours de 70 ouvertures (50 « Bonjour », 20 Paramètres), gardées ≤ {gardees} ; \
                  1er tour (+{MISE_EN_PLACE} au plus) : {}, fenêtres : {}, fils : {} ; \
                  2e tour (+{ENSUITE} au plus, aucun fil de plus) : {}, fenêtres : {}, fils : {} ; \
@@ -169,6 +180,6 @@ impl Banc {
                 r.lentes,
                 self.volets_voiles.get()
             ),
-        );
+        ))
     }
 }

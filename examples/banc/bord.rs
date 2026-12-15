@@ -10,6 +10,10 @@ mod registre;
 
 use std::time::{Duration, Instant};
 
+/// Ce que le banc a lu, ou pourquoi il ne l'a pas lu. Une mesure absente n'est jamais un zéro, une
+/// liste vide ou « rien vu » : elle donne un écart, avec cette raison.
+pub type Mesure<T> = Result<T, String>;
+
 pub use fenetres::{
     CLASSE_CACHEE, Fenetre, SansFocus, au_premier_plan, classes_des_fenetres, differences, ecran, en_plus,
     explorateur, fenetre_cachee, fenetres, fermer, voilee, zone_cliente,
@@ -35,6 +39,12 @@ pub fn attendre<T>(delai: Duration, mut test: impl FnMut() -> Option<T>) -> Opti
         }
         std::thread::sleep(Duration::from_millis(30));
     }
+}
+
+/// Un geste ou un réglage dont on n'attend aucun effet : s'il n'est pas parti, « rien ne s'est
+/// passé » ne prouve rien.
+pub fn fait(parti: bool, quoi: &str) -> Mesure<()> {
+    parti.then_some(()).ok_or_else(|| format!("pas fait : {quoi}"))
 }
 
 pub fn pause(ms: u64) {
