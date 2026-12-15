@@ -314,6 +314,8 @@ fn ouvrir_parametres(liens: &Arc<Liens>, logiciel: &Arc<dyn Logiciel>, page: Opt
 
 mod app;
 mod demandes;
+#[cfg(test)]
+mod essais_de_la_garde;
 mod fenetre;
 mod memoire;
 mod repos;

@@ -6,11 +6,13 @@ use std::sync::Mutex;
 use egui::accesskit::{Action, ActionRequest, NodeId, TreeId};
 use egui::{Event, PointerButton, Pos2, pos2, vec2};
 
-use super::*;
-use crate::briques::Case;
+use crate::alerte::Alerte;
+use crate::bords::systeme::polices::polices_ou_vides;
+use crate::briques::{Brique, Case};
+use crate::dessin::alerte;
 use crate::dessin::surface::dessiner_gardee;
-use crate::theme::{ChoixWindows, Surface};
-use crate::{Communs, Etat, GenreEtat, Identite, Reglages, Valeur};
+use crate::theme::{ChoixWindows, Palette, Surface};
+use crate::{Communs, Etat, GenreEtat, Identite, Logiciel, Reglages, Valeur};
 
 /// Un logiciel inventé : un interrupteur et des segments au milieu, un interrupteur et un choix à
 /// confirmer au pied. Il note ce qu'on lui change.
@@ -98,7 +100,7 @@ struct Volet {
 impl Volet {
     fn new(permis: bool) -> Volet {
         let ctx = egui::Context::default();
-        crate::dessin::essais::poser_les_polices(&ctx);
+        ctx.set_fonts(polices_ou_vides());
         ctx.enable_accesskit();
         let identite = Identite {
             nom: "Exemple".into(),

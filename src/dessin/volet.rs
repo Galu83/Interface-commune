@@ -221,6 +221,3 @@ pub(crate) fn volet(
     }
     choisi
 }
-
-#[cfg(test)]
-mod essais;
