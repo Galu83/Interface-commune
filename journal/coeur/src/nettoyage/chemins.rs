@@ -47,7 +47,12 @@ pub(super) fn prefixe(c: &[char], i: usize) -> usize {
 
 /// Un lecteur à `i` : une lettre seule, `:` et un séparateur.
 pub(super) fn lecteur(c: &[char], i: usize) -> bool {
-    a(c, i).is_ascii_alphabetic() && a(c, i + 1) == ':' && separe(a(c, i + 2)) && debut_de_mot(c, i)
+    ecrit_un_lecteur(c, i) && debut_de_mot(c, i)
+}
+
+/// `X:\` à `i`, même collé à un mot.
+pub(super) fn ecrit_un_lecteur(c: &[char], i: usize) -> bool {
+    a(c, i).is_ascii_alphabetic() && a(c, i + 1) == ':' && separe(a(c, i + 2))
 }
 
 /// Où finit le chemin qui commence avant `i`, blancs de la fin laissés à la phrase. Un nom de
@@ -194,17 +199,18 @@ fn de_chemin(x: char) -> bool {
     lettre(x) || "._-~$&+@!#{}')".contains(x)
 }
 
-/// Où finit le mot d'un chemin, le port d'un serveur compris (`a\\nas:8080\x`) : un seul, pour ne
-/// pas relire sans fin une longue ligne qui en serait pleine.
+/// Où finit le mot d'un chemin, le port d'un serveur (`a\\nas:8080\x`) ou son adresse entre crochets
+/// (`a\\[2001:db8::1]\x`) compris : un seul, pour ne pas relire sans fin une longue ligne qui en
+/// serait pleine.
 fn fin_du_mot(c: &[char], i: usize) -> usize {
     let mot = |j| tant_que(c, j, |x| de_chemin(x) || separe(x));
     let fin = mot(i);
-    let port = tant_que(c, fin + 1, |x| x.is_ascii_digit());
-    if a(c, fin) == ':' && port > fin + 1 && separe(a(c, port)) {
-        mot(port)
-    } else {
-        fin
-    }
+    let port = || {
+        let apres = tant_que(c, fin + 1, |x| x.is_ascii_digit());
+        (a(c, fin) == ':' && apres > fin + 1).then_some(apres)
+    };
+    let serveur = entre_crochets(c, fin).or_else(port);
+    serveur.filter(|apres| separe(a(c, *apres))).map_or(fin, mot)
 }
 
 /// Un chemin qui ne part pas d'un lecteur : `~\…`, `/mnt/…`, ou un mot à deux `\` ou plus.
@@ -239,7 +245,7 @@ fn relatif(c: &[char], i: usize) -> Option<usize> {
 /// Où finit un chemin de `i` à `fin`, une fois compté ce qui le continue plus loin sur la ligne,
 /// même derrière un blanc ou une virgule (`a\b c, d\e`) : dans le doute, la phrase qui suit part
 /// avec. Sans rien d'un chemin derrière lui, il s'arrête où il est.
-pub(super) fn dernier_dossier(c: &[char], i: usize, fin_lue: usize) -> usize {
+fn dernier_dossier(c: &[char], i: usize, fin_lue: usize) -> usize {
     let bout = fin(c, fin_lue);
     let d_unix = || (i..fin_lue).any(|j| a(c, j) == '/' && sous_une_racine(c, j));
     let continue_plus_loin = || separateurs(c, fin_lue, bout) > 0 || d_unix();
@@ -295,7 +301,7 @@ fn separateurs(c: &[char], debut: usize, fin: usize) -> usize {
             continue;
         }
         let apres = tant_que(c, j, separe);
-        if !nom(c, apres) {
+        if !nom(c, apres) && entre_crochets(c, apres).is_none() && !devant_un_prefixe(c, j, apres) {
             continue;
         }
         if apres == j + 1 && matches!(a(c, apres), 'n' | 'r' | 't' | '0') {
@@ -305,6 +311,14 @@ fn separateurs(c: &[char], debut: usize, fin: usize) -> usize {
         }
     }
     total
+}
+
+/// Les séparateurs de `debut` à `fin`, collés derrière un mot, sont-ils aussi ceux d'un préfixe
+/// (`a\b\\?\C:\x`) ?
+fn devant_un_prefixe(c: &[char], debut: usize, fin: usize) -> bool {
+    let signes = tant_que(c, fin, |x| x == '?');
+    let prefixe = signes == fin + 2 || (signes == fin + 1 && fin >= debut + 2);
+    prefixe && separe(a(c, signes)) && de_chemin(avant(c, debut))
 }
 
 /// Où finit `%NOM%` à `i`.

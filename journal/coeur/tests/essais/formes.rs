@@ -482,11 +482,16 @@ pub const TROUVEES: &[Donnee] = &[
         "mot ….zorglub.local:8080/plan)a\\b\\\\\\\\[2001:db8::77]\\commun, vu",
         &["commun"],
     ),
-];
-
-/// Trouvées aussi au hasard, mais aucune règle ne les reconnaît : un serveur collé à un mot. Elles
-/// sont déclarées dans `docs/SECURITE.md`, « Ce qui n'est pas couvert ».
-pub const DECLAREES: &[Donnee] = &[
+    // Un nom collé devant le lecteur d'un chemin.
+    (
+        "$/POSTE-INVENTEC:\\Users\\exemple\\Zorglub\nfin",
+        &["invente", "zorglub"],
+    ),
+    (
+        "mot..\\\\Casque de ZoéD:\\Comptes\\Hélène Inventée\\x, vu",
+        &["casque", "zoé", "inventée"],
+    ),
+    // Un chemin collé devant un préfixe, ou devant un serveur entre crochets.
     (
         "é\\\\\\\\-zorglub\\\\?\\\\\\Hélène Inventée\\\\plan.txt\"lu=\\Hélène  Inventée, lu\nfin",
         &["zorglub"],
@@ -494,6 +499,23 @@ pub const DECLAREES: &[Donnee] = &[
     (
         "12///zorglub:8080/commun\\/?/\\\\zorglub)\\.\\Hélène  Inventée, lu : lu",
         &["commun"],
+    ),
+    (
+        "/?/\\\\zorglub\"a\\bHélène Inventée\\/?\\\\Mon Dossier Zorglub\\plan.txt : lu",
+        &["inventée", "zorglub"],
+    ),
+    (
+        "HKCU\\a.\\\\\\\\0123456789ab\nfiné\\\\\\\\\\\\zorglub\\\\?/\\\\Hélène Inventée\\\\plan.txt (os error 5)",
+        &["zorglub", "inventée"],
+    ),
+    (
+        "12\\\\zorglub\\\\?/\\\\Mon Dossier Zorglub\\plan.txt;fin",
+        &["zorglub"],
+    ),
+    ("lu é\\\\\\[2001:db8::77]\\commun\\", &["commun", "2001"]),
+    (
+        "1://C:\\\\Mon Dossier\\\\Zorglub plan.txt puis a ba\\b.02 00 5E AA BB CC 02:00:5E:DD:EE:FF)é\\\\\\[2001:db8::77]\\commun\"",
+        &["zorglub", "commun"],
     ),
 ];
 

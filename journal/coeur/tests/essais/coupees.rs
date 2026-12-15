@@ -4,7 +4,7 @@
 
 use proptest::prelude::*;
 
-use super::formes::{DECLAREES, Donnee, RESEAU, TROUVEES, formes, restes};
+use super::formes::{Donnee, RESEAU, TROUVEES, formes, restes};
 use super::{propre, sans_codes};
 
 /// Ce qui reste lisible, et pourquoi ; aussi dans `docs/SECURITE.md`, « Ce qui n'est pas couvert ».
@@ -58,10 +58,6 @@ fn ce_que_le_hasard_a_trouve_ne_revient_pas() {
         .filter(|(d, lu)| !restes(lu, d).is_empty())
         .collect();
     assert!(fautes.is_empty(), "{fautes:#?}");
-    // Une forme déclarée qui se cacherait maintenant change de liste.
-    for d in DECLAREES {
-        assert!(!restes(&sans_codes(&propre(d.0)), d).is_empty(), "{d:?}");
-    }
 }
 
 /// Les données de la liste sont bien cachées seules : sans cela, l'essai d'au-dessus ne dirait rien.

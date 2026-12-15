@@ -661,7 +661,7 @@ fn la_suite_d_un_annonceur_reste_avec_lui() {
 fn une_empreinte_sans_chiffre_compte_comme_les_autres() {
     const APPAREIL: &str = r"\\?\vid_1b1c";
     for (texte, attendu) in [
-        (r"s/nExemple\\?\vid_1b1c", "s/n#*"),
+        (r"s/n Exemple\\?\vid_1b1c", "s/n #*"),
         (r"n° voir\\?\vid_1b1c", "n° #*"),
     ] {
         let mut sans_chiffre = 0;
