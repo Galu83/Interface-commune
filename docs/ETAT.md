@@ -27,8 +27,8 @@
   vraies fenêtres, regardées une à une, reste à faire.
 - **Sobriété** (A12-3, 12 déc.) : méthode, budgets et chiffres côte à côte avec l'ancienne version
   dans `docs/SOBRIETE.md` ; mesurée sur GitHub seulement (workflow `sobriete.yml`) : **tous les
-  budgets tenus**, encore le 15 déc. sur c7f98f9 (passage n° 49519569064 : mémoire au repos 64,5 Mo
-  contre 64,3 ; zéro image et zéro réveil au repos ; volet à froid 4,4 ms contre 4,2).
+  budgets tenus**, encore le 15 déc. sur 0838746 (passage n° 49542551459 : mémoire au repos 64,5 Mo
+  contre 64,8 ; zéro image et zéro réveil au repos ; volet à froid 3,2 ms, comme l'ancienne).
 - **Le report de `main` dans la refonte : complet** (lots 0 à 8, 11 déc.) jusqu'à d59c147. Ce que
   `main` reçoit ensuite se reporte aussitôt (`docs/REPORT.md` §2). L'API de `main` est gardée nom
   par nom (`tests/compatibilite/api/`), sauf les deux méthodes retirées exprès et les noms que

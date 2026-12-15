@@ -265,4 +265,5 @@ journal. État : corrigé selon nous, commits c7a40ed et 776c596 ; ils couvrent 
 et « % » collés devant. Ce qui reste lisible est dans `docs/SECURITE.md`, « Ce qui n'est pas couvert ».
 
 **L'audit de suivi n° 8 couvre les quatre A12h et tout le diff depuis 95e7116** (décision de
-l'Atelier Master, 15 déc.), et non plus eux seuls.
+l'Atelier Master, 15 déc.), et non plus eux seuls. À cause de ce recul, Vocalis et KVMSoft livrent sur
+le `main` qui porte ces corrections, et non sur 95e7116.
