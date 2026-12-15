@@ -60,7 +60,8 @@ impl BoutonSimple {
         self
     }
 
-    /// Une action qui détruit (texte rouge).
+    /// Une action qui détruit (texte rouge) : sensible ([`dessin::sensible`]), comme le
+    /// « Confirmer » de [`BoutonSimple::confirmer`].
     pub fn danger(mut self) -> BoutonSimple {
         self.genre = Genre::Danger;
         self
@@ -442,8 +443,16 @@ fn boutons(ui: &mut Ui, p: &Palette, t: &Textes, s: &Simple, e: &mut EtatSimple)
                 } else {
                     (b.texte.as_str(), b.genre)
                 };
+                let dessiner = |ui: &mut Ui| dessin::bouton(ui, p, b.glyphe, texte, g);
+                // En rouge, il détruit ou il confirme : sensible.
                 let r = ui
-                    .add_enabled_ui(b.actif, |ui| dessin::bouton(ui, p, b.glyphe, texte, g))
+                    .add_enabled_ui(b.actif, |ui| {
+                        if g == Genre::Danger {
+                            dessin::sensible(ui, dessiner)
+                        } else {
+                            dessiner(ui)
+                        }
+                    })
                     .inner;
                 e.boutons_dessines.push((b.cle.clone(), r.rect));
                 if r.clicked() {

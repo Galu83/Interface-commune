@@ -92,9 +92,12 @@ impl Apparence {
         true
     }
 
-    /// Les couleurs, tailles et espacements de Windows 11, donnés à egui.
+    /// Les couleurs, tailles et espacements de Windows 11, donnés à egui. Toute fenêtre passe par
+    /// ici à sa création : le journal des boutons sensibles ([`crate::dessin::sensible`]) s'y
+    /// branche aussi.
     pub fn appliquer(&self, ctx: &egui::Context) {
         crate::dessin::apparence::appliquer(ctx, &self.palette);
+        crate::dessin::noter_les_refus(ctx, crate::sonde::noter);
     }
 }
 

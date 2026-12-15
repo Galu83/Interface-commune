@@ -24,14 +24,11 @@ impl Parametres {
         let Some(r) = self.redemarrage.clone() else {
             return;
         };
-        if dessin::bandeau(
-            ui,
-            p,
-            p.orange,
-            icones::RETABLIR,
-            &r,
-            self.textes.redemarrer_maintenant,
-        ) {
+        let bouton_texte = self.textes.redemarrer_maintenant;
+        let clic = dessin::sensible(ui, |ui| {
+            dessin::bandeau(ui, p, p.orange, icones::RETABLIR, &r, bouton_texte)
+        });
+        if clic {
             l.action(cles::REDEMARRER);
         }
         ui.add_space(ESPACE_ENTRE_BLOCS);
@@ -140,7 +137,8 @@ impl Parametres {
                         r.request_focus();
                     }
                     revenir = r.clicked();
-                    garder = bouton(ui, p, None, t.conserver, Genre::Normal).clicked();
+                    garder =
+                        dessin::sensible(ui, |ui| bouton(ui, p, None, t.conserver, Genre::Normal)).clicked();
                 });
             });
         self.focus_conserver = true;

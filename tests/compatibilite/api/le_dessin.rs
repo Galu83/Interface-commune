@@ -75,6 +75,7 @@ mod dessin {
         let _: fn(&mut egui::Ui, &ic::Palette, &mut bool) -> egui::Response = ic::dessin::interrupteur;
         let _: fn(&mut egui::Ui, &ic::Palette, Option<char>, &str, ic::dessin::Genre) -> egui::Response =
             ic::dessin::bouton;
+        let _: fn(&mut egui::Ui, fn(&mut egui::Ui) -> bool) -> bool = ic::dessin::sensible;
         let _: fn(&mut egui::Ui, &ic::Palette, &ic::Textes, &mut bool) -> egui::Response =
             ic::dessin::interrupteur_ecrit;
         let _: fn(&mut egui::Ui, &ic::Palette, &ic::Textes) -> bool = ic::dessin::roue_parametres;

@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use super::Parametres;
 use crate::dessin::{
-    Genre, bouton, carte, carte_large, interrupteur_ecrit, place_des_boutons, titre_section,
+    Genre, bouton, carte, carte_large, interrupteur_ecrit, place_des_boutons, sensible, titre_section,
 };
 use crate::parametres::modele::Valeur;
 use crate::theme::Palette;
@@ -155,7 +155,7 @@ impl Parametres {
                     if bouton(ui, p, None, t.non, Genre::Normal).clicked() {
                         self.confirmer_effacer = false;
                     }
-                    if bouton(ui, p, None, t.oui_effacer, Genre::Danger).clicked() {
+                    if sensible(ui, |ui| bouton(ui, p, None, t.oui_effacer, Genre::Danger)).clicked() {
                         self.confirmer_effacer = false;
                         l.action(cles::JOURNAL_EFFACER);
                     }
@@ -243,7 +243,7 @@ impl Parametres {
                     if bouton(ui, p, None, t.non, Genre::Normal).clicked() {
                         self.confirmer_retablir = false;
                     }
-                    if bouton(ui, p, None, t.oui_retablir, Genre::Danger).clicked() {
+                    if sensible(ui, |ui| bouton(ui, p, None, t.oui_retablir, Genre::Danger)).clicked() {
                         self.confirmer_retablir = false;
                         l.action(cles::RETABLIR);
                     }

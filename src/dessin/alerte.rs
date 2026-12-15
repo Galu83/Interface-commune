@@ -6,7 +6,8 @@
 //!   reviennent ; le volet reste ouvert (un second Échap le ferme). Un clic hors du volet le
 //!   ferme, alerte comprise : rien n'est rendu.
 //! - **Confirmer** : seul ce bouton rend la clé du choix au logiciel (`Reglages::action`),
-//!   volet fermé, comme un choix ordinaire.
+//!   volet fermé, comme un choix ordinaire. Il est sensible ([`dessin::sensible`]) : aucun autre
+//!   programme ne confirme à la place de l'utilisateur.
 //! - **Jamais sous la souris du clic qui ouvre l'alerte** : l'alerte garde au moins la hauteur
 //!   des briques qu'elle remplace (le volet ne change pas de taille ni de place), et ses
 //!   boutons se posent en bas, ou juste sous le texte, ou plus bas encore, là où ce point n'est
@@ -233,7 +234,7 @@ fn deux_boutons(ui: &mut Ui, p: &Palette, c: &Alerte, y: f32) -> [bool; 2] {
             |ui| {
                 let a = dessin::bouton(ui, p, None, &c.annuler, Genre::Accent);
                 dessin::focus(ui, p, &a, 4);
-                let k = dessin::bouton(ui, p, None, &c.confirmer, Genre::Normal);
+                let k = dessin::sensible(ui, |ui| dessin::bouton(ui, p, None, &c.confirmer, Genre::Normal));
                 dessin::focus(ui, p, &k, 4);
                 [k, a]
             },

@@ -69,7 +69,12 @@ fn bouton_de_l_etat(ui: &mut egui::Ui, p: &Palette, t: &Textes, l: &dyn Reglages
         BoutonMiseAJour::Installer => (icones::INSTALLER, t.installer_maintenant),
         BoutonMiseAJour::Rechercher => (icones::MISE_A_JOUR, t.rechercher_mise_a_jour),
     };
-    if bouton(ui, p, Some(icone), texte, Genre::Accent).clicked() {
+    let dessiner = |ui: &mut egui::Ui| bouton(ui, p, Some(icone), texte, Genre::Accent);
+    let r = match b {
+        BoutonMiseAJour::Installer => dessin::sensible(ui, dessiner),
+        BoutonMiseAJour::Rechercher => dessiner(ui),
+    };
+    if r.clicked() {
         match b {
             BoutonMiseAJour::Installer => l.action(cles::INSTALLER),
             BoutonMiseAJour::Rechercher => l.rechercher_mise_a_jour(),
