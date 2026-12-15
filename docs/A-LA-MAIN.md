@@ -1,9 +1,10 @@
 # Les vérifications à la main
 
 Ce que les essais automatiques ne peuvent pas voir : de vraies fenêtres à l'écran, et les vrais
-réglages de Windows. Huit lignes de `COMPORTEMENTS.md` attendent une vérification à la main
-(C-123, C-126, C-127, C-130, C-131, C-132, C-137, C-138), et l'ensemble des fenêtres n'a jamais
-été regardé en vrai depuis la refonte.
+réglages de Windows. Huit lignes de `COMPORTEMENTS.md` en demandent (C-123, C-126, C-127, C-130,
+C-131, C-132, C-137, C-138) : **le banc les a faites** le 15 déc. (passage n° 49492727277, vraies
+durées, 0 écart). Restent à la main ce que chaque ligne dit « non prouvé », et l'ensemble des
+fenêtres, jamais regardé en vrai depuis la refonte.
 
 **À la main, jamais pendant les essais automatiques, jamais seul** : ces vérifications ouvrent une
 icône et des fenêtres sur le bureau. Faites à la main, elles se font quand le propriétaire est
@@ -128,7 +129,17 @@ avec ses lignes du fichier des compteurs.
 poignées devaient revenir à leur niveau. Aux passages 7, 9 et 10 du banc, USER est passé de 50 à
 56 et les poignées de 280 à 286. Au passage 10, un second tour n'a plus rien ajouté (56→56,
 286→286, mémoire +0 Ko) : une fuite par ouverture aurait donné +70. L'origine de ces +6, et de
-trois fils sans nom apparus au même tour, **n'est pas identifiée**.
+trois fils sans nom apparus au même tour, **n'est pas identifiée**. Le passage 12 (49492727277)
+tient le nouveau critère, avec les mêmes chiffres : 50→56 et 280→286 au premier tour, rien au
+second. Aux passages courts 11 et 13, le premier tour rend au contraire 2 objets USER, 3 poignées
+et un fil.
+
+**Les trois ouvertures « ratées » du passage 11 s'expliquent par une erreur du banc** (déduit : ce
+passage n'en notait pas la cause ; il n'a pas attendu 6 s de plus). Pour ouvrir une fenêtre,
+la bibliothèque montre un instant celle du volet sous son voile (rien n'apparaît), et le banc
+pouvait la prendre pour la fenêtre neuve. Il l'écarte maintenant, seulement si Windows la dit
+voilée, et compte ces cas : 0 au passage 12, 5 au passage 13, toutes ces ouvertures réussies. La
+seule ratée du passage 7, sans attente elle non plus, a pu avoir la même cause : **non prouvé**.
 
 ### C-132 : une fenêtre ouverte et immobile ne dessine rien
 
@@ -181,5 +192,5 @@ un focus perdu, une couleur qui ne suit pas le thème, un écart avec l'image de
 
 - « Quitter » dans le petit menu.
 - Effacer `.local\essais\compteurs.txt` et la copie de compilation.
-- Pour chaque ligne vérifiée : `COMPORTEMENTS.md` passe de « pas fait » à « fait le … » avec le
-  résultat ; un défaut devient un point ouvert de `ETAT.md`.
+- Pour chaque ligne vérifiée : dans `COMPORTEMENTS.md`, ce qui est vu quitte « Non prouvé », avec
+  la date et le résultat ; un défaut devient un point ouvert de `ETAT.md`.

@@ -17,7 +17,7 @@
   « pas à la hauteur » : 10 « en partie », 36 défauts nouveaux A12b, bloquant A12b-27 ;
   `docs/audits/2026-12-12-suivi.md`) : tout est corrigé, chaque défaut avec son commit dans
   `docs/audits/SUIVI.md`. Seul l'audit de suivi suivant les ferme ; un « en partie » qui ne
-  serait pas fermé y devient bloquant. Les vérifications à la main attendent son verdict
+  serait pas fermé y devient bloquant. Le tour des vraies fenêtres à la main attend son verdict
   « à la hauteur ».
 - **Sobriété** (A12-3, 12 déc.) : méthode, budgets et chiffres côte à côte avec l'ancienne version
   dans `docs/SOBRIETE.md` ; mesurée sur GitHub seulement (workflow `sobriete.yml`) : **tous les
@@ -39,12 +39,19 @@
      (`accesskit_winit`, `accesskit_windows`), taille de l'exe mesurée avant et après ;
   3. une relecture de sécurité, puis l'accord de l'Atelier Master.
   **D'ici là, aucun projet n'active `accesskit`** : Cargo l'allumerait pour tout l'espace.
+  Constaté par le banc (15 déc.) : sans elle, UI Automation ne voit rien du contenu des fenêtres
+  d'egui ; un lecteur d'écran n'y lit rien. À juger à part.
 - **Des noms publics qu'aucun logiciel ne prend** (relevé du 11 déc., `REPORT.md` §7), gardés parce
   que la façon 2 du bloc J les annonce : `fenetres::{Supervise, superviser_les_fenetres, Fin,
   Perte, Reprise, Evenement}`.
-- **Huit vérifications à la main jamais faites** (C-123, C-126, C-127, C-130, C-131, C-132, C-137,
-  C-138) : un essai automatique garde chacune de ces lignes ; l'audit de la bascule doit le
-  savoir.
+- **Les huit vérifications en vraies fenêtres : faites par le banc** (C-123, C-126, C-127, C-130,
+  C-131, C-132, C-137, C-138 ; GitHub, passage n° 49492727277, 15 déc., 0 écart ;
+  `docs/A-LA-MAIN.md`). **Non prouvé**, à savoir pour l'audit de la bascule : un matériel réel
+  (carte graphique, plusieurs écrans, échelle), le vrai clic sur l'icône, le refus dit sous les
+  boutons (C-138), la liste de Win+V elle-même (C-137), l'origine des +6 objets USER, des +6
+  poignées et des trois fils sans nom (C-131), l'ouverture ou fermeture ratée du passage 7
+  (C-131), le défaut d'origine de C-130. Le tour des vraies fenêtres, regardées une à une, reste à
+  faire.
 
 ## Journal des travaux
 
