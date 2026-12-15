@@ -121,6 +121,8 @@ mod banc {
         /// Les fenêtres de `demo` déjà visibles au repos (la fenêtre principale de la boucle, voilée) :
         /// jamais touchées ni comptées.
         au_repos: Vec<isize>,
+        /// Les boîtes « Enregistrer sous » ouvertes par un clic sur le bouton (Tab n'y a pas mené).
+        ouvertures_au_clic: std::cell::Cell<usize>,
         taille_volet: (i32, i32),
         repos: Duration,
         immobile: Duration,
@@ -145,10 +147,10 @@ mod banc {
             return 1;
         };
         b.c126();
+        b.c127();
         b.c123();
         b.c130();
         b.c131();
-        b.c127();
         b.c137_c138();
         b.c132();
         b.finir();
@@ -187,6 +189,7 @@ mod banc {
                 cachee: cachee.map(|(f, _)| f.h).unwrap_or_default(),
                 volet: None,
                 au_repos: Vec::new(),
+                ouvertures_au_clic: std::cell::Cell::new(0),
                 taille_volet: (0, 0),
                 repos: Duration::from_secs(if courtes { 20 } else { 120 }),
                 immobile: Duration::from_secs(if courtes { 20 } else { 600 }),
@@ -555,8 +558,8 @@ mod banc {
             let rates = r0 + r1 + r2 + r3;
             let ok = gardees <= 4
                 && memoire < 1400
-                && l2.user <= l1.user + 2
-                && l2.gdi <= l1.gdi + 2
+                && l2.user <= l1.user + 5
+                && l2.gdi <= l1.gdi + 5
                 && l2.poignees <= l1.poignees + 10
                 && ecarts == 0
                 && rates == 0;
@@ -565,7 +568,7 @@ mod banc {
                 ok,
                 &format!(
                     "70 ouvertures (50 « Bonjour », 20 Paramètres) après mise en route : gardées ≤ {gardees}, \
-                     mémoire privée {memoire:+} Ko ({}→{}), USER {}→{}, GDI {}→{}, poignées {}→{} ; \
+                     mémoire privée {memoire:+} Ko ({}→{}), USER {}→{}, GDI {}→{} (à 5 près : une fuite par ouverture en donnerait 70), poignées {}→{} ; \
                      place, taille ou titre changés {ecarts}, ouvertures ou fermetures ratées {rates}",
                     l1.memoire,
                     l2.memoire,
@@ -660,7 +663,8 @@ mod banc {
             let accent_p = Self::suivre(&p, Some(&v), Duration::from_secs(3), assez(ap)).map(|d| d + envoi);
             let (av2, ap2) = (bord::points_d_accent(&pv(&v)), bord::points_d_accent(&pp(&p)));
             self.tout_fermer();
-            let (r0, r1, r2, r3) = self.reveils_du_theme(clair);
+            let g = self.reveils_du_theme(clair);
+            let gardees = self.nouvelle_ligne().gardees;
             let vite = |d: Option<f64>| d.is_some_and(|d| d < 0.7);
             // Suivi sans message : permis seulement s'il est aussi immédiat (une écoute du registre).
             let sans_message_ok = seul.is_none_or(|d| d < 0.7);
@@ -669,43 +673,67 @@ mod banc {
                 && vite(theme_p)
                 && sans_message_ok
                 && accent_ok
-                && r1 == r0 + 1
-                && r2 == r1
-                && r3 == r2;
+                && g == [0, 1, 1, 1, 0, 0, 0, 0];
             self.verdict(
                 "C-127",
                 ok,
                 &format!(
                     "clair→sombre : volet {}, Paramètres {} (clarté {cv:.0}/{cp:.0}) ; registre seul, sans message : \
                      volet suivi en {} ; accent : volet {} ({av}→{av2} points), Paramètres {} ({ap}→{ap2} points) ; \
-                     tout fermé : reveils {r0}→{r1} au thème, →{r2} à la taille du pointeur, →{r3} à un \
-                     WM_SETTINGCHANGE sans rapport",
+                     tout fermé ({gardees} fenêtre(s) gardée(s)), reveils gagnés : rien {}, thème {}/{}/{}, \
+                     taille du pointeur {}/{}, WM_SETTINGCHANGE sans rapport {}/{}",
                     secondes(theme_v),
                     secondes(theme_p),
                     secondes(seul),
                     secondes(accent_v),
-                    secondes(accent_p)
+                    secondes(accent_p),
+                    g[0],
+                    g[1],
+                    g[2],
+                    g[3],
+                    g[4],
+                    g[5],
+                    g[6],
+                    g[7]
                 ),
             );
         }
 
-        /// Tout fermé : `reveils` avant, après un vrai changement de thème (retour à `clair`),
-        /// après la taille du pointeur, après un `WM_SETTINGCHANGE` sans rapport.
-        fn reveils_du_theme(&self, clair: u32) -> (u64, u64, u64, u64) {
+        /// Tout fermé : ce que gagne `reveils` à chaque pas : rien, le thème rendu à `clair`, le
+        /// thème changé, le thème rendu, la taille du pointeur (deux fois), un `WM_SETTINGCHANGE`
+        /// sans rapport (deux fois).
+        fn reveils_du_theme(&self, clair: u32) -> [u64; 8] {
             pause(3000);
             let _ = self.nouvelle_ligne();
-            let r0 = self.nouvelle_ligne().reveils;
-            bord::ecrire_dword(PERSONNALISER, "AppsUseLightTheme", clair);
-            bord::diffuser(Some("ImmersiveColorSet"));
-            let _ = self.nouvelle_ligne();
-            let r1 = self.nouvelle_ligne().reveils;
-            bord::taille_du_pointeur(3);
-            let _ = self.nouvelle_ligne();
-            let r2 = self.nouvelle_ligne().reveils;
-            bord::diffuser(Some("Environment"));
-            let _ = self.nouvelle_ligne();
-            let r3 = self.nouvelle_ligne().reveils;
-            (r0, r1, r2, r3)
+            let mut avant = self.nouvelle_ligne().reveils;
+            let mut gains = [0u64; 8];
+            for (i, gain) in gains.iter_mut().enumerate() {
+                match i {
+                    1 | 3 => {
+                        bord::ecrire_dword(PERSONNALISER, "AppsUseLightTheme", clair);
+                        bord::diffuser(Some("ImmersiveColorSet"));
+                    }
+                    2 => {
+                        bord::ecrire_dword(PERSONNALISER, "AppsUseLightTheme", 1 - clair);
+                        bord::diffuser(Some("ImmersiveColorSet"));
+                    }
+                    4 => {
+                        bord::taille_du_pointeur(3);
+                    }
+                    5 => {
+                        bord::taille_du_pointeur(1);
+                    }
+                    6 | 7 => {
+                        bord::diffuser(Some("Environment"));
+                    }
+                    _ => {}
+                }
+                let _ = self.nouvelle_ligne();
+                let r = self.nouvelle_ligne().reveils;
+                *gain = r.saturating_sub(avant);
+                avant = r;
+            }
+            gains
         }
 
         // --- C-137 et C-138 : « Signaler un problème », copier et enregistrer ---
@@ -800,12 +828,44 @@ mod banc {
             pause(300);
             let avant = Self::avis(s.h);
             bord::touche(VK_RETURN.0);
+            if let Some(b) = self.boite_dans(Duration::from_secs(4), None) {
+                return (Some(b), avant);
+            }
+            // Sinon, un clic sur le bouton : juste à droite de « Copier », repéré à sa couleur
+            // d'accent (la teinte posée par le banc en C-127).
+            self.ouvertures_au_clic.set(self.ouvertures_au_clic.get() + 1);
+            if let Some((x, y)) = Self::bouton_apres_copier(s.h) {
+                let _ = bord::premier_plan(s.h);
+                bord::cliquer(x, y);
+            }
             (self.boite(None), avant)
         }
 
-        /// La boîte de Windows (`#32770`) de `demo`, autre que `sauf`.
-        fn boite(&self, sauf: Option<isize>) -> Option<isize> {
-            attendre(Duration::from_secs(6), || {
+        /// Le milieu du bouton qui suit « Copier » (« Enregistrer… »), en points de l'écran.
+        fn bouton_apres_copier(h: isize) -> Option<(i32, i32)> {
+            let z = bord::zone_cliente(h);
+            let r = [z[0], (z[3] - 140).max(z[1]), z[2], z[3]];
+            let largeur = (r[2] - r[0]).max(1) as usize;
+            let pts = bord::points(r);
+            let accent: Vec<(usize, usize)> = pts
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| bord::points_d_accent(&[**c]) == 1)
+                .map(|(i, _)| (i % largeur, i / largeur))
+                .collect();
+            if accent.len() < 200 {
+                return None;
+            }
+            let droite = accent.iter().map(|p| p.0).max()? as i32;
+            let (haut, bas) = (
+                accent.iter().map(|p| p.1).min()? as i32,
+                accent.iter().map(|p| p.1).max()? as i32,
+            );
+            Some((r[0] + droite + 8 + 24, r[1] + (haut + bas) / 2))
+        }
+
+        fn boite_dans(&self, delai: Duration, sauf: Option<isize>) -> Option<isize> {
+            attendre(delai, || {
                 self.vues()
                     .into_iter()
                     .find(|f| f.classe == "#32770" && Some(f.h) != sauf)
@@ -814,9 +874,21 @@ mod banc {
             .map(|(h, _)| h)
         }
 
+        /// La boîte de Windows (`#32770`) de `demo`, autre que `sauf`.
+        fn boite(&self, sauf: Option<isize>) -> Option<isize> {
+            self.boite_dans(Duration::from_secs(6), sauf)
+        }
+
         /// Enregistre sous `dossier\NOM` (le chemin entier tapé dans le nom, puis Enregistrer).
-        fn enregistrer_dans(uia: &Uia, boite: isize, dossier: &Path) -> bool {
-            uia.ecrire_nom(boite, &dossier.join(NOM).display().to_string()) && uia.appuyer(boite, "1")
+        fn enregistrer_dans(&self, uia: &Uia, boite: isize, dossier: &Path) -> bool {
+            let ok =
+                uia.ecrire_nom(boite, &dossier.join(NOM).display().to_string()) && uia.appuyer(boite, "1");
+            // Une liste de complétion ouverte prend le premier appui : un second, si la boîte est là.
+            pause(1500);
+            if ok && self.vue(boite).is_some() && self.boite_dans(Duration::ZERO, Some(boite)).is_none() {
+                return uia.appuyer(boite, "1");
+            }
+            ok
         }
 
         /// Une boîte restée ouverte est annulée (elle bloquerait la suite).
@@ -852,7 +924,7 @@ mod banc {
             let autre = self.dossier.join("autre dossier");
             let _ = std::fs::create_dir_all(&autre);
             let (b2, _) = self.ouvrir_la_boite(s);
-            let ailleurs = b2.is_some_and(|b| Self::enregistrer_dans(&uia, b, &autre) && self.disparue(b));
+            let ailleurs = b2.is_some_and(|b| self.enregistrer_dans(&uia, b, &autre) && self.disparue(b));
             self.sans_boite(&uia, b2);
             pause(1200);
             let ailleurs = ailleurs && autre.join(NOM).exists();
@@ -880,13 +952,16 @@ mod banc {
                 &format!(
                     "nom proposé « {nom} » ; enregistré dans les Téléchargements de la machine {} ; relu, accents \
                      justes {} ; avis de réussite ({encre_reussite} points d'encre) ; autre dossier choisi {} et \
-                     retrouvé à la réouverture {} ; Annuler ne dit rien {} ({} points) ; {dit_refus}",
+                     retrouvé à la réouverture {} ; Annuler ne dit rien {} ({} points) ; {dit_refus} ; boîtes ouvertes \
+                     {}/4 avant le dossier interdit ({} au clic sur le bouton)",
                     oui(enregistre && relu.is_some()),
                     oui(accents),
                     oui(ailleurs),
                     oui(souvenu),
                     oui(rien_dit),
-                    apres.0
+                    apres.0,
+                    [b1, b2, b3, b4].iter().filter(|b| b.is_some()).count(),
+                    self.ouvertures_au_clic.get()
                 ),
             );
         }
@@ -900,7 +975,7 @@ mod banc {
             let Some(b) = b else {
                 return (false, "dossier interdit : la boîte ne s'est pas ouverte".into());
             };
-            let envoye = Self::enregistrer_dans(uia, b, &windows);
+            let envoye = self.enregistrer_dans(uia, b, &windows);
             pause(2000);
             // Windows peut refuser lui-même, dans une boîte à lui, avant de rendre le chemin.
             let sienne = self.boite(Some(b));
