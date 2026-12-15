@@ -177,8 +177,8 @@ avec la liste des images qu'il touche :
 | R1 | C-98 : l'espace insécable dans `conserver_retour` | `ORGANIGRAMME.md`, bloc B (règle sans exception) | la carte « Conserver ces modifications ? » (`parametres-conserver-clair`), si l'espace change la coupure ; « 24 h » : la carte du journal détaillé (page Général, si le logiciel la montre). Fait au bloc B (25 nov.) : `references` passe, aucune image ne change (même coupure, écart sous la tolérance) |
 | R2 | C-98 : l'espace insécable dans `briques::pourcent` | idem | `volet-*` (la ligne de la souris inventée, à 42 %), si un pixel bouge |
 | R3 | C-68 : « Rechercher un paramètre » montré quel que soit le nombre de pages | demande du propriétaire, relayée par l'Atelier Master (11 déc.) | les vingt images d'une page des Paramètres (`parametres-*` et `mise-a-jour-*`) : le champ apparaît, les pages descendent d'autant ; deux neuves, `parametres-recherche-vide-*` |
-| R4 | Une carte sans explication centre son titre sur sa hauteur (il restait collé en haut) | défaut trouvé par l'essai de compatibilité de PowerPeek (`MIGRATION.md`) | chez les logiciels : chaque page qui montre une telle carte |
-| R5 | La carte « Journal », quand le journal est effaçable, réserve la place de ses deux boutons : l'explication passe à la ligne, la carte grandit | idem | chez les logiciels : la page « Général » avec le journal effaçable |
+| R4 | Une carte sans explication centre son titre sur sa hauteur (il restait collé en haut) | défaut trouvé par l'essai de compatibilité de PowerPeek (`MIGRATION.md`) ; validé par l'Atelier Master (15 déc.) | chez les logiciels : chaque page qui montre une telle carte |
+| R5 | La carte « Journal », quand le journal est effaçable, réserve la place de ses deux boutons : l'explication passe à la ligne, la carte grandit | idem ; validé par l'Atelier Master (15 déc.) | chez les logiciels : la page « Général » avec le journal effaçable |
 
 Tout autre écart, même d'un pixel au-delà de la tolérance (`ECART_PERMIS` = 6 par canal, au plus
 1 pixel sur 5 000), fait échouer l'essai. La session qui le trouve ne refait pas l'image : elle

@@ -555,6 +555,27 @@ relus : chacune est vue par un essai exact au moins, aucune par une propriété 
   une marque sans empreinte (`<adresse>`, `<chemin>`), qui serait alors cachée comme un numéro. Vu
   par `numeros::trois_morceaux_sont_regardes` (`la clé <adresse> est lue`).
 
+Après le recul des chemins réseau collés derrière un signe (même jour, `docs/audits/SUIVI.md`) :
+`ici`, `peut_commencer` et `points_d_un_dossier` (`nettoyage/reseau.rs`), `finit_une_variable`
+(`nettoyage/chemins.rs`), de la même façon, 5 minutes ; puis les lignes non vues relancées avec les
+cas ajoutés. Aucune vue par une propriété seule.
+
+| | Passage | Avec les cas ajoutés |
+|---|---|---|
+| Mutations essayées | 82 | 82 |
+| Vues | 76 (92,7 %) | 80 (97,6 %) |
+| Non vues | 5 | 2, équivalentes |
+| À refaire (programme d'essai tenu par Windows à l'édition des liens) | 1 | 0 |
+
+- **`reseau.rs`, `-` en `+` et en `/` dans `peut_commencer` (2)** : aucun essai n'avait les deux `?`
+  du préfixe `\??\` devant un second séparateur, loin dans la ligne. **`chemins.rs`, `+` en `-` dans
+  `finit_une_variable` (1)** : aucun n'avait un nom de variable aussi long que permis (64 signes).
+  Tous vus par `chemins::un_signe_colle_ne_cache_pas_un_chemin_reseau`.
+- **`chemins.rs`, `+` en `*` dans `finit_une_variable`**, équivalente : chercher le `%` plus loin
+  que le plus long nom ne change rien, `entre_pourcents` refuse un nom plus long.
+- **`reseau.rs`, `>` en `>=` dans `ici`**, équivalente : sans séparateur derrière le serveur, son nom
+  ne s'est arrêté ni sur un séparateur ni sur une lettre, donc la lettre demandée ensuite n'y est pas.
+
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 
 Premier passage : 12 décembre 2026 (nuit), sur f336c78, 490 mutations (dont 41 dans

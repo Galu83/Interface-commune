@@ -258,3 +258,11 @@ mutations de `morceau`, `a_empreinte`, `releve` et `pas_de_veille`.
 | A12h-2 | mineur, 6 | racine | `CARTE.md` ne cite pas `theme_winit` | corrigé selon nous, commit 995b5af |
 | A12h-3 | mineur, 6 | racine | `ORGANIGRAMME.md` §12 garde un doute périmé sur les essais SendInput | corrigé selon nous, commit 995b5af |
 | A12h-4 | mineur, 1 | racine | L'en-tête de `examples/demo.rs` met dans le petit menu deux actions qui n'y sont pas | corrigé selon nous, commit 995b5af |
+
+**Un recul manqué par cet audit**, trouvé le 15 déc. à la lecture par l'Atelier de PowerPeek : depuis
+d119499, un chemin réseau collé derrière un « ? » (`mot?\\serveur\partage`) restait lisible au
+journal. État : corrigé selon nous, commits c7a40ed et 776c596 ; ils couvrent aussi les points, « … »
+et « % » collés devant. Ce qui reste lisible est dans `docs/SECURITE.md`, « Ce qui n'est pas couvert ».
+
+**L'audit de suivi n° 8 couvre les quatre A12h et tout le diff depuis 95e7116** (décision de
+l'Atelier Master, 15 déc.), et non plus eux seuls.

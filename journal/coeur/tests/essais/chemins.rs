@@ -156,7 +156,13 @@ fn un_signe_colle_ne_cache_pas_un_chemin_reseau() {
         (r"lu .\\dossier", r"lu .\\dossier"),
         // Une variable garde son nom, sa suite part.
         (r"lu %INVENTE%\\dossier", r"lu %INVENTE%\…"),
+        // Les deux `?` du préfixe `\??\` retiennent le chemin, même loin dans la ligne.
+        (r"voir \??\\UNC", r"voir \??\\UNC"),
+        (r"voir C:\??\\x", r"voir C:\…"),
     ]);
+    // Le plus long nom de variable que les règles lisent : 64 signes.
+    let variable = format!("lu %{}%", "NOM_".repeat(16));
+    assert_eq!(propre(&format!(r"{variable}\\dossier")), format!(r"{variable}\…"));
 }
 
 /// `\\?\UNC` seul, sans serveur derrière, ne dit rien de privé : ni chemin réseau, ni appareil.

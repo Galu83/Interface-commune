@@ -25,7 +25,10 @@ AccessKit) : ce qu'elles montrent se lit aux points de l'écran, en mémoire seu
 teinte d'accent, encre de la ligne d'avis), jamais gardés ni envoyés.
 
 Le journal du passage ne dit que des compteurs et des verdicts, une ligne par vérification :
-`C-127 : OK <preuve>` ou `C-127 : ÉCART <ce qui manque>` ; un écart fait échouer le passage.
+`C-127 : OK <preuve>` ou `C-127 : ÉCART <ce qui manque>` ; un écart fait échouer le passage. Une
+mesure que le banc n'a pas pu lire (compteurs, processeur, fils, fenêtres, points de l'écran,
+registre, presse-papiers, fichier) est un écart, « mesure absente : … », jamais un zéro ; ses essais
+(`examples/banc/banc/essais.rs`) le gardent.
 
 **Le relancer** : envoyer la branche à vérifier vers une branche neuve `banc/…`
 (`git push origin HEAD:refs/heads/banc/<nom>`), ou lancer « Banc » à la main dans l'onglet
@@ -81,9 +84,9 @@ avec ses lignes du fichier des compteurs.
 
 ### C-123 : le logiciel ouvre le volet sur une alerte
 
-1. Petit menu (clic droit sur l'icône), « Revoir l'alerte ».
+1. Par un second lancement, `demo --action alerte`.
 2. Le volet s'ouvre **sans clic**, sur l'alerte « Écran 2 restera noir ».
-3. Volet ouvert, refaire « Revoir l'alerte » : il **reste** ouvert, sur l'alerte.
+3. Volet ouvert, refaire la même demande : il **reste** ouvert, sur l'alerte.
 4. Cliquer ailleurs : le volet se cache. Clic gauche sur l'icône : le volet s'ouvre **sans**
    alerte.
 
@@ -147,7 +150,7 @@ nom), rien au second ; le volet voilé, vu pendant 5 ouvertures, aucune ratée.
 
 ### C-132 : une fenêtre ouverte et immobile ne dessine rien
 
-1. Ouvrir « Fenêtre de lecture » et ne plus rien toucher pendant 10 minutes.
+1. Ouvrir la « Fenêtre de lecture » (`demo --action lecture`) et ne plus rien toucher pendant 10 minutes.
 2. `images` **ne bouge pas** sur ces 10 minutes ; la mémoire privée ne monte pas ; le
    processeur gagne moins de 0,5 s.
 3. Même chose avec les Paramètres ouverts, puis avec le volet ouvert.
@@ -158,7 +161,7 @@ nom), rien au second ; le volet voilé, vu pendant 5 ouvertures, aucune ratée.
 L'historique du presse-papiers est un réglage et des données du propriétaire : on ne
 l'allume pas pour l'essai. S'il est éteint, seules les étapes 1 à 3 se font, et le résultat le dit.
 
-1. Petit menu, « Signaler un problème » ; écrire une description, attendre le rapport.
+1. `demo --action signaler` ; écrire une description, attendre le rapport.
 2. « Copier », puis Ctrl+C sur une sélection, puis Ctrl+X dans la description.
 3. Coller chaque fois dans le Bloc-notes : le texte arrive. Le morceau coupé a quitté la
    description.
