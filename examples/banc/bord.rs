@@ -31,11 +31,13 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT, SendInput, VIRTUAL_KEY, VK_MENU,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumChildWindows, EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetClientRect,
-    GetForegroundWindow, GetSystemMetrics, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
-    HWND_BROADCAST, HWND_MESSAGE, IsIconic, IsWindowVisible, PostMessageW, SM_CXSCREEN, SM_CYSCREEN,
-    SMTO_ABORTIFHUNG, SPI_SETCURSORS, SPI_SETFOREGROUNDLOCKTIMEOUT, SPIF_SENDCHANGE, SendMessageTimeoutW,
-    SetForegroundWindow, SystemParametersInfoW, WM_APP, WM_CLOSE, WM_SETTINGCHANGE,
+    CreateWindowExW, DestroyWindow, EnumChildWindows, EnumWindows, FindWindowExW, FindWindowW, GetClassNameW,
+    GetClientRect, GetForegroundWindow, GetSystemMetrics, GetWindowRect, GetWindowTextW,
+    GetWindowThreadProcessId, HWND_BROADCAST, HWND_MESSAGE, IsIconic, IsWindowVisible, PostMessageW,
+    SM_CXSCREEN, SM_CYSCREEN, SMTO_ABORTIFHUNG, SPI_SETCURSORS, SPI_SETFOREGROUNDLOCKTIMEOUT,
+    SPIF_SENDCHANGE, SW_SHOWNOACTIVATE, SendMessageTimeoutW, SetForegroundWindow, ShowWindow,
+    SystemParametersInfoW, WM_APP, WM_CLOSE, WM_SETTINGCHANGE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR, w};
 
@@ -134,6 +136,12 @@ pub fn classes_des_fenetres(pid: u32) -> Vec<String> {
         derniere = Some(h);
     }
     noms
+}
+
+/// Y a-t-il dans `apres` quelque chose qui n'était pas dans `avant`, ou en plus grand nombre ?
+pub fn en_plus(avant: &[String], apres: &[String]) -> bool {
+    let nombre = |l: &[String], n: &String| l.iter().filter(|x| *x == n).count();
+    apres.iter().any(|n| nombre(apres, n) > nombre(avant, n))
 }
 
 /// Ce qui est en plus (« + ») et en moins (« − ») de `avant` à `apres`, compté.
@@ -359,6 +367,62 @@ pub fn cliquer(x: i32, y: i32) -> bool {
         ]);
     pause(200);
     ok
+}
+
+/// Pose la souris au point (x, y), sans cliquer.
+pub fn poser_la_souris(x: i32, y: i32) -> bool {
+    let none = windows::Win32::UI::Input::KeyboardAndMouse::MOUSE_EVENT_FLAGS(0);
+    envoyer(&[souris(x, y, none)])
+}
+
+/// L'appui le plus court qui soit, là où est déjà la souris (x, y) : enfoncé et relâché d'un
+/// seul envoi.
+pub fn appui_court(x: i32, y: i32) -> bool {
+    envoyer(&[
+        souris(x, y, MOUSEEVENTF_LEFTDOWN),
+        souris(x, y, MOUSEEVENTF_LEFTUP),
+    ])
+}
+
+/// Une petite fenêtre du banc, devant les autres, qui ne prend jamais le focus : un clic dessus
+/// ne l'enlève à personne. Détruite avec cette valeur.
+pub struct SansFocus(HWND);
+
+impl SansFocus {
+    /// Autour du point (x, y).
+    pub fn autour(x: i32, y: i32) -> Option<SansFocus> {
+        // SAFETY: une classe de Windows, aucun pointeur gardé ; montrée sans être activée.
+        unsafe {
+            let h = CreateWindowExW(
+                WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+                w!("STATIC"),
+                w!(""),
+                WS_POPUP,
+                x - 60,
+                y - 40,
+                120,
+                80,
+                None,
+                None,
+                None,
+                None,
+            )
+            .ok()?;
+            let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
+            Some(SansFocus(h))
+        }
+    }
+
+    pub fn poignee(&self) -> isize {
+        self.0.0 as isize
+    }
+}
+
+impl Drop for SansFocus {
+    fn drop(&mut self) {
+        // SAFETY: fenêtre créée ici, sur ce fil.
+        let _ = unsafe { DestroyWindow(self.0) };
+    }
 }
 
 /// La zone cliente d'une fenêtre, en points de l'écran : [gauche, haut, droite, bas].

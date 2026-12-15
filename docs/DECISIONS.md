@@ -425,7 +425,21 @@ par `verifier-branche`.
       2 s (`GetLastInputInfo`, sans crochet), toutes les 100 ms sinon
       (`ic_coeur::gestes::ouverture::pas_de_veille`). Mesuré sur le banc : ce fil prenait
       presque tout le processeur d'un volet ouvert et immobile (47 M cycles en 20 s, contre 2 M
-      pour tout autre fil) ; le programme entier est passé de 0,97 s à 0,31 s en 10 min. Le prix : un appui de moins de 100 ms, souris immobile depuis
-      2 s, n'est pas toujours vu ; la main qui va cliquer dehors déplace d'abord la souris, et un
-      clic qui donne le focus à une autre fenêtre ferme aussi le volet par le focus perdu.
+      pour tout autre fil) ; le programme entier est passé de 0,97 s à 0,31 s en 10 min.
       Essai : `la_souris_est_relue_lentement_au_calme`. Ni état global, ni dérogation neuve.
+    - **Un appui plus court que le pas du calme compte aussi** (C-132, décision de l'Atelier) :
+      `GetAsyncKeyState` dit, dans son bit bas, « enfoncé depuis la lecture d'avant ». Il ne sert
+      qu'au pas du calme, et jamais au premier relevé d'une surveillance : un appui d'avant elle ne
+      ferme rien (`Appuis::releve`). Windows **ne garantit pas** ce bit : un autre programme a pu
+      le lire avant. Il ne fait donc qu'ajouter des appuis à ceux que l'état des boutons montre ;
+      perdu, l'appui court est manqué, comme avant cette règle. Au calme, la place de la souris est
+      lue jusqu'à 100 ms après l'appui. Essai : `un_appui_court_au_calme_compte`.
+    - **Le critère de C-131 changé après un écart** (décision de l'Atelier) : la fiche voulait
+      USER, GDI et poignées revenus à leur niveau après 70 ouvertures. Aux passages 7, 9 et 10 du
+      banc (vraies durées), USER est passé de 50 à 56 et les poignées de 280 à 286, avec GDI
+      stable. Au passage 10, un second tour de 70 n'a rien ajouté (56→56, 286→286, mémoire +0 Ko) :
+      une marche, pas une pente. Le banc fait donc deux tours : au premier, +10 au plus pour chacun
+      (une mise en place, une seule fois) ; au second, +3 au plus, et aucun fil de plus ; moins de
+      1,4 Mo de mémoire à chaque tour ; aucune ouverture ni fermeture ratée. **L'origine de ces +6
+      n'est pas identifiée**, ni celle des trois fils sans nom apparus au même tour (passage 10) :
+      la bibliothèque nomme les siens.

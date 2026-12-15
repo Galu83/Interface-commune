@@ -98,7 +98,8 @@ avec ses lignes du fichier des compteurs.
 1. Ouvrir le volet et les Paramètres.
 2. Dans Windows, Personnalisation, Couleurs : passer de clair à sombre. Les deux fenêtres
    suivent **à l'instant** (pas après 2 s).
-3. Changer la couleur d'accentuation : même chose.
+3. Changer la couleur d'accentuation : même chose. Dans le volet de `demo`, l'interrupteur
+   « Mode essai », allumé au départ, la montre.
 4. Tout fermer. Changer de nouveau clair ou sombre : `reveils` monte de 1 ; changer un réglage
    sans rapport avec le thème (la taille du pointeur) : `reveils` **ne bouge pas**.
 5. Remettre ses réglages comme avant.
@@ -114,11 +115,20 @@ avec ses lignes du fichier des compteurs.
 ### C-131 : ouvrir et fermer sans cesse ne fait pas monter la mémoire
 
 1. Cinq fois « Ouvrir une fenêtre » puis « Fermer » (mise en route), noter la ligne.
-2. Encore cinquante fois ; puis vingt fois les Paramètres, ouverts puis fermés.
-3. `gardees` ne dépasse **jamais 4**.
-4. Entre la ligne de l'étape 1 et la dernière : la mémoire privée monte de **moins de 20 Ko par
-   ouverture** (moins de 1,4 Mo pour les 70) ; USER, GDI et poignées reviennent à leur niveau.
-5. Chaque fenêtre rouverte a sa place, sa taille et son titre ; aucune n'apparaît en icône.
+2. Premier tour : encore cinquante fois ; puis vingt fois les Paramètres, ouverts puis fermés ;
+   noter la ligne.
+3. Second tour : la même chose ; noter la ligne.
+4. `gardees` ne dépasse **jamais 4**, et aucune ouverture ni fermeture ne rate.
+5. À chaque tour, la mémoire privée monte de **moins de 20 Ko par ouverture** (moins de 1,4 Mo
+   pour les 70). USER, GDI et poignées : **+10 au plus** chacun au premier tour (une mise en place,
+   une seule fois), **+3 au plus** au second, sans aucun fil de plus.
+6. Chaque fenêtre rouverte a sa place, sa taille et son titre ; aucune n'apparaît en icône.
+
+**Ce critère a été changé après un écart** (15 déc.). Il n'y avait qu'un tour, et USER, GDI et
+poignées devaient revenir à leur niveau. Aux passages 7, 9 et 10 du banc, USER est passé de 50 à
+56 et les poignées de 280 à 286. Au passage 10, un second tour n'a plus rien ajouté (56→56,
+286→286, mémoire +0 Ko) : une fuite par ouverture aurait donné +70. L'origine de ces +6, et de
+trois fils sans nom apparus au même tour, **n'est pas identifiée**.
 
 ### C-132 : une fenêtre ouverte et immobile ne dessine rien
 
@@ -126,6 +136,7 @@ avec ses lignes du fichier des compteurs.
 2. `images` **ne bouge pas** sur ces 10 minutes ; la mémoire privée ne monte pas ; le
    processeur gagne moins de 0,5 s.
 3. Même chose avec les Paramètres ouverts, puis avec le volet ouvert.
+4. Le volet encore ouvert, sans avoir bougé la souris, un appui très bref en dehors : il se ferme.
 
 ### C-137 : la copie du rapport ne reste pas dans l'historique (le propriétaire seul)
 

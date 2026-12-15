@@ -9,6 +9,8 @@
 //! l'exemple déjà ouvert l'ouvre aussi. Elle montre la roue dentée des Paramètres en haut à
 //! droite (Ctrl+virgule) et un interrupteur avec « Activé » ou « Désactivé » écrit à gauche.
 //!
+//! Dans le volet, l'interrupteur « Mode essai » est allumé au départ : il montre l'accent.
+//!
 //! Le PC inventé ne voit pas ses écrans : le volet a un bandeau, et le choix « Bureau »
 //! demande une confirmation (l'alerte du volet) ; « Revoir l'alerte » dans le petit menu
 //! rouvre le volet sur elle (`Poste::ouvrir_volet`).
@@ -26,7 +28,7 @@
 //!
 //! Le petit menu ne montre que deux actions propres (« Dire bonjour », « Ouvrir une fenêtre ») :
 //! les autres se demandent par un second lancement, `demo --action <clé>` (`lecture`, `alerte`,
-//! `signaler`, `simple`…), comme le fait le banc d'essai (`examples/banc.rs`).
+//! `signaler`, `simple`…), comme le fait le banc d'essai (`examples/banc/`).
 
 #![windows_subsystem = "windows"]
 
@@ -440,7 +442,8 @@ mod demo {
                 icone,
                 logo: None,
             },
-            rapide: AtomicBool::new(false),
+            // Allumé : le volet montre l'accent de Windows (C-127).
+            rapide: AtomicBool::new(true),
             demarrage: AtomicBool::new(false),
             poste: Mutex::new(Some(horloge.poste())),
             place: Mutex::new(None),

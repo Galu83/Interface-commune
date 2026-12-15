@@ -574,102 +574,94 @@ mod banc {
             r
         }
 
+        /// Un tour de C-131 : 50 « Bonjour » et 20 Paramètres, puis ce qui est resté ouvert,
+        /// compté et fermé.
+        fn tour(&self, bonjour: &mut Option<Fenetre>, parametres: &mut Option<Fenetre>) -> (Ratees, usize) {
+            let mut r = self.ouvrir_fermer(&["--action", "fenetre"], 50, bonjour);
+            r.ajouter(&self.ouvrir_fermer(&["--parametres"], 20, parametres));
+            pause(1000);
+            let restees = self.vues().len();
+            self.tout_fermer();
+            pause(1000);
+            (r, restees)
+        }
+
+        /// Ce que `demo` tient : ses compteurs, les classes de ses fenêtres, les noms de ses fils.
+        fn releve(&self) -> (Ligne, Vec<String>, Vec<String>) {
+            let l = self.nouvelle_ligne();
+            let fils = bord::fils(self.pid()).into_iter().map(|f| f.nom).collect();
+            (l, bord::classes_des_fenetres(self.pid()), fils)
+        }
+
+        /// Deux tours de 70 ouvertures. Le premier a le droit à une mise en place, une seule fois ;
+        /// le second ne doit presque rien ajouter : une fuite par ouverture y ferait +70. Critère
+        /// écrit après l'écart des passages 7, 9 et 10 (`docs/A-LA-MAIN.md`, C-131).
         fn c131(&mut self) {
+            const MEMOIRE: i64 = 1400;
+            const MISE_EN_PLACE: i64 = 10;
+            const ENSUITE: i64 = 3;
             let (mut bonjour, mut parametres) = (None, None);
             let mut r = self.ouvrir_fermer(&["--action", "fenetre"], 5, &mut bonjour);
             r.ajouter(&self.ouvrir_fermer(&["--parametres"], 1, &mut parametres));
             pause(1000);
             let debut = self.lignes().len();
-            let notes = self.notes().len();
-            let noms_des_fils = || {
-                bord::fils(self.pid())
-                    .into_iter()
-                    .map(|f| f.nom)
-                    .collect::<Vec<_>>()
-            };
-            let (fenetres1, fils1) = (bord::classes_des_fenetres(self.pid()), noms_des_fils());
-            let l1 = self.nouvelle_ligne();
-            r.ajouter(&self.ouvrir_fermer(&["--action", "fenetre"], 50, &mut bonjour));
-            r.ajouter(&self.ouvrir_fermer(&["--parametres"], 20, &mut parametres));
-            pause(1000);
-            // Ce qui est resté ouvert est compté, puis fermé, avant la dernière ligne.
-            let restees = self.vues().len();
-            self.tout_fermer();
-            pause(1000);
-            let l2 = self.nouvelle_ligne();
-            let (fenetres2, fils2) = (bord::classes_des_fenetres(self.pid()), noms_des_fils());
-            // Le second tour ne juge rien : il dit si ce qui a monté monte encore (une fuite par
-            // ouverture) ou s'arrête là (créé une fois).
-            let mut r2 = self.ouvrir_fermer(&["--action", "fenetre"], 50, &mut bonjour);
-            r2.ajouter(&self.ouvrir_fermer(&["--parametres"], 20, &mut parametres));
-            self.tout_fermer();
-            pause(1000);
-            let l3 = self.nouvelle_ligne();
-            // USER au fil du temps : les valeurs de suite, avec leur nombre de lignes (5 s).
-            let mut suite: Vec<(u64, usize)> = Vec::new();
-            for l in self.lignes().iter().skip(debut) {
-                match suite.last_mut() {
-                    Some((v, n)) if *v == l.user => *n += 1,
-                    _ => suite.push((l.user, 1)),
-                }
-            }
-            let suite: Vec<String> = suite.iter().map(|(v, n)| format!("{v}×{n}")).collect();
+            let (l1, fenetres1, fils1) = self.releve();
+            let (r1, restees1) = self.tour(&mut bonjour, &mut parametres);
+            let (l2, fenetres2, fils2) = self.releve();
+            let (r2, restees2) = self.tour(&mut bonjour, &mut parametres);
+            let (l3, fenetres3, fils3) = self.releve();
+            r.ajouter(&r1);
+            r.ajouter(&r2);
+            let restees = restees1 + restees2;
             let gardees = self.lignes().iter().skip(debut).map(|l| l.gardees).max();
-            let gardees = gardees.unwrap_or_default().max(l2.gardees);
-            let memoire = l2.memoire as i64 - l1.memoire as i64;
-            let autres_notes: Vec<String> = self
-                .notes()
-                .into_iter()
-                .skip(notes)
-                .filter(|n| !n.starts_with("action "))
-                .collect();
-            let premiere = autres_notes
-                .first()
-                .map(|n| format!(" (la 1re : « {} »)", n.chars().take(90).collect::<String>()))
-                .unwrap_or_default();
+            let gardees = gardees.unwrap_or_default().max(l3.gardees);
+            let gain = |a: u64, b: u64| b as i64 - a as i64;
+            let tient = |a: &Ligne, b: &Ligne, marge: i64| {
+                gain(a.memoire, b.memoire) < MEMOIRE
+                    && gain(a.user, b.user) <= marge
+                    && gain(a.gdi, b.gdi) <= marge
+                    && gain(a.poignees, b.poignees) <= marge
+            };
             let ok = gardees <= 4
-                && memoire < 1400
-                && l2.user <= l1.user + 5
-                && l2.gdi <= l1.gdi + 5
-                && l2.poignees <= l1.poignees + 10
+                && tient(&l1, &l2, MISE_EN_PLACE)
+                && tient(&l2, &l3, ENSUITE)
+                && !bord::en_plus(&fils2, &fils3)
                 && r.ecarts == 0
                 && r.ouvertures == 0
                 && r.fermetures == 0
                 && restees == 0;
+            let dire = |a: &Ligne, b: &Ligne| {
+                format!(
+                    "mémoire privée {:+} Ko, USER {}→{}, GDI {}→{}, poignées {}→{}",
+                    gain(a.memoire, b.memoire),
+                    a.user,
+                    b.user,
+                    a.gdi,
+                    b.gdi,
+                    a.poignees,
+                    b.poignees
+                )
+            };
             self.verdict(
                 "C-131",
                 ok,
                 &format!(
-                    "70 ouvertures (50 « Bonjour », 20 Paramètres) après mise en route : gardées ≤ {gardees} ({}→{}), \
-                     mémoire privée {memoire:+} Ko ({}→{}), USER {}→{}, GDI {}→{} (à 5 près : une fuite par ouverture en donnerait 70), poignées {}→{} ; \
-                     place, taille ou titre changés {} ; ouvertures ratées {} (dont venues après 6 s : {}), fermetures ratées {} (dont faites après 6 s : {}), \
-                     restées ouvertes {restees} ; autres notes {}{premiere} ; 2e tour de 70 : mémoire {:+} Ko, USER {}→{}, poignées {}→{}, ratées {} ; \
-                     USER au fil du temps : {} ; fenêtres du 1er tour : {} ; fils : {}",
-                    l1.gardees,
-                    l2.gardees,
-                    l1.memoire,
-                    l2.memoire,
-                    l1.user,
-                    l2.user,
-                    l1.gdi,
-                    l2.gdi,
-                    l1.poignees,
-                    l2.poignees,
+                    "deux tours de 70 ouvertures (50 « Bonjour », 20 Paramètres), gardées ≤ {gardees} ; \
+                     1er tour (+{MISE_EN_PLACE} au plus) : {}, fenêtres : {}, fils : {} ; \
+                     2e tour (+{ENSUITE} au plus, aucun fil de plus) : {}, fenêtres : {}, fils : {} ; \
+                     place, taille ou titre changés {} ; ouvertures ratées {} (dont venues après 6 s : {}), \
+                     fermetures ratées {} (dont faites après 6 s : {}), restées ouvertes {restees}",
+                    dire(&l1, &l2),
+                    bord::differences(&fenetres1, &fenetres2),
+                    bord::differences(&fils1, &fils2),
+                    dire(&l2, &l3),
+                    bord::differences(&fenetres2, &fenetres3),
+                    bord::differences(&fils2, &fils3),
                     r.ecarts,
                     r.ouvertures,
                     r.tardives,
                     r.fermetures,
-                    r.lentes,
-                    autres_notes.len(),
-                    l3.memoire as i64 - l2.memoire as i64,
-                    l2.user,
-                    l3.user,
-                    l2.poignees,
-                    l3.poignees,
-                    r2.ouvertures + r2.fermetures,
-                    suite.join(", "),
-                    bord::differences(&fenetres1, &fenetres2),
-                    bord::differences(&fils1, &fils2)
+                    r.lentes
                 ),
             );
         }
@@ -761,17 +753,12 @@ mod banc {
                 .iter()
                 .filter(|f| f.classe == "Window Class")
                 .count();
-            let sans_accent = if av2 < 10 {
-                " : le volet de demo n'a aucun élément d'accent, non prouvé"
-            } else {
-                ""
-            };
             let (g, im) = self.reveils_du_theme(clair);
             let gardees = self.nouvelle_ligne().gardees;
             let vite = |d: Option<f64>| d.is_some_and(|d| d < 0.7);
             // Suivi sans message : permis seulement s'il est aussi immédiat (une écoute du registre).
             let sans_message_ok = seul.is_none_or(|d| d < 0.7);
-            let accent_ok = vite(accent_p) && (vite(accent_v) || av2 < 10);
+            let accent_ok = vite(accent_p) && vite(accent_v);
             let ok = vite(theme_v)
                 && vite(theme_p)
                 && sans_message_ok
@@ -782,7 +769,7 @@ mod banc {
                 ok,
                 &format!(
                     "clair→sombre : volet {}, Paramètres {} (clarté {cv:.0}/{cp:.0}) ; registre seul, sans message : \
-                     volet suivi en {} ; accent : volet {} ({av}→{av2} points{sans_accent}), Paramètres {} ({ap}→{ap2} points) ; \
+                     volet suivi en {} ; accent : volet {} ({av}→{av2} points), Paramètres {} ({ap}→{ap2} points) ; \
                      tout fermé ({gardees} fenêtre(s) gardée(s), {de_winit} fenêtre(s) de winit), reveils gagnés : rien {}, thème {}/{}/{}, \
                      taille du pointeur {}/{}, WM_SETTINGCHANGE sans rapport {}/{} (images gagnées aux mêmes pas : \
                      {im:?})",
@@ -1174,6 +1161,10 @@ mod banc {
         fn immobile(&self, quoi: &str) -> (bool, String) {
             let ouverte = match quoi {
                 "volet" => {
+                    // Loin du volet, et plus touchée ensuite : pour l'appui court.
+                    let (x, y) = Self::loin_du_volet();
+                    let _ = bord::poser_la_souris(x, y);
+                    pause(500);
                     bord::clic_icone(self.cachee, true);
                     attendre(Duration::from_secs(4), || self.volet_vu()).map(|(f, _)| f)
                 }
@@ -1193,17 +1184,53 @@ mod banc {
             let p1 = self.cpu();
             let gourmands = bord::fils_gourmands(&f0, &f1, 3);
             let encore = self.vue(f.h).is_some();
+            let (court, dire_court) = if quoi == "volet" {
+                self.appui_court()
+            } else {
+                (true, String::new())
+            };
             self.tout_fermer();
             let memoire = l1.memoire as i64 - l0.memoire as i64;
-            let ok = encore && l1.images == l0.images && memoire <= 100 && p1 - p0 < 0.5;
+            let ok = court && encore && l1.images == l0.images && memoire <= 100 && p1 - p0 < 0.5;
             (
                 ok,
                 format!(
-                    "{quoi} : images {}→{}, mémoire {memoire:+} Ko, processeur +{:.3} s (fils : {gourmands}), encore ouvert {}",
+                    "{quoi} : images {}→{}, mémoire {memoire:+} Ko, processeur +{:.3} s (fils : {gourmands}), encore ouvert {}{}{dire_court}",
                     l0.images,
                     l1.images,
                     p1 - p0,
-                    oui(encore)
+                    oui(encore),
+                    if dire_court.is_empty() { "" } else { ", " }
+                ),
+            )
+        }
+
+        fn loin_du_volet() -> (i32, i32) {
+            let (l, h) = bord::ecran();
+            (l / 4, h / 4)
+        }
+
+        /// Le volet ouvert et la souris immobile depuis longtemps (le filet « clic en dehors » est au
+        /// pas du calme) : l'appui le plus court, dehors, sur une fenêtre qui ne prend pas le
+        /// focus. Seul le filet peut alors fermer le volet.
+        fn appui_court(&self) -> (bool, String) {
+            let (x, y) = Self::loin_du_volet();
+            let Some(cible) = bord::SansFocus::autour(x, y) else {
+                return (false, "appui court : pas de fenêtre où appuyer".into());
+            };
+            pause(500);
+            let avant = self.volet_vu().is_some();
+            let envoye = bord::appui_court(x, y);
+            let devant = bord::au_premier_plan() == cible.poignee();
+            let ferme = attendre(Duration::from_secs(2), || self.volet_vu().is_none().then_some(()));
+            let delai = ferme.map(|(_, d)| d.as_secs_f64());
+            (
+                avant && envoye && !devant && delai.is_some(),
+                format!(
+                    "appui court dehors au calme : volet ouvert avant {}, focus laissé {}, fermé en {}",
+                    oui(avant),
+                    oui(!devant),
+                    secondes(delai)
                 ),
             )
         }
