@@ -104,6 +104,9 @@ fn un_nom_accentue_mal_lu_est_cache() {
         ("H?l?ne Invent?e vu", "<nom#*> vu"),
         ("Exem?le vu", "<nom#*> vu"),
         ("Exemple? oui", "<nom#*>? oui"),
+        // Trois lettres sur sept, deux signes chacune : la plus longue suite qu'un nom permet.
+        ("??????mple vu", "<nom#*> vu"),
+        ("???????mple vu", "?<nom#*> vu"),
     ]);
     // Le nom commence par la lettre mal lue.
     let mut c = Caches::default();
