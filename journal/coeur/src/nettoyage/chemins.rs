@@ -260,6 +260,13 @@ fn separateurs(c: &[char], debut: usize, fin: usize) -> usize {
     total
 }
 
+/// Un `%NOM%` finit-il juste avant `i` ?
+pub(super) fn finit_une_variable(c: &[char], i: usize) -> bool {
+    (i.saturating_sub(VARIABLE_MAX + 2)..i.saturating_sub(2))
+        .rfind(|j| a(c, *j) == '%')
+        .is_some_and(|j| entre_pourcents(c, j) == Some(i))
+}
+
 /// Où finit `%NOM%` à `i`.
 fn entre_pourcents(c: &[char], i: usize) -> Option<usize> {
     let fin = (i + 1..i + 2 + VARIABLE_MAX)

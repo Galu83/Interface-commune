@@ -5,10 +5,11 @@ use super::marques::RESEAU;
 use crate::texte::{a, avant, debut_de_mot, entre, lettre, separe, suit_mot, tant_que};
 
 pub(super) fn ici(c: &[char], i: usize) -> Option<(usize, String)> {
-    if !separe(a(c, i)) || !peut_commencer(c, i) {
+    if !separe(a(c, i)) {
         return None;
     }
     let remplace = |fin: usize| Some((fin, RESEAU.to_string()));
+    // `\\?\UNC\serveur` ne peut être que cela, quoi qu'il y ait devant.
     let long = chemins::prefixe(c, i);
     if long > 0 {
         let apres = suit_mot(c, i + long, "unc")?;
@@ -18,6 +19,9 @@ pub(super) fn ici(c: &[char], i: usize) -> Option<(usize, String)> {
         } else {
             None
         };
+    }
+    if !peut_commencer(c, i) {
+        return None;
     }
     let serveur = tant_que(c, i, separe);
     if serveur - i < 2 || !lettre(a(c, serveur)) {
@@ -39,8 +43,8 @@ pub(super) fn ici(c: &[char], i: usize) -> Option<(usize, String)> {
 }
 
 /// Ni au milieu d'un chemin écrit avec des séparateurs doublés (`C:\\dossier\\fichier`), ni après
-/// le `:` d'une adresse Web, ni après le `?` ou le `.` d'un préfixe (`\\\\?\\UNC`) ou d'un dossier
-/// (`..\\x`). Derrière le `?` ou le `.` qui finit un mot, un chemin peut commencer.
+/// le `:` d'une adresse Web, le `?` d'un préfixe (`\\\\?\\UNC`), les points d'un dossier (`..\\x`)
+/// ou le `%` d'une variable (`%NOM%\\x`). Derrière tout autre signe, un chemin peut commencer.
 fn peut_commencer(c: &[char], i: usize) -> bool {
     match avant(c, i) {
         ':' => {
@@ -50,11 +54,21 @@ fn peut_commencer(c: &[char], i: usize) -> bool {
             !lecteur && !adresse
         }
         '?' => {
-            // `\\?\` ou `\??\` : un séparateur est devant, avant un ou deux `?`.
+            // `\??\`, ou `\\?\` : celui-là a deux séparateurs devant.
             let double = avant(c, i - 1) == '?';
-            !separe(avant(c, if double { i - 2 } else { i - 1 }))
+            let devant = if double { i - 2 } else { i - 1 };
+            !separe(avant(c, devant)) || (!double && !separe(avant(c, devant - 1)))
         }
-        '.' => lettre(avant(c, i - 1)),
-        x => !separe(x) && !lettre(x) && !matches!(x, '%' | '…'),
+        '.' => !points_d_un_dossier(c, i),
+        '%' => !chemins::finit_une_variable(c, i),
+        x => !separe(x) && !lettre(x),
     }
+}
+
+/// Juste avant `i`, `.` ou `..`, seuls au début, derrière un blanc ou un séparateur. Collés à autre
+/// chose (`fin.`, `(fin).`), ou plus longs (`...`), les points finissent une phrase.
+fn points_d_un_dossier(c: &[char], i: usize) -> bool {
+    let debut = if avant(c, i - 1) == '.' { i - 2 } else { i - 1 };
+    let devant = avant(c, debut);
+    devant == '\0' || devant.is_whitespace() || separe(devant)
 }
