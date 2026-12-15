@@ -11,7 +11,7 @@ code de `main` et à `ANALYSE.md`. Le propriétaire a choisi le 24 novembre la *
 pendant que l'ancienne reste utilisable. `IDEAL.md` reste tel quel, comme trace.
 
 **Sources** :
-- **`docs/COMPORTEMENTS.md`** : les 144 comportements à garder (116 au jour de ce document ; le
+- **`docs/COMPORTEMENTS.md`** : les 145 comportements à garder (116 au jour de ce document ; le
   reste est venu de `main`, `docs/REPORT.md`), chacun avec son essai. C'est le
   critère de bascule (méthode, §5, étape 4) : la nouvelle bibliothèque n'en perd aucun ;
 - les filets posés sur l'ancienne (branche `claude/filets-interface`) : les **images de
@@ -153,7 +153,8 @@ complète, bloc par bloc, est au §13.
   - ce qui se décide des fenêtres et de leurs demandes : la demande d'ouverture pas lue (C-130),
     la fenêtre fermée gardée cachée puis reprise (C-131), la fenêtre rouverte pendant qu'elle se
     ferme (C-134), la fenêtre fautive fermée (C-143) ; l'alerte du volet (C-122), « Signaler un
-    problème » (C-136 à C-140), le presse-papiers des champs (C-142) ;
+    problème » (C-136 à C-140), le presse-papiers des champs (C-142), la ligne du journal d'un
+    bouton sensible (C-145) ;
   - **les décisions de secours** : « plus de `secours::RECREATIONS_EN_RAFALE` pertes de la
     fenêtre dans `secours::RAFALE` → menu de secours » (C-51), « une fenêtre ne répond plus → la
     fermeture n'attend pas plus de `secours::ATTENTE_FERMETURE` » (C-12,
@@ -229,7 +230,9 @@ complète, bloc par bloc, est au §13.
   dentée, nuancier, choix de couleur, barre à seuils, menu flottant de choix, section repliable,
   pastilles, briques du volet (`Brique`, qui porte une texture d'egui et reste donc ici) ; la
   conversion des couleurs du cœur en couleurs d'egui ; la traduction d'une touche d'egui pour
-  `touches`.
+  `touches` ; **la garde des boutons sensibles** (`dessin::sensible`, C-145), seul endroit qui
+  refuse un clic demandé par un autre programme : elle est là, et pas dans les bords, pour tenir
+  dans toute fenêtre sans rien à brancher.
 - **Ne fait pas** : décider (les touches du menu de choix, le placement, la recherche viennent du
   cœur).
 - **Entrées / sorties** : une palette, des textes, la valeur courante → ce que l'utilisateur a
@@ -775,7 +778,7 @@ trouvés sans bloc sont en gras.
 | C Thème, mesures | **C-90** (avec C-127, l'écoute, au bloc L) ; tons (C-118, C-121) ; couleurs des pastilles ; contrastes ; animation |
 | D Gestes, placement, secours | C-01 et les gestes ; **C-05** ; **C-07** ; **C-12** ; **C-28** ; **C-51** ; **C-79** ; anti-rebond ; place du volet et du menu ; les décisions de C-122, C-130, C-131, C-134, C-136 à C-140, C-142, C-143 |
 | E Modèle des Paramètres | C-70 ; « Conserver ? » ; C-78 ; C-80 ; recherche ; page demandée |
-| F Contrôles | C-104 (focus visible) ; menu de choix ; seuils ; nuancier ; pastilles et cases (C-119 à C-121) |
+| F Contrôles | C-104 (focus visible) ; menu de choix ; seuils ; nuancier ; pastilles et cases (C-119 à C-121) ; boutons sensibles (C-145) |
 | G Volet, menu | C-25 ; C-30, C-31 (première image) ; **C-33** ; **C-34** (veilleur, avec J) ; bandeau (C-118) ; alerte (C-122) |
 | H Paramètres, fenêtres toutes faites | pages communes, Mise à jour, fenêtre simple, « est prête », lecture ; « Signaler un problème » (C-136 à C-140, avec J) |
 | I Captures | C-115 (images de référence) |
@@ -804,6 +807,7 @@ français sans accent ; ceux imposés par Windows, egui et winit restent.
 | menu de secours | `bords::icone::zone::menu` | (pas de titre) | le menu gris de Windows, quand les fenêtres ne peuvent plus s'ouvrir |
 | brique | `Brique` | une ligne ou un bouton du volet | ce que le logiciel met dans le volet et son pied |
 | alerte | `Alerte` (`dessin::alerte`), `ReponseAlerte` et `gestes::alerte` | les deux boutons d'un choix à confirmer | un choix du volet confirmé sur place (C-122) |
+| bouton sensible | `dessin::sensible`, `gestes::refus` | (rien ne le distingue) | un bouton que seul l'utilisateur clique, jamais un autre programme (C-145) |
 | Paramètres | `Parametres` | « Paramètres » | la fenêtre des réglages |
 | page | `Page`, `PageCommune` | une entrée de la navigation | une page des Paramètres : commune (Accueil, Général, Mise à jour, À propos) ou propre au logiciel |
 | changement | `Changement`, `Parametres::changer` | — | un réglage modifié, rendu au logiciel aussitôt |

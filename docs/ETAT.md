@@ -38,9 +38,12 @@
   Automation), pour que les lecteurs d'écran lisent les fenêtres. Risque : avec UI Automation,
   tout programme de la session peut « invoquer » un bouton sans clic, et nos gardes contre les
   clics simulés (`GARDE`, 250 ms) ne voient pas ces actions. Dans cet ordre :
-  1. une garde commune : un bouton marqué « sensible » refuse l'action « clic » venue d'AccessKit
-     (ou ne l'expose pas) et la note au journal, sans donnée privée ; essais : un « clic »
-     AccessKit sur un bouton sensible ne fait rien, sur un bouton ordinaire il marche ;
+  1. **faite** (branche `accessibilite/garde`, 15 déc., C-145) : une garde commune,
+     `dessin::sensible` ; un bouton sensible refuse le « clic » venu d'AccessKit et le note au
+     journal, sans donnée privée (`docs/SECURITE.md`, « Clics demandés par un autre programme »).
+     Reste, avant l'étape 2 : chaque logiciel marque ses boutons (`MIGRATION.md`, « Les boutons
+     sensibles ») ; juger les briques du volet, que rien ne permet de marquer, et ce qu'un autre
+     programme pourra lire des fenêtres ;
   2. alors seulement, la fonction activée ici ; cargo deny et licences vérifiés
      (`accesskit_winit`, `accesskit_windows`), taille de l'exe mesurée avant et après ;
   3. une relecture de sécurité, puis l'accord de l'Atelier Master.

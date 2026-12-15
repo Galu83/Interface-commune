@@ -1189,6 +1189,34 @@ nettoyage prend `C:\…` pour sa propre marque, et la suite reste lisible. De m�
 `%LOCALAPPDATA%`, `%APPDATA%` ou `%TEMP%`. Ne jamais écrire soi-même une marque du nettoyage, celles-là
 comme les autres (`<adresse>`, `<réseau>`, `<chemin>`, `<nom#…>`).
 
+## Les boutons sensibles (C-145, branche `accessibilite/garde`, pour tous)
+
+Rien à changer pour compiler. Un jour, les lecteurs d'écran liront nos fenêtres (`docs/ETAT.md`,
+« le lecteur d'écran ») : tout programme de la session pourra alors demander un clic sur un bouton.
+**Avant**, chaque logiciel marque les siens :
+
+```rust
+let r = dessin::sensible(ui, |ui| dessin::bouton(ui, p, None, "Effacer", Genre::Danger));
+if r.clicked() { … }
+```
+
+- **À marquer** : un bouton qui installe, efface, confirme, donne un droit ou un accès, ou coupe une
+  protection ; tout ce qui ne se défait pas d'un clic. La souris et le clavier y marchent comme
+  avant ; `sensible` prend n'importe quel contrôle d'egui, ou plusieurs, et rend ce que rend son
+  contenu.
+- **À ne pas marquer** : le reste. Un bouton sensible ne s'active plus depuis un lecteur d'écran :
+  son utilisateur l'atteint, puis appuie lui-même sur Entrée.
+- **Déjà faits par la bibliothèque** : « Installer maintenant », « Redémarrer maintenant »,
+  « Conserver », « Oui, effacer », « Oui, rétablir », le bouton qui confirme l'alerte du volet, et
+  dans une fenêtre simple les boutons `danger()` et le « Confirmer » de `confirmer(…)`.
+- **Une brique du volet** ne se marque pas. Celle qui doit l'être devient un `Brique::ChoixIllustre`
+  avec `confirmer`.
+- Un refus s'écrit au journal, sans le texte du bouton, si `sonde::brancher_le_journal` a été
+  appelé (fait par `Horloge` et `FenetresCommunes` ; un logiciel aux Paramètres seuls l'appelle
+  lui-même) et si la fenêtre a reçu `Apparence::appliquer` (fait dans celles de la bibliothèque).
+  Sans journal, le refus tient quand même.
+- **Ne pas activer** la fonction `accesskit` d'eframe : c'est l'étape d'après, ici, pour tous.
+
 ## Pour tous
 
 - `deny.toml` : `allow-git` pour ce dépôt seul.

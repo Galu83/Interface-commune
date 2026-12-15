@@ -108,6 +108,19 @@ Les captures (`interface_commune::capture`) ne servent qu'à la documentation : 
 | Aucune crate qui ouvrirait une adresse ou le réseau (`webbrowser`, `open`, `tokio`, `mio`…) : un lien d'egui reste sans effet ; `tokio`, tiré par winit pour le web seulement, n'est permis que sans autre dépendance que `pin-project-lite` (`CRATES_PERMISES`) | `Cargo.toml` (eframe sans ses options) | `tests/securite.rs`, `aucune_crate_n_ouvre_d_adresse_ni_de_connexion` |
 | Une police à laquelle manque un caractère dessine un carré, jamais une panique (réglage d'egui par défaut, jamais changé) | — | relu (aucun `MissingGlyphPolicy` dans le code) |
 
+### Clics demandés par un autre programme (lecteurs d'écran)
+
+Avec la fonction `accesskit` d'eframe (pas encore activée : `docs/ETAT.md`, « le lecteur d'écran »),
+tout programme de la session peut, par UI Automation, demander « clique ce bouton » sans souris ni
+clavier. egui change cette demande en clic quand il crée le bouton. La garde est posée avant.
+
+| Parade | Code | Essai |
+|---|---|---|
+| Un bouton sensible ne reçoit ni le « clic » d'un autre programme, ni aucune action qui agit à la place de l'utilisateur (changer une valeur, ouvrir, remplacer un texte) ; dès la première image, sans marque à retenir ; la souris et le clavier marchent toujours, et les autres boutons reçoivent leurs demandes | `src/dessin/controles/sensible.rs`, `sensible`, `vaut_un_clic` | `tests/boutons_sensibles.rs`, `un_programme_ne_clique_que_les_boutons_ordinaires`, `l_utilisateur_clique_les_deux`, `la_garde_tient_des_la_premiere_image`, `les_autres_actions_qui_agissent_sont_refusees` |
+| Une action nouvelle d'AccessKit ne compile pas tant qu'on n'a pas décidé si elle vaut un clic | `src/dessin/controles/sensible.rs`, `vaut_un_clic` (un `match` sans `_`) | le compilateur |
+| Sont sensibles dans la bibliothèque : « Installer maintenant », « Redémarrer maintenant », « Conserver », « Oui, effacer » (le journal), « Oui, rétablir » (les réglages), le bouton qui confirme l'alerte du volet, les boutons rouges d'une fenêtre simple (« Confirmer » compris) | `src/dessin/parametres/mise_a_jour.rs`, `bulles.rs`, `general.rs`, `src/dessin/alerte.rs`, `src/dessin/toutes_faites/simple.rs` | `tests/boutons_sensibles.rs`, `parametres_…`, `volet_confirmer_est_sensible`, `fenetre_simple_les_boutons_rouges_sont_sensibles` |
+| Le refus va au journal sans dire le bouton, son texte ni le programme ; un programme qui insiste ne remplit pas le journal (une ligne au premier refus, puis quand le total double) | `crates/ic-coeur/src/gestes/refus.rs`, `ligne_du_journal`, `src/bords/systeme/apparence.rs`, `appliquer` | `tests/boutons_sensibles.rs`, `un_refus_va_au_journal_sans_le_texte_du_bouton`, `crates/ic-coeur/src/gestes/refus.rs`, `le_premier_refus_puis_chaque_doublement` |
+
 ### Code sûr par défaut
 
 - `unsafe` interdit dans tout l'espace de travail, autorisé seulement dans les bords, chaque bloc
@@ -230,6 +243,22 @@ Dit franchement :
   Windows, comme dans tout logiciel, et l'ancien contenu n'est pas remis : c'est ce que demande
   l'utilisateur (C-142). Un champ qui montre un secret doit être un champ de mot de passe, que
   egui refuse de copier ; c'est au logiciel de le choisir.
+- **Les boutons sensibles** (plus haut) n'arrêtent que les demandes venues par le pont des lecteurs
+  d'écran. Restent :
+  - les vrais clics fabriqués (`SendInput`), que rien ne distingue de la souris : seules les gardes
+    de temps (`GARDE`, le délai de l'alerte) les gênent ;
+  - le **focus** : un autre programme peut le poser sur un bouton sensible (un lecteur d'écran en a
+    besoin) ; si l'utilisateur appuie ensuite sur Entrée en croyant être ailleurs, le bouton part.
+    Le contour de focus se voit ;
+  - ce qui n'est pas marqué : les briques du volet, les lignes du petit menu (« Quitter » compris)
+    et les interrupteurs des Paramètres sont ordinaires, pour qu'un lecteur d'écran s'en serve.
+    Pendant les 250 premières millisecondes, `GARDE` y refuse aussi ces demandes, comme tout choix
+    qui ferme le volet ; mais un interrupteur ou des segments du volet changent leur réglage tout
+    de suite (`src/dessin/volet.rs`, `geste`), sans passer par elle, quelle que soit l'origine du
+    clic. Un logiciel ne peut pas marquer une brique : celle qui doit l'être passe par
+    `Brique::ChoixIllustre` avec `confirmer` ;
+  - ce que l'écran **montre** : le pont activé, un autre programme pourra lire tous les textes des
+    fenêtres (un rapport « Signaler un problème », par exemple). À juger avant de l'activer.
 - **Les polices** sont lues dans le dossier de Windows (retrouvé par `WINDIR`) et analysées par
   egui et skrifa, sans essai au hasard de notre part.
 - **Les bibliothèques système** chargées par les dépendances (OpenGL) suivent l'ordre de recherche
@@ -248,6 +277,7 @@ Dit franchement :
 | Fichiers écrits | `src/bords/fenetres/signaler/sortie.rs`, `src/bords/systeme/enregistrer_sous.rs`, `src/dessin/capture.rs` | écriture sur le disque |
 | Dossier choisi | `src/bords/systeme/dossier.rs` | chemin venu des réglages et de l'utilisateur |
 | Journal | `journal/` (tout) ; surtout `journal/src/disque/vrai.rs`, `journal/src/sel.rs`, `journal/src/ecrivain.rs`, `journal/src/plantage.rs`, `journal/coeur/src/nettoyage/` | données privées, fichiers partagés entre processus, liens |
+| Clics d'un autre programme | `src/dessin/controles/sensible.rs`, et chaque bouton qui installe, efface ou confirme | tout programme de la session peut en demander un, dès que le pont des lecteurs d'écran est activé |
 | Registre | `src/bords/systeme/registre.rs`, `crates/ic-coeur/src/theme/registre.rs`, `journal/src/bord/appels.rs` | valeurs modifiables par l'utilisateur |
 
 **Zones de très haute sensibilité (règles de sécurité, point 17) : aucune aujourd'hui.** La

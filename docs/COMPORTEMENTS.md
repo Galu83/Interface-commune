@@ -219,6 +219,7 @@ liste que donne `cargo test --workspace -- --list` : tous existent. Les essais e
 | C-102 | Le menu de choix : flèches qui font le tour, lignes grisées sautées, Début/Fin, Entrée, Échap, clic à côté qui ferme ; ouvert sous la case ou au-dessus selon la place, jamais hors de la fenêtre ; largeur bornée ; nom pour le lecteur d'écran. | auto : `dessin::menu_choix::*` (8 tests, le dessin) et, dans le cœur (bloc F), `ic_coeur::gestes::choix::*` (9 tests : les touches, la ligne initiale, le nom pour le lecteur d'écran) ; la place du menu, dans le cœur (bloc D) : `ic_coeur::placement::plan::le_menu_*` et `…::trop_haut_des_deux_cotes_le_menu_prend_le_cote_le_plus_grand` (4 tests), `…::rectangle_comme_egui` |
 | C-103 | La barre des seuils : poignées glissées ou au clavier, limites entre leurs voisines, rien ne bouge sans focus. | auto : `dessin::seuils::*` (7 tests, souris, clavier et dessin) et, dans le cœur (bloc F), `ic_coeur::gestes::seuils::*` (4 tests : bornes, limites qui se touchent, pas du clavier) |
 | C-104 | La mise au point (focus) visible au clavier sur chaque contrôle. | auto : `tests/comportements::c104_le_focus_se_voit` (bouton, bouton accent, bouton icône, interrupteur, ligne de menu ; clair et sombre) |
+| C-145 | Un bouton sensible (`dessin::sensible`) : la souris et le clavier marchent, un clic demandé par un autre programme (lecteur d'écran, UI Automation) ne fait rien et se note au journal sans dire quel bouton. Sensibles dans la bibliothèque : installer, redémarrer, conserver, effacer le journal, rétablir les réglages, confirmer l'alerte du volet, les boutons rouges d'une fenêtre simple. Les autres boutons restent ordinaires. | auto : `tests/boutons_sensibles::*` (12 tests), `ic_coeur::gestes::refus::essais` (2 tests) |
 
 ## 13. Captures, sonde et journal
 
@@ -258,13 +259,13 @@ C-75, C-76 et C-115, bloc Transversal de la refonte (défauts trouvés par l'ess
 
 ## Bilan
 
-- **144 comportements** relevés, de C-01 à C-144, sans trou (le report de `main` fini, 11 déc. 2026).
-- **138 vérifiés par un test automatique** qui tourne sur le PC (C-17, C-79 et C-142 ont en plus un
+- **145 comportements** relevés, de C-01 à C-145, sans trou (144 au report de `main`, 11 déc. 2026).
+- **139 vérifiés par un test automatique** qui tourne sur le PC (C-17, C-79 et C-142 ont en plus un
   essai sur GitHub ; C-64 se finit à la main).
 - **4 vérifiés seulement sur GitHub** (C-53 à C-56 : vraies fenêtres ou faux clics).
 - **2 à la main** : C-84, qu'aucun essai ne garde, et C-06, dont l'essai imite le redémarrage de
   l'Explorateur (le vrai reste à voir).
-- Huit des 138 ont en plus une vérification en vraies fenêtres, **faite par le banc** sur une
+- Huit des 139 ont en plus une vérification en vraies fenêtres, **faite par le banc** sur une
   machine jetable de GitHub (passage n° 49534130978, 15 déc., 0 écart) : C-123, C-126, C-127, C-130,
   C-131, C-132, C-137, C-138. Chaque ligne dit ce qui reste **non prouvé** : d'abord un matériel
   réel (carte graphique, plusieurs écrans, échelle) et le vrai clic sur l'icône. L'audit de la
