@@ -651,3 +651,33 @@ fn un_identifiant_unique_a_ses_tirets() {
 fn la_suite_d_un_annonceur_reste_avec_lui() {
     verifier(&[("série n° AB", "série n° #*"), ("Serial No AB", "Serial No #*")]);
 }
+
+/// Ce qui est caché ne dépend pas du sel : une empreinte de six lettres, sans chiffre (une sur 350
+/// environ), compte comme les autres dans ce qui « ressemble à un numéro ».
+#[test]
+fn une_empreinte_sans_chiffre_compte_comme_les_autres() {
+    const APPAREIL: &str = r"\\?\vid_1b1c";
+    for (texte, attendu) in [
+        (r"s/nExemple\\?\vid_1b1c", "s/n#*"),
+        (r"n° voir\\?\vid_1b1c", "n° #*"),
+    ] {
+        let mut sans_chiffre = 0;
+        for n in 0..4000_u128 {
+            let sel = Sel::new(n.to_le_bytes());
+            let propre = nettoyer(texte, &caches(), &sel);
+            assert_eq!(
+                sans_codes(propre.texte()),
+                attendu,
+                "sel {n} : {}",
+                propre.texte()
+            );
+            // L'empreinte de l'appareil, posée d'abord : celle que l'annonceur trouve derrière lui.
+            let appareil = nettoyer(APPAREIL, &caches(), &sel);
+            sans_chiffre += usize::from(!appareil.texte().chars().any(char::is_numeric));
+        }
+        assert!(
+            sans_chiffre > 0,
+            "aucune empreinte sans chiffre : l'essai ne prouve rien"
+        );
+    }
+}

@@ -75,6 +75,12 @@ pub(crate) fn longueur(c: &[char], i: usize) -> Option<usize> {
     }
 }
 
+/// Une marque à empreinte (un nom, un numéro, un appareil) commence-t-elle à `i` ? Ses six signes
+/// viennent du sel : aucune règle ne doit regarder lesquels.
+pub(super) fn a_empreinte(c: &[char], i: usize) -> bool {
+    (ecrit(c, i, NOM) || ecrit(c, i, NUMERO)) && longueur(c, i).is_some()
+}
+
 /// `\…`, rien d'autre derrière : la fin d'un chemin déjà raccourci.
 fn suite(c: &[char], i: usize) -> Option<usize> {
     let n = SUITE.chars().count();

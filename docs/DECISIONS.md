@@ -450,3 +450,19 @@ par `verifier-branche`.
       instant pour en ouvrir une autre, et le banc pouvait la prendre pour la fenêtre neuve (ce qui
       explique les trois ouvertures dites ratées au passage 11). Sans voile, elle compterait, et l'ouverture serait
       ratée. Vu aux passages 13 et 14 : 5 ouvertures chacun avec le volet voilé, aucune ratée.
+
+## Le masquage ne dépend pas du sel
+
+28. **Une de nos marques à empreinte ressemble toujours à un numéro** (15 déc.), trouvé par hasard
+    par `le_sel_ne_change_que_les_codes`, dans `verifier-branche` :
+    - Derrière un annonceur qui se pèse (`n° …`, ou un mot collé : `s/nExemple…`), ce qui suit n'est
+      caché que s'il ressemble à un numéro, donc s'il a un chiffre. Une marque posée par une règle
+      d'avant (`#numéro-…`, `<nom#…>`) y comptait comme un texte ordinaire : une empreinte de six
+      lettres, une sur 350 environ, laissait lisible le mot écrit devant elle. L'identifiant, lui,
+      était toujours caché.
+    - `marques::a_empreinte` la reconnaît, et `numeros::morceau` la compte toujours comme un
+      numéro : dans le doute, on cache. Rien ne change pour les empreintes qui ont un chiffre.
+    - Essai : `une_empreinte_sans_chiffre_compte_comme_les_autres` (4 000 sels par texte), vu en
+      échec sans la correction. Une recherche provisoire, 12 000 textes pièges et 500 sels chacun,
+      retrouve le défaut sans elle et ne trouve plus rien avec. Ni état global, ni dérogation
+      neuve.

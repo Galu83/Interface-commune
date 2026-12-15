@@ -376,13 +376,20 @@ fn ressemble_a_un_numero(c: &[char], debut: usize) -> bool {
 
 /// Le morceau qui commence à `j`, jusqu'au blanc suivant : où il finit, combien il a de chiffres
 /// (de toute écriture), et s'il ressemble à lui seul à un numéro : un chiffre et au moins
-/// [`MORCEAU_MIN`] signes (lettres, chiffres, `-`).
+/// [`MORCEAU_MIN`] signes (lettres, chiffres, `-`). Un morceau qui contient une de nos marques à
+/// empreinte y ressemble toujours : sinon, une empreinte sans aucun chiffre (une sur 350 environ)
+/// changerait ce qui est caché autour d'elle, d'après le seul sel.
 fn morceau(c: &[char], j: usize) -> (usize, usize, bool) {
     let fin = tant_que(c, j, |x| !x.is_whitespace());
     let morceau = entre(c, j, fin);
     let chiffres = morceau.iter().filter(|x| x.is_numeric()).count();
     let signes = morceau.iter().filter(|x| lettre(**x) || **x == '-').count();
-    (fin, chiffres, chiffres > 0 && signes >= MORCEAU_MIN)
+    let empreinte = (j..fin).any(|k| marques::a_empreinte(c, k));
+    (
+        fin,
+        chiffres,
+        empreinte || (chiffres > 0 && signes >= MORCEAU_MIN),
+    )
 }
 
 /// Un annonceur qui annonce toujours (« série », « S/N ») est-il écrit à `j` ? Suivi d'un
