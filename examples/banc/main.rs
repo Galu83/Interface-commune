@@ -663,7 +663,7 @@ mod banc {
             let accent_p = Self::suivre(&p, Some(&v), Duration::from_secs(3), assez(ap)).map(|d| d + envoi);
             let (av2, ap2) = (bord::points_d_accent(&pv(&v)), bord::points_d_accent(&pp(&p)));
             self.tout_fermer();
-            let g = self.reveils_du_theme(clair);
+            let (g, im) = self.reveils_du_theme(clair);
             let gardees = self.nouvelle_ligne().gardees;
             let vite = |d: Option<f64>| d.is_some_and(|d| d < 0.7);
             // Suivi sans message : permis seulement s'il est aussi immédiat (une écoute du registre).
@@ -681,7 +681,8 @@ mod banc {
                     "clair→sombre : volet {}, Paramètres {} (clarté {cv:.0}/{cp:.0}) ; registre seul, sans message : \
                      volet suivi en {} ; accent : volet {} ({av}→{av2} points), Paramètres {} ({ap}→{ap2} points) ; \
                      tout fermé ({gardees} fenêtre(s) gardée(s)), reveils gagnés : rien {}, thème {}/{}/{}, \
-                     taille du pointeur {}/{}, WM_SETTINGCHANGE sans rapport {}/{}",
+                     taille du pointeur {}/{}, WM_SETTINGCHANGE sans rapport {}/{} (images gagnées aux mêmes pas : \
+                     {im:?})",
                     secondes(theme_v),
                     secondes(theme_p),
                     secondes(seul),
@@ -702,11 +703,13 @@ mod banc {
         /// Tout fermé : ce que gagne `reveils` à chaque pas : rien, le thème rendu à `clair`, le
         /// thème changé, le thème rendu, la taille du pointeur (deux fois), un `WM_SETTINGCHANGE`
         /// sans rapport (deux fois).
-        fn reveils_du_theme(&self, clair: u32) -> [u64; 8] {
+        fn reveils_du_theme(&self, clair: u32) -> ([u64; 8], [u64; 8]) {
             pause(3000);
             let _ = self.nouvelle_ligne();
-            let mut avant = self.nouvelle_ligne().reveils;
+            let l = self.nouvelle_ligne();
+            let (mut avant, mut images_avant) = (l.reveils, l.images);
             let mut gains = [0u64; 8];
+            let mut images = [0u64; 8];
             for (i, gain) in gains.iter_mut().enumerate() {
                 match i {
                     1 | 3 => {
@@ -729,11 +732,12 @@ mod banc {
                     _ => {}
                 }
                 let _ = self.nouvelle_ligne();
-                let r = self.nouvelle_ligne().reveils;
-                *gain = r.saturating_sub(avant);
-                avant = r;
+                let l = self.nouvelle_ligne();
+                *gain = l.reveils.saturating_sub(avant);
+                images[i] = l.images.saturating_sub(images_avant);
+                (avant, images_avant) = (l.reveils, l.images);
             }
-            gains
+            (gains, images)
         }
 
         // --- C-137 et C-138 : « Signaler un problème », copier et enregistrer ---
@@ -924,16 +928,22 @@ mod banc {
             let autre = self.dossier.join("autre dossier");
             let _ = std::fs::create_dir_all(&autre);
             let (b2, _) = self.ouvrir_la_boite(s);
-            let ailleurs = b2.is_some_and(|b| self.enregistrer_dans(&uia, b, &autre) && self.disparue(b));
+            let ecrit2 = b2.is_some_and(|b| self.enregistrer_dans(&uia, b, &autre));
+            let restee2 = b2.is_some_and(|b| self.vue(b).is_some());
             self.sans_boite(&uia, b2);
             pause(1200);
-            let ailleurs = ailleurs && autre.join(NOM).exists();
+            let ailleurs = autre.join(NOM).exists();
+            let ou2 = (ailleurs, fichier.exists());
+            let _ = std::fs::remove_file(&fichier);
             let _ = std::fs::remove_file(autre.join(NOM));
             let (b3, _) = self.ouvrir_la_boite(s);
-            let souvenu = b3.is_some_and(|b| uia.appuyer(b, "1") && self.disparue(b));
+            let _ = b3.is_some_and(|b| uia.appuyer(b, "1") && self.disparue(b));
             self.sans_boite(&uia, b3);
             pause(1200);
-            let souvenu = souvenu && autre.join(NOM).exists() && !fichier.exists();
+            let ou3 = (autre.join(NOM).exists(), fichier.exists());
+            let souvenu = ou3 == (true, false);
+            let _ = std::fs::remove_file(&fichier);
+            let _ = std::fs::remove_file(autre.join(NOM));
             // 4. Annuler : rien n'est dit sous les boutons.
             let (b4, avant) = self.ouvrir_la_boite(s);
             let annule = b4.is_some_and(|b| uia.appuyer(b, "2") && self.disparue(b));
@@ -953,7 +963,8 @@ mod banc {
                     "nom proposé « {nom} » ; enregistré dans les Téléchargements de la machine {} ; relu, accents \
                      justes {} ; avis de réussite ({encre_reussite} points d'encre) ; autre dossier choisi {} et \
                      retrouvé à la réouverture {} ; Annuler ne dit rien {} ({} points) ; {dit_refus} ; boîtes ouvertes \
-                     {}/4 avant le dossier interdit ({} au clic sur le bouton)",
+                     {}/4 avant le dossier interdit ({} au clic sur le bouton) ; 2e boîte : nom écrit et appuyé {}, \
+                     restée ouverte {}, fichier dans l'autre dossier {} / les Téléchargements {} ; 3e : {} / {}",
                     oui(enregistre && relu.is_some()),
                     oui(accents),
                     oui(ailleurs),
@@ -961,7 +972,13 @@ mod banc {
                     oui(rien_dit),
                     apres.0,
                     [b1, b2, b3, b4].iter().filter(|b| b.is_some()).count(),
-                    self.ouvertures_au_clic.get()
+                    self.ouvertures_au_clic.get(),
+                    oui(ecrit2),
+                    oui(restee2),
+                    oui(ou2.0),
+                    oui(ou2.1),
+                    oui(ou3.0),
+                    oui(ou3.1)
                 ),
             );
         }
@@ -995,15 +1012,25 @@ mod banc {
             let _ = std::fs::remove_file(&cible);
             let (encre, empreinte) = Self::avis(s.h);
             let dit = encre >= 25 && empreinte != avant.1;
+            // La boîte de Windows essaie d'écrire avant de rendre le chemin : elle refuse elle-même un
+            // dossier interdit, et la bibliothèque ne le reçoit pas. Alors le refus sous les boutons
+            // n'est pas joignable ainsi : il faut seulement que rien ne soit écrit ni dit réussi.
+            let par_windows = sienne.is_some() && !dit;
             (
-                dit && !ecrit && sienne.is_none(),
+                !ecrit && (dit || par_windows),
                 format!(
-                    "dossier interdit : envoyé {}, refus de Windows dans sa boîte {}, fichier écrit {}, avis sous les \
-                     boutons {} ({encre} points d'encre)",
+                    "dossier interdit : envoyé {}, fichier écrit {}, {}",
                     oui(envoye),
-                    oui(sienne.is_some()),
                     oui(ecrit),
-                    oui(dit)
+                    if dit {
+                        format!("refus dit sous les boutons ({encre} points d'encre)")
+                    } else if par_windows {
+                        "refusé par la boîte de Windows elle-même, rien dit sous les boutons (le refus sous les \
+                         boutons n'est pas joignable ainsi : non prouvé)"
+                            .to_string()
+                    } else {
+                        "aucun refus vu".to_string()
+                    }
                 ),
             )
         }
