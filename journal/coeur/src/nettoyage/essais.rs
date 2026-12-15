@@ -40,10 +40,13 @@ fn se_lit_encore(texte: &str) -> Vec<String> {
     let (mut pris, mut neufs, mut reconnus) = (vec![false; c.len()], String::new(), Vec::new());
     let mut trouves = Vec::new();
     for regle in REGLES {
-        // La règle seule ; `trouves` ne sert qu'à l'exception.
-        let seule = reperer(&c, |c, i| {
-            regle(c, i, &caches, &sel).filter(|m| !morceau_d_un_nom(c, i, m, &trouves))
-        });
+        // La règle seule, essayée à chaque lettre : sans `reperer`, qui en saute pour aller vite, et
+        // que cet essai doit donc pouvoir prendre en faute. `trouves` ne sert qu'à l'exception.
+        let seule: Vec<Morceau> = (0..c.len())
+            .filter_map(|i| {
+                regle(&c, i, &caches, &sel).filter(|m| m.fin > i && !morceau_d_un_nom(&c, i, m, &trouves))
+            })
+            .collect();
         for m in &seule {
             pris[m.debut..m.fin].fill(true);
             reconnus.push(texte_de(m.debut, m.fin));
@@ -118,9 +121,20 @@ fn un_mot_qui_annonce_dans_un_nom_laisse_lire_l_erreur() {
     }
 }
 
+/// Des données longues : leur fin est loin de leur début, plus loin que 64 lettres.
+const LONGUES: [&str; 6] = [
+    r"C:\Zorglub\un dossier au nom vraiment tres long pour un simple essai de relecture\puis un autre encore plus long que le premier\plan.txt",
+    r"zorglub\un_dossier_au_nom_vraiment_tres_long_pour_un_simple_essai_de_relecture\puis_un_autre_encore_plus_long_que_le_premier\plan.txt",
+    "https://zorglub.example.com/un/chemin/vraiment/tres/long/pour/un/simple/essai/de/relecture/puis/un/autre/encore/plus/long?clef=commun",
+    r"\\nas-zorglub\commun\un dossier au nom vraiment tres long pour un simple essai de relecture\puis un autre encore plus long\plan.txt",
+    "série : AB12 3456 CD78 9012 EF34 5678 AB90 1234 CD56 7890 EF12 3456 AB78 9012 CD34 5678 EF90 1234",
+    r"\\?\hid#vid_1b1c&pid_0a51&mi_01&col02#7&1a2b3c4d&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}\zorglub-commun-plan",
+];
+
 /// Des données de la liste, collées bout à bout.
 fn collees() -> impl Strategy<Value = String> {
-    let donnees: Vec<&str> = SEULES.iter().chain(RESEAU).map(|d| d.0).collect();
+    // Des données plus longues que ce que `reperer` relit, aussi.
+    let donnees: Vec<&str> = SEULES.iter().chain(RESEAU).map(|d| d.0).chain(LONGUES).collect();
     let fins = vec![
         "",
         " : lu",

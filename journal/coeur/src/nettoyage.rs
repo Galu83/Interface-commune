@@ -1,8 +1,9 @@
 //! Le nettoyage : retirer d'un message tout ce qui mènerait à l'utilisateur ou à son matériel.
 //!
-//! Les règles passent toujours dans le même ordre, celui de `REGLES` : appareils Windows, chemins
-//! et adresses (ensemble), numéros, noms ; puis seulement le message trop long est coupé. Ce qu'une
-//! règle retire ne coupe jamais une autre donnée en deux. Dans le doute, on remplace.
+//! Repérer d'abord, remplacer ensuite : chaque règle de `REGLES` lit seule le texte d'origine ; les
+//! morceaux qui se chevauchent sont réunis, puis remplacés d'un coup. Tout ce qu'une règle reconnaît
+//! est donc caché, quoi que trouvent les autres. Puis seulement le message trop long est coupé. Dans
+//! le doute, on remplace.
 //!
 //! [`Nettoye`] ne se fabrique qu'ici, et [`crate::composer`] n'accepte que lui : écrire une ligne
 //! qui n'est pas nettoyée ne se compile pas.
