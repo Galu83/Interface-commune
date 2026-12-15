@@ -238,6 +238,23 @@ audit complet ; il relit le diff lui-même.
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A12g-1 | mineur, 5a | `journal/coeur` | Un mot ordinaire suivi sans blanc de `>`, `\` ou d'une ouverture absente des listes n'annonce pas : `<numero>12345678</numero>` reste lisible | ouvert |
-| A12g-2 | mineur, 5a | `journal/coeur` | Le point final de « S.N. » et « Ser. No. » fait peser le collé : `S.N.ABCDEFGH` reste lisible | ouvert |
-| A12g-3 | mineur, 5b | `journal` | L'attente de `mklink` dans `jonction` n'est pas bornée ; DECISIONS n° 24 dit trop | ouvert |
+| A12g-1 | mineur, 5a | `journal/coeur` | Un mot ordinaire suivi sans blanc de `>`, `\` ou d'une ouverture absente des listes n'annonce pas : `<numero>12345678</numero>` reste lisible | fermé au suivi n° 7 (ef79615) |
+| A12g-2 | mineur, 5a | `journal/coeur` | Le point final de « S.N. » et « Ser. No. » fait peser le collé : `S.N.ABCDEFGH` reste lisible | fermé au suivi n° 7 (ef79615) |
+| A12g-3 | mineur, 5b | `journal` | L'attente de `mklink` dans `jonction` n'est pas bornée ; DECISIONS n° 24 dit trop | fermé au suivi n° 7 (a75591a) |
+
+## Septième audit de suivi (15 déc., sur `main` 95e7116, diff 157eee9..95e7116)
+
+Rapport : `docs/audits/2026-12-15-suivi-7.md`. **Pas à la hauteur**, par une seule règle : trois notes
+de la racine perdent un demi-point (lisibilité, tests, fidélité : 9,5). A12g-1 à A12g-3 sont fermés ;
+aucun défaut dans le code de la bibliothèque ; les planchers sont tenus. Décisions de l'Atelier
+Master : 95e7116 reste le commit à prendre pour les logiciels ; seule une version publique attend ;
+les quatre défauts se corrigent dans une petite passe, avec un nouveau passage du banc, puis un audit
+de suivi n° 8 limité à eux et à leur diff. Remarque à traiter dans la même passe : rejouer les
+mutations de `morceau`, `a_empreinte`, `releve` et `pas_de_veille`.
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A12h-1 | mineur, 5b | racine | Dans le banc, une mesure absente vaut zéro, et zéro passe (compteurs non lus, temps de processeur refusé, liste de fils vide) | ouvert |
+| A12h-2 | mineur, 6 | racine | `CARTE.md` ne cite pas `theme_winit` | ouvert |
+| A12h-3 | mineur, 6 | racine | `ORGANIGRAMME.md` §12 garde un doute périmé sur les essais SendInput | ouvert |
+| A12h-4 | mineur, 1 | racine | L'en-tête de `examples/demo.rs` met dans le petit menu deux actions qui n'y sont pas | ouvert |
