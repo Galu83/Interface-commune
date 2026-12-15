@@ -1,6 +1,9 @@
 # État
 
-- **Bascule : où on en est** (15 déc. 2026) : **prête, pas encore faite**.
+- **Bascule : faite le 15 déc. 2026**, au commit 95e7116 de `main` (une fusion, au contenu exact de
+  `refonte` add2517) ; contrôles GitHub verts (passage n° 49524353001). Le travail se fait
+  désormais sur `main` ; `refonte` ne reçoit plus rien. Reste : chaque logiciel passe à ce commit
+  (`MIGRATION.md`, « Passer à la refonte »).
   - Conditions du `PLAN-REFONTE.md` §6 : 1 remplie (`docs/REPORT.md` §5, et les huit vérifications
     en vraies fenêtres faites par le banc) ; 2 et 4 remplies le 11 déc. (Vocalis et KVMSoft sur
     c1d6d3e, PowerPeek sur 41a364b), et **à refaire par chaque logiciel** sur le commit de la
