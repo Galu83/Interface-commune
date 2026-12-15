@@ -551,3 +551,22 @@ pub fn empreinte(p: &[[u8; 3]]) -> u64 {
     p.hash(&mut h);
     h.finish()
 }
+
+/// La part des points qui changent nettement entre deux lectures du même rectangle (1 : tailles
+/// différentes).
+pub fn ecart(a: &[[u8; 3]], b: &[[u8; 3]]) -> f64 {
+    if a.len() != b.len() || a.is_empty() {
+        return 1.0;
+    }
+    let changes = a
+        .iter()
+        .zip(b)
+        .filter(|(x, y)| {
+            (0..3)
+                .map(|i| (i32::from(x[i]) - i32::from(y[i])).abs())
+                .sum::<i32>()
+                > 60
+        })
+        .count();
+    changes as f64 / a.len() as f64
+}

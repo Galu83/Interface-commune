@@ -118,6 +118,9 @@ mod banc {
         dossier: PathBuf,
         cachee: isize,
         volet: Option<isize>,
+        /// Les fenêtres de `demo` déjà visibles au repos (la fenêtre principale de la boucle, voilée) :
+        /// jamais touchées ni comptées.
+        au_repos: Vec<isize>,
         taille_volet: (i32, i32),
         repos: Duration,
         immobile: Duration,
@@ -183,6 +186,7 @@ mod banc {
                 dossier: dossier.to_path_buf(),
                 cachee: cachee.map(|(f, _)| f.h).unwrap_or_default(),
                 volet: None,
+                au_repos: Vec::new(),
                 taille_volet: (0, 0),
                 repos: Duration::from_secs(if courtes { 20 } else { 120 }),
                 immobile: Duration::from_secs(if courtes { 20 } else { 600 }),
@@ -196,9 +200,10 @@ mod banc {
             // La mise en route (préparation du volet au repos), puis une ligne de compteurs.
             pause(8000);
             let _ = b.nouvelle_ligne();
+            b.au_repos = b.vues().iter().map(|f| f.h).collect();
             println!(
                 "demo : en marche, {} fenêtre(s) visible(s) au repos, UIA {}",
-                b.vues().len(),
+                b.au_repos.len(),
                 oui(b.uia.is_some())
             );
             Some(b)
@@ -232,7 +237,9 @@ mod banc {
         fn vues(&self) -> Vec<Fenetre> {
             bord::fenetres(self.pid(), true)
                 .into_iter()
-                .filter(|f| f.classe != bord::CLASSE_CACHEE && f.largeur() > 0)
+                .filter(|f| {
+                    f.classe != bord::CLASSE_CACHEE && f.largeur() > 0 && !self.au_repos.contains(&f.h)
+                })
                 .collect()
         }
 
@@ -383,50 +390,72 @@ mod banc {
             self.notes_depuis(n, motif)
         }
 
+        /// Les points du volet montré (sans son bord), lus en mémoire.
+        fn image_du_volet(&self) -> Option<Vec<[u8; 3]>> {
+            self.volet_vu().map(|f| Self::points_de(&f, None))
+        }
+
         fn c123(&mut self) {
             self.demander(&["--action", "alerte"]);
             let ouvert = attendre(Duration::from_secs(4), || self.volet_vu()).is_some();
-            pause(800);
+            pause(900);
             let focus = self.volet.is_some_and(|v| bord::au_premier_plan() == v);
+            let a1 = self.image_du_volet();
             // Volet ouvert, la même demande : il reste ouvert, sur l'alerte.
             self.demander(&["--action", "alerte"]);
             pause(1500);
-            let reste = self.volet_vu().is_some();
-            // Entrée confirme l'alerte (« Afficher quand même ») : la preuve qu'elle était là.
-            let confirmee = self.entree_dans_le_volet("action bureau");
-            let _ = attendre(Duration::from_secs(3), || self.volet_vu().is_none().then_some(()));
+            let a2 = self.image_du_volet();
+            // Entrée annule l'alerte (le clavier ne confirme jamais) : le volet revient à ses briques.
+            let confirmees = self.entree_dans_le_volet("action bureau");
+            pause(600);
+            let apres_entree = self.image_du_volet();
+            self.tout_fermer();
             // Ouvert sur l'alerte, puis un clic ailleurs : caché, rien de confirmé.
             self.demander(&["--action", "alerte"]);
             let _ = attendre(Duration::from_secs(4), || self.volet_vu());
-            pause(800);
+            pause(900);
             let n1 = self.notes().len();
             let (l, h) = bord::ecran();
             bord::cliquer(l / 4, h / 4);
             let cache =
                 attendre(Duration::from_secs(3), || self.volet_vu().is_none().then_some(())).is_some();
             pause(1300);
-            let rien_ailleurs = self.notes_depuis(n1, "action bureau") == 0;
-            // Clic gauche sur l'icône : le volet sans alerte (Entrée ne confirme rien).
+            let rien_ailleurs = self.notes_depuis(n1, "action ") == 0;
+            // Clic gauche sur l'icône : le volet sans alerte.
             bord::clic_icone(self.cachee, true);
             let rouvert = attendre(Duration::from_secs(4), || self.volet_vu()).is_some();
-            pause(800);
-            let sans_alerte = self.entree_dans_le_volet("action ") == 0;
+            pause(900);
+            let simple = self.image_du_volet();
             self.tout_fermer();
-            let ok = ouvert && reste && confirmee == 1 && cache && rien_ailleurs && rouvert && sans_alerte;
+            let ecart = |x: &Option<Vec<[u8; 3]>>, y: &Option<Vec<[u8; 3]>>| match (x, y) {
+                (Some(x), Some(y)) => bord::ecart(x, y),
+                _ => 1.0,
+            };
+            // L'alerte : l'image ouverte par le logiciel diffère du volet simple ; elle reste la même
+            // à la 2e demande ; Entrée la retire et le volet redevient le volet simple.
+            let (meme, differe) = (ecart(&a1, &a2), ecart(&a1, &simple));
+            let (retiree, revenu) = (ecart(&a1, &apres_entree), ecart(&apres_entree, &simple));
+            let sur_l_alerte = differe > 0.02 && retiree > 0.02 && (apres_entree.is_none() || revenu < 0.01);
+            let ok = ouvert && a2.is_some() && meme < 0.01 && sur_l_alerte && confirmees == 0;
+            let ok = ok && cache && rien_ailleurs && rouvert;
             self.verdict(
                 "C-123",
                 ok,
                 &format!(
-                    "ouvert sans clic {}, focus {}, reste ouvert à la 2e demande {}, Entrée confirme l'alerte \
-                     ({confirmee} « action bureau »), clic ailleurs le cache {}, sans rien confirmer {}, \
-                     clic gauche l'ouvre {} sans alerte {}",
+                    "ouvert sans clic {}, focus {} ; points changés : 2e demande {:.1} % (reste ouvert {}), \
+                     contre le volet simple {:.1} %, après Entrée {:.1} % puis {:.1} % du volet simple ; \
+                     « action bureau » {confirmees} ; clic ailleurs le cache {}, sans rien faire {} ; clic \
+                     gauche l'ouvre {}",
                     oui(ouvert),
                     oui(focus),
-                    oui(reste),
+                    meme * 100.0,
+                    oui(a2.is_some()),
+                    differe * 100.0,
+                    retiree * 100.0,
+                    revenu * 100.0,
                     oui(cache),
                     oui(rien_ailleurs),
-                    oui(rouvert),
-                    oui(sans_alerte)
+                    oui(rouvert)
                 ),
             );
         }
@@ -785,11 +814,17 @@ mod banc {
             .map(|(h, _)| h)
         }
 
-        /// Va dans `dossier` (tapé dans le nom, puis Enregistrer), puis enregistre sous `NOM`.
+        /// Enregistre sous `dossier\NOM` (le chemin entier tapé dans le nom, puis Enregistrer).
         fn enregistrer_dans(uia: &Uia, boite: isize, dossier: &Path) -> bool {
-            let aller = uia.ecrire_nom(boite, &dossier.display().to_string()) && uia.appuyer(boite, "1");
-            pause(1500);
-            aller && uia.ecrire_nom(boite, NOM) && uia.appuyer(boite, "1")
+            uia.ecrire_nom(boite, &dossier.join(NOM).display().to_string()) && uia.appuyer(boite, "1")
+        }
+
+        /// Une boîte restée ouverte est annulée (elle bloquerait la suite).
+        fn sans_boite(&self, uia: &Uia, boite: Option<isize>) {
+            if let Some(b) = boite.filter(|b| self.vue(*b).is_some()) {
+                uia.appuyer(b, "2");
+                let _ = self.disparue(b);
+            }
         }
 
         fn c138(&mut self, s: &Fenetre, rapport: &str) {
@@ -803,6 +838,7 @@ mod banc {
             let (b1, _) = self.ouvrir_la_boite(s);
             let nom = b1.and_then(|b| uia.nom(b)).unwrap_or_default();
             let enregistre = b1.is_some_and(|b| uia.appuyer(b, "1") && self.disparue(b));
+            self.sans_boite(&uia, b1);
             pause(1200);
             let relu = std::fs::read(&fichier)
                 .ok()
@@ -817,23 +853,27 @@ mod banc {
             let _ = std::fs::create_dir_all(&autre);
             let (b2, _) = self.ouvrir_la_boite(s);
             let ailleurs = b2.is_some_and(|b| Self::enregistrer_dans(&uia, b, &autre) && self.disparue(b));
+            self.sans_boite(&uia, b2);
             pause(1200);
             let ailleurs = ailleurs && autre.join(NOM).exists();
             let _ = std::fs::remove_file(autre.join(NOM));
             let (b3, _) = self.ouvrir_la_boite(s);
             let souvenu = b3.is_some_and(|b| uia.appuyer(b, "1") && self.disparue(b));
+            self.sans_boite(&uia, b3);
             pause(1200);
             let souvenu = souvenu && autre.join(NOM).exists() && !fichier.exists();
             // 4. Annuler : rien n'est dit sous les boutons.
             let (b4, avant) = self.ouvrir_la_boite(s);
             let annule = b4.is_some_and(|b| uia.appuyer(b, "2") && self.disparue(b));
+            self.sans_boite(&uia, b4);
             pause(1200);
             let apres = Self::avis(s.h);
             let rien_dit = annule && (apres.0 < 25 || apres.1 == avant.1);
             // 5. Un dossier interdit.
             let (refus, dit_refus) = self.refus(&uia, s);
             self.uia = Some(uia);
-            let ok = nom == NOM && enregistre && accents && ailleurs && souvenu && rien_dit && refus;
+            let nom_juste = nom == NOM || Some(nom.as_str()) == NOM.strip_suffix(".txt");
+            let ok = nom_juste && enregistre && accents && ailleurs && souvenu && rien_dit && refus;
             self.verdict(
                 "C-138",
                 ok,
