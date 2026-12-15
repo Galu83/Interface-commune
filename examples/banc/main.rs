@@ -581,6 +581,13 @@ mod banc {
             pause(1000);
             let debut = self.lignes().len();
             let notes = self.notes().len();
+            let noms_des_fils = || {
+                bord::fils(self.pid())
+                    .into_iter()
+                    .map(|f| f.nom)
+                    .collect::<Vec<_>>()
+            };
+            let (fenetres1, fils1) = (bord::classes_des_fenetres(self.pid()), noms_des_fils());
             let l1 = self.nouvelle_ligne();
             r.ajouter(&self.ouvrir_fermer(&["--action", "fenetre"], 50, &mut bonjour));
             r.ajouter(&self.ouvrir_fermer(&["--parametres"], 20, &mut parametres));
@@ -590,6 +597,23 @@ mod banc {
             self.tout_fermer();
             pause(1000);
             let l2 = self.nouvelle_ligne();
+            let (fenetres2, fils2) = (bord::classes_des_fenetres(self.pid()), noms_des_fils());
+            // Le second tour ne juge rien : il dit si ce qui a monté monte encore (une fuite par
+            // ouverture) ou s'arrête là (créé une fois).
+            let mut r2 = self.ouvrir_fermer(&["--action", "fenetre"], 50, &mut bonjour);
+            r2.ajouter(&self.ouvrir_fermer(&["--parametres"], 20, &mut parametres));
+            self.tout_fermer();
+            pause(1000);
+            let l3 = self.nouvelle_ligne();
+            // USER au fil du temps : les valeurs de suite, avec leur nombre de lignes (5 s).
+            let mut suite: Vec<(u64, usize)> = Vec::new();
+            for l in self.lignes().iter().skip(debut) {
+                match suite.last_mut() {
+                    Some((v, n)) if *v == l.user => *n += 1,
+                    _ => suite.push((l.user, 1)),
+                }
+            }
+            let suite: Vec<String> = suite.iter().map(|(v, n)| format!("{v}×{n}")).collect();
             let gardees = self.lignes().iter().skip(debut).map(|l| l.gardees).max();
             let gardees = gardees.unwrap_or_default().max(l2.gardees);
             let memoire = l2.memoire as i64 - l1.memoire as i64;
@@ -619,7 +643,8 @@ mod banc {
                     "70 ouvertures (50 « Bonjour », 20 Paramètres) après mise en route : gardées ≤ {gardees} ({}→{}), \
                      mémoire privée {memoire:+} Ko ({}→{}), USER {}→{}, GDI {}→{} (à 5 près : une fuite par ouverture en donnerait 70), poignées {}→{} ; \
                      place, taille ou titre changés {} ; ouvertures ratées {} (dont venues après 6 s : {}), fermetures ratées {} (dont faites après 6 s : {}), \
-                     restées ouvertes {restees} ; autres notes {}{premiere}",
+                     restées ouvertes {restees} ; autres notes {}{premiere} ; 2e tour de 70 : mémoire {:+} Ko, USER {}→{}, poignées {}→{}, ratées {} ; \
+                     USER au fil du temps : {} ; fenêtres du 1er tour : {} ; fils : {}",
                     l1.gardees,
                     l2.gardees,
                     l1.memoire,
@@ -635,7 +660,16 @@ mod banc {
                     r.tardives,
                     r.fermetures,
                     r.lentes,
-                    autres_notes.len()
+                    autres_notes.len(),
+                    l3.memoire as i64 - l2.memoire as i64,
+                    l2.user,
+                    l3.user,
+                    l2.poignees,
+                    l3.poignees,
+                    r2.ouvertures + r2.fermetures,
+                    suite.join(", "),
+                    bord::differences(&fenetres1, &fenetres2),
+                    bord::differences(&fils1, &fils2)
                 ),
             );
         }

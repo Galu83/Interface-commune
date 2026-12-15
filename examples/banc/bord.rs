@@ -31,11 +31,11 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT, SendInput, VIRTUAL_KEY, VK_MENU,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, FindWindowW, GetClassNameW, GetClientRect, GetForegroundWindow, GetSystemMetrics,
-    GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, HWND_BROADCAST, IsIconic, IsWindowVisible,
-    PostMessageW, SM_CXSCREEN, SM_CYSCREEN, SMTO_ABORTIFHUNG, SPI_SETCURSORS, SPI_SETFOREGROUNDLOCKTIMEOUT,
-    SPIF_SENDCHANGE, SendMessageTimeoutW, SetForegroundWindow, SystemParametersInfoW, WM_APP, WM_CLOSE,
-    WM_SETTINGCHANGE,
+    EnumChildWindows, EnumWindows, FindWindowExW, FindWindowW, GetClassNameW, GetClientRect,
+    GetForegroundWindow, GetSystemMetrics, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
+    HWND_BROADCAST, HWND_MESSAGE, IsIconic, IsWindowVisible, PostMessageW, SM_CXSCREEN, SM_CYSCREEN,
+    SMTO_ABORTIFHUNG, SPI_SETCURSORS, SPI_SETFOREGROUNDLOCKTIMEOUT, SPIF_SENDCHANGE, SendMessageTimeoutW,
+    SetForegroundWindow, SystemParametersInfoW, WM_APP, WM_CLOSE, WM_SETTINGCHANGE,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR, w};
 
@@ -70,18 +70,94 @@ fn sans_panique<R>(sure: R, f: impl FnOnce() -> R) -> R {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or(sure)
 }
 
+/// Le rappel d'`EnumWindows` et d'`EnumChildWindows` : ajoute la fenêtre à la liste donnée.
+///
+/// # Safety
+/// `l` est l'adresse d'un `Vec<HWND>` vivant pendant l'énumération, que rien d'autre n'emprunte.
+unsafe extern "system" fn ramasser(h: HWND, l: LPARAM) -> BOOL {
+    sans_panique(BOOL(0), || {
+        // SAFETY: promis par l'appelant.
+        unsafe { (*(l.0 as *mut Vec<HWND>)).push(h) };
+        BOOL(1)
+    })
+}
+
+/// La classe de chaque fenêtre du processus `pid`, visible ou non : premier niveau, leurs
+/// enfants, et les fenêtres « message seul » (notées « (message) … »). Pour voir ce qui est
+/// apparu ou parti entre deux relevés.
+pub fn classes_des_fenetres(pid: u32) -> Vec<String> {
+    let classe = |h: HWND| {
+        let mut c = [0u16; 256];
+        // SAFETY: tampon local.
+        let n = unsafe { GetClassNameW(h, &mut c) }.max(0) as usize;
+        String::from_utf16_lossy(&c[..n])
+    };
+    let du_processus = |h: HWND| {
+        let mut p = 0u32;
+        // SAFETY: simple lecture.
+        unsafe { GetWindowThreadProcessId(h, Some(&mut p)) };
+        p == pid
+    };
+    let mut toutes: Vec<HWND> = Vec::new();
+    let l = LPARAM(&mut toutes as *mut Vec<HWND> as isize);
+    // SAFETY: le rappel ne fait que remplir le Vec local.
+    let _ = unsafe { EnumWindows(Some(ramasser), l) };
+    toutes.retain(|&h| du_processus(h));
+    let mut noms: Vec<String> = Vec::new();
+    for h in toutes {
+        noms.push(classe(h));
+        let mut enfants: Vec<HWND> = Vec::new();
+        // SAFETY: le rappel ne fait que remplir le Vec local.
+        let _ = unsafe {
+            EnumChildWindows(
+                Some(h),
+                Some(ramasser),
+                LPARAM(&mut enfants as *mut Vec<HWND> as isize),
+            )
+        };
+        noms.extend(
+            enfants
+                .into_iter()
+                .filter(|&e| du_processus(e))
+                .map(|e| format!("{} (enfant)", classe(e))),
+        );
+    }
+    let mut derniere: Option<HWND> = None;
+    // SAFETY: simple recherche, d'une fenêtre « message seul » à la suivante.
+    while let Ok(h) = unsafe { FindWindowExW(Some(HWND_MESSAGE), derniere, PCWSTR::null(), PCWSTR::null()) } {
+        if h.is_invalid() {
+            break;
+        }
+        if du_processus(h) {
+            noms.push(format!("(message) {}", classe(h)));
+        }
+        derniere = Some(h);
+    }
+    noms
+}
+
+/// Ce qui est en plus (« + ») et en moins (« − ») de `avant` à `apres`, compté.
+pub fn differences(avant: &[String], apres: &[String]) -> String {
+    let mut compte: std::collections::BTreeMap<&str, i64> = std::collections::BTreeMap::new();
+    for n in avant {
+        *compte.entry(n).or_default() -= 1;
+    }
+    for n in apres {
+        *compte.entry(n).or_default() += 1;
+    }
+    let d: Vec<String> = compte
+        .into_iter()
+        .filter(|(_, n)| *n != 0)
+        .map(|(nom, n)| format!("{}{} {}", if n > 0 { "+" } else { "−" }, n.abs(), nom))
+        .collect();
+    if d.is_empty() { "rien".into() } else { d.join(", ") }
+}
+
 /// Les fenêtres de premier niveau du processus `pid` ; `visibles` : seulement celles qui se voient.
 pub fn fenetres(pid: u32, visibles: bool) -> Vec<Fenetre> {
     let mut toutes: Vec<HWND> = Vec::new();
-    unsafe extern "system" fn une(h: HWND, l: LPARAM) -> BOOL {
-        sans_panique(BOOL(0), || {
-            // SAFETY: `l` est l'adresse du Vec ci-dessous, vivant pendant EnumWindows.
-            unsafe { (*(l.0 as *mut Vec<HWND>)).push(h) };
-            BOOL(1)
-        })
-    }
     // SAFETY: le rappel ne fait que remplir le Vec local.
-    let _ = unsafe { EnumWindows(Some(une), LPARAM(&mut toutes as *mut Vec<HWND> as isize)) };
+    let _ = unsafe { EnumWindows(Some(ramasser), LPARAM(&mut toutes as *mut Vec<HWND> as isize)) };
     toutes
         .into_iter()
         .filter_map(|h| {
