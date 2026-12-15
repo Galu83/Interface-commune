@@ -19,13 +19,25 @@ trois. Leurs essais à eux n'y ont pas été lancés : chacun les lance sur sa b
 | KVMSoft (`crates/kvmsoft/`) | 262ae1f | `Reglages` → `ReglagesDuJournal` dans `src/journal.rs`, `src/journal/essais.rs` et `src/journal/essais/rapport.rs` ; dans `src/interface/logiciel/tests/`, retirer la ligne 33 de `pages.rs` (`PAGES_POUR_RECHERCHE`) et écrire 2 à la ligne 15 de `signaler.rs` (`LIGNES_EN_PLUS_MAX`) |
 | PowerPeek (`crates/powerpeek/`) | 8a7287d | `Reglages` → `ReglagesDuJournal` dans `src/journal.rs` et `src/journal_tests.rs` |
 
-Dans l'ordre : Vocalis, KVMSoft, PowerPeek. Chacun, sur une branche à lui :
+Chacun, sur une branche à lui (l'ordre Vocalis, KVMSoft, PowerPeek n'est plus demandé) :
 1. changer `rev` partout où il est écrit (`interface-commune` et `journal-commun` ensemble, jamais
    l'un sans l'autre), puis les lignes du tableau ;
 2. lancer ses propres essais (PowerPeek : ses images de référence aussi ; « Rechercher un
    paramètre » est maintenant toujours montré, `PLAN-REFONTE.md` §5, R3) ;
 3. revenir une fois à l'ancien `rev`, compiler, relire les fichiers écrits par la nouvelle version
    (`PLAN-REFONTE.md` §6, condition 4), puis repasser au nouveau.
+
+**Ce qui se voit**, sans rien changer au code :
+- « Rechercher un paramètre » toujours montré ; le titre centré d'une carte sans explication ; la
+  carte « Journal » effaçable qui grandit (`PLAN-REFONTE.md` §5, R3 à R5) ;
+- le logo des Paramètres, qui disparaissait quand leur fenêtre était dessinée dans un nouveau
+  contexte egui, revient (c1d6d3e) : des images de référence peuvent changer ;
+- **le journal cache plus de choses, donc des lignes ordinaires perdent leur fin.** Un mot qui
+  annonce un numéro cache tout ce qui le suit (`docs/SECURITE.md`, « Un mot annonceur cache tout son
+  champ »). Le cas le plus courant : « n° 2 », trois mots au plus, puis `:`, `=` ou `#`
+  (« écran n° 2 du bureau : allumé »). « série » et « serial » annoncent toujours ; « sans-numero »,
+  suivi d'un de ces signes, annonce aussi. La règle ne s'assouplit pas : chaque logiciel relit ses
+  lignes et change ses mots (« l'écran 2 »), et ses essais qui lisent le journal avec.
 
 **En revenir** : remettre l'ancien `rev` et défaire les lignes du tableau (annuler le commit du
 logiciel suffit). Aucun fichier du logiciel n'est à reconvertir.
