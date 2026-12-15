@@ -45,7 +45,7 @@
   que la façon 2 du bloc J les annonce : `fenetres::{Supervise, superviser_les_fenetres, Fin,
   Perte, Reprise, Evenement}`.
 - **Les huit vérifications en vraies fenêtres : faites par le banc** (C-123, C-126, C-127, C-130,
-  C-131, C-132, C-137, C-138 ; GitHub, passage n° 49492727277, 15 déc., 0 écart ;
+  C-131, C-132, C-137, C-138 ; GitHub, passage n° 49508136032, 15 déc., 0 écart ;
   `docs/A-LA-MAIN.md`). **Non prouvé**, à savoir pour l'audit de la bascule : un matériel réel
   (carte graphique, plusieurs écrans, échelle), le vrai clic sur l'icône, le refus dit sous les
   boutons (C-138), la liste de Win+V elle-même (C-137), l'origine des +6 objets USER, des +6

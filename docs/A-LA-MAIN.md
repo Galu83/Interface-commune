@@ -2,7 +2,7 @@
 
 Ce que les essais automatiques ne peuvent pas voir : de vraies fenêtres à l'écran, et les vrais
 réglages de Windows. Huit lignes de `COMPORTEMENTS.md` en demandent (C-123, C-126, C-127, C-130,
-C-131, C-132, C-137, C-138) : **le banc les a faites** le 15 déc. (passage n° 49492727277, vraies
+C-131, C-132, C-137, C-138) : **le banc les a faites** le 15 déc. (passage n° 49508136032, vraies
 durées, 0 écart). Restent à la main ce que chaque ligne dit « non prouvé », et l'ensemble des
 fenêtres, jamais regardé en vrai depuis la refonte.
 
@@ -140,6 +140,10 @@ la bibliothèque montre un instant celle du volet sous son voile (rien n'appara�
 pouvait la prendre pour la fenêtre neuve. Il l'écarte maintenant, seulement si Windows la dit
 voilée, et compte ces cas : 0 au passage 12, 5 au passage 13, toutes ces ouvertures réussies. La
 seule ratée du passage 7, sans attente elle non plus, a pu avoir la même cause : **non prouvé**.
+
+**Le passage 14 fait foi** (49508136032, vraies durées) : le banc découpé en fichiers, sans autre
+changement. 0 écart ; C-131 y redonne 50→56 et 280→286 au premier tour (+100 Ko, trois fils sans
+nom), rien au second ; le volet voilé, vu pendant 5 ouvertures, aucune ratée.
 
 ### C-132 : une fenêtre ouverte et immobile ne dessine rien
 
