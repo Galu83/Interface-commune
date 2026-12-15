@@ -673,6 +673,12 @@ pire. Une ligne qui ne ressemble à aucun nom ne dépend pas de leur nombre. Ave
 pire ligne trouvée reste `hid\hid\…` par suites de 1 100 lettres : 315 ms (1,5 ms avant que chaque règle
 lise le texte d'origine), proportionnel à la longueur.
 
+Le temps croît aussi avec **la longueur des noms**, que rien ne borne. L'audit n° 10 l'a mesuré avec
+256 noms longs qui se ressemblent tous et une ligne de 64 Kio faite exprès : 19 s pour des noms d'une
+quarantaine de lettres (38 `?` puis `a`), 90 s pour une centaine (98 `?` puis `a`) ; c07d7e1 y est 3 à
+10 fois plus lent. L'effet est un journal en retard ou troué, jamais une fenêtre figée : le nettoyage
+tourne sur le fil du journal.
+
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 
 Premier passage : 12 décembre 2026 (nuit), sur f336c78, 490 mutations (dont 41 dans

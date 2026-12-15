@@ -1184,8 +1184,10 @@ bibliothèque. Il redevient public en une ligne, avec la sienne dans `tests/comp
 
 Rien à changer dans le code qui appelle le journal. Une règle à suivre : un logiciel note un chemin
 **entier**, et laisse le nettoyage l'abréger. S'il écrit lui-même `C:\… Mon dossier\plan.txt`, le
-nettoyage prend `C:\…` pour sa propre marque, et la suite reste lisible. De même pour `<adresse>`,
-`<réseau>`, `<chemin>` et `%TEMP%\…` : ne jamais les écrire soi-même.
+nettoyage prend `C:\…` pour sa propre marque, et la suite reste lisible. De même derrière `#numéro-…`
+(même collée : `#numéro-1a2b3c\Mon dossier\plan.txt`), `%TEMP%\…`, et collée à `%USERPROFILE%`,
+`%LOCALAPPDATA%`, `%APPDATA%` ou `%TEMP%`. Ne jamais écrire soi-même une marque du nettoyage, celles-là
+comme les autres (`<adresse>`, `<réseau>`, `<chemin>`, `<nom#…>`).
 
 ## Pour tous
 

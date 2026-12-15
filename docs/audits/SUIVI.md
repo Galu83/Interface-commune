@@ -297,10 +297,31 @@ version publique d'un logiciel avec ce journal.
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A12j-1 | moyen, 5a | `journal/coeur` | 64 Kio de `?` coûtent la longueur fois le nombre de noms : 38 s avec 256 noms | corrigé selon nous, commit b9714f9 |
-| A12j-2 | mineur, 5a | `journal/coeur` | Une marque déjà dans le texte d'origine échappe à la garantie | déclaré et tiré par l'essai, commit 3783b96 |
-| A12j-3 | mineur, 4 (bloquant par la note) | `journal/coeur` | Oublier `SEULES` passe en silence | corrigé selon nous, commit 3783b96 |
-| A12j-4 | mineur, 1 (bloquant par la note) | `journal/coeur` | Le commentaire de `REGLES` dit que l'ordre ne compte pas | corrigé selon nous, commit 3783b96 |
+| A12j-1 | moyen, 5a | `journal/coeur` | 64 Kio de `?` coûtent la longueur fois le nombre de noms : 38 s avec 256 noms | fermé (suivi n° 10), commit b9714f9 |
+| A12j-2 | mineur, 5a | `journal/coeur` | Une marque déjà dans le texte d'origine échappe à la garantie | en partie (suivi n° 10) ; déclaration complétée selon nous, commit 9fa927f |
+| A12j-3 | mineur, 4 (bloquant par la note) | `journal/coeur` | Oublier `SEULES` passe en silence | fermé (suivi n° 10), commit 3783b96 |
+| A12j-4 | mineur, 1 (bloquant par la note) | `journal/coeur` | Le commentaire de `REGLES` dit que l'ordre ne compte pas | fermé (suivi n° 10), commit 3783b96 |
 
 Remarques du rapport traitées dans la même passe : R-1 et R-5 (`docs/SECURITE.md`), R-4 (la phrase sur
 les pertes ne vaut que pour nos tirages), R-6 (la garantie compte les mots de moins de trois lettres).
+
+## Dixième audit de suivi (15 déc., sur `main` 6cbda06, diff c07d7e1..6cbda06)
+
+Rapport : `docs/audits/2026-12-15-suivi-10.md`. **À la hauteur**, de peu : A12j-1, A12j-3 et A12j-4 sont
+fermés, les six conditions passent, la note est 9,5. L'Atelier Master lève le blocage des versions
+publiques à partir de 6cbda06, jamais sur c07d7e1 ni avant.
+
+**La réserve de l'auditeur** : ce verdict tient à son choix de compter le reste d'A12j-2 une seule fois, en
+5a. Compté aussi en fidélité de la racine, il ferait « pas à la hauteur ». L'Atelier Master accepte ce
+choix : ce n'est pas un recul (c07d7e1 fait pareil), et il faut qu'un logiciel écrive lui-même une de nos
+marques avec une donnée collée. **A12j-2 bloquera s'il reste « en partie » au prochain audit.**
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A12j-2 (reste) | mineur, 5a | `journal/coeur` | La déclaration disait cachée une donnée collée à `#numéro-…` ou à `%USERPROFILE%`, et l'essai l'excusait sans le dire | corrigé selon nous, commit 9fa927f |
+| A12k-1 | mineur, 1 | `journal/coeur` | Le commentaire de `morceau_d_un_nom` disait « la seule exception » : il y en a deux | corrigé selon nous, commit 9fa927f |
+
+Remarques traitées dans la même passe : R-1 et R-2 (un essai de temps qui compare deux lignes, et ne dépend
+plus de la machine), R-3 (la longueur des noms, `docs/MUTATIONS.md`), R-4 (l'essai tire les marques de
+`MARQUES`), R-5 (`journal/LISEZ-MOI.md`), R-6 (l'arrondi d'un début illisible). Ce que le nettoyage rend ne
+change pas.

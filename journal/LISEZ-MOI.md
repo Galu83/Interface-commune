@@ -132,5 +132,6 @@ profil ni dans le dépôt.
 
 Une règle de nettoyage de plus : son fichier dans `coeur/src/nettoyage/` et sa place dans `REGLES`
 (`coeur/src/nettoyage.rs`), une marque neuve dans `MARQUES` (`nettoyage/marques.rs`) ; son tableau
-dans `coeur/tests/essais/` (avec son `mod`), et toujours l'essai de ce qu'elle ne doit **pas**
+dans `coeur/tests/essais/` (avec son `mod`), une donnée dans `SEULES` (`formes.rs`), ses déclencheurs
+dans `DECLENCHEURS` (`proprietes.rs`), et toujours l'essai de ce qu'elle ne doit **pas**
 prendre (`intact.rs`). Un oubli se voit : `docs/ORGANIGRAMME-JOURNAL.md` §11.
