@@ -417,3 +417,14 @@ A13c-1 et A13c-2 doivent être corrigés avant le prochain audit : s'ils restent
 Remarques traitées dans la même passe, dans les textes : R-1 (le délai de répétition « plus long que celui
 d'origine »), R-2 (un numéro par ligne d'une liste, une clé par objet), R-3 (ne jamais poser soi-même le focus sur
 un bouton sensible) et R-4 (ce que l'essai des mots de recherche lit vraiment, au §15).
+
+**Signalé après ce contrôle, par PowerPeek (16 déc.)** : un effet de la correction du n° 13, à juger avec A13c-1 et
+A13c-2 par le prochain audit.
+
+| Défaut | Paquet | En bref | État |
+|---|---|---|---|
+| Volet trop haut | racine | chaque appareil au petit bouton sensible grandit le volet de 2 points (`src/dessin/briques/appareil.rs`) | ouvert ; corrigé selon nous, commit 9be3fd9 : `volet_un_bouton_sensible_ne_grandit_pas_le_volet` |
+
+Décision de l'Atelier Master : le prochain audit part au prochain vrai changement de la bibliothèque, ou dès qu'un
+logiciel a besoin de ces corrections en version publique, et dans tous les cas avant d'activer `accesskit`. D'ici
+là, les logiciels restent sur 9c259c4.

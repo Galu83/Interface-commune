@@ -17,8 +17,9 @@
 ## Points ouverts
 
 - **Audits de suivi : « à la hauteur » sur 9c259c4** (contrôle du n° 13, 16 déc., note 9,5 ;
-  `docs/audits/SUIVI.md`). Deux défauts mineurs, A13c-1 et A13c-2, corrigés selon nous : le prochain audit les
-  jugerait bloquants s'ils restaient ouverts. **Versions publiques d'un logiciel** : permises sur 9c259c4,
+  `docs/audits/SUIVI.md`). Deux défauts mineurs, A13c-1 et A13c-2, et le volet trop haut de 2 points (signalé
+  par PowerPeek), corrigés selon nous : le prochain audit les juge ; A13c-1 et A13c-2 seraient bloquants s'ils
+  restaient ouverts. **Versions publiques d'un logiciel** : permises sur 9c259c4,
   4ea380e, 6cbda06 et e77f8cb ; pas sur fe61251, 9a349be, 922ff10 ni 539feb9. Le prochain changement de `src/`
   ou `crates/` est jugé par l'audit d'après.
 - **L'audit complet du 12 déc.** (cc3c646, 38 défauts) **et son audit de suivi** (0fece72,
