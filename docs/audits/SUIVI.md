@@ -364,7 +364,7 @@ ni 9a349be ; 6cbda06 et e77f8cb restent permis.
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A12m-1 | mineur, 6 (bloquant par la note) | racine | `SECURITE.md` dit que la question se referme « par quelque chemin que ce soit » : faux si un logiciel écrit le champ public `page` | corrigé selon nous, commit 39b339c |
+| A12m-1 | mineur, 6 (bloquant par la note) | racine | `SECURITE.md` dit que la question se referme « par quelque chemin que ce soit » : faux si un logiciel écrit le champ public `page` | fermé (contrôle du suivi n° 12), commit 39b339c |
 
 Le champ `page` reste public (décision de l'Atelier Master) : le fermer casserait l'interface publique, et aucun
 logiciel ne l'écrit.
@@ -372,3 +372,9 @@ logiciel ne l'écrit.
 Remarques traitées dans la même passe : R-1 (« jamais une aide », au-dessus de `PERMISES`) et R-2 (un essai pour
 la page disparue). Pas traitées : R-3 (la règle « une ligne permise ne sert qu'une fois » marche, sans essai à
 elle) et R-4 (le modèle des deux relectures n'est pas connu de façon sûre).
+
+**Contrôle du 16 déc., sur `main` 4ea380e** (diff 9a349be..4ea380e) :
+`docs/audits/2026-12-16-suivi-12-controle.md`. **À la hauteur** : A12m-1 est fermé, aucun défaut neuf, la note est
+10. La réserve du rapport (deux passages GitHub encore en cours) est levée par l'Atelier Master, qui les a lus
+réussis : 49693279272 (vérifications) et 49693279422 (sobriété). **Le blocage des versions publiques est levé** :
+4ea380e est permis, comme 6cbda06 et e77f8cb ; fe61251 et 9a349be ne le sont pas.

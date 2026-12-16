@@ -16,13 +16,9 @@
 
 ## Points ouverts
 
-- **Le suivi n° 7 (15 déc.) : « pas à la hauteur »**, pour quatre défauts mineurs hors de la
-  bibliothèque (A12h-1 à A12h-4). Corrigés selon nous (`docs/audits/SUIVI.md`), avec un recul du
-  nettoyage du journal que cet audit n'avait pas vu (un chemin réseau collé derrière un signe).
-  L'audit n° 8 les juge, avec tout le diff depuis 95e7116.
-- **Le suivi n° 11 (16 déc., fe61251) : « pas à la hauteur »**, pour A12l-1 seul : rien ne signalait un
-  bouton rouge oublié. Corrigé selon nous (`docs/audits/SUIVI.md`) ; l'audit n° 12 le juge. D'ici là,
-  aucune version publique d'un logiciel sur fe61251 ; 6cbda06 et e77f8cb restent permis.
+- **Audits de suivi : « à la hauteur » sur 4ea380e** (16 déc., note 10 ; `docs/audits/SUIVI.md`). Aucun défaut
+  ouvert. **Versions publiques d'un logiciel** : permises sur 4ea380e, 6cbda06 et e77f8cb ; pas sur fe61251
+  ni 9a349be. Le prochain changement de `src/` ou `crates/` est jugé par l'audit d'après.
 - **L'audit complet du 12 déc.** (cc3c646, 38 défauts) **et son audit de suivi** (0fece72,
   « pas à la hauteur » : 10 « en partie », 36 défauts nouveaux A12b, bloquant A12b-27 ;
   `docs/audits/2026-12-12-suivi.md`) : tout est corrigé, chaque défaut avec son commit dans
@@ -30,8 +26,8 @@
   vraies fenêtres, regardées une à une, reste à faire.
 - **Sobriété** (A12-3, 12 déc.) : méthode, budgets et chiffres côte à côte avec l'ancienne version
   dans `docs/SOBRIETE.md` ; mesurée sur GitHub seulement (workflow `sobriete.yml`) : **tous les
-  budgets tenus**, encore le 16 déc. sur fe61251 (passage n° 49672056885 : mémoire au repos 63,9 Mo
-  contre 65,0 ; zéro image et zéro réveil au repos ; volet à froid 4,0 ms contre 3,8).
+  budgets tenus**, encore le 16 déc. sur 4ea380e (passage n° 49693279422 : mémoire au repos 64,6 Mo
+  contre 65,3 ; zéro image et zéro réveil au repos ; volet à froid 4,4 ms contre 4,3).
 - **Le report de `main` dans la refonte : complet** (lots 0 à 8, 11 déc.) jusqu'à d59c147. Ce que
   `main` reçoit ensuite se reporte aussitôt (`docs/REPORT.md` §2). L'API de `main` est gardée nom
   par nom (`tests/compatibilite/api/`), sauf les deux méthodes retirées exprès et les noms que
@@ -61,8 +57,8 @@
   que la façon 2 du bloc J les annonce : `fenetres::{Supervise, superviser_les_fenetres, Fin,
   Perte, Reprise, Evenement}`.
 - **Les huit vérifications en vraies fenêtres : faites par le banc** (C-123, C-126, C-127, C-130,
-  C-131, C-132, C-137, C-138 ; GitHub, passage n° 49534130978, 15 déc., et n° 49672061895 sur
-  fe61251, 0 écart à chaque fois ;
+  C-131, C-132, C-137, C-138 ; GitHub, passage n° 49534130978, 15 déc., et n° 49685302663 sur
+  9a349be, 16 déc., 0 écart à chaque fois ;
   `docs/A-LA-MAIN.md`). **Non prouvé**, à savoir pour l'audit de la bascule : un matériel réel
   (carte graphique, plusieurs écrans, échelle), le vrai clic sur l'icône, le refus dit sous les
   boutons (C-138), la liste de Win+V elle-même (C-137), l'origine des +6 objets USER, des +6
