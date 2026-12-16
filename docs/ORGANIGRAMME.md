@@ -824,7 +824,7 @@ français sans accent ; ceux imposés par Windows, egui et winit restent.
 
 ## 15. Les changements types
 
-Trois évolutions probables, et les fichiers à toucher pour chacune (méthode : peu de fichiers,
+Quatre évolutions probables, et les fichiers à toucher pour chacune (méthode : peu de fichiers,
 tous dans le même bloc). L'audit de suivi les donne à un nouveau venu, qui doit trouver les mêmes.
 
 **1. Une page commune de plus** (par exemple « Confidentialité », pour les trois logiciels).
@@ -900,6 +900,28 @@ et `RAFALE`, ou une reprise toujours différée après une perte au réveil).
   - `src/bords/fenetres/autres/garage.rs` ne perd pas de boucle : une fenêtre gardée cachée
     qu'eframe n'a pas pu montrer est détruite, et à la relance toutes les fenêtres gardées sont
     lâchées (C-131, C-135 ; règle du cœur `gestes::garage`). Rien n'y dépend d'une rafale.
+
+**4. Un bouton qui efface, dans une page des Paramètres** (par exemple « Effacer les caches », page
+Général, avec sa question).
+
+- `crates/ic-coeur/src/textes.rs` et `textes/catalogue.rs` : le bouton, la question, son explication et le
+  « oui », en français et en anglais ; `crates/ic-coeur/src/contrat.rs` : la clé de son action ;
+  `crates/ic-coeur/src/theme/icones.rs` : son icône, si elle est neuve.
+- `src/dessin/parametres.rs` : le drapeau de la question (`confirmer_…`), et sa remise à `false` dans
+  `montrer_la_page`, **le seul endroit qui change de page** (**le compilateur demande** d'y ranger chaque
+  champ neuf : remis à zéro, ou gardé). `tests/compatibilite/api/les_parametres.rs` nomme chaque champ
+  public.
+- `src/dessin/parametres/general.rs` : la carte et sa question. Le premier bouton ne fait que poser la
+  question : ordinaire. Le « oui » fait l'action : **dans `sensible(ui, |ui| …)`** (C-145).
+- `tests/boutons_rouges.rs` **refuse tout `Genre::Danger` de `src/` hors de `sensible`** : le « oui » oublié
+  le fait échouer, et le premier bouton, s'il est rouge, s'ajoute à `PERMISES` avec sa raison. Un bouton
+  sensible qui n'est pas rouge (installer, redémarrer, confirmer) lui échappe : y penser soi-même.
+- `tests/boutons_sensibles.rs` : une ligne dans `parametres_effacer_et_retablir_sont_sensibles` (un
+  programme n'obtient rien, la souris si), et un essai `la_question_…_se_referme_en_changeant_de_page`.
+- `docs/SECURITE.md` (« Clics demandés par un autre programme »), `docs/MIGRATION.md` (« Les boutons
+  sensibles ») et `docs/COMPORTEMENTS.md` (C-145) : la liste des boutons sensibles ; le comportement neuf.
+
+Rien dans les bords : l'action part au logiciel par `Reglages::action`.
 
 ---
 

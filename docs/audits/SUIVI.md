@@ -298,7 +298,7 @@ version publique d'un logiciel avec ce journal.
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
 | A12j-1 | moyen, 5a | `journal/coeur` | 64 Kio de `?` coûtent la longueur fois le nombre de noms : 38 s avec 256 noms | fermé (suivi n° 10), commit b9714f9 |
-| A12j-2 | mineur, 5a | `journal/coeur` | Une marque déjà dans le texte d'origine échappe à la garantie | en partie (suivi n° 10) ; déclaration complétée selon nous, commit 9fa927f |
+| A12j-2 | mineur, 5a | `journal/coeur` | Une marque déjà dans le texte d'origine échappe à la garantie | fermé (suivi n° 11), commit 9fa927f |
 | A12j-3 | mineur, 4 (bloquant par la note) | `journal/coeur` | Oublier `SEULES` passe en silence | fermé (suivi n° 10), commit 3783b96 |
 | A12j-4 | mineur, 1 (bloquant par la note) | `journal/coeur` | Le commentaire de `REGLES` dit que l'ordre ne compte pas | fermé (suivi n° 10), commit 3783b96 |
 
@@ -318,8 +318,8 @@ marques avec une donnée collée. **A12j-2 bloquera s'il reste « en partie » a
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A12j-2 (reste) | mineur, 5a | `journal/coeur` | La déclaration disait cachée une donnée collée à `#numéro-…` ou à `%USERPROFILE%`, et l'essai l'excusait sans le dire | corrigé selon nous, commit 9fa927f |
-| A12k-1 | mineur, 1 | `journal/coeur` | Le commentaire de `morceau_d_un_nom` disait « la seule exception » : il y en a deux | corrigé selon nous, commit 9fa927f |
+| A12j-2 (reste) | mineur, 5a | `journal/coeur` | La déclaration disait cachée une donnée collée à `#numéro-…` ou à `%USERPROFILE%`, et l'essai l'excusait sans le dire | fermé (suivi n° 11), commit 9fa927f |
+| A12k-1 | mineur, 1 | `journal/coeur` | Le commentaire de `morceau_d_un_nom` disait « la seule exception » : il y en a deux | fermé (suivi n° 11), commit 9fa927f |
 
 Relu par l'Atelier Master le 15 déc. : l'essai excusait encore un dossier du profil devant un blanc, alors
 que `docs/SECURITE.md` ne le disait pas. Rien ne s'y lit : l'excuse est resserrée. Le tirage des signes
@@ -329,3 +329,27 @@ Remarques traitées dans la même passe : R-1 et R-2 (un essai de temps qui comp
 plus de la machine), R-3 (la longueur des noms, `docs/MUTATIONS.md`), R-4 (l'essai tire les marques de
 `MARQUES`), R-5 (`journal/LISEZ-MOI.md`), R-6 (l'arrondi d'un début illisible). Ce que le nettoyage rend ne
 change pas.
+
+## Onzième audit de suivi (16 déc., sur `main` fe61251, diff 6cbda06..fe61251)
+
+Rapport : `docs/audits/2026-12-16-suivi-11.md`. **Pas à la hauteur**, de peu, par A12l-1 seul : les six
+conditions passent, A12j-2 et A12k-1 sont fermés, la garde des boutons sensibles tient. La note de la racine
+pour la facilité à modifier passe de 10 à 8,5. Décision de l'Atelier Master : aucune version publique d'un
+logiciel sur fe61251 avant l'audit n° 12 ; 6cbda06 et e77f8cb restent permis.
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A12l-1 | mineur, 4 (bloquant par la note) | racine | Un bouton qui efface, ajouté sans `sensible`, ne se voit nulle part | corrigé selon nous, commit fd0cf84 |
+
+Remarques traitées dans la même passe : R-1 (« Entrée ou Espace », `docs/SECURITE.md`) ; R-2 (un essai du
+branchement de la garde, par une image entière de la fenêtre sans Windows) ; R-3 (`refus.rs` et
+`sensible.rs`, `docs/MUTATIONS.md`) ; R-4 (les trois cas d'A12j-2, `docs/ORGANIGRAMME-JOURNAL.md`) ; R-6 (un
+essai pour chaque question) ; et l'entrée de relecture demandée par E3.
+
+**R-6 était plus large** : `Parametres::aller_a` et une page disparue ne refermaient aucune des deux questions.
+Un seul endroit change maintenant de page (`montrer_la_page`), et un champ neuf de `Parametres` n'y compile
+pas tant qu'on n'a pas décidé s'il se remet à zéro.
+
+Pas traitées : R-5 (l'essai du pont refuse aussi une crate `accesskit_…` qui ne serait pas le pont : le bon
+côté où se tromper, dit l'auditeur) et R-7 (un appui commencé pendant la garde retire l'alerte sans rien
+faire : sans danger).

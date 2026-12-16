@@ -1217,6 +1217,12 @@ if r.clicked() { … }
   Sans journal, le refus tient quand même.
 - **Ne pas activer** la fonction `accesskit` d'eframe : c'est l'étape d'après, ici, pour tous.
 
+## Changer de page referme les questions des Paramètres (C-74, pour tous)
+
+Rien à changer. `Parametres::aller_a` et `aller_a_par_recherche` remettent à `false` `confirmer_retablir` et
+`confirmer_effacer`, comme le faisait déjà un clic dans la navigation. Un logiciel qui ouvrait lui-même une
+de ces questions la pose **après** `aller_a`.
+
 ## Les premiers instants du volet retiennent aussi les réglages (C-29, pour tous)
 
 Rien à changer. Pendant les 250 premières millisecondes du volet, et pendant son fondu de fermeture, un

@@ -144,6 +144,18 @@ Les fonctions neuves de `gestes/ouverture.rs` (`Appuis::releve`, `pas_de_veille`
 copie `git archive` hors du dépôt, en un seul lancement (`--file`, `--re` sur ces noms, `--jobs 2`,
 `--timeout 60`), moins d'une minute : 14 mutations essayées, 14 vues (100 %).
 
+### Relance du 16 décembre 2026 : les boutons sensibles (onzième audit de suivi, R-3)
+
+Sur fd0cf84, depuis une copie `git archive` hors du dépôt, `--jobs 2`, `--timeout 60` :
+
+| Fichier | Essais lancés | Mutations | Vues | Ne compilent pas |
+|---|---|---|---|---|
+| `crates/ic-coeur/src/gestes/refus.rs` | ceux d'`ic-coeur` | 6 | 6 (100 %) | 0 |
+| `src/dessin/controles/sensible.rs` (racine) | `tests/boutons_sensibles.rs` **seulement** | 12 | 8 sur 8 (100 %) | 4 |
+
+Pour la racine, toujours `-- --test boutons_sensibles` : sans ce filtre, chaque mutation lancerait aussi
+les essais qui ouvrent de vraies fenêtres.
+
 ### Les mutations équivalentes (aucune entrée ne change le résultat)
 
 - **`placement/pixels.rs`, `aire`, les deux `> 0` en `>= 0`** : un côté nul donne un produit nul,

@@ -119,6 +119,9 @@ clavier. egui change cette demande en clic quand il crée le bouton. La garde es
 | Un bouton sensible ne reçoit ni le « clic » d'un autre programme, ni aucune action qui agit à la place de l'utilisateur (changer une valeur, ouvrir, remplacer un texte) ; dès la première image, sans marque à retenir ; la souris et le clavier marchent toujours, et les autres boutons reçoivent leurs demandes | `src/dessin/controles/sensible.rs`, `sensible`, `vaut_un_clic` | `tests/boutons_sensibles.rs`, `un_programme_ne_clique_que_les_boutons_ordinaires`, `l_utilisateur_clique_les_deux`, `la_garde_tient_des_la_premiere_image`, `les_autres_actions_qui_agissent_sont_refusees` |
 | Une action nouvelle d'AccessKit ne compile pas tant qu'on n'a pas décidé si elle vaut un clic | `src/dessin/controles/sensible.rs`, `vaut_un_clic` (un `match` sans `_`) | le compilateur |
 | Sont sensibles dans la bibliothèque : « Installer maintenant », « Redémarrer maintenant », « Conserver », « Oui, effacer » (le journal), « Oui, rétablir » (les réglages), le bouton qui confirme l'alerte du volet, les boutons rouges d'une fenêtre simple (« Confirmer » compris) | `src/dessin/parametres/mise_a_jour.rs`, `bulles.rs`, `general.rs`, `src/dessin/alerte.rs`, `src/dessin/toutes_faites/simple.rs` | `tests/boutons_sensibles.rs`, `parametres_…`, `volet_confirmer_est_sensible`, `fenetre_simple_les_boutons_rouges_sont_sensibles` |
+| Un bouton rouge (`Genre::Danger`) ajouté sans `sensible` ne passe pas : chaque ligne de `src/` qui nomme ce genre est dans un `sensible(…)`, ou dans une liste de huit lignes, chacune avec sa raison (celles qui ne font que poser la question, et le dessin lui-même) | `src/dessin/` | `tests/boutons_rouges.rs`, `aucun_bouton_rouge_hors_de_sensible`, `un_bouton_rouge_oublie_se_voit` |
+| Une question restée ouverte (« effacer ? », « rétablir ? ») se referme quand la page change, par quelque chemin que ce soit : son « oui » n'attend pas sur une page qu'on ne regarde plus | `src/dessin/parametres.rs`, `montrer_la_page` | `tests/boutons_sensibles.rs`, `la_question_effacer_se_referme_en_changeant_de_page`, `la_question_retablir_se_referme_en_changeant_de_page` |
+| Pendant les premiers instants du volet, aucun geste ne compte, réglages compris | `src/bords/fenetres/volet.rs`, `gestes_permis`, `src/bords/fenetres/volet/app.rs`, `ui`, `src/dessin/volet.rs`, `volet` | `src/bords/fenetres/volet/essais_de_la_garde.rs`, `la_garde_retient_aussi_les_reglages`, `src/bords/fenetres/volet/demandes/essais.rs`, `la_fenetre_ne_laisse_changer_un_reglage_que_la_garde_levee` |
 | Le pont lui-même n'est pas activé ici : aucune crate `accesskit_…` dans `Cargo.lock`. (Un logiciel qui l'activerait de son côté n'est pas arrêté par cet essai) | `Cargo.toml`, `Cargo.lock` | `tests/securite.rs`, `le_pont_des_lecteurs_d_ecran_n_est_pas_active` |
 | Le refus va au journal sans dire le bouton, son texte ni le programme ; un programme qui insiste ne remplit pas le journal (une ligne au premier refus, puis quand le total double) | `crates/ic-coeur/src/gestes/refus.rs`, `ligne_du_journal`, `src/bords/systeme/apparence.rs`, `appliquer` | `tests/boutons_sensibles.rs`, `un_refus_va_au_journal_sans_le_texte_du_bouton`, `crates/ic-coeur/src/gestes/refus.rs`, `le_premier_refus_puis_chaque_doublement` |
 
@@ -251,7 +254,7 @@ Dit franchement :
   - les vrais clics fabriqués (`SendInput`), que rien ne distingue de la souris : seules les gardes
     de temps (`GARDE`, le délai de l'alerte) les gênent ;
   - le **focus** : un autre programme peut le poser sur un bouton sensible (un lecteur d'écran en a
-    besoin) ; si l'utilisateur appuie ensuite sur Entrée en croyant être ailleurs, le bouton part.
+    besoin) ; si l'utilisateur appuie ensuite sur Entrée ou Espace en croyant être ailleurs, le bouton part.
     Le contour de focus se voit ;
   - ce qui n'est pas marqué : les briques du volet, les lignes du petit menu (« Quitter » compris)
     et les interrupteurs des Paramètres sont ordinaires, pour qu'un lecteur d'écran s'en serve.
@@ -260,6 +263,11 @@ Dit franchement :
     `la_garde_retient_aussi_les_reglages`) ; après, ils comptent. Un logiciel ne peut pas marquer
     une brique : celle qui doit l'être passe par
     `Brique::ChoixIllustre` avec `confirmer` ;
+  - un bouton sensible **oublié**, s'il n'est pas rouge. `tests/boutons_rouges.rs` refuse un
+    `Genre::Danger` hors de `sensible` ; il ne peut rien dire d'un bouton qui installe, redémarre,
+    conserve ou confirme dans une autre couleur, ni d'un rouge peint sans ce genre. Pour ceux-là, rien
+    que la relecture, et le changement type n° 4 de `docs/ORGANIGRAMME.md` (§15). Chez un logiciel, aucun
+    essai d'ici ne cherche ses boutons, rouges ou non ;
   - ce que l'écran **montre** : le pont activé, un autre programme pourra lire tous les textes des
     fenêtres (un rapport « Signaler un problème », par exemple). À juger avant de l'activer.
 - **Les polices** sont lues dans le dossier de Windows (retrouvé par `WINDIR`) et analysées par
@@ -537,3 +545,43 @@ Projets d'inspiration à surveiller : aucun pour l'instant.
      commentaire disait que l'ordre des règles ne compte pas. *Corrigés* (`3783b96`).
 - **Verdict** : sur les lignes sans marque, aucune violation de la garantie hors de l'exception
   nommée.
+
+### 15 et 16 décembre 2026 — relectures des boutons sensibles (C-145) et de la garde des réglages du volet
+
+Deux relectures, sans le vrai pont : il n'est pas activé, et les demandes sont mises à la main dans les
+événements d'egui.
+
+**Première, le 15 décembre**, avant l'intégration (d70ee19).
+
+- **Par** : Claude, dans la session de l'Atelier (Outils communs). Les boutons sensibles étaient écrits par
+  un sous-agent, pas par cette session ; **la garde des réglages, elle, a été corrigée par cette session** :
+  cette relecture-là ne vaut pas pour elle.
+- **Relu** : `src/dessin/controles/sensible.rs` ; dans les sources d'egui 0.37, l'endroit où une demande
+  devient un clic (`context.rs`) et la durée de vie d'une demande ; tous les `clicked()` de la bibliothèque.
+- **Trouvé** :
+  1. `GARDE` laissait passer les interrupteurs et les segments du volet, aussi pour la souris. *Corrigé*
+     (`022ce74`).
+  2. Un bouton lu par `read_response` **avant** d'être dessiné, dans la même image, échapperait à la garde.
+     Aucun appel de ce genre dans la bibliothèque ; rien ne l'interdit.
+
+**Seconde, le 16 décembre**, dans l'audit de suivi n° 11, sur fe61251.
+
+- **Par** : Claude, dans la session de l'audit, qui n'a écrit ni l'un ni l'autre.
+- **Relu en entier** : `src/dessin/controles/sensible.rs`, `crates/ic-coeur/src/gestes/refus.rs`,
+  `tests/boutons_sensibles.rs`, `src/bords/fenetres/volet/essais_de_la_garde.rs`, et l'essai du pont
+  (`tests/securite.rs`). **En partie** : `src/bords/fenetres/volet.rs`, `volet/app.rs`, `volet/fenetre.rs`,
+  `volet/ouverture.rs`, `src/dessin/volet.rs`, `surface.rs`, `alerte.rs`, `parametres/`,
+  `toutes_faites/simple.rs`, et les sources d'egui. Les 22 actions d'AccessKit essayées une à une sur des
+  boutons sensibles et ordinaires, avec une et deux passes. Rapport : `docs/audits/2026-12-16-suivi-11.md`,
+  sections 6 et 7.
+- **Trouvé** :
+  1. *Mineur* (A12l-1). Un bouton rouge neuf oublié ne se voyait nulle part. *Corrigé selon nous*
+     (`tests/boutons_rouges.rs`).
+  2. Derrière le focus, Espace clique aussi, pas seulement Entrée : déclaré (« Ce qui n'est pas couvert »).
+  3. Les questions « effacer » et « rétablir » pouvaient rester ouvertes sans qu'un essai le voie (R-6).
+     En le corrigeant, vu que `Parametres::aller_a` ne les refermait pas du tout. *Corrigé selon nous*
+     (`montrer_la_page`).
+- **Verdict de cette relecture** : aucun chemin trouvé par lequel une demande d'AccessKit clique un bouton
+  marqué ; aucun vrai clic perdu après la garde du volet.
+- **Pas vu** : le vrai chemin d'UI Automation à egui ; une vraie fenêtre ; les sous-fenêtres et les
+  raccourcis, lus mais pas essayés.
