@@ -804,6 +804,36 @@ fn volet_confirmer_est_sensible() {
     assert_eq!(*choisis.borrow(), [Choisi::Rapide("bureau".into())]);
 }
 
+/// Marquer le petit bouton d'un appareil ne change pas la mise en page : la brique d'après reste à sa
+/// place, et le volet à sa hauteur.
+#[test]
+fn volet_un_bouton_sensible_ne_grandit_pas_le_volet() {
+    let bas = |marque: bool| {
+        let appareil = |nom: &str| Brique::Appareil {
+            cle: None,
+            glyphe: '\u{E962}',
+            nom: nom.into(),
+            pourcentage: None,
+            sous_ligne: Some("Éteinte".into()),
+            plus: PlusAppareil {
+                bouton: Some((format!("oublier-{nom}"), "Oublier".into())),
+                bouton_sensible: marque,
+                ..Default::default()
+            },
+        };
+        let briques = [appareil("souris"), appareil("clavier")];
+        let bas = Cell::new(0.0);
+        let f = Fenetre::new(|ui, p| {
+            briques::dessiner(ui, p, &briques);
+            bas.set(ui.cursor().top());
+        });
+        drop(f);
+        bas.get()
+    };
+    assert!(bas(false) > 50.0, "deux appareils");
+    assert_eq!(bas(true), bas(false));
+}
+
 /// Le petit bouton d'un appareil du volet : sensible si le logiciel le marque, ordinaire sinon.
 #[test]
 fn volet_le_bouton_d_un_appareil_se_marque() {

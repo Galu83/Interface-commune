@@ -115,7 +115,10 @@ pub(super) fn appareil(
         Some((cle_b, texte_b)) => {
             let dessiner = |ui: &mut Ui| bouton(ui, p, nom, cle_b, texte_b, y2, &g);
             if plus.bouton_sensible {
-                dessin::sensible(ui, dessiner)
+                // Il a une place fixe, déjà réservée avec la ligne : dans un morceau à part, pour que
+                // `sensible` n'ajoute pas un espacement sous l'appareil.
+                let mut morceau = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+                dessin::sensible(&mut morceau, dessiner)
             } else {
                 dessiner(ui)
             }

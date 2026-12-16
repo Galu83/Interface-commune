@@ -1230,6 +1230,9 @@ if r.clicked() { … }
   « oublier-souris », pas deux fois « oublier ».
 - **Interdit** : poser soi-même le focus (`request_focus`) sur un bouton sensible. Rien ne l'y fait attendre :
   l'Entrée que l'utilisateur destinait à autre chose le cliquerait. Le donner au choix sûr.
+- **La mise en page** ne change pas si le contenu réserve sa place (un bouton ordinaire d'egui le fait). Un contenu
+  peint à une place fixe, sans rien réserver (`ui.interact`), gagne un espacement après lui : le dessiner dans un
+  morceau à part, `ui.new_child(…)`. La bibliothèque le fait pour le petit bouton d'un appareil du volet.
 - **Les numéros d'egui changent** dans les pages des Paramètres (chaque page a les siens) et dans `sensible` :
   un essai qui cherche un contrôle par son numéro le cherche par son nom.
 - **Les champs et les curseurs** : le pont activé, un autre programme pourra y écrire sans cliquer
