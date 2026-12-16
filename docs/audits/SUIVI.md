@@ -378,3 +378,23 @@ elle) et R-4 (le modèle des deux relectures n'est pas connu de façon sûre).
 10. La réserve du rapport (deux passages GitHub encore en cours) est levée par l'Atelier Master, qui les a lus
 réussis : 49693279272 (vérifications) et 49693279422 (sobriété). **Le blocage des versions publiques est levé** :
 4ea380e est permis, comme 6cbda06 et e77f8cb ; fe61251 et 9a349be ne le sont pas.
+
+## Treizième audit de suivi (16 déc., sur `main` 539feb9, diff 4ea380e..539feb9)
+
+Rapport : `docs/audits/2026-12-16-suivi-13.md`. **Pas à la hauteur** : le délai après un focus posé par un autre
+programme se contournait. Rien n'est exposé aujourd'hui (le pont est coupé). Les six conditions passent ; la note
+de la racine est 8,5. Décision de l'Atelier Master : tout se corrige en un seul lot, puis un contrôle court, limité
+à ces points. D'ici là, aucune version publique d'un logiciel sur 539feb9 ni 922ff10 ; 4ea380e, 6cbda06 et e77f8cb
+restent permis.
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A12n-1 | majeur, 5a (bloquant) | racine | une seconde demande de focus, qu'egui écarte, efface le délai | corrigé selon nous : le greffon regarde où egui a mis le focus |
+| A12n-2 | moyen, 5a (bloquant par la note) | racine | un contrôle qui devient sensible sous le focus n'a pas de délai ; un « oui » prend le numéro et le focus de sa question | corrigé selon nous : le délai part aussi à ce moment, et chaque contrôle sensible a son numéro |
+| A12n-3 | mineur, 6 (bloquant par la note) | racine | une touche tenue depuis une autre fenêtre passe pour un appui neuf | corrigé selon nous : le délai part aussi au retour de la fenêtre ; le reste est déclaré |
+| A12n-4 | moyen, 4 (bloquant par la note) | racine | un interrupteur qui coupe une protection, oublié sans `sensible`, ne se voit nulle part | corrigé selon nous : `tests/oublis_des_parametres.rs`, changement type n° 5 |
+| A12n-5 | moyen, 5b (bloquant par la note) | racine | quatre fautes du délai passent tous les essais | corrigé selon nous : `tests/boutons_sensibles/delai.rs` |
+
+Remarques traitées dans la même passe : R-1 (une touche tenue ouvrait une question et la confirmait : elle ne
+confirme plus jamais) et R-2 (un mot de recherche oublié dans `parametres/pages.rs` : un essai le voit, et le §15 de
+l'organigramme cite le fichier).

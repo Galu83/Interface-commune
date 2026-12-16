@@ -16,9 +16,10 @@
 
 ## Points ouverts
 
-- **Audits de suivi : « à la hauteur » sur 4ea380e** (16 déc., note 10 ; `docs/audits/SUIVI.md`). Aucun défaut
-  ouvert. **Versions publiques d'un logiciel** : permises sur 4ea380e, 6cbda06 et e77f8cb ; pas sur fe61251
-  ni 9a349be. Le prochain changement de `src/` ou `crates/` est jugé par l'audit d'après.
+- **Audits de suivi : « à la hauteur » sur 4ea380e** (16 déc., note 10), **« pas à la hauteur » sur 539feb9**
+  (n° 13 : le délai du focus se contournait ; `docs/audits/SUIVI.md`). A12n-1 à A12n-5 sont corrigés selon
+  nous ; reste le contrôle court demandé par l'Atelier Master. **Versions publiques d'un logiciel** : permises
+  sur 4ea380e, 6cbda06 et e77f8cb ; pas sur fe61251, 9a349be, 922ff10 ni 539feb9.
 - **L'audit complet du 12 déc.** (cc3c646, 38 défauts) **et son audit de suivi** (0fece72,
   « pas à la hauteur » : 10 « en partie », 36 défauts nouveaux A12b, bloquant A12b-27 ;
   `docs/audits/2026-12-12-suivi.md`) : tout est corrigé, chaque défaut avec son commit dans
@@ -42,10 +43,11 @@
      journal, sans donnée privée (`docs/SECURITE.md`, « Clics demandés par un autre programme »).
      Les quatre points ouverts sont tranchés (accord de l'Atelier Master, 16 déc.) : la lecture et
      l'écriture des fenêtres sont acceptées et déclarées ; le focus posé par un autre programme fait
-     attendre 500 ms (**fait**) ; briques, « Quitter » et interrupteurs restent ordinaires, sauf un
+     attendre 500 ms (**fait**, corrigé après l'audit n° 13) ; briques, « Quitter » et interrupteurs restent ordinaires, sauf un
      interrupteur qui donne un accès ou coupe une protection ; un bouton de fenêtre simple se marque
-     par `BoutonSimple::sensible` (**fait**). Reste, avant l'étape 2 : un audit de suivi ;
-     `verifier-branche` refuse un bouton rouge non marqué chez les logiciels ; chaque logiciel relit
+     par `BoutonSimple::sensible` (**fait**) ; `verifier-branche` refuse un bouton rouge non marqué chez
+     les logiciels (**fait**, VB-46). Reste, avant l'étape 2 : le contrôle de l'audit n° 13 ; chaque
+     logiciel prend la version jugée et marque
      ses boutons, ses interrupteurs et ses champs (`MIGRATION.md`, « Les boutons sensibles ») ;
   2. alors seulement, la fonction activée ici ; cargo deny et licences vérifiés
      (`accesskit_winit`, `accesskit_windows`), taille de l'exe mesurée avant et après ;

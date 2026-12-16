@@ -1212,8 +1212,17 @@ if r.clicked() { … }
   `Bouton::new("permettre", "Permettre").sensible()`. Un bouton `danger()` l'est toujours. `Bouton` a donc
   un champ public de plus, `sensible` : qui l'écrit champ par champ l'ajoute (ou finit par
   `..Bouton::new(…)`).
-- **Le focus** : quand un autre programme le pose sur un bouton sensible, Entrée et Espace n'y font
-  rien pendant 500 ms. Rien à faire ; Tab et la souris n'attendent pas.
+- **Le focus** : quand un autre programme le pose sur un bouton sensible, quand le contrôle qui a le focus
+  devient sensible, ou quand la fenêtre revient au premier plan, Entrée et Espace n'y font rien pendant
+  500 ms. Une touche tenue n'y clique qu'une fois. Rien à faire ; Tab et la souris n'attendent pas.
+- **Le numéro d'un contrôle sensible** n'est jamais celui du contrôle ordinaire dessiné avant à sa place :
+  `sensible` donne le sien à son contenu. Il ne reprend donc pas le focus : après « Effacer », l'utilisateur
+  du clavier va à « Oui » par Tab ; donner le focus au choix sûr (« Non »), comme les Paramètres. Dans une
+  fenêtre simple, « Confirmer » n'a plus le focus de sa question, et chaque bouton a le numéro de sa clé.
+  **Deux contrôles sensibles** dessinés tour à tour à la même place ont le même numéro : les séparer par
+  `ui.push_id("effacer", |ui| dessin::sensible(ui, …))`.
+- **Les numéros d'egui changent** dans les pages des Paramètres (chaque page a les siens) et dans `sensible` :
+  un essai qui cherche un contrôle par son numéro le cherche par son nom.
 - **Les champs et les curseurs** : le pont activé, un autre programme pourra y écrire sans cliquer
   (`SetValue`). Pour chacun, dire dans le `SECURITE.md` du logiciel ce qu'un texte changé peut faire, et si
   un bouton sensible le valide. Un secret ne s'affiche jamais en clair : un champ de mot de passe

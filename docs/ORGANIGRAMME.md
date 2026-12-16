@@ -154,7 +154,7 @@ complète, bloc par bloc, est au §13.
     la fenêtre fermée gardée cachée puis reprise (C-131), la fenêtre rouverte pendant qu'elle se
     ferme (C-134), la fenêtre fautive fermée (C-143) ; l'alerte du volet (C-122), « Signaler un
     problème » (C-136 à C-140), le presse-papiers des champs (C-142), la ligne du journal d'un
-    bouton sensible et le délai après un focus posé par un autre programme (C-145) ;
+    bouton sensible et le délai de ses touches (C-145) ;
   - **les décisions de secours** : « plus de `secours::RECREATIONS_EN_RAFALE` pertes de la
     fenêtre dans `secours::RAFALE` → menu de secours » (C-51), « une fenêtre ne répond plus → la
     fermeture n'attend pas plus de `secours::ATTENTE_FERMETURE` » (C-12,
@@ -825,7 +825,7 @@ français sans accent ; ceux imposés par Windows, egui et winit restent.
 
 ## 15. Les changements types
 
-Quatre évolutions probables, et les fichiers à toucher pour chacune (méthode : peu de fichiers,
+Cinq évolutions probables, et les fichiers à toucher pour chacune (méthode : peu de fichiers,
 tous dans le même bloc). L'audit de suivi les donne à un nouveau venu, qui doit trouver les mêmes.
 
 **1. Une page commune de plus** (par exemple « Confidentialité », pour les trois logiciels).
@@ -917,12 +917,37 @@ Général, avec sa question).
 - `tests/boutons_rouges.rs` **refuse tout `Genre::Danger` de `src/` hors de `sensible`** : le « oui » oublié
   le fait échouer, et le premier bouton, s'il est rouge, s'ajoute à `PERMISES` avec sa raison. Un bouton
   sensible qui n'est pas rouge (installer, redémarrer, confirmer) lui échappe : y penser soi-même.
+  Le « non » est `bouton_non` : il prend le focus d'une question ouverte au clavier.
+- `crates/ic-coeur/src/parametres/pages.rs` : les mots de recherche de la carte (voir le n° 5).
 - `tests/boutons_sensibles.rs` : une ligne dans `parametres_effacer_et_retablir_sont_sensibles` (un
-  programme n'obtient rien, la souris si), et un essai `la_question_…_se_referme_en_changeant_de_page`.
+  programme n'obtient rien, la souris si) et dans `parametres_le_oui_n_a_pas_le_focus_de_sa_question`
+  (`tests/boutons_sensibles/delai.rs`), et un essai `la_question_…_se_referme_en_changeant_de_page`.
 - `docs/SECURITE.md` (« Clics demandés par un autre programme »), `docs/MIGRATION.md` (« Les boutons
   sensibles ») et `docs/COMPORTEMENTS.md` (C-145) : la liste des boutons sensibles ; le comportement neuf.
 
 Rien dans les bords : l'action part au logiciel par `Reglages::action`.
+
+**5. Un interrupteur qui coupe une protection, dans une page des Paramètres** (sur le modèle de « Chercher les
+mises à jour », page Mise à jour).
+
+- `crates/ic-coeur/src/textes.rs` et `textes/catalogue.rs` : son titre et son explication, en français et en
+  anglais ; `crates/ic-coeur/src/contrat.rs` : sa clé, et son champ dans `Communs` (une `Option` : `None`, le
+  logiciel ne l'a pas) ; `crates/ic-coeur/src/theme/icones.rs` : son icône, si elle est neuve.
+- `src/dessin/parametres/general.rs` ou `mise_a_jour.rs` : la carte, et le changement rendu par `changer_a`.
+  L'interrupteur va **dans `sensible(ui, |ui| …)`** (C-145).
+- `tests/oublis_des_parametres.rs` **refuse un interrupteur des pages communes hors de `sensible`**
+  (`aucun_interrupteur_oublie`). Un interrupteur qui ne coupe ni ne donne rien s'ajoute à `ORDINAIRES` avec sa
+  raison. Un menu ou un bouton qui couperait une protection lui échappe : y penser soi-même.
+- `crates/ic-coeur/src/parametres/pages.rs` : son titre, dans les mots de recherche de sa page
+  (`PageCommune::page`). **L'oubli se voit** : `chaque_carte_a_son_mot_de_recherche`, pour toute carte et
+  toute section des pages communes (changement type n° 4 compris).
+- `tests/compatibilite/api/la_racine.rs` (le champ neuf) ; `tests/references/logiciel.rs` (l'image de
+  référence) ; `tests/boutons_sensibles.rs`, sur le modèle de
+  `parametres_couper_les_recherches_et_annuler_sont_sensibles`.
+- `docs/SECURITE.md`, `docs/MIGRATION.md` et `docs/COMPORTEMENTS.md` (C-145) : la liste des contrôles
+  sensibles.
+
+Rien dans les bords : le changement part au logiciel par `Reglages::changer`.
 
 ---
 

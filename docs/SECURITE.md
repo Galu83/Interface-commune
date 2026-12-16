@@ -118,12 +118,15 @@ clavier. egui change cette demande en clic quand il crée le bouton. La garde es
 |---|---|---|
 | Un bouton sensible ne reçoit ni le « clic » d'un autre programme, ni aucune action qui agit à la place de l'utilisateur (changer une valeur, ouvrir, remplacer un texte) ; dès la première image, sans marque à retenir ; la souris et le clavier marchent toujours, et les autres boutons reçoivent leurs demandes | `src/dessin/controles/sensible.rs`, `sensible`, `vaut_un_clic` | `tests/boutons_sensibles.rs`, `un_programme_ne_clique_que_les_boutons_ordinaires`, `l_utilisateur_clique_les_deux`, `la_garde_tient_des_la_premiere_image`, `les_autres_actions_qui_agissent_sont_refusees` |
 | Une action nouvelle d'AccessKit ne compile pas tant qu'on n'a pas décidé si elle vaut un clic | `src/dessin/controles/sensible.rs`, `vaut_un_clic` (un `match` sans `_`) | le compilateur |
-| Quand un autre programme pose le focus sur un bouton sensible, Entrée et Espace n'y font rien pendant 500 ms ; une touche déjà enfoncée ne compte pas, même répétée après ce délai ; une nouvelle demande fait repartir le délai. Le focus de l'utilisateur (Tab, souris) n'attend pas. **500 ms est un choix raisonné, pas une mesure** | `crates/ic-coeur/src/gestes/refus.rs`, `DELAI_DU_FOCUS`, `touche_refusee`, `src/dessin/controles/sensible/focus.rs` | `tests/boutons_sensibles.rs`, `le_focus_d_un_programme_fait_attendre_entree_et_espace`, `une_touche_tenue_ne_clique_pas_apres_le_delai`, `le_focus_redemande_en_boucle_fait_repartir_le_delai`, `le_focus_demande_pendant_que_le_bouton_est_cache`, `le_focus_de_l_utilisateur_n_attend_pas`, `le_delai_ne_vaut_que_dans_sa_fenetre` |
-| Dans une fenêtre simple, Entrée valide le bouton d'accent de partout. S'il est sensible : pas pendant 500 ms après un focus posé par un autre programme n'importe où dans la fenêtre, et jamais par une touche tenue | `src/dessin/toutes_faites/simple.rs`, `valider`, `src/dessin/controles/sensible/focus.rs`, `entree_valide` | `tests/boutons_sensibles.rs`, `fenetre_simple_entree_de_loin_attend_aussi` |
+| Sur un bouton sensible, Entrée et Espace ne font rien pendant 500 ms après : un focus posé par un autre programme (une nouvelle demande fait repartir le délai ; une demande qu'egui écarte ne change rien) ; le moment où le contrôle qui a le focus **devient** sensible ; le retour de la fenêtre au premier plan. Sinon, le focus de l'utilisateur (Tab, souris) n'attend pas. **500 ms est un choix raisonné, pas une mesure** | `crates/ic-coeur/src/gestes/refus.rs`, `DELAI_DU_FOCUS`, `touche_refusee`, `src/dessin/controles/sensible/focus.rs`, branché par `src/bords/systeme/apparence.rs`, `appliquer` | `tests/boutons_sensibles.rs`, `le_focus_d_un_programme_fait_attendre_entree_et_espace`, `le_focus_redemande_en_boucle_fait_repartir_le_delai`, `le_focus_demande_pendant_que_le_bouton_est_cache`, `le_focus_de_l_utilisateur_n_attend_pas`, `le_delai_ne_vaut_que_dans_sa_fenetre` ; `tests/boutons_sensibles/delai.rs`, `une_demande_sans_effet_ne_referme_pas_le_delai`, `deux_demandes_ensemble_la_derniere_compte`, `le_delai_part_quand_le_controle_devient_sensible`, `le_delai_repart_chaque_fois_que_le_controle_devient_sensible`, `le_retour_compte_avant_le_premier_bouton_sensible`, `revenu_par_tab_rien_n_attend`, `deux_fenetres_gardent_chacune_leur_delai` |
+| Une touche **tenue** ne clique qu'une fois un bouton sensible, d'où que vienne le focus ; tenue depuis une autre fenêtre, elle ne le clique pas si sa première répétition arrive dans les 500 ms du retour | les mêmes | `tests/boutons_sensibles.rs`, `une_touche_tenue_ne_clique_pas_apres_le_delai` ; `tests/boutons_sensibles/delai.rs`, `une_touche_tenue_ne_clique_qu_une_fois`, `une_touche_tenue_depuis_une_autre_fenetre_ne_clique_pas` |
+| Un « oui » n'a ni le numéro, ni le focus de sa question ; un bouton sensible n'a pas ceux du bouton ordinaire dont il prend la place (« Installer maintenant » et « Rechercher »), ni ceux d'un bouton d'une autre page. Une question des Paramètres ouverte au clavier donne le focus à « Non » | `src/dessin/controles/sensible.rs`, `sensible`, `src/dessin/parametres/general.rs`, `bouton_non`, `src/dessin/parametres.rs`, `page_montree`, `src/dessin/toutes_faites/simple.rs`, `boutons` | `tests/boutons_sensibles/delai.rs`, `un_bouton_sensible_ne_prend_pas_le_focus_de_celui_qu_il_remplace`, `parametres_le_oui_n_a_pas_le_focus_de_sa_question`, `parametres_installer_n_a_pas_le_focus_de_rechercher`, `parametres_les_pages_n_ont_pas_de_numero_commun`, `fenetre_simple_un_bouton_ne_prend_pas_le_focus_d_un_autre`, `fenetre_simple_une_touche_tenue_ne_confirme_jamais` |
+| Dans une fenêtre simple, Entrée valide le bouton d'accent de partout. S'il est sensible : pas pendant 500 ms après un focus posé par un autre programme n'importe où dans la fenêtre, ni après que le bouton a paru ou que la fenêtre est revenue au premier plan, et jamais par une touche tenue | `src/dessin/toutes_faites/simple.rs`, `valider`, `src/dessin/controles/sensible/focus.rs`, `entree_valide` | `tests/boutons_sensibles.rs`, `fenetre_simple_entree_de_loin_attend_aussi` ; `tests/boutons_sensibles/delai.rs`, `fenetre_simple_le_champ_quitte_n_efface_pas_le_delai`, `fenetre_simple_un_accent_sensible_qui_parait_attend` ; `src/dessin/toutes_faites/simple.rs`, `rouverte_un_accent_sensible_attend_de_nouveau` |
 | Un bouton sensible n'annonce plus aux lecteurs d'écran les actions qu'il refuse (« cliquer ») ; il annonce toujours le focus | `src/dessin/controles/sensible.rs`, `taire_les_actions` | `tests/boutons_sensibles.rs`, `un_bouton_sensible_n_annonce_plus_cliquer`, `src/dessin/controles/sensible.rs`, `on_n_annonce_plus_que_ce_qui_marche` |
 | Un champ de mot de passe d'egui ne donne que des points à un lecteur d'écran, aussi pendant la frappe | egui (`TextEdit::password`) | `tests/boutons_sensibles.rs`, `un_mot_de_passe_ne_se_lit_pas_dans_l_arbre` |
 | Sont sensibles dans la bibliothèque : « Installer maintenant » (Paramètres et fenêtre « est prête »), « Redémarrer maintenant », « Conserver », « Oui, effacer » (le journal), « Oui, rétablir » (les réglages), l'interrupteur des recherches de mises à jour (le couper retient les corrections de sécurité), « Annuler » un réglage (il peut rendre un accès que l'utilisateur vient de couper), le bouton qui confirme l'alerte du volet, les boutons rouges d'une fenêtre simple (« Confirmer » compris) et ceux que le logiciel marque (`BoutonSimple::sensible`) | `src/dessin/parametres/mise_a_jour.rs`, `bulles.rs`, `general.rs`, `src/dessin/alerte.rs`, `src/dessin/toutes_faites/simple.rs`, `prete.rs` | `tests/boutons_sensibles.rs`, `parametres_…`, `volet_confirmer_est_sensible`, `fenetre_simple_les_boutons_rouges_sont_sensibles`, `fenetre_simple_un_bouton_marque_est_sensible` |
 | Un bouton rouge (`Genre::Danger`) ajouté sans `sensible` ne passe pas : chaque ligne de `src/` qui nomme ce genre est dans un `sensible(…)`, ou dans une liste de huit lignes, chacune avec sa raison (celles qui ne font que poser la question, et le dessin lui-même) | `src/dessin/` | `tests/boutons_rouges.rs`, `aucun_bouton_rouge_hors_de_sensible`, `un_bouton_rouge_oublie_se_voit` |
+| Un interrupteur ajouté aux pages communes des Paramètres sans `sensible` ne passe pas : chacun est dans un `sensible(…)`, ou dans une liste de trois, avec sa raison (démarrer avec Windows, notifications, journal détaillé) | `src/dessin/parametres/` | `tests/oublis_des_parametres.rs`, `aucun_interrupteur_oublie`, `un_interrupteur_oublie_se_voit` |
 | Une question restée ouverte (« effacer ? », « rétablir ? ») se referme quand la page change par la navigation, par `aller_a`, par `aller_a_par_recherche`, ou parce que la page montrée a disparu : son « oui » n'attend pas sur une page qu'on ne regarde plus. Pas tenu : un logiciel qui écrit lui-même le champ public `Parametres::page` laisse la question ouverte ; il passe par `aller_a` | `src/dessin/parametres.rs`, `montrer_la_page` | `tests/boutons_sensibles.rs`, `la_question_effacer_se_referme_en_changeant_de_page`, `la_question_retablir_se_referme_en_changeant_de_page` ; la page disparue : `tests/sans_fenetre_parametres/navigation.rs`, `une_page_disparue_referme_les_questions` |
 | Pendant les premiers instants du volet, aucun geste ne compte, réglages compris | `src/bords/fenetres/volet.rs`, `gestes_permis`, `src/bords/fenetres/volet/app.rs`, `ui`, `src/dessin/volet.rs`, `volet` | `src/bords/fenetres/volet/essais_de_la_garde.rs`, `la_garde_retient_aussi_les_reglages`, `src/bords/fenetres/volet/demandes/essais.rs`, `la_fenetre_ne_laisse_changer_un_reglage_que_la_garde_levee` |
 | Le pont lui-même n'est pas activé ici : aucune crate `accesskit_…` dans `Cargo.lock`. Un logiciel qui l'activerait de son côté n'est pas vu par cet essai, mais refusé par `verifier-branche` (VB-45), dans son `Cargo.lock` et ses `Cargo.toml` | `Cargo.toml`, `Cargo.lock` | `tests/securite.rs`, `le_pont_des_lecteurs_d_ecran_n_est_pas_active` |
@@ -260,6 +263,11 @@ Dit franchement :
   - le **focus** : un autre programme peut le poser sur un bouton sensible (un lecteur d'écran en a
     besoin). Entrée et Espace n'y font rien pendant 500 ms ; **après**, un appui de l'utilisateur qui
     croit être ailleurs fait partir le bouton. Le contour de focus se voit ;
+  - une touche **tenue depuis une autre fenêtre** dont la première répétition arrive plus de 500 ms après
+    le retour (un délai de répétition très long, réglé dans Windows) : egui n'a pas vu l'appui et la prend
+    pour neuve ;
+  - deux contrôles **sensibles** d'un logiciel dessinés tour à tour à la même place : ils ont le même
+    numéro, donc le même focus et le même délai. Donner à chacun le sien (`docs/MIGRATION.md`) ;
   - ce qui n'est pas marqué : les briques du volet, les lignes du petit menu (« Quitter » compris)
     et les interrupteurs des Paramètres sont ordinaires, pour qu'un lecteur d'écran s'en serve, sauf
     celui des recherches de mises à jour (le couper retient les corrections de sécurité). Un logiciel
@@ -273,7 +281,9 @@ Dit franchement :
   - un bouton sensible **oublié**, s'il n'est pas rouge. `tests/boutons_rouges.rs` refuse un
     `Genre::Danger` hors de `sensible` ; il ne peut rien dire d'un bouton qui installe, redémarre,
     conserve ou confirme dans une autre couleur, ni d'un rouge peint sans ce genre. Pour ceux-là, rien
-    que la relecture, et le changement type n° 4 de `docs/ORGANIGRAMME.md` (§15). Chez un logiciel, aucun
+    que la relecture, et les changements types n° 4 et 5 de `docs/ORGANIGRAMME.md` (§15). De même,
+    `tests/oublis_des_parametres.rs` voit un interrupteur oublié dans les pages communes, pas un menu ni un
+    bouton qui couperait une protection. Chez un logiciel, aucun
     essai d'ici ne cherche ses boutons, rouges ou non ;
   - la **lecture** : le pont activé, tout programme de la session pourra lire les textes des fenêtres (un
     rapport « Signaler un problème », un code montré). **Accepté** (Atelier Master, 16 déc.) : un lecteur
@@ -285,10 +295,9 @@ Dit franchement :
     un bouton. Chaque logiciel dit, pour les siens, ce qu'un texte changé peut faire et si un bouton
     sensible le valide (`docs/MIGRATION.md`, « Les boutons sensibles »). Un champ placé dans
     `sensible` refuse cette écriture (`un_champ_sensible_ne_s_ecrit_que_par_l_utilisateur`) ;
-  - une **touche rendue plus tard** : quand un autre programme a posé le focus sur un contrôle ordinaire
-    dessiné après un bouton sensible, un Entrée ou un Espace arrivé dans les 500 ms, ou répété, est
-    retenu puis rendu à ce contrôle **à la fin** des événements de l'image. Dans un champ, il peut
-    donc passer après un texte tapé dans la même image. Rare, et sans effet sur la garde ;
+  - un contenu sensible qui **lit lui-même** Entrée ou Espace : il ne les voit pas tant qu'ils sont retenus
+    (pendant un délai, répétés, ou quand le contrôle qui a le focus reste à dessiner). Ils reprennent leur
+    place, dans l'ordre, pour le reste de la fenêtre ;
   - un **vrai lecteur d'écran** n'a pas été essayé. Un bouton sensible n'annonce plus « cliquer » : si un
     lecteur n'active un bouton que par cette demande, et jamais par la touche, le bouton lui devient
     inaccessible. À essayer avant d'activer le pont, et à revoir si c'est le cas.
@@ -608,6 +617,26 @@ Deux relectures, sans le vrai pont : il n'est pas activé, et les demandes sont 
 - **Pas vu** : le vrai chemin d'UI Automation à egui ; une vraie fenêtre ; les sous-fenêtres et les
   raccourcis, lus mais pas essayés.
 
-**À faire : le délai du focus**, `BoutonSimple::sensible` et les actions qui ne sont plus annoncées (16 déc.),
-écrits par la session de l'Atelier (Outils communs). Une relecture par une autre session est due : l'audit
-de suivi n° 13.
+### Relecture du 16 déc. 2026 : le délai du focus (C-145)
+
+Le délai après un focus posé par un autre programme, `BoutonSimple::sensible` et les actions qui ne sont plus
+annoncées, écrits par la session de l'Atelier (Outils communs), relus sur `main` 539feb9 par l'audit de suivi
+n° 13.
+
+- **Par** : Claude, dans la session de l'audit, qui n'en a rien écrit.
+- **Rapport** : `docs/audits/2026-12-16-suivi-13.md` (ce qui est lu en entier, en partie ou pas du tout : sa
+  section 1 ; les attaques essayées : sa section 6).
+- **Trouvé** :
+  1. *Majeur* (A12n-1). Une seconde demande de focus, qu'egui écarte, effaçait le délai. *Corrigé selon nous* :
+     le greffon regarde où egui a mis le focus, et non ce qu'un programme a demandé.
+  2. *Moyen* (A12n-2). Un contrôle devenu sensible sous le focus n'avait pas de délai, et « Oui, effacer »
+     prenait le numéro et le focus de sa question. *Corrigé selon nous*, des deux façons.
+  3. *Mineur* (A12n-3). Une touche tenue depuis une autre fenêtre passait pour un appui neuf. *Corrigé selon
+     nous* : le délai repart au retour de la fenêtre ; ce qui reste est dit dans « Ce qui n'est pas couvert ».
+  4. *Moyens* (A12n-4, A12n-5). Un interrupteur oublié ne se voyait pas, et quatre fautes du délai passaient
+     tous les essais. *Corrigé selon nous* (`tests/oublis_des_parametres.rs`, `tests/boutons_sensibles/delai.rs`).
+- **Verdict de cette relecture** : pas à la hauteur. Le refus du « clic » et des autres actions d'AccessKit, lui,
+  n'a pas cédé.
+- **Pas vu** : le vrai chemin d'UI Automation à egui, un vrai lecteur d'écran.
+
+**À faire** : relire la correction. L'Atelier Master la fait contrôler par une autre session.
