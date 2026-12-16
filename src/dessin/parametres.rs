@@ -64,8 +64,8 @@ pub struct Parametres {
     pub confirmer_retablir: bool,
     /// « Effacer le journal » attend sa confirmation.
     pub confirmer_effacer: bool,
-    /// La question vient de s'ouvrir au clavier : « Non » prendra le focus à son premier dessin.
-    focus_non: bool,
+    /// Où va le focus de l'utilisateur du clavier quand une question s'ouvre ou se referme.
+    focus_attendu: general::FocusAttendu,
     /// Les textes avec lesquels la navigation a été faite (une autre langue la refait).
     textes: Textes,
     /// L'Accueil et les clés des pages propres avec lesquels la navigation a été faite :
@@ -117,7 +117,7 @@ impl Parametres {
             avant_image: None,
             confirmer_retablir: false,
             confirmer_effacer: false,
-            focus_non: false,
+            focus_attendu: general::FocusAttendu::default(),
             textes,
             faite_avec,
             logo: None,
@@ -148,7 +148,7 @@ impl Parametres {
             recherche_page,
             confirmer_retablir,
             confirmer_effacer,
-            focus_non,
+            focus_attendu,
             // Ce qui se garde d'une page à l'autre.
             pages: _,
             recherche: _,
@@ -168,7 +168,7 @@ impl Parametres {
         *recherche_page = recherche;
         *confirmer_retablir = false;
         *confirmer_effacer = false;
-        *focus_non = false;
+        *focus_attendu = general::FocusAttendu::default();
     }
 
     /// Va à la page de cette clé comme si l'utilisateur avait tapé `tape` dans « Rechercher un

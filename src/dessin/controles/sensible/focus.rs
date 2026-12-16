@@ -9,8 +9,9 @@
 //! - la fenêtre revient au premier plan : egui n'a pas vu l'appui d'une touche déjà tenue ailleurs,
 //!   et prendrait sa répétition pour un appui neuf.
 //!
-//! Il regarde **où egui a mis le focus**, jamais ce qu'un programme a demandé : une demande sans
-//! effet ne change rien ici. Un focus venu de Tab ou d'un clic n'a aucun délai.
+//! Il regarde **où egui a mis le focus**, jamais ce qu'un programme a demandé : une demande
+//! écartée par egui n'efface pas le délai (si elle vise le contrôle qui a déjà le focus, elle le fait
+//! repartir). Un focus venu de Tab ou d'un clic n'a aucun délai.
 
 use std::collections::HashMap;
 

@@ -12,19 +12,90 @@ use crate::parametres::modele::Valeur;
 use crate::theme::Palette;
 use crate::{Communs, Reglages, cles, icones};
 
+/// Les deux questions de la page, chacune à la place du bouton qui l'ouvre.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Question {
+    Effacer,
+    Retablir,
+}
+
+/// Où va le focus de l'utilisateur du clavier : le bouton qu'il vient d'activer a disparu.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub(super) enum FocusAttendu {
+    /// Il reste où il est.
+    #[default]
+    Aucun,
+    /// La question vient de s'ouvrir : à son « Non », le choix sûr.
+    Non(Question),
+    /// Il vient d'y répondre, par ce bouton : à celui qui l'avait ouverte.
+    Retour { question: Question, reponse: egui::Id },
+}
+
+/// Entrée ou Espace est-elle encore enfoncée ?
+fn touche_tenue(ui: &egui::Ui) -> bool {
+    ui.input(|i| i.key_down(egui::Key::Enter) || i.key_down(egui::Key::Space))
+}
+
 impl Parametres {
-    /// Le « Non » d'une question ; vrai : cliqué. L'utilisateur du clavier a ouvert la question par
-    /// un bouton qui n'est plus là : le focus vient ici, au choix sûr, jamais au « oui ». Son propre
-    /// numéro : la question refermée, une touche tenue n'active pas le bouton qui prend sa place.
-    fn bouton_non(&mut self, ui: &mut egui::Ui, p: &Palette) -> bool {
+    /// Cette question attend-elle sa réponse ?
+    fn ouverte(&mut self, question: Question) -> &mut bool {
+        match question {
+            Question::Effacer => &mut self.confirmer_effacer,
+            Question::Retablir => &mut self.confirmer_retablir,
+        }
+    }
+
+    /// Le bouton `r` ouvre cette question, et reprend le focus quand l'utilisateur y a répondu au
+    /// clavier. Pas tant que la touche est tenue : elle rouvrirait la question. Ni si le focus est
+    /// déjà parti ailleurs.
+    fn bouton_qui_demande(&mut self, ui: &egui::Ui, question: Question, r: &egui::Response) {
+        if r.clicked() {
+            *self.ouverte(question) = true;
+            self.focus_attendu = if r.has_focus() {
+                FocusAttendu::Non(question)
+            } else {
+                FocusAttendu::Aucun
+            };
+        } else if let FocusAttendu::Retour { question: q, reponse } = self.focus_attendu
+            && q == question
+        {
+            let ailleurs = ui.memory(|m| m.focused()).is_some_and(|f| f != reponse);
+            if !ailleurs && !touche_tenue(ui) {
+                r.request_focus();
+            }
+            if ailleurs || !touche_tenue(ui) {
+                self.focus_attendu = FocusAttendu::Aucun;
+            }
+        }
+    }
+
+    /// Le bouton `r` répond-il à cette question à cette image ? Elle se referme alors.
+    fn repondue(&mut self, question: Question, r: &egui::Response) -> bool {
+        if r.clicked() {
+            *self.ouverte(question) = false;
+            if r.has_focus() {
+                self.focus_attendu = FocusAttendu::Retour {
+                    question,
+                    reponse: r.id,
+                };
+            }
+        }
+        r.clicked()
+    }
+
+    /// Le « Non » d'une question. L'utilisateur du clavier l'a ouverte par un bouton qui n'est plus
+    /// là : le focus vient ici, au choix sûr, jamais au « oui ». Son propre numéro : la question
+    /// refermée, une touche tenue n'active pas le bouton qui prend sa place.
+    fn bouton_non(&mut self, ui: &mut egui::Ui, p: &Palette, question: Question) {
         let non = self.textes.non;
         let r = ui
             .push_id("non", |ui| bouton(ui, p, None, non, Genre::Normal))
             .inner;
-        if std::mem::take(&mut self.focus_non) {
+        if self.focus_attendu == FocusAttendu::Non(question) {
+            self.focus_attendu = FocusAttendu::Aucun;
             r.request_focus();
         }
-        r.clicked()
+        self.repondue(question, &r);
     }
 
     /// Toute la page, de haut en bas.
@@ -37,6 +108,7 @@ impl Parametres {
         c: &Communs,
         maintenant: Instant,
     ) {
+        let attendu = self.focus_attendu;
         self.demarrage(ui, p, l, c, maintenant);
         self.langue(ui, p, l, c, maintenant);
         self.notifications(ui, p, l, c, maintenant);
@@ -45,6 +117,10 @@ impl Parametres {
         self.journal(ui, p, l, c);
         self.journal_detaille(ui, p, l, c, maintenant);
         self.remise_a_zero(ui, p, l);
+        // Le bouton n'est pas revenu (plus rien à effacer) : il ne prendra pas le focus plus tard.
+        if attendu != FocusAttendu::Aucun && self.focus_attendu == attendu && !touche_tenue(ui) {
+            self.focus_attendu = FocusAttendu::Aucun;
+        }
     }
 
     /// « Démarrer avec Windows » : grisé, avec la raison, quand c'est interdit.
@@ -166,11 +242,9 @@ impl Parametres {
                 t.effacer_journal_explication,
                 crate::mesures::CARTE_PLACE_QUESTION,
                 |ui| {
-                    if self.bouton_non(ui, p) {
-                        self.confirmer_effacer = false;
-                    }
-                    if sensible(ui, |ui| bouton(ui, p, None, t.oui_effacer, Genre::Danger)).clicked() {
-                        self.confirmer_effacer = false;
+                    self.bouton_non(ui, p, Question::Effacer);
+                    let r = sensible(ui, |ui| bouton(ui, p, None, t.oui_effacer, Genre::Danger));
+                    if self.repondue(Question::Effacer, &r) {
                         l.action(cles::JOURNAL_EFFACER);
                     }
                 },
@@ -196,10 +270,7 @@ impl Parametres {
                     }
                     if c.journal_effacable {
                         let r = bouton(ui, p, None, t.effacer_le_journal, Genre::Danger);
-                        if r.clicked() {
-                            self.confirmer_effacer = true;
-                            self.focus_non = r.has_focus();
-                        }
+                        self.bouton_qui_demande(ui, Question::Effacer, &r);
                     }
                 },
             );
@@ -256,11 +327,9 @@ impl Parametres {
                 explication.as_deref().unwrap_or(t.retablir_question_explication),
                 crate::mesures::CARTE_PLACE_QUESTION,
                 |ui| {
-                    if self.bouton_non(ui, p) {
-                        self.confirmer_retablir = false;
-                    }
-                    if sensible(ui, |ui| bouton(ui, p, None, t.oui_retablir, Genre::Danger)).clicked() {
-                        self.confirmer_retablir = false;
+                    self.bouton_non(ui, p, Question::Retablir);
+                    let r = sensible(ui, |ui| bouton(ui, p, None, t.oui_retablir, Genre::Danger));
+                    if self.repondue(Question::Retablir, &r) {
                         l.action(cles::RETABLIR);
                     }
                 },
@@ -274,10 +343,7 @@ impl Parametres {
                 t.retablir_explication,
                 |ui| {
                     let r = bouton(ui, p, None, t.retablir_bouton, Genre::Danger);
-                    if r.clicked() {
-                        self.confirmer_retablir = true;
-                        self.focus_non = r.has_focus();
-                    }
+                    self.bouton_qui_demande(ui, Question::Retablir, &r);
                 },
             );
         }

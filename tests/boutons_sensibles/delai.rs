@@ -412,13 +412,151 @@ fn parametres_le_oui_n_a_pas_le_focus_de_sa_question() {
         f.image(relachee(Key::Enter));
         f.calme();
         assert!(l.recues().is_empty(), "{:?}", l.recues());
-        // Et il peut toujours répondre oui au clavier ; à la souris, « Non » ne prend pas le focus.
+        // Et il peut toujours répondre oui au clavier ; ouverte à la souris, le focus étant ailleurs,
+        // « Non » ne le prend pas.
         assert!(f.cherche(oui).is_none());
+        f.image(appui(Key::Tab));
         f.souris(question);
         assert_ne!(f.focus, Some(f.trouve(t.non).0), "ouverte à la souris");
         f.clavier(oui, Key::Enter);
         assert_eq!(l.recues(), [cle]);
     }
+}
+
+/// Les Paramètres à la page Général, et leurs deux questions : le bouton, le « oui », l'action.
+fn general(l: &Essai) -> RefCell<Parametres> {
+    RefCell::new(Parametres::new(l, Some("general")))
+}
+
+fn les_questions() -> [(&'static str, &'static str, &'static str); 2] {
+    let t = &textes::FRANCAIS;
+    [
+        (t.effacer_le_journal, t.oui_effacer, cles::JOURNAL_EFFACER),
+        (t.retablir_bouton, t.oui_retablir, cles::RETABLIR),
+    ]
+}
+
+/// L'utilisateur répond au clavier : le focus revient au bouton de la question, et Tab repart de là.
+#[test]
+fn parametres_apres_la_reponse_le_focus_revient_a_la_question() {
+    let t = &textes::FRANCAIS;
+    for (question, oui, cle) in les_questions() {
+        for (reponse, touche) in [(t.non, Key::Enter), (t.non, Key::Space), (oui, Key::Enter)] {
+            let l = Essai::new(EtatMiseAJour::Inconnu);
+            let s = general(&l);
+            let mut f = parametres(&l, &s);
+            f.clavier(question, touche);
+            assert_eq!(f.focus, Some(f.trouve(t.non).0));
+            f.clavier(reponse, touche);
+            assert!(f.cherche(oui).is_none(), "la question est refermée");
+            assert_eq!(
+                f.focus,
+                Some(f.trouve(question).0),
+                "{question}, {reponse}, {touche:?}"
+            );
+            let attendues: &[&str] = if reponse == oui { &[cle] } else { &[] };
+            assert_eq!(l.recues(), attendues);
+            // Un nouvel appui la rouvre.
+            f.image(appui(touche));
+            f.calme();
+            assert!(f.cherche(oui).is_some());
+        }
+    }
+}
+
+/// Tenue depuis « Effacer », ou seulement depuis « Non », la touche ne rouvre pas la question : le
+/// focus ne revient qu'une fois la touche relâchée.
+#[test]
+fn parametres_une_touche_tenue_ne_rouvre_pas_la_question() {
+    let t = &textes::FRANCAIS;
+    for (question, oui, _) in les_questions() {
+        for touche in [Key::Enter, Key::Space] {
+            for depuis_non in [true, false] {
+                let l = Essai::new(EtatMiseAJour::Inconnu);
+                let s = general(&l);
+                let mut f = parametres(&l, &s);
+                if depuis_non {
+                    f.clavier(question, touche);
+                    assert_eq!(f.focus, Some(f.trouve(t.non).0));
+                    f.image(enfoncee(touche));
+                } else {
+                    f.clavier(question, Key::F1);
+                    (0..3).for_each(|_| f.image(enfoncee(touche)));
+                }
+                for rang in 0..20 {
+                    f.image(enfoncee(touche));
+                    assert!(f.cherche(oui).is_none(), "{question}, {touche:?}, image {rang}");
+                    assert_ne!(f.focus, Some(f.trouve(question).0));
+                }
+                f.image(relachee(touche));
+                f.calme();
+                assert!(f.cherche(oui).is_none());
+                assert_eq!(f.focus, Some(f.trouve(question).0), "relâchée : il revient");
+                assert!(l.recues().is_empty());
+            }
+        }
+    }
+}
+
+/// Le focus ne revient pas s'il est déjà ailleurs (Tab pendant que la touche est tenue), ni après une
+/// réponse à la souris, ni plus tard si le bouton n'était pas là.
+#[test]
+fn parametres_le_focus_ne_revient_pas_toujours() {
+    let t = &textes::FRANCAIS;
+    let (question, oui, _) = les_questions()[0];
+    let l = Essai::new(EtatMiseAJour::Inconnu);
+    let s = general(&l);
+    let mut f = parametres(&l, &s);
+
+    f.clavier(question, Key::Enter);
+    f.image(enfoncee(Key::Enter));
+    f.image(enfoncee(Key::Enter));
+    f.image(appui(Key::Tab));
+    f.image(Vec::new());
+    let ailleurs = f.focus;
+    assert_ne!(ailleurs, Some(f.trouve(question).0));
+    f.image(relachee(Key::Enter));
+    f.calme();
+    assert_eq!(f.focus, ailleurs, "l'utilisateur est parti par Tab");
+
+    f.souris(question);
+    f.souris(t.non);
+    assert!(f.cherche(oui).is_none());
+    assert_ne!(f.focus, Some(f.trouve(question).0), "à la souris");
+
+    f.clavier(question, Key::Enter);
+    l.journal_effacable.store(false, Ordering::Relaxed);
+    f.clavier(oui, Key::Enter);
+    assert!(f.cherche(question).is_none(), "plus rien à effacer");
+    l.journal_effacable.store(true, Ordering::Relaxed);
+    f.calme();
+    assert_ne!(f.focus, Some(f.trouve(question).0), "trop tard");
+}
+
+/// Les deux questions ouvertes ensemble : le focus va au « Non » de celle que l'utilisateur vient
+/// d'ouvrir, pas au premier de la page.
+#[test]
+fn parametres_chaque_question_a_son_non() {
+    let t = &textes::FRANCAIS;
+    let l = Essai::new(EtatMiseAJour::Inconnu);
+    let s = general(&l);
+    let mut f = parametres(&l, &s);
+    f.souris(t.effacer_le_journal);
+    f.clavier(t.retablir_bouton, Key::Enter);
+    let (_, focus) = f
+        .noeuds
+        .iter()
+        .find(|(id, _)| Some(*id) == f.focus)
+        .expect("le focus");
+    assert_eq!(focus.label(), Some(t.non));
+    let haut = |n: &Node| n.bounds().expect("une place").y0;
+    let des_non = f.noeuds.iter().filter(|(_, n)| n.label() == Some(t.non));
+    let le_plus_bas = des_non.map(|(_, n)| haut(n)).fold(f64::MIN, f64::max);
+    assert_eq!(haut(focus), le_plus_bas, "celui de « Rétablir »");
+    f.image(appui(Key::Enter));
+    f.calme();
+    assert!(f.cherche(t.oui_retablir).is_none());
+    assert!(f.cherche(t.oui_effacer).is_some(), "l'autre reste ouverte");
 }
 
 /// « Rechercher une mise à jour » devient « Installer maintenant » : l'Entrée destinée au premier
@@ -621,4 +759,31 @@ fn fenetre_simple_un_accent_sensible_qui_parait_attend() {
     }
     f.image([vec![Event::WindowFocused(true)], appui(Key::Enter)].concat());
     assert!(rendus.borrow().is_empty(), "la fenêtre vient de revenir");
+}
+
+/// Un accent sensible retiré ou grisé quelques images, puis revenu avec la même clé : il vient de
+/// paraître, l'Entrée destinée à autre chose ne le valide pas.
+#[test]
+fn fenetre_simple_un_accent_sensible_revenu_attend_de_nouveau() {
+    let accent = || BoutonSimple::new("permettre", "Permettre").accent().sensible();
+    let simple = |boutons| Simple {
+        boutons,
+        ..Default::default()
+    };
+    for sans_lui in [Vec::new(), vec![accent().inactif()]] {
+        for images in [1, 5] {
+            let contenu = RefCell::new(simple(vec![accent()]));
+            let (etat, rendus) = (RefCell::default(), RefCell::default());
+            let mut f = fenetre_simple(&contenu, &etat, &rendus);
+            *contenu.borrow_mut() = simple(sans_lui.clone());
+            (0..images).for_each(|_| f.image(Vec::new()));
+            *contenu.borrow_mut() = simple(vec![accent()]);
+            let cas = format!("{sans_lui:?}, {images} images");
+            (0..5).for_each(|_| f.image(appui(Key::Enter)));
+            assert!(rendus.borrow().is_empty(), "{cas} : il vient de revenir");
+            f.calme();
+            f.image(appui(Key::Enter));
+            assert_eq!(rendus.take(), ["permettre"], "{cas} : après le délai");
+        }
+    }
 }

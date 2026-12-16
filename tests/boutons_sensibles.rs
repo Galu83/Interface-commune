@@ -13,6 +13,7 @@
 )]
 
 use std::cell::{Cell, RefCell};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, ThreadId};
 
@@ -549,6 +550,8 @@ struct Essai {
     identite: Identite,
     actions: Mutex<Vec<String>>,
     mise_a_jour: EtatMiseAJour,
+    /// Y a-t-il un journal à effacer ?
+    journal_effacable: AtomicBool,
 }
 
 impl Essai {
@@ -564,6 +567,7 @@ impl Essai {
             },
             actions: Mutex::default(),
             mise_a_jour,
+            journal_effacable: AtomicBool::new(true),
         }
     }
 
@@ -605,7 +609,7 @@ impl Reglages for Essai {
     fn communs(&self) -> Communs {
         Communs {
             mise_a_jour: self.mise_a_jour.clone(),
-            journal_effacable: true,
+            journal_effacable: self.journal_effacable.load(Ordering::Relaxed),
             recherches: Some(true),
             ..Default::default()
         }
