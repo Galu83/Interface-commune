@@ -339,7 +339,7 @@ logiciel sur fe61251 avant l'audit n° 12 ; 6cbda06 et e77f8cb restent permis.
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A12l-1 | mineur, 4 (bloquant par la note) | racine | Un bouton qui efface, ajouté sans `sensible`, ne se voit nulle part | corrigé selon nous, commit fd0cf84 |
+| A12l-1 | mineur, 4 (bloquant par la note) | racine | Un bouton qui efface, ajouté sans `sensible`, ne se voit nulle part | fermé (suivi n° 12), commit fd0cf84 |
 
 Remarques traitées dans la même passe : R-1 (« Entrée ou Espace », `docs/SECURITE.md`) ; R-2 (un essai du
 branchement de la garde, par une image entière de la fenêtre sans Windows) ; R-3 (`refus.rs` et
@@ -347,9 +347,28 @@ branchement de la garde, par une image entière de la fenêtre sans Windows) ; R
 essai pour chaque question) ; et l'entrée de relecture demandée par E3.
 
 **R-6 était plus large** : `Parametres::aller_a` et une page disparue ne refermaient aucune des deux questions.
-Un seul endroit change maintenant de page (`montrer_la_page`), et un champ neuf de `Parametres` n'y compile
+Un seul endroit de la bibliothèque change maintenant de page (`montrer_la_page`), et un champ neuf de `Parametres` n'y compile
 pas tant qu'on n'a pas décidé s'il se remet à zéro.
 
 Pas traitées : R-5 (l'essai du pont refuse aussi une crate `accesskit_…` qui ne serait pas le pont : le bon
 côté où se tromper, dit l'auditeur) et R-7 (un appui commencé pendant la garde retire l'alerte sans rien
 faire : sans danger).
+
+## Douzième audit de suivi (16 déc., sur `main` 9a349be, diff fe61251..9a349be)
+
+Rapport : `docs/audits/2026-12-16-suivi-12.md`. **Pas à la hauteur**, de très peu, par A12m-1 seul : A12l-1 et
+la remarque R-6 du n° 11 sont fermés, les six conditions passent, la note est 9,5. La note de la racine pour la
+fidélité au plan passe de 10 à 9,5. Décision de l'Atelier Master : le verdict est gardé ; un contrôle de ces
+seules lignes suffira, sans refaire un audit entier. D'ici là, aucune version publique d'un logiciel sur fe61251
+ni 9a349be ; 6cbda06 et e77f8cb restent permis.
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A12m-1 | mineur, 6 (bloquant par la note) | racine | `SECURITE.md` dit que la question se referme « par quelque chemin que ce soit » : faux si un logiciel écrit le champ public `page` | corrigé selon nous, commit 39b339c |
+
+Le champ `page` reste public (décision de l'Atelier Master) : le fermer casserait l'interface publique, et aucun
+logiciel ne l'écrit.
+
+Remarques traitées dans la même passe : R-1 (« jamais une aide », au-dessus de `PERMISES`) et R-2 (un essai pour
+la page disparue). Pas traitées : R-3 (la règle « une ligne permise ne sert qu'une fois » marche, sans essai à
+elle) et R-4 (le modèle des deux relectures n'est pas connu de façon sûre).
