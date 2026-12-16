@@ -49,7 +49,9 @@
      ses boutons, ses interrupteurs et ses champs (`MIGRATION.md`, « Les boutons sensibles ») ;
   2. alors seulement, la fonction activée ici ; cargo deny et licences vérifiés
      (`accesskit_winit`, `accesskit_windows`), taille de l'exe mesurée avant et après ;
-     un vrai lecteur d'écran doit pouvoir activer un bouton sensible, sinon on revoit ce point ;
+     un vrai lecteur d'écran doit pouvoir activer un bouton sensible, sinon on revoit ce point.
+     Essayer aussi « Annuler » un réglage : si les 6 secondes de la bulle sont trop courtes, arrêter
+     le décompte tant que le focus est dans la bulle ;
   3. une relecture de sécurité, puis l'accord écrit de l'Atelier Master.
   **D'ici là, aucun projet n'active `accesskit`** : Cargo l'allumerait pour tout l'espace. Ici,
   `tests/securite.rs` (`le_pont_des_lecteurs_d_ecran_n_est_pas_active`) échoue si une crate du

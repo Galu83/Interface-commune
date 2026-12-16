@@ -156,6 +156,20 @@ Sur fd0cf84, depuis une copie `git archive` hors du dépôt, `--jobs 2`, `--time
 Pour la racine, toujours `-- --test boutons_sensibles` : sans ce filtre, chaque mutation lancerait aussi
 les essais qui ouvrent de vraies fenêtres.
 
+### Relance du 16 décembre 2026 : le focus posé par un autre programme (C-145)
+
+Sur 1cb1ddb, depuis une copie `git archive` hors du dépôt, `--jobs 2`, `--timeout 60`. Les deux commits
+suivants (74a3fec, 922ff10) ne touchent aucun de ces fichiers.
+
+| Fichier | Essais lancés | Mutations | Vues | Ne compilent pas |
+|---|---|---|---|---|
+| `crates/ic-coeur/src/gestes/refus.rs` | ceux d'`ic-coeur` | 11 | 11 (100 %) | 0 |
+| `src/dessin/controles/sensible.rs` (racine) | `tests/boutons_sensibles.rs` seulement | 18 | 12 sur 12 (100 %) | 6 |
+| `src/dessin/controles/sensible/focus.rs` (racine) | `tests/boutons_sensibles.rs` seulement | 27 | 18 sur 20 | 7 |
+
+Les deux non vues sont équivalentes : elles changent le nom du greffon (`debug_name`), qu'egui ne
+donne qu'à ses mesures de performance.
+
 ### Les mutations équivalentes (aucune entrée ne change le résultat)
 
 - **`placement/pixels.rs`, `aire`, les deux `> 0` en `>= 0`** : un côté nul donne un produit nul,

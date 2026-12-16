@@ -285,6 +285,10 @@ Dit franchement :
     un bouton. Chaque logiciel dit, pour les siens, ce qu'un texte changé peut faire et si un bouton
     sensible le valide (`docs/MIGRATION.md`, « Les boutons sensibles »). Un champ placé dans
     `sensible` refuse cette écriture (`un_champ_sensible_ne_s_ecrit_que_par_l_utilisateur`) ;
+  - une **touche rendue plus tard** : quand un autre programme a posé le focus sur un contrôle ordinaire
+    dessiné après un bouton sensible, un Entrée ou un Espace arrivé dans les 500 ms, ou répété, est
+    retenu puis rendu à ce contrôle **à la fin** des événements de l'image. Dans un champ, il peut
+    donc passer après un texte tapé dans la même image. Rare, et sans effet sur la garde ;
   - un **vrai lecteur d'écran** n'a pas été essayé. Un bouton sensible n'annonce plus « cliquer » : si un
     lecteur n'active un bouton que par cette demande, et jamais par la touche, le bouton lui devient
     inaccessible. À essayer avant d'activer le pont, et à revoir si c'est le cas.
