@@ -43,7 +43,8 @@ struct Logo {
 pub struct Parametres {
     /// La navigation, de haut en bas.
     pub pages: Vec<Page>,
-    /// Le rang, dans `pages`, de la page montrée.
+    /// Le rang, dans `pages`, de la page montrée. Pour changer de page, passer par
+    /// [`Parametres::aller_a`] : écrire ce champ laisse ouvertes la sous-page et les questions.
     pub page: usize,
     /// Le titre de la sous-page montrée dans la page, s'il y en a une.
     pub sous_page: Option<String>,
@@ -130,9 +131,10 @@ impl Parametres {
         }
     }
 
-    /// Montre la page de ce rang, choisie en cherchant ces mots. **Le seul endroit qui change de
-    /// page** : la sous-page et les questions restées ouvertes (« effacer ? », « rétablir ? ») s'y
-    /// referment. La même page gardée à un autre rang n'est pas un changement ([`Parametres::suivre`]).
+    /// Montre la page de ce rang, choisie en cherchant ces mots. **Le seul endroit de la
+    /// bibliothèque qui change de page** (un logiciel peut écrire `page` lui-même) : la sous-page et
+    /// les questions restées ouvertes (« effacer ? », « rétablir ? ») s'y referment. La même
+    /// page gardée à un autre rang n'est pas un changement ([`Parametres::suivre`]).
     /// Les champs sont tous nommés, sans `..` : un champ neuf ne compile pas tant qu'on n'a pas
     /// décidé s'il se referme ou s'il se garde.
     fn montrer_la_page(&mut self, rang: usize, recherche: String) {

@@ -29,7 +29,8 @@ struct Permise {
 }
 
 /// Les seules lignes permises. Un bouton qui **fait** l'action n'a rien à faire ici : il se met
-/// dans `sensible`.
+/// dans `sensible`. Jamais une aide qui dessine un bouton rouge (`bouton_rouge(…)`) : permise une
+/// fois ici, elle servirait ensuite partout sans être vue.
 const PERMISES: [Permise; 8] = [
     Permise {
         fichier: "src/dessin/controles/base.rs",

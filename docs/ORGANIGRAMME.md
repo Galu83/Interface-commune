@@ -908,7 +908,7 @@ Général, avec sa question).
   « oui », en français et en anglais ; `crates/ic-coeur/src/contrat.rs` : la clé de son action ;
   `crates/ic-coeur/src/theme/icones.rs` : son icône, si elle est neuve.
 - `src/dessin/parametres.rs` : le drapeau de la question (`confirmer_…`), et sa remise à `false` dans
-  `montrer_la_page`, **le seul endroit qui change de page** (**le compilateur demande** d'y ranger chaque
+  `montrer_la_page`, **le seul endroit de la bibliothèque qui change de page** (**le compilateur demande** d'y ranger chaque
   champ neuf : remis à zéro, ou gardé). `tests/compatibilite/api/les_parametres.rs` nomme chaque champ
   public.
 - `src/dessin/parametres/general.rs` : la carte et sa question. Le premier bouton ne fait que poser la

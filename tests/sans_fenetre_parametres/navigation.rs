@@ -240,3 +240,30 @@ fn pages_arrivees_apres_l_ouverture() {
     assert_eq!(s.cle(), "general");
     assert!(!cles(&s).contains(&"lecture".to_string()));
 }
+
+/// La page montrée disparaît : le retour à Général referme la sous-page et les questions restées
+/// ouvertes. Une page gardée, même à un autre rang, ne referme rien.
+#[test]
+fn une_page_disparue_referme_les_questions() {
+    let l = Tardif {
+        identite: identite(),
+        accueil: AtomicBool::new(false),
+        pages: Mutex::new(vec![Page::new("lecture", "Lecture", '\u{E7BE}')]),
+    };
+    let mut s = Parametres::new(&l, Some("lecture"));
+    s.sous_page = Some("Une sous-page".into());
+    s.confirmer_effacer = true;
+    s.confirmer_retablir = true;
+
+    l.accueil.store(true, Ordering::Relaxed);
+    s.suivre(&l);
+    assert_eq!((s.cle(), s.page), ("lecture", 1), "gardée, à un autre rang");
+    assert!(s.sous_page.is_some() && s.confirmer_effacer && s.confirmer_retablir);
+
+    l.pages.lock().expect("verrou").clear();
+    s.suivre(&l);
+    assert_eq!(s.cle(), "general");
+    assert!(s.sous_page.is_none());
+    assert!(!s.confirmer_effacer, "« effacer ? » encore ouverte");
+    assert!(!s.confirmer_retablir, "« rétablir ? » encore ouverte");
+}
