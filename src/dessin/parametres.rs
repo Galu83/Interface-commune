@@ -64,6 +64,8 @@ pub struct Parametres {
     pub confirmer_retablir: bool,
     /// « Effacer le journal » attend sa confirmation.
     pub confirmer_effacer: bool,
+    /// La question vient de s'ouvrir au clavier : « Non » prendra le focus à son premier dessin.
+    focus_non: bool,
     /// Les textes avec lesquels la navigation a été faite (une autre langue la refait).
     textes: Textes,
     /// L'Accueil et les clés des pages propres avec lesquels la navigation a été faite :
@@ -115,6 +117,7 @@ impl Parametres {
             avant_image: None,
             confirmer_retablir: false,
             confirmer_effacer: false,
+            focus_non: false,
             textes,
             faite_avec,
             logo: None,
@@ -145,6 +148,7 @@ impl Parametres {
             recherche_page,
             confirmer_retablir,
             confirmer_effacer,
+            focus_non,
             // Ce qui se garde d'une page à l'autre.
             pages: _,
             recherche: _,
@@ -164,6 +168,7 @@ impl Parametres {
         *recherche_page = recherche;
         *confirmer_retablir = false;
         *confirmer_effacer = false;
+        *focus_non = false;
     }
 
     /// Va à la page de cette clé comme si l'utilisateur avait tapé `tape` dans « Rechercher un
@@ -286,18 +291,22 @@ impl Parametres {
         self.avant_image = l.instantane();
         self.bulle_annuler(ui, p, l, maintenant);
         let communs = l.communs();
-        // Complet : une page commune nouvelle ne part pas chez le logiciel sans qu'on le voie.
-        match modele::PageCommune::de_cle(&page.cle) {
-            Some(modele::PageCommune::General) => self.page_general(ui, p, l, &communs, maintenant),
-            Some(modele::PageCommune::MiseAJour) => {
-                self.page_mise_a_jour(ui, p, l, &communs, maintenant);
+        // Chaque page a ses numéros : le focus posé sur un bouton ne passe pas à celui qu'une autre
+        // page montre à la même place.
+        ui.push_id(&page.cle, |ui| {
+            // Complet : une page commune nouvelle ne part pas chez le logiciel sans qu'on le voie.
+            match modele::PageCommune::de_cle(&page.cle) {
+                Some(modele::PageCommune::General) => self.page_general(ui, p, l, &communs, maintenant),
+                Some(modele::PageCommune::MiseAJour) => {
+                    self.page_mise_a_jour(ui, p, l, &communs, maintenant);
+                }
+                Some(modele::PageCommune::APropos) => self.page_a_propos(ui, p, l, &communs, maintenant),
+                // L'Accueil et les pages propres : dessinés par le logiciel, dans le cadre commun.
+                Some(modele::PageCommune::Accueil) | None => {
+                    self.avec_contexte(ui, p, l, maintenant, |l, ui, c| l.dessiner_page(&page.cle, ui, c));
+                }
             }
-            Some(modele::PageCommune::APropos) => self.page_a_propos(ui, p, l, &communs, maintenant),
-            // L'Accueil et les pages propres : dessinés par le logiciel, dans le cadre commun.
-            Some(modele::PageCommune::Accueil) | None => {
-                self.avec_contexte(ui, p, l, maintenant, |l, ui, c| l.dessiner_page(&page.cle, ui, c));
-            }
-        }
+        });
         // Le bas de la fenêtre, sous toutes les pages.
         self.avec_contexte(ui, p, l, maintenant, |l, ui, c| l.dessiner_pied(ui, c));
     }

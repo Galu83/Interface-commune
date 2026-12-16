@@ -13,6 +13,20 @@ use crate::theme::Palette;
 use crate::{Communs, Reglages, cles, icones};
 
 impl Parametres {
+    /// Le « Non » d'une question ; vrai : cliqué. L'utilisateur du clavier a ouvert la question par
+    /// un bouton qui n'est plus là : le focus vient ici, au choix sûr, jamais au « oui ». Son propre
+    /// numéro : la question refermée, une touche tenue n'active pas le bouton qui prend sa place.
+    fn bouton_non(&mut self, ui: &mut egui::Ui, p: &Palette) -> bool {
+        let non = self.textes.non;
+        let r = ui
+            .push_id("non", |ui| bouton(ui, p, None, non, Genre::Normal))
+            .inner;
+        if std::mem::take(&mut self.focus_non) {
+            r.request_focus();
+        }
+        r.clicked()
+    }
+
     /// Toute la page, de haut en bas.
     /// `maintenant` : l'heure de l'image, qui date chaque réglage changé.
     pub(super) fn page_general(
@@ -152,7 +166,7 @@ impl Parametres {
                 t.effacer_journal_explication,
                 crate::mesures::CARTE_PLACE_QUESTION,
                 |ui| {
-                    if bouton(ui, p, None, t.non, Genre::Normal).clicked() {
+                    if self.bouton_non(ui, p) {
                         self.confirmer_effacer = false;
                     }
                     if sensible(ui, |ui| bouton(ui, p, None, t.oui_effacer, Genre::Danger)).clicked() {
@@ -180,10 +194,12 @@ impl Parametres {
                     if bouton(ui, p, None, t.ouvrir_le_journal, Genre::Normal).clicked() {
                         l.action(cles::JOURNAL);
                     }
-                    if c.journal_effacable
-                        && bouton(ui, p, None, t.effacer_le_journal, Genre::Danger).clicked()
-                    {
-                        self.confirmer_effacer = true;
+                    if c.journal_effacable {
+                        let r = bouton(ui, p, None, t.effacer_le_journal, Genre::Danger);
+                        if r.clicked() {
+                            self.confirmer_effacer = true;
+                            self.focus_non = r.has_focus();
+                        }
                     }
                 },
             );
@@ -240,7 +256,7 @@ impl Parametres {
                 explication.as_deref().unwrap_or(t.retablir_question_explication),
                 crate::mesures::CARTE_PLACE_QUESTION,
                 |ui| {
-                    if bouton(ui, p, None, t.non, Genre::Normal).clicked() {
+                    if self.bouton_non(ui, p) {
                         self.confirmer_retablir = false;
                     }
                     if sensible(ui, |ui| bouton(ui, p, None, t.oui_retablir, Genre::Danger)).clicked() {
@@ -257,8 +273,10 @@ impl Parametres {
                 t.retablir,
                 t.retablir_explication,
                 |ui| {
-                    if bouton(ui, p, None, t.retablir_bouton, Genre::Danger).clicked() {
+                    let r = bouton(ui, p, None, t.retablir_bouton, Genre::Danger);
+                    if r.clicked() {
                         self.confirmer_retablir = true;
+                        self.focus_non = r.has_focus();
                     }
                 },
             );

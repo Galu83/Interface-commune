@@ -187,6 +187,9 @@ pub struct EtatSimple {
     logo: Option<TextureHandle>,
     /// Le bouton qui attend sa confirmation.
     confirmer: Option<String>,
+    /// Le bouton d'accent **sensible** qu'Entrée valide, et depuis quand il est là (l'horloge
+    /// d'egui) : une Entrée destinée à ce qu'il remplace ne compte pas.
+    accent_sensible: Option<(String, f64)>,
     /// La hauteur du contenu à la dernière image (points, marges comprises, au plus
     /// [`HAUTEUR_MAX`]).
     pub(crate) hauteur: f32,
@@ -200,6 +203,22 @@ impl EtatSimple {
     pub(crate) fn fenetre_neuve(&mut self) {
         self.logo = None;
         self.champ_pret = false;
+        self.accent_sensible = None;
+    }
+
+    /// Depuis combien de secondes le bouton qu'Entrée valide est là ; sans fin s'il n'est pas
+    /// sensible.
+    fn accent_montre_depuis(&mut self, s: &Simple, maintenant: f64) -> f64 {
+        let accent = s.boutons.iter().find(|b| b.genre == Genre::Accent && b.actif);
+        let Some(b) = accent.filter(|b| b.sensible) else {
+            self.accent_sensible = None;
+            return f64::INFINITY;
+        };
+        let connu = self.accent_sensible.take().filter(|(cle, _)| *cle == b.cle);
+        let (_, depuis) = self
+            .accent_sensible
+            .insert(connu.unwrap_or((b.cle.clone(), maintenant)));
+        maintenant - *depuis
     }
 
     fn synchroniser(&mut self, s: &Simple) {
@@ -455,9 +474,15 @@ fn boutons(ui: &mut Ui, p: &Palette, t: &Textes, s: &Simple, e: &mut EtatSimple)
                     (b.texte.as_str(), b.genre)
                 };
                 let dessiner = |ui: &mut Ui| dessin::bouton(ui, p, b.glyphe, texte, g);
+                // Chaque bouton a son numéro, et « Confirmer » le sien : il ne prend pas le focus
+                // de sa question, ni un bouton celui d'un autre, montré avant à la même place.
+                let numero = (b.cle.as_str(), attend);
                 // En rouge, il détruit ou il confirme : toujours sensible.
                 let r = ui
-                    .add_enabled_ui(b.actif, |ui| {
+                    .push_id(numero, |ui| {
+                        if !b.actif {
+                            ui.disable();
+                        }
                         if b.sensible || g == Genre::Danger {
                             dessin::sensible(ui, dessiner)
                         } else {
@@ -491,8 +516,8 @@ fn boutons(ui: &mut Ui, p: &Palette, t: &Textes, s: &Simple, e: &mut EtatSimple)
 fn valider(ui: &Ui, s: &Simple, e: &mut EtatSimple, clic: ClicBrut) -> Option<ClicSimple> {
     let entree = ui.input(|i| i.key_pressed(egui::Key::Enter));
     // Un bouton sensible est plus exigeant : ni touche tenue, ni focus posé à l'instant par un
-    // autre programme.
-    let sure = dessin::entree_valide(ui.ctx());
+    // autre programme, ni bouton qui vient de paraître.
+    let sure = dessin::entree_valide(ui.ctx(), e.accent_montre_depuis(s, ui.input(|i| i.time)));
     let boutons = s.boutons.iter().map(|b| BoutonVu {
         cle: &b.cle,
         par_entree: b.genre == Genre::Accent && b.actif && (sure || !b.sensible),
@@ -592,6 +617,39 @@ mod tests {
         };
         assert_eq!(ouvrir(annuler), "Lecture du matin");
         assert!(ouvrir(egui::Event::Text("encore".into())).contains("encore"));
+    }
+
+    /// Le même état sert quand la fenêtre se rouvre : son bouton d'accent sensible vient de paraître,
+    /// et l'horloge d'egui a pu repartir de zéro. Entrée attend, puis compte.
+    #[test]
+    fn rouverte_un_accent_sensible_attend_de_nouveau() {
+        let p = palette();
+        let s = Simple {
+            boutons: vec![BoutonSimple::new("installer", "Installer").accent().sensible()],
+            ..Default::default()
+        };
+        let mut e = EtatSimple::default();
+        for images_avant in [30, 0] {
+            let ctx = egui::Context::default();
+            (0..images_avant).for_each(|_| une_image(&ctx, vec![], |_| {}));
+            e.fenetre_neuve();
+            let mut rendus = 0;
+            for rang in 0..20 {
+                let gestes = if rang == 1 || rang == 10 {
+                    let mut relachee = entree();
+                    if let egui::Event::Key { pressed, .. } = &mut relachee {
+                        *pressed = false;
+                    }
+                    vec![entree(), relachee]
+                } else {
+                    vec![]
+                };
+                une_image(&ctx, gestes, |ui| {
+                    rendus += usize::from(dessiner_simple(ui, &p, &FRANCAIS, &s, &mut e).is_some());
+                });
+                assert_eq!(rendus, usize::from(rang >= 10), "image {rang}");
+            }
+        }
     }
 
     /// La hauteur suit le contenu, jusqu'au plafond.

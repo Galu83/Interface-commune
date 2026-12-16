@@ -48,7 +48,7 @@ mod tests {
     use crate::textes::FRANCAIS;
 
     /// « `<Logiciel>` x.y.z est prête » : titre, nouveautés, « Plus tard » puis « Installer
-    /// maintenant », qu'Entrée choisit.
+    /// maintenant », qu'Entrée choisit ; pas dans les premiers instants de la fenêtre.
     #[test]
     fn version_prete_toute_faite() {
         let id = crate::Identite {
@@ -75,9 +75,17 @@ mod tests {
                 rendu.push(c.cle);
             }
         };
+        // 0,1 s par image : ce premier Entrée, tapé ailleurs, arrive trop tôt.
         une_image(&ctx, vec![], &mut f);
         une_image(&ctx, vec![entree()], &mut f);
+        let mut relachee = entree();
+        if let egui::Event::Key { pressed, .. } = &mut relachee {
+            *pressed = false;
+        }
+        une_image(&ctx, vec![relachee], &mut f);
+        (0..5).for_each(|_| une_image(&ctx, vec![], &mut f));
+        une_image(&ctx, vec![entree()], &mut f);
         drop(f);
-        assert_eq!(rendu, [crate::cles::INSTALLER]);
+        assert_eq!(rendu, [crate::cles::INSTALLER], "une seule fois");
     }
 }

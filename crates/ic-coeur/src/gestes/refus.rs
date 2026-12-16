@@ -1,16 +1,17 @@
 //! Ce qu'un bouton sensible refuse (C-145) : quand une demande refusée mérite une ligne au
-//! journal, et ce qu'elle dit ; quelles touches ne comptent pas après un focus posé par un autre
-//! programme. Le refus lui-même est dans le dessin (`interface_commune::dessin::sensible`).
+//! journal, et ce qu'elle dit ; quelles touches ne comptent pas. Le refus lui-même est dans
+//! le dessin (`interface_commune::dessin::sensible`).
 
-/// Après un focus posé par un autre programme sur un bouton sensible, Entrée et Espace n'y font
-/// rien pendant ce temps (secondes).
+/// Entrée et Espace ne font rien sur un bouton sensible pendant ce temps (secondes), après un
+/// focus posé par un autre programme, un contrôle qui devient sensible sous le focus, ou le retour
+/// de la fenêtre au premier plan.
 ///
 /// **Un choix raisonné, pas une mesure** : assez long pour qu'une touche déjà partie vers autre
 /// chose ne compte pas, assez court pour que l'utilisateur d'un lecteur d'écran, qui entend
 /// d'abord le nom du bouton, ne le remarque pas.
 pub const DELAI_DU_FOCUS: f64 = 0.5;
 
-/// Un appui sur Entrée ou Espace est-il refusé, `depuis` secondes après ce focus ? `repetee` : la
+/// Un appui sur Entrée ou Espace est-il refusé, `depuis` secondes après ce départ ? `repetee` : la
 /// touche était déjà enfoncée (Windows la répète) ; il faut la relâcher, puis appuyer de nouveau.
 /// Un temps qui recule, ou qui n'est pas un nombre, refuse.
 pub fn touche_refusee(depuis: f64, repetee: bool) -> bool {

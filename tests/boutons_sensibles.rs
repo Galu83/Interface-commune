@@ -33,6 +33,9 @@ use interface_commune::{
 /// Ce que dessine une fenêtre imitée.
 type Dessin<'a> = Box<dyn FnMut(&mut Ui, &Palette) + 'a>;
 
+#[path = "boutons_sensibles/delai.rs"]
+mod delai;
+
 /// Une fenêtre imitée : le contexte d'egui, ce qu'elle dessine, et l'arbre de ses contrôles à la
 /// dernière image.
 struct Fenetre<'a> {
@@ -466,11 +469,16 @@ fn un_champ_sensible_ne_s_ecrit_que_par_l_utilisateur() {
         ui.add(egui::TextEdit::singleline(ordinaire));
         dessin::sensible(ui, |ui| ui.add(egui::TextEdit::singleline(protege)));
     });
-    let champs: Vec<_> = f
+    let mut champs: Vec<_> = f
         .noeuds
         .iter()
         .filter(|(_, n)| n.role() == Role::TextInput)
         .collect();
+    // L'arbre n'a pas d'ordre : de haut en bas.
+    champs.sort_by(|(_, a), (_, b)| {
+        let haut = |n: &Node| n.bounds().expect("une place").y0;
+        haut(a).total_cmp(&haut(b))
+    });
     let annonce = |a| {
         champs
             .iter()
@@ -580,7 +588,10 @@ impl Reglages for Essai {
         self.noter_l_action("rechercher");
     }
     fn pages(&self) -> Vec<Page> {
-        vec![Page::new("ecran", "Écran", '\u{E7F4}')]
+        vec![
+            Page::new("ecran", "Écran", '\u{E7F4}'),
+            Page::new("autre", "Autre", '\u{E7F4}'),
+        ]
     }
     fn dessiner_page(&self, _: &str, ui: &mut Ui, page: &mut Contexte) {
         if dessin::bouton(ui, page.palette, None, "Cloner", Genre::Normal).clicked() {
