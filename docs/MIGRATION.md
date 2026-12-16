@@ -1220,10 +1220,16 @@ if r.clicked() { … }
   essai qui envoie Entrée dès la première image attend donc une demi-seconde d'abord.
 - **Le numéro d'un contrôle sensible** n'est jamais celui du contrôle ordinaire dessiné avant à sa place :
   `sensible` donne le sien à son contenu. Il ne reprend donc pas le focus : après « Effacer », l'utilisateur
-  du clavier va à « Oui » par Tab ; donner le focus au choix sûr (« Non »), comme les Paramètres. Dans une
+  du clavier va à « Oui » par Tab ; donner le focus au choix sûr (« Non »), comme les Paramètres. Après sa réponse, ils le
+  rendent au bouton de la question, la touche une fois relâchée (tenue, elle la rouvrirait). Dans une
   fenêtre simple, « Confirmer » n'a plus le focus de sa question, et chaque bouton a le numéro de sa clé.
   **Deux contrôles sensibles** dessinés tour à tour à la même place ont le même numéro : les séparer par
-  `ui.push_id("effacer", |ui| dessin::sensible(ui, …))`.
+  `ui.push_id("effacer", |ui| dessin::sensible(ui, …))`. De même pour **une liste** : un numéro par ligne, tiré
+  de l'objet (sa clé), jamais de son rang ; sinon, la ligne effacée, la suivante prend sa place et son focus,
+  et l'Entrée d'après l'efface aussi. Dans une fenêtre simple, **une clé par objet** : « oublier-clavier » puis
+  « oublier-souris », pas deux fois « oublier ».
+- **Interdit** : poser soi-même le focus (`request_focus`) sur un bouton sensible. Rien ne l'y fait attendre :
+  l'Entrée que l'utilisateur destinait à autre chose le cliquerait. Le donner au choix sûr.
 - **Les numéros d'egui changent** dans les pages des Paramètres (chaque page a les siens) et dans `sensible` :
   un essai qui cherche un contrôle par son numéro le cherche par son nom.
 - **Les champs et les curseurs** : le pont activé, un autre programme pourra y écrire sans cliquer

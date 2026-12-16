@@ -917,7 +917,8 @@ Général, avec sa question).
 - `tests/boutons_rouges.rs` **refuse tout `Genre::Danger` de `src/` hors de `sensible`** : le « oui » oublié
   le fait échouer, et le premier bouton, s'il est rouge, s'ajoute à `PERMISES` avec sa raison. Un bouton
   sensible qui n'est pas rouge (installer, redémarrer, confirmer) lui échappe : y penser soi-même.
-  Le « non » est `bouton_non` : il prend le focus d'une question ouverte au clavier.
+  Le « non » est `bouton_non` : il prend le focus d'une question ouverte au clavier. Chaque question est un cas
+  de `Question` ; `bouton_qui_demande` et `repondue` l'ouvrent, la referment et rendent le focus à son bouton.
 - `crates/ic-coeur/src/parametres/pages.rs` : les mots de recherche de la carte (voir le n° 5).
 - `tests/boutons_sensibles.rs` : une ligne dans `parametres_effacer_et_retablir_sont_sensibles` (un
   programme n'obtient rien, la souris si) et dans `parametres_le_oui_n_a_pas_le_focus_de_sa_question`
@@ -939,8 +940,9 @@ mises à jour », page Mise à jour).
   (`aucun_interrupteur_oublie`). Un interrupteur qui ne coupe ni ne donne rien s'ajoute à `ORDINAIRES` avec sa
   raison. Un menu ou un bouton qui couperait une protection lui échappe : y penser soi-même.
 - `crates/ic-coeur/src/parametres/pages.rs` : son titre, dans les mots de recherche de sa page
-  (`PageCommune::page`). **L'oubli se voit** : `chaque_carte_a_son_mot_de_recherche`, pour toute carte et
-  toute section des pages communes (changement type n° 4 compris).
+  (`PageCommune::page`). **L'oubli se voit** : `chaque_carte_a_son_mot_de_recherche`, pour une
+  carte ou une section des pages communes dont le titre est écrit `t.nom` juste après l'icône (changement
+  type n° 4 compris). Un titre passé par une variable lui échappe : l'écrire `t.nom`.
 - `tests/compatibilite/api/la_racine.rs` (le champ neuf) ; `tests/references/logiciel.rs` (l'image de
   référence) ; `tests/boutons_sensibles.rs`, sur le modèle de
   `parametres_couper_les_recherches_et_annuler_sont_sensibles`.

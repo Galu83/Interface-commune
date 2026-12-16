@@ -389,12 +389,31 @@ restent permis.
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A12n-1 | majeur, 5a (bloquant) | racine | une seconde demande de focus, qu'egui écarte, efface le délai | corrigé selon nous : le greffon regarde où egui a mis le focus |
-| A12n-2 | moyen, 5a (bloquant par la note) | racine | un contrôle qui devient sensible sous le focus n'a pas de délai ; un « oui » prend le numéro et le focus de sa question | corrigé selon nous : le délai part aussi à ce moment, et chaque contrôle sensible a son numéro |
-| A12n-3 | mineur, 6 (bloquant par la note) | racine | une touche tenue depuis une autre fenêtre passe pour un appui neuf | corrigé selon nous : le délai part aussi au retour de la fenêtre ; le reste est déclaré |
-| A12n-4 | moyen, 4 (bloquant par la note) | racine | un interrupteur qui coupe une protection, oublié sans `sensible`, ne se voit nulle part | corrigé selon nous : `tests/oublis_des_parametres.rs`, changement type n° 5 |
-| A12n-5 | moyen, 5b (bloquant par la note) | racine | quatre fautes du délai passent tous les essais | corrigé selon nous : `tests/boutons_sensibles/delai.rs` |
+| A12n-1 | majeur, 5a (bloquant) | racine | une seconde demande de focus, qu'egui écarte, efface le délai | fermé (contrôle du suivi n° 13), commit 5074df5 : le greffon regarde où egui a mis le focus |
+| A12n-2 | moyen, 5a (bloquant par la note) | racine | un contrôle qui devient sensible sous le focus n'a pas de délai ; un « oui » prend le numéro et le focus de sa question | fermé (contrôle du suivi n° 13), commit 5074df5 : le délai part aussi à ce moment, et chaque contrôle sensible a son numéro |
+| A12n-3 | mineur, 6 (bloquant par la note) | racine | une touche tenue depuis une autre fenêtre passe pour un appui neuf | fermé (contrôle du suivi n° 13), commit 5074df5 : le délai part aussi au retour de la fenêtre ; le reste est déclaré |
+| A12n-4 | moyen, 4 (bloquant par la note) | racine | un interrupteur qui coupe une protection, oublié sans `sensible`, ne se voit nulle part | fermé (contrôle du suivi n° 13), commit 5074df5 : `tests/oublis_des_parametres.rs`, changement type n° 5 |
+| A12n-5 | moyen, 5b (bloquant par la note) | racine | quatre fautes du délai passent tous les essais | fermé (contrôle du suivi n° 13), commit 5074df5 : `tests/boutons_sensibles/delai.rs` |
 
 Remarques traitées dans la même passe : R-1 (une touche tenue ouvrait une question et la confirmait : elle ne
 confirme plus jamais) et R-2 (un mot de recherche oublié dans `parametres/pages.rs` : un essai le voit, et le §15 de
 l'organigramme cite le fichier).
+
+**Contrôle du 16 déc., sur `main` 9c259c4** (diff 539feb9..9c259c4) : `docs/audits/2026-12-16-suivi-13-controle.md`.
+**À la hauteur** : A12n-1 à A12n-5, R-1 et R-2 sont fermés, la note est 9,5. Les trois passages GitHub
+(49721244130, 49721244737, 49721248034), déclarés dans le rapport, ont été lus réussis par l'Atelier Master. **Le
+blocage des versions publiques est levé sur 9c259c4** ; 4ea380e, 6cbda06 et e77f8cb restent permis ; fe61251,
+9a349be, 922ff10 et 539feb9 ne le sont pas.
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A13c-1 | mineur, 5a | racine | après « Non » au clavier, le focus est perdu ; Tab repart de la recherche | ouvert ; corrigé selon nous : le focus revient au bouton de la question, la touche une fois relâchée |
+| A13c-2 | mineur, 5b | racine | aucun essai ne tient la remise à zéro de l'heure de l'accent (`simple.rs`) | ouvert ; corrigé selon nous : `fenetre_simple_un_accent_sensible_revenu_attend_de_nouveau` |
+
+**Décision de l'Atelier Master sur la baisse des notes** : 5a et 5b sont un demi-point sous le contrôle du n° 12,
+mais la règle compte la baisse « entre deux audits », donc depuis le n° 13 : aucune baisse. En contrepartie,
+A13c-1 et A13c-2 doivent être corrigés avant le prochain audit : s'ils restent ouverts, il les jugera bloquants.
+
+Remarques traitées dans la même passe, dans les textes : R-1 (le délai de répétition « plus long que celui
+d'origine »), R-2 (un numéro par ligne d'une liste, une clé par objet), R-3 (ne jamais poser soi-même le focus sur
+un bouton sensible) et R-4 (ce que l'essai des mots de recherche lit vraiment, au §15).
