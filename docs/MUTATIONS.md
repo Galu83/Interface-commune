@@ -170,6 +170,21 @@ suivants (74a3fec, 922ff10) ne touchent aucun de ces fichiers.
 Les deux non vues sont équivalentes : elles changent le nom du greffon (`debug_name`), qu'egui ne
 donne qu'à ses mesures de performance.
 
+### Relance du 16 décembre 2026 : le délai du focus corrigé (treizième audit de suivi)
+
+Sur a5a23a7, depuis une copie `git archive` hors du dépôt, `--jobs 2`, `--timeout 60`, par morceaux
+(`--shard`) :
+
+| Fichier | Essais lancés | Mutations | Vues | Ne compilent pas |
+|---|---|---|---|---|
+| `crates/ic-coeur/src/gestes/refus.rs` | ceux d'`ic-coeur` | 11 | 11 (100 %) | 0 |
+| `src/dessin/controles/sensible.rs` (racine) | `tests/boutons_sensibles.rs` seulement | 27 | 20 sur 21 | 6 |
+| `src/dessin/controles/sensible/focus.rs` (racine) | `tests/boutons_sensibles.rs` seulement | 38 | 31 sur 33 | 5 |
+
+Celle de `sensible.rs` (`est_dessine` toujours faux) a depuis son essai,
+`rien_n_est_retenu_pour_un_controle_deja_dessine` : posée à la main, il la voit. Les deux de `focus.rs`
+sont équivalentes (le nom du greffon, comme plus haut).
+
 ### Les mutations équivalentes (aucune entrée ne change le résultat)
 
 - **`placement/pixels.rs`, `aire`, les deux `> 0` en `>= 0`** : un côté nul donne un produit nul,

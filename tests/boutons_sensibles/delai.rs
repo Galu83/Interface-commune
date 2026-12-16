@@ -265,6 +265,23 @@ fn la_touche_refusee_ne_va_pas_au_reste_de_la_fenetre() {
     }
 }
 
+/// Le contrôle ordinaire qui a le focus est déjà dessiné : il ne peut plus devenir sensible dans
+/// cette image. Un contenu sensible qui lit lui-même Entrée la reçoit donc.
+#[test]
+fn rien_n_est_retenu_pour_un_controle_deja_dessine() {
+    let recues = Cell::new(0);
+    let mut f = Fenetre::new(|ui, p| {
+        dessin::bouton(ui, p, None, "Ordinaire", Genre::Normal);
+        let recue = dessin::sensible(ui, |ui| ui.input(|i| i.key_pressed(Key::Enter)));
+        recues.set(recues.get() + u32::from(recue));
+    });
+    f.image(appui(Key::Tab));
+    f.calme();
+    assert_eq!(f.focus, Some(f.trouve("Ordinaire").0));
+    f.image(appui(Key::Enter));
+    assert_eq!(recues.get(), 1);
+}
+
 /// Un bouton sensible dessiné à la place d'un bouton ordinaire a son propre numéro : il ne prend ni
 /// son focus, ni l'appui destiné à l'autre.
 #[test]
