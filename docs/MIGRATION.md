@@ -1215,6 +1215,9 @@ if r.clicked() { … }
 - **Le focus** : quand un autre programme le pose sur un bouton sensible, quand le contrôle qui a le focus
   devient sensible, ou quand la fenêtre revient au premier plan, Entrée et Espace n'y font rien pendant
   500 ms. Une touche tenue n'y clique qu'une fois. Rien à faire ; Tab et la souris n'attendent pas.
+- **Dans une fenêtre simple**, Entrée valide de partout le bouton d'accent. S'il est sensible et vient de
+  paraître, elle attend aussi 500 ms : par exemple « Installer maintenant » à l'ouverture de « est prête ». Un
+  essai qui envoie Entrée dès la première image attend donc une demi-seconde d'abord.
 - **Le numéro d'un contrôle sensible** n'est jamais celui du contrôle ordinaire dessiné avant à sa place :
   `sensible` donne le sien à son contenu. Il ne reprend donc pas le focus : après « Effacer », l'utilisateur
   du clavier va à « Oui » par Tab ; donner le focus au choix sûr (« Non »), comme les Paramètres. Dans une
