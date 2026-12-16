@@ -144,7 +144,8 @@ fn recherches(
         t.chercher_mises_a_jour,
         explication,
         |ui| {
-            interrupteur_ecrit(ui, p, t, &mut v);
+            // Couper les recherches, c'est ne plus recevoir les corrections de sécurité.
+            dessin::sensible(ui, |ui| interrupteur_ecrit(ui, p, t, &mut v));
         },
     );
     (v != actif).then_some((

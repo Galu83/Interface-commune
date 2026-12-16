@@ -57,7 +57,11 @@ impl Parametres {
                 ui.label(remplir(t.modifie, &[&a.titre]));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     fermer = dessin::bouton_icone(ui, p, icones::FERMER, t.fermer).clicked();
-                    annuler = bouton(ui, p, Some(icones::ANNULER), t.annuler, Genre::Normal).clicked();
+                    // Défaire peut redonner un accès que l'utilisateur vient de couper, et d'ici on
+                    // ne sait pas lequel des réglages en donne un : sensible pour tous.
+                    annuler = dessin::sensible(ui, |ui| {
+                        bouton(ui, p, Some(icones::ANNULER), t.annuler, Genre::Normal).clicked()
+                    });
                 });
             });
         });

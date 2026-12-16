@@ -1217,11 +1217,15 @@ if r.clicked() { … }
 - **Les champs et les curseurs** : le pont activé, un autre programme pourra y écrire sans cliquer
   (`SetValue`). Pour chacun, dire dans le `SECURITE.md` du logiciel ce qu'un texte changé peut faire, et si
   un bouton sensible le valide. Un secret ne s'affiche jamais en clair : un champ de mot de passe
-  (`TextEdit::password(true)`) ne donne que des points.
+  (`TextEdit::password(true)`) ne donne que des points. Un champ qui agit tout seul (enregistré en
+  quittant la case) va dans `sensible(ui, |ui| ui.add(TextEdit…))` : un autre programme n'y écrit plus,
+  le clavier et le collage marchent. Le prix : un lecteur d'écran n'y écrit pas non plus à la place de
+  l'utilisateur.
 - **Relire pour de vrai** : chaque bouton, interrupteur et champ du logiciel, un par un. Une recherche de
   texte en oublie.
-- **Déjà faits par la bibliothèque** : « Installer maintenant » (aussi dans la fenêtre « est prête »), « Redémarrer maintenant »,
-  « Conserver », « Oui, effacer », « Oui, rétablir », le bouton qui confirme l'alerte du volet, et
+- **Déjà faits par la bibliothèque** : « Installer maintenant » (aussi dans la fenêtre « est prête »),
+  « Redémarrer maintenant », « Conserver », « Oui, effacer », « Oui, rétablir », l'interrupteur des
+  recherches de mises à jour, « Annuler » un réglage, le bouton qui confirme l'alerte du volet, et
   dans une fenêtre simple les boutons `danger()` et le « Confirmer » de `confirmer(…)`.
 - **Une brique du volet** ne se marque pas. Celle qui doit l'être devient un `Brique::ChoixIllustre`
   avec `confirmer`. Le petit bouton d'une brique « appareil » (« Oublier »), lui, se marque :

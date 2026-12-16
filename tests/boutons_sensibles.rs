@@ -457,6 +457,47 @@ fn les_autres_actions_qui_agissent_sont_refusees() {
     assert_eq!(valeurs.each_ref().map(Cell::get), [9.0, 5.0]);
 }
 
+/// Un champ de texte placé dans `sensible` : un autre programme n'y écrit rien, l'utilisateur si.
+#[test]
+fn un_champ_sensible_ne_s_ecrit_que_par_l_utilisateur() {
+    let textes = RefCell::new(["mimosa".to_string(), "mimosa".to_string()]);
+    let mut f = Fenetre::new(|ui, _| {
+        let [ordinaire, protege] = &mut *textes.borrow_mut();
+        ui.add(egui::TextEdit::singleline(ordinaire));
+        dessin::sensible(ui, |ui| ui.add(egui::TextEdit::singleline(protege)));
+    });
+    let champs: Vec<_> = f
+        .noeuds
+        .iter()
+        .filter(|(_, n)| n.role() == Role::TextInput)
+        .collect();
+    let annonce = |a| {
+        champs
+            .iter()
+            .map(|(_, n)| n.supports_action(a))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(annonce(Action::SetValue), [true, false], "l'écriture annoncée");
+    let buts: Vec<NodeId> = champs.iter().map(|(id, _)| *id).collect();
+    for (action, ecrit) in [
+        (Action::SetValue, "tulipe"),
+        (Action::ReplaceSelectedText, "lilas"),
+    ] {
+        for but in &buts {
+            let texte = Some(ActionData::Value(ecrit.into()));
+            f.image(vec![demande(*but, Action::Focus, None)]);
+            f.image(vec![demande(*but, action, texte)]);
+            f.calme();
+        }
+        let [ordinaire, protege] = &*textes.borrow();
+        assert!(ordinaire.contains(ecrit), "{action:?} : {ordinaire}");
+        assert_eq!(protege, "mimosa", "{action:?}");
+    }
+    f.image(vec![demande(buts[1], Action::Focus, None)]);
+    f.image(vec![Event::Text("rose".into())]);
+    assert!(textes.borrow()[1].contains("rose"), "l'utilisateur écrit");
+}
+
 /// Un refus s'écrit au journal branché, sans le texte du bouton ; un clic ordinaire ou le
 /// focus n'écrivent rien.
 #[test]
@@ -554,6 +595,7 @@ impl Reglages for Essai {
         Communs {
             mise_a_jour: self.mise_a_jour.clone(),
             journal_effacable: true,
+            recherches: Some(true),
             ..Default::default()
         }
     }
@@ -677,6 +719,19 @@ fn parametres_installer_est_sensible_et_rechercher_ordinaire() {
     let s = RefCell::new(Parametres::new(&l, Some("mise_a_jour")));
     parametres(&l, &s).clic_d_un_programme(t.rechercher_mise_a_jour);
     assert_eq!(l.recues(), ["rechercher"]);
+}
+
+/// Couper les recherches coupe les corrections de sécurité, et « Annuler » peut rendre un accès que
+/// l'utilisateur vient de couper : sensibles tous les deux.
+#[test]
+fn parametres_couper_les_recherches_et_annuler_sont_sensibles() {
+    let t = &textes::FRANCAIS;
+    let l = Essai::new(EtatMiseAJour::Inconnu);
+    let s = RefCell::new(Parametres::new(&l, Some("mise_a_jour")));
+    let mut f = parametres(&l, &s);
+    let envoi = |v: bool| format!("{} = {:?}", cles::RECHERCHES, Valeur::Booleen(v));
+    sensible(&mut f, &l, t.active, &envoi(false));
+    sensible(&mut f, &l, t.annuler, &envoi(true));
 }
 
 #[test]

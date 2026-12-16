@@ -122,7 +122,7 @@ clavier. egui change cette demande en clic quand il crée le bouton. La garde es
 | Dans une fenêtre simple, Entrée valide le bouton d'accent de partout. S'il est sensible : pas pendant 500 ms après un focus posé par un autre programme n'importe où dans la fenêtre, et jamais par une touche tenue | `src/dessin/toutes_faites/simple.rs`, `valider`, `src/dessin/controles/sensible/focus.rs`, `entree_valide` | `tests/boutons_sensibles.rs`, `fenetre_simple_entree_de_loin_attend_aussi` |
 | Un bouton sensible n'annonce plus aux lecteurs d'écran les actions qu'il refuse (« cliquer ») ; il annonce toujours le focus | `src/dessin/controles/sensible.rs`, `taire_les_actions` | `tests/boutons_sensibles.rs`, `un_bouton_sensible_n_annonce_plus_cliquer`, `src/dessin/controles/sensible.rs`, `on_n_annonce_plus_que_ce_qui_marche` |
 | Un champ de mot de passe d'egui ne donne que des points à un lecteur d'écran, aussi pendant la frappe | egui (`TextEdit::password`) | `tests/boutons_sensibles.rs`, `un_mot_de_passe_ne_se_lit_pas_dans_l_arbre` |
-| Sont sensibles dans la bibliothèque : « Installer maintenant » (Paramètres et fenêtre « est prête »), « Redémarrer maintenant », « Conserver », « Oui, effacer » (le journal), « Oui, rétablir » (les réglages), le bouton qui confirme l'alerte du volet, les boutons rouges d'une fenêtre simple (« Confirmer » compris) et ceux que le logiciel marque (`BoutonSimple::sensible`) | `src/dessin/parametres/mise_a_jour.rs`, `bulles.rs`, `general.rs`, `src/dessin/alerte.rs`, `src/dessin/toutes_faites/simple.rs`, `prete.rs` | `tests/boutons_sensibles.rs`, `parametres_…`, `volet_confirmer_est_sensible`, `fenetre_simple_les_boutons_rouges_sont_sensibles`, `fenetre_simple_un_bouton_marque_est_sensible` |
+| Sont sensibles dans la bibliothèque : « Installer maintenant » (Paramètres et fenêtre « est prête »), « Redémarrer maintenant », « Conserver », « Oui, effacer » (le journal), « Oui, rétablir » (les réglages), l'interrupteur des recherches de mises à jour (le couper retient les corrections de sécurité), « Annuler » un réglage (il peut rendre un accès que l'utilisateur vient de couper), le bouton qui confirme l'alerte du volet, les boutons rouges d'une fenêtre simple (« Confirmer » compris) et ceux que le logiciel marque (`BoutonSimple::sensible`) | `src/dessin/parametres/mise_a_jour.rs`, `bulles.rs`, `general.rs`, `src/dessin/alerte.rs`, `src/dessin/toutes_faites/simple.rs`, `prete.rs` | `tests/boutons_sensibles.rs`, `parametres_…`, `volet_confirmer_est_sensible`, `fenetre_simple_les_boutons_rouges_sont_sensibles`, `fenetre_simple_un_bouton_marque_est_sensible` |
 | Un bouton rouge (`Genre::Danger`) ajouté sans `sensible` ne passe pas : chaque ligne de `src/` qui nomme ce genre est dans un `sensible(…)`, ou dans une liste de huit lignes, chacune avec sa raison (celles qui ne font que poser la question, et le dessin lui-même) | `src/dessin/` | `tests/boutons_rouges.rs`, `aucun_bouton_rouge_hors_de_sensible`, `un_bouton_rouge_oublie_se_voit` |
 | Une question restée ouverte (« effacer ? », « rétablir ? ») se referme quand la page change par la navigation, par `aller_a`, par `aller_a_par_recherche`, ou parce que la page montrée a disparu : son « oui » n'attend pas sur une page qu'on ne regarde plus. Pas tenu : un logiciel qui écrit lui-même le champ public `Parametres::page` laisse la question ouverte ; il passe par `aller_a` | `src/dessin/parametres.rs`, `montrer_la_page` | `tests/boutons_sensibles.rs`, `la_question_effacer_se_referme_en_changeant_de_page`, `la_question_retablir_se_referme_en_changeant_de_page` ; la page disparue : `tests/sans_fenetre_parametres/navigation.rs`, `une_page_disparue_referme_les_questions` |
 | Pendant les premiers instants du volet, aucun geste ne compte, réglages compris | `src/bords/fenetres/volet.rs`, `gestes_permis`, `src/bords/fenetres/volet/app.rs`, `ui`, `src/dessin/volet.rs`, `volet` | `src/bords/fenetres/volet/essais_de_la_garde.rs`, `la_garde_retient_aussi_les_reglages`, `src/bords/fenetres/volet/demandes/essais.rs`, `la_fenetre_ne_laisse_changer_un_reglage_que_la_garde_levee` |
@@ -261,7 +261,9 @@ Dit franchement :
     besoin). Entrée et Espace n'y font rien pendant 500 ms ; **après**, un appui de l'utilisateur qui
     croit être ailleurs fait partir le bouton. Le contour de focus se voit ;
   - ce qui n'est pas marqué : les briques du volet, les lignes du petit menu (« Quitter » compris)
-    et les interrupteurs des Paramètres sont ordinaires, pour qu'un lecteur d'écran s'en serve.
+    et les interrupteurs des Paramètres sont ordinaires, pour qu'un lecteur d'écran s'en serve, sauf
+    celui des recherches de mises à jour (le couper retient les corrections de sécurité). Un logiciel
+    marque les siens, s'ils donnent un accès ou coupent une protection.
     Dans le volet et le petit menu, `GARDE` les refuse pendant les 250 premières millisecondes,
     quelle que soit l'origine du clic, réglages compris (`src/dessin/volet.rs`, `volet` ;
     `la_garde_retient_aussi_les_reglages`) ; après, ils comptent. Un logiciel ne peut pas marquer
@@ -281,7 +283,8 @@ Dit franchement :
     (`SetValue`), sans lui donner le focus, et déplacer un curseur. Ici : la recherche des Paramètres, le
     champ d'une fenêtre simple, le texte d'un rapport que l'utilisateur relit. Aucun n'agit sans
     un bouton. Chaque logiciel dit, pour les siens, ce qu'un texte changé peut faire et si un bouton
-    sensible le valide (`docs/MIGRATION.md`, « Les boutons sensibles ») ;
+    sensible le valide (`docs/MIGRATION.md`, « Les boutons sensibles »). Un champ placé dans
+    `sensible` refuse cette écriture (`un_champ_sensible_ne_s_ecrit_que_par_l_utilisateur`) ;
   - un **vrai lecteur d'écran** n'a pas été essayé. Un bouton sensible n'annonce plus « cliquer » : si un
     lecteur n'active un bouton que par cette demande, et jamais par la touche, le bouton lui devient
     inaccessible. À essayer avant d'activer le pont, et à revoir si c'est le cas.
