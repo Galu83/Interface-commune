@@ -16,15 +16,15 @@ use std::cell::{Cell, RefCell};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, ThreadId};
 
-use egui::accesskit::{Action, ActionData, ActionRequest, Node, NodeId, TreeId};
-use egui::{Event, Key, Modifiers, PointerButton, Pos2, Ui};
+use egui::accesskit::{Action, ActionData, ActionRequest, Node, NodeId, Role, TreeId};
+use egui::{Event, Key, Modifiers, PointerButton, Pos2, Ui, ViewportId, ViewportInfo};
 use interface_commune::alerte::Alerte;
 use interface_commune::briques::{Brique, Case};
 use interface_commune::dessin::{self, Genre};
 use interface_commune::parametres::{Contexte, Parametres};
 use interface_commune::surface::{self, Choisi};
 use interface_commune::theme::Surface;
-use interface_commune::toutes_faites::{BoutonSimple, EtatSimple, Simple, dessiner_simple};
+use interface_commune::toutes_faites::{BoutonSimple, Champ, EtatSimple, Simple, dessiner_simple};
 use interface_commune::{
     Communs, Etat, EtatMiseAJour, GenreEtat, Identite, Logiciel, Page, Palette, Reglages, Valeur, apparence,
     cles, polices, sonde, textes,
@@ -42,6 +42,8 @@ struct Fenetre<'a> {
     noeuds: Vec<(NodeId, Node)>,
     focus: Option<NodeId>,
     temps: f64,
+    /// La fenêtre d'egui où passent les images.
+    laquelle: ViewportId,
 }
 
 impl<'a> Fenetre<'a> {
@@ -58,6 +60,7 @@ impl<'a> Fenetre<'a> {
             noeuds: Vec::new(),
             focus: None,
             temps: 0.0,
+            laquelle: ViewportId::ROOT,
         };
         f.calme();
         f
@@ -70,6 +73,11 @@ impl<'a> Fenetre<'a> {
             screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(920.0, 1600.0))),
             time: Some(self.temps),
             events,
+            viewport_id: self.laquelle,
+            viewports: [ViewportId::ROOT, autre_fenetre()]
+                .map(|v| (v, ViewportInfo::default()))
+                .into_iter()
+                .collect(),
             ..Default::default()
         };
         let (p, dessin) = (&self.palette, &mut self.dessin);
@@ -140,13 +148,17 @@ impl<'a> Fenetre<'a> {
 }
 
 fn appui(key: Key) -> Vec<Event> {
+    appui_avec(key, Modifiers::NONE)
+}
+
+fn appui_avec(key: Key, modifiers: Modifiers) -> Vec<Event> {
     [true, false]
         .map(|pressed| Event::Key {
             key,
             physical_key: None,
             pressed,
             repeat: false,
-            modifiers: Modifiers::NONE,
+            modifiers,
         })
         .to_vec()
 }
@@ -232,6 +244,191 @@ fn le_focus_passe() {
     assert_eq!(clics[1].get(), 1);
 }
 
+/// Une seconde fenêtre du même contexte.
+fn autre_fenetre() -> ViewportId {
+    ViewportId::from_hash_of("une autre")
+}
+
+/// Chaque fenêtre a son focus : celui qu'un programme pose dans l'une ne retient rien dans l'autre,
+/// et n'y est pas oublié.
+#[test]
+fn le_delai_ne_vaut_que_dans_sa_fenetre() {
+    let (clics, montre) = ([const { Cell::new(0) }; 3], Cell::new(true));
+    let mut f = trois_boutons(&clics, &montre);
+    f.laquelle = autre_fenetre();
+    f.calme();
+    // Par Tab, l'utilisateur est sur « Sensible » dans l'autre fenêtre.
+    f.image(appui(Key::Tab));
+    f.image(appui(Key::Tab));
+    assert_eq!(f.focus, Some(f.trouve("Sensible").0));
+    // Chaque fenêtre a ses numéros : une image dans la première, pour y viser son bouton.
+    f.laquelle = ViewportId::ROOT;
+    f.image(Vec::new());
+    focus_d_un_programme(&mut f, Vec::new());
+    let sensible = f.trouve("Sensible").0;
+    assert_eq!(f.focus, Some(sensible), "le focus est posé dans la première");
+    f.laquelle = autre_fenetre();
+    f.image(appui(Key::Enter));
+    assert_eq!(clics[1].get(), 1, "rien à attendre dans l'autre fenêtre");
+    f.laquelle = ViewportId::ROOT;
+    f.image(appui(Key::Enter));
+    assert_eq!(f.focus, Some(sensible));
+    assert_eq!(clics[1].get(), 1, "toujours retenu dans la première");
+}
+
+/// Une touche tenue : Windows répète l'appui.
+fn enfoncee(key: Key) -> Vec<Event> {
+    appui(key).into_iter().take(1).collect()
+}
+
+/// Un autre programme pose le focus sur « Sensible », cette fenêtre déjà ouverte.
+fn focus_d_un_programme(f: &mut Fenetre, avec: Vec<Event>) {
+    let mut events = vec![demande(f.trouve("Sensible").0, Action::Focus, None)];
+    events.extend(avec);
+    f.image(events);
+}
+
+/// Le focus et la touche dans la même image, puis pendant tout le délai : rien ne part. Un nouvel
+/// appui après le délai marche, et le bouton ordinaire n'attend jamais.
+#[test]
+fn le_focus_d_un_programme_fait_attendre_entree_et_espace() {
+    for touche in [Key::Enter, Key::Space] {
+        let (clics, montre) = ([const { Cell::new(0) }; 3], Cell::new(true));
+        let mut f = trois_boutons(&clics, &montre);
+        focus_d_un_programme(&mut f, appui(touche));
+        // 0,1 s par image : 0,1 à 0,4 s après la demande.
+        (0..4).for_each(|_| f.image(appui(touche)));
+        assert_eq!(clics[1].get(), 0, "{touche:?} avant le délai");
+        f.image(Vec::new());
+        f.image(appui(touche));
+        assert_eq!(clics[1].get(), 1, "{touche:?} après le délai");
+        // Dessinés avant et après le bouton sensible : la garde leur rend leurs touches.
+        for ordinaire in ["Avant", "Après"] {
+            let but = f.trouve(ordinaire).0;
+            f.image([vec![demande(but, Action::Focus, None)], appui(touche)].concat());
+        }
+        assert_eq!(clics.each_ref().map(Cell::get), [1, 1, 1], "{touche:?}");
+    }
+}
+
+/// Une touche déjà enfoncée quand le focus arrive ne compte jamais, même répétée longtemps après
+/// le délai ; relâchée puis pressée de nouveau, elle compte.
+#[test]
+fn une_touche_tenue_ne_clique_pas_apres_le_delai() {
+    for touche in [Key::Enter, Key::Space] {
+        for avant_le_focus in [true, false] {
+            let (clics, montre) = ([const { Cell::new(0) }; 3], Cell::new(true));
+            let mut f = trois_boutons(&clics, &montre);
+            if avant_le_focus {
+                f.image(enfoncee(touche));
+            }
+            focus_d_un_programme(&mut f, enfoncee(touche));
+            (0..20).for_each(|_| f.image(enfoncee(touche)));
+            assert_eq!(clics[1].get(), 0, "{touche:?} tenue");
+            f.image(appui(touche).into_iter().skip(1).collect());
+            f.image(appui(touche));
+            assert_eq!(clics[1].get(), 1, "{touche:?} pressée de nouveau");
+        }
+    }
+}
+
+/// Un programme qui redemande le focus en boucle fait repartir le délai : rien ne part tant qu'il
+/// insiste.
+#[test]
+fn le_focus_redemande_en_boucle_fait_repartir_le_delai() {
+    let (clics, montre) = ([const { Cell::new(0) }; 3], Cell::new(true));
+    let mut f = trois_boutons(&clics, &montre);
+    (0..10).for_each(|_| {
+        focus_d_un_programme(&mut f, Vec::new());
+        (0..3).for_each(|_| f.image(appui(Key::Enter)));
+    });
+    assert_eq!(clics[1].get(), 0);
+    f.calme();
+    f.image(appui(Key::Enter));
+    assert_eq!(clics[1].get(), 1);
+}
+
+/// La demande arrive à une image où le bouton n'est pas dessiné : le délai compte quand même.
+#[test]
+fn le_focus_demande_pendant_que_le_bouton_est_cache() {
+    let (clics, montre) = ([const { Cell::new(0) }; 3], Cell::new(true));
+    let mut f = trois_boutons(&clics, &montre);
+    let (sensible, _) = f.trouve("Sensible");
+    montre.set(false);
+    f.image(vec![demande(sensible, Action::Focus, None)]);
+    montre.set(true);
+    f.image(appui(Key::Enter));
+    assert_eq!(f.focus, Some(sensible), "le bouton revient avec le focus");
+    assert_eq!(clics[1].get(), 0);
+}
+
+/// Le focus de l'utilisateur n'attend pas : par Tab, dès l'image d'après ; à la souris, pas de
+/// délai non plus. Et celui qu'il reprend par Tab efface celui du programme.
+#[test]
+fn le_focus_de_l_utilisateur_n_attend_pas() {
+    let (clics, montre) = ([const { Cell::new(0) }; 3], Cell::new(true));
+    let mut f = trois_boutons(&clics, &montre);
+    f.clavier("Sensible", Key::Enter);
+    assert_eq!(clics[1].get(), 1, "par Tab");
+    let pos = f.trouve("Sensible").1;
+    focus_d_un_programme(&mut f, Vec::new());
+    let bouton = |pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    f.image(vec![Event::PointerMoved(pos), bouton(true)]);
+    f.image(vec![bouton(false)]);
+    assert_eq!(clics[1].get(), 2, "un clic de souris passe pendant le délai");
+    // Le programme pose le focus, l'utilisateur en part par Tab et y revient aussitôt.
+    let (sensible, _) = f.trouve("Sensible");
+    focus_d_un_programme(&mut f, Vec::new());
+    f.image(appui(Key::Tab));
+    assert_ne!(f.focus, Some(sensible));
+    f.image(appui_avec(Key::Tab, Modifiers::SHIFT));
+    f.image(appui(Key::Enter));
+    assert_eq!(f.focus, Some(sensible));
+    assert_eq!(clics[1].get(), 3, "revenu par Tab, 0,3 s après la demande");
+}
+
+/// L'arbre donné aux lecteurs d'écran n'annonce pas ce qui est refusé, et garde le focus.
+#[test]
+fn un_bouton_sensible_n_annonce_plus_cliquer() {
+    let (clics, montre) = ([const { Cell::new(0) }; 3], Cell::new(true));
+    let f = trois_boutons(&clics, &montre);
+    for (nom, clic) in [("Avant", true), ("Sensible", false), ("Après", true)] {
+        let but = f.trouve(nom).0;
+        let (_, n) = f.noeuds.iter().find(|(id, _)| *id == but).expect("un nœud");
+        assert_eq!(n.supports_action(Action::Click), clic, "« {nom} »");
+        assert!(n.supports_action(Action::Focus), "« {nom} »");
+    }
+}
+
+/// Un champ de mot de passe n'annonce que des points, partout dans l'arbre ; un champ ordinaire
+/// annonce son texte. Les deux textes sont inventés.
+#[test]
+fn un_mot_de_passe_ne_se_lit_pas_dans_l_arbre() {
+    let textes = RefCell::new(["mimosa".to_string(), "tulipe".to_string()]);
+    let mut f = Fenetre::new(|ui, _| {
+        let [clair, secret] = &mut *textes.borrow_mut();
+        ui.add(egui::TextEdit::singleline(clair));
+        ui.add(egui::TextEdit::singleline(secret).password(true));
+    });
+    let arbre = format!("{:?}", f.noeuds);
+    assert!(arbre.contains("mimosa"), "le champ ordinaire se lit");
+    assert!(!arbre.contains("tulipe"), "{arbre}");
+    // Pendant et après la frappe non plus.
+    for _ in 0..2 {
+        f.image(appui(Key::Tab));
+        f.image(Vec::new());
+    }
+    f.image(vec![Event::Text("rouge".into())]);
+    assert!(textes.borrow()[1].contains("rouge"), "on écrit dans le secret");
+    let arbre = format!("{:?}", f.noeuds);
+    assert!(!arbre.contains("tulipe") && !arbre.contains("rouge"), "{arbre}");
+}
+
 /// Ce qui change une valeur sans la souris vaut un clic.
 #[test]
 fn les_autres_actions_qui_agissent_sont_refusees() {
@@ -286,6 +483,8 @@ fn un_refus_va_au_journal_sans_le_texte_du_bouton() {
     // Aller au bouton n'est pas le cliquer.
     let (sensible, _) = f.trouve("Sensible");
     f.image(vec![demande(sensible, Action::Focus, None)]);
+    // Une touche de l'utilisateur, arrivée trop tôt, n'est pas la demande d'un programme.
+    f.image(appui(Key::Enter));
     assert!(de_ce_fil().is_empty(), "{:?}", de_ce_fil());
     (0..5).for_each(|_| f.clic_d_un_programme("Sensible"));
     let notees = de_ce_fil();
@@ -562,4 +761,91 @@ fn fenetre_simple_les_boutons_rouges_sont_sensibles() {
     f.souris(t.confirmer);
     f.souris("Effacer");
     assert_eq!(rendus.take(), ["oublier", "effacer"]);
+}
+
+/// Un bouton qui donne un accès sans être rouge, et « Installer maintenant » de la fenêtre « est
+/// prête » : sensibles. Entrée les valide, sauf juste après un focus posé par un programme.
+#[test]
+fn fenetre_simple_un_bouton_marque_est_sensible() {
+    let t = &textes::FRANCAIS;
+    let l = Essai::new(EtatMiseAJour::Inconnu);
+    let choix = Simple {
+        titre: "Exemple".into(),
+        boutons: vec![
+            BoutonSimple::new("annuler", "Annuler"),
+            BoutonSimple::new("code", "123 456").sensible(),
+            BoutonSimple::new("permettre", "Permettre").accent().sensible(),
+        ],
+        ..Default::default()
+    };
+    let prete = Simple::version_prete(l.identite(), t, "2.0.0", &[]);
+    for (contenu, ordinaire, marques) in [
+        (
+            choix,
+            ("annuler", "Annuler"),
+            vec![("code", "123 456"), ("permettre", "Permettre")],
+        ),
+        (
+            prete,
+            ("plus_tard", t.plus_tard),
+            vec![(cles::INSTALLER, t.installer_maintenant)],
+        ),
+    ] {
+        let (mut etat, rendus) = (EtatSimple::default(), RefCell::new(Vec::new()));
+        let mut f = Fenetre::new(|ui, p| {
+            let clic = dessiner_simple(ui, p, t, &contenu, &mut etat);
+            rendus.borrow_mut().extend(clic.map(|c| c.cle));
+        });
+        f.clic_d_un_programme(ordinaire.1);
+        assert_eq!(rendus.take(), [ordinaire.0]);
+        for (cle, texte) in marques {
+            f.clic_d_un_programme(texte);
+            assert!(rendus.borrow().is_empty(), "« {texte} » cliqué par un programme");
+            f.souris(texte);
+            assert_eq!(rendus.take(), [cle]);
+            // Le focus posé dessus, puis Entrée aussitôt : ni lui, ni le bouton d'accent.
+            let pose = demande(f.trouve(texte).0, Action::Focus, None);
+            f.image([vec![pose], appui(Key::Enter)].concat());
+            f.image(appui(Key::Enter));
+            assert!(rendus.borrow().is_empty(), "« {texte} » : {:?}", rendus.borrow());
+            f.calme();
+            f.image(appui(Key::Enter));
+            assert_eq!(rendus.take(), [cle], "après le délai");
+        }
+    }
+}
+
+/// Entrée valide le bouton d'accent de partout. Un programme pose le focus sur le champ, qui le
+/// perd au premier Entrée : ni cette touche, ni ses répétitions ne valident un accent sensible ;
+/// un accent ordinaire, si.
+#[test]
+fn fenetre_simple_entree_de_loin_attend_aussi() {
+    let t = &textes::FRANCAIS;
+    for sensible in [true, false] {
+        let mut accent = BoutonSimple::new("permettre", "Permettre").accent();
+        accent.sensible = sensible;
+        let contenu = Simple {
+            champ: Some(Champ {
+                cle: "nom".into(),
+                valeur: "mimosa".into(),
+                ..Default::default()
+            }),
+            boutons: vec![accent],
+            ..Default::default()
+        };
+        let (mut etat, rendus) = (EtatSimple::default(), RefCell::new(Vec::new()));
+        let mut f = Fenetre::new(|ui, p| {
+            let clic = dessiner_simple(ui, p, t, &contenu, &mut etat);
+            rendus.borrow_mut().extend(clic.map(|c| c.cle));
+        });
+        let champ = f.noeuds.iter().find(|(_, n)| n.role() == Role::TextInput);
+        let pose = demande(champ.expect("le champ").0, Action::Focus, None);
+        f.image([vec![pose], enfoncee(Key::Enter)].concat());
+        assert_eq!(rendus.take().is_empty(), sensible, "dans la même image");
+        (0..20).for_each(|_| f.image(enfoncee(Key::Enter)));
+        assert_eq!(rendus.take().is_empty(), sensible, "touche tenue");
+        f.image(appui(Key::Enter).into_iter().skip(1).collect());
+        f.image(appui(Key::Enter));
+        assert_eq!(rendus.take(), ["permettre"], "un nouvel appui");
+    }
 }

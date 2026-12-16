@@ -1206,7 +1206,21 @@ if r.clicked() { … }
   contenu.
 - **À ne pas marquer** : le reste. Un bouton sensible ne s'active plus depuis un lecteur d'écran :
   son utilisateur l'atteint, puis appuie lui-même sur Entrée.
-- **Déjà faits par la bibliothèque** : « Installer maintenant », « Redémarrer maintenant »,
+- **Un interrupteur** reste ordinaire, sauf s'il **donne un accès ou coupe une protection** : il se
+  marque alors de la même façon, `sensible(ui, |ui| interrupteur(…))`.
+- **Dans une fenêtre simple**, un bouton qui donne un accès, installe ou confirme sans être rouge :
+  `Bouton::new("permettre", "Permettre").sensible()`. Un bouton `danger()` l'est toujours. `Bouton` a donc
+  un champ public de plus, `sensible` : qui l'écrit champ par champ l'ajoute (ou finit par
+  `..Bouton::new(…)`).
+- **Le focus** : quand un autre programme le pose sur un bouton sensible, Entrée et Espace n'y font
+  rien pendant 500 ms. Rien à faire ; Tab et la souris n'attendent pas.
+- **Les champs et les curseurs** : le pont activé, un autre programme pourra y écrire sans cliquer
+  (`SetValue`). Pour chacun, dire dans le `SECURITE.md` du logiciel ce qu'un texte changé peut faire, et si
+  un bouton sensible le valide. Un secret ne s'affiche jamais en clair : un champ de mot de passe
+  (`TextEdit::password(true)`) ne donne que des points.
+- **Relire pour de vrai** : chaque bouton, interrupteur et champ du logiciel, un par un. Une recherche de
+  texte en oublie.
+- **Déjà faits par la bibliothèque** : « Installer maintenant » (aussi dans la fenêtre « est prête »), « Redémarrer maintenant »,
   « Conserver », « Oui, effacer », « Oui, rétablir », le bouton qui confirme l'alerte du volet, et
   dans une fenêtre simple les boutons `danger()` et le « Confirmer » de `confirmer(…)`.
 - **Une brique du volet** ne se marque pas. Celle qui doit l'être devient un `Brique::ChoixIllustre`
@@ -1216,6 +1230,7 @@ if r.clicked() { … }
   lui-même) et si la fenêtre a reçu `Apparence::appliquer` (fait dans celles de la bibliothèque).
   Sans journal, le refus tient quand même.
 - **Ne pas activer** la fonction `accesskit` d'eframe : c'est l'étape d'après, ici, pour tous.
+  `verifier-branche` la refuse (VB-45).
 
 ## Changer de page referme les questions des Paramètres (C-74, pour tous)
 

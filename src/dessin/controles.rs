@@ -16,5 +16,5 @@ pub use cartes::{
 pub(crate) use cartes::{entete_section, etat_long, place_des_boutons};
 pub use interrupteur::{RACCOURCI_PARAMETRES, interrupteur, interrupteur_ecrit, roue_parametres};
 pub use raccourci::{Saisie, champ_raccourci, raccourci_de};
-pub(crate) use sensible::noter_les_refus;
 pub use sensible::sensible;
+pub(crate) use sensible::{entree_valide, noter_les_refus};

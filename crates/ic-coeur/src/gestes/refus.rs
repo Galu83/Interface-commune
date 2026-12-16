@@ -1,6 +1,22 @@
-//! Les actions refusées sur un bouton sensible (C-145) : quand un refus mérite une ligne au
-//! journal, et ce qu'elle dit. Le refus lui-même est dans le dessin
-//! (`interface_commune::dessin::sensible`).
+//! Ce qu'un bouton sensible refuse (C-145) : quand une demande refusée mérite une ligne au
+//! journal, et ce qu'elle dit ; quelles touches ne comptent pas après un focus posé par un autre
+//! programme. Le refus lui-même est dans le dessin (`interface_commune::dessin::sensible`).
+
+/// Après un focus posé par un autre programme sur un bouton sensible, Entrée et Espace n'y font
+/// rien pendant ce temps (secondes).
+///
+/// **Un choix raisonné, pas une mesure** : assez long pour qu'une touche déjà partie vers autre
+/// chose ne compte pas, assez court pour que l'utilisateur d'un lecteur d'écran, qui entend
+/// d'abord le nom du bouton, ne le remarque pas.
+pub const DELAI_DU_FOCUS: f64 = 0.5;
+
+/// Un appui sur Entrée ou Espace est-il refusé, `depuis` secondes après ce focus ? `repetee` : la
+/// touche était déjà enfoncée (Windows la répète) ; il faut la relâcher, puis appuyer de nouveau.
+/// Un temps qui recule, ou qui n'est pas un nombre, refuse.
+pub fn touche_refusee(depuis: f64, repetee: bool) -> bool {
+    let assez = depuis >= DELAI_DU_FOCUS;
+    repetee || !assez
+}
 
 /// La ligne du journal pour `nouveaux` refus de plus, après `deja` refus dans la même boucle de
 /// fenêtres ; `None` : rien à écrire.
@@ -32,6 +48,18 @@ mod essais {
         assert_eq!(notes, [1, 2, 4, 8, 16, 32, 64, 128, 256, 512]);
         for deja in [0, 1, 7, u64::MAX] {
             assert_eq!(ligne_du_journal(deja, 0), None, "{deja}");
+        }
+    }
+
+    /// Refusée avant le délai, acceptée dès qu'il est passé ; une répétition ne compte jamais.
+    #[test]
+    fn une_touche_attend_le_delai() {
+        for depuis in [-1.0, 0.0, 0.1, 0.499, f64::NAN] {
+            assert!(touche_refusee(depuis, false), "{depuis}");
+        }
+        for depuis in [0.5, 0.6, 3600.0] {
+            assert!(!touche_refusee(depuis, false), "{depuis}");
+            assert!(touche_refusee(depuis, true), "{depuis}, touche répétée");
         }
     }
 

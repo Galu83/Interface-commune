@@ -118,11 +118,15 @@ clavier. egui change cette demande en clic quand il crée le bouton. La garde es
 |---|---|---|
 | Un bouton sensible ne reçoit ni le « clic » d'un autre programme, ni aucune action qui agit à la place de l'utilisateur (changer une valeur, ouvrir, remplacer un texte) ; dès la première image, sans marque à retenir ; la souris et le clavier marchent toujours, et les autres boutons reçoivent leurs demandes | `src/dessin/controles/sensible.rs`, `sensible`, `vaut_un_clic` | `tests/boutons_sensibles.rs`, `un_programme_ne_clique_que_les_boutons_ordinaires`, `l_utilisateur_clique_les_deux`, `la_garde_tient_des_la_premiere_image`, `les_autres_actions_qui_agissent_sont_refusees` |
 | Une action nouvelle d'AccessKit ne compile pas tant qu'on n'a pas décidé si elle vaut un clic | `src/dessin/controles/sensible.rs`, `vaut_un_clic` (un `match` sans `_`) | le compilateur |
-| Sont sensibles dans la bibliothèque : « Installer maintenant », « Redémarrer maintenant », « Conserver », « Oui, effacer » (le journal), « Oui, rétablir » (les réglages), le bouton qui confirme l'alerte du volet, les boutons rouges d'une fenêtre simple (« Confirmer » compris) | `src/dessin/parametres/mise_a_jour.rs`, `bulles.rs`, `general.rs`, `src/dessin/alerte.rs`, `src/dessin/toutes_faites/simple.rs` | `tests/boutons_sensibles.rs`, `parametres_…`, `volet_confirmer_est_sensible`, `fenetre_simple_les_boutons_rouges_sont_sensibles` |
+| Quand un autre programme pose le focus sur un bouton sensible, Entrée et Espace n'y font rien pendant 500 ms ; une touche déjà enfoncée ne compte pas, même répétée après ce délai ; une nouvelle demande fait repartir le délai. Le focus de l'utilisateur (Tab, souris) n'attend pas. **500 ms est un choix raisonné, pas une mesure** | `crates/ic-coeur/src/gestes/refus.rs`, `DELAI_DU_FOCUS`, `touche_refusee`, `src/dessin/controles/sensible/focus.rs` | `tests/boutons_sensibles.rs`, `le_focus_d_un_programme_fait_attendre_entree_et_espace`, `une_touche_tenue_ne_clique_pas_apres_le_delai`, `le_focus_redemande_en_boucle_fait_repartir_le_delai`, `le_focus_demande_pendant_que_le_bouton_est_cache`, `le_focus_de_l_utilisateur_n_attend_pas`, `le_delai_ne_vaut_que_dans_sa_fenetre` |
+| Dans une fenêtre simple, Entrée valide le bouton d'accent de partout. S'il est sensible : pas pendant 500 ms après un focus posé par un autre programme n'importe où dans la fenêtre, et jamais par une touche tenue | `src/dessin/toutes_faites/simple.rs`, `valider`, `src/dessin/controles/sensible/focus.rs`, `entree_valide` | `tests/boutons_sensibles.rs`, `fenetre_simple_entree_de_loin_attend_aussi` |
+| Un bouton sensible n'annonce plus aux lecteurs d'écran les actions qu'il refuse (« cliquer ») ; il annonce toujours le focus | `src/dessin/controles/sensible.rs`, `taire_les_actions` | `tests/boutons_sensibles.rs`, `un_bouton_sensible_n_annonce_plus_cliquer`, `src/dessin/controles/sensible.rs`, `on_n_annonce_plus_que_ce_qui_marche` |
+| Un champ de mot de passe d'egui ne donne que des points à un lecteur d'écran, aussi pendant la frappe | egui (`TextEdit::password`) | `tests/boutons_sensibles.rs`, `un_mot_de_passe_ne_se_lit_pas_dans_l_arbre` |
+| Sont sensibles dans la bibliothèque : « Installer maintenant » (Paramètres et fenêtre « est prête »), « Redémarrer maintenant », « Conserver », « Oui, effacer » (le journal), « Oui, rétablir » (les réglages), le bouton qui confirme l'alerte du volet, les boutons rouges d'une fenêtre simple (« Confirmer » compris) et ceux que le logiciel marque (`BoutonSimple::sensible`) | `src/dessin/parametres/mise_a_jour.rs`, `bulles.rs`, `general.rs`, `src/dessin/alerte.rs`, `src/dessin/toutes_faites/simple.rs`, `prete.rs` | `tests/boutons_sensibles.rs`, `parametres_…`, `volet_confirmer_est_sensible`, `fenetre_simple_les_boutons_rouges_sont_sensibles`, `fenetre_simple_un_bouton_marque_est_sensible` |
 | Un bouton rouge (`Genre::Danger`) ajouté sans `sensible` ne passe pas : chaque ligne de `src/` qui nomme ce genre est dans un `sensible(…)`, ou dans une liste de huit lignes, chacune avec sa raison (celles qui ne font que poser la question, et le dessin lui-même) | `src/dessin/` | `tests/boutons_rouges.rs`, `aucun_bouton_rouge_hors_de_sensible`, `un_bouton_rouge_oublie_se_voit` |
 | Une question restée ouverte (« effacer ? », « rétablir ? ») se referme quand la page change par la navigation, par `aller_a`, par `aller_a_par_recherche`, ou parce que la page montrée a disparu : son « oui » n'attend pas sur une page qu'on ne regarde plus. Pas tenu : un logiciel qui écrit lui-même le champ public `Parametres::page` laisse la question ouverte ; il passe par `aller_a` | `src/dessin/parametres.rs`, `montrer_la_page` | `tests/boutons_sensibles.rs`, `la_question_effacer_se_referme_en_changeant_de_page`, `la_question_retablir_se_referme_en_changeant_de_page` ; la page disparue : `tests/sans_fenetre_parametres/navigation.rs`, `une_page_disparue_referme_les_questions` |
 | Pendant les premiers instants du volet, aucun geste ne compte, réglages compris | `src/bords/fenetres/volet.rs`, `gestes_permis`, `src/bords/fenetres/volet/app.rs`, `ui`, `src/dessin/volet.rs`, `volet` | `src/bords/fenetres/volet/essais_de_la_garde.rs`, `la_garde_retient_aussi_les_reglages`, `src/bords/fenetres/volet/demandes/essais.rs`, `la_fenetre_ne_laisse_changer_un_reglage_que_la_garde_levee` |
-| Le pont lui-même n'est pas activé ici : aucune crate `accesskit_…` dans `Cargo.lock`. (Un logiciel qui l'activerait de son côté n'est pas arrêté par cet essai) | `Cargo.toml`, `Cargo.lock` | `tests/securite.rs`, `le_pont_des_lecteurs_d_ecran_n_est_pas_active` |
+| Le pont lui-même n'est pas activé ici : aucune crate `accesskit_…` dans `Cargo.lock`. Un logiciel qui l'activerait de son côté n'est pas vu par cet essai, mais refusé par `verifier-branche` (VB-45), dans son `Cargo.lock` et ses `Cargo.toml` | `Cargo.toml`, `Cargo.lock` | `tests/securite.rs`, `le_pont_des_lecteurs_d_ecran_n_est_pas_active` |
 | Le refus va au journal sans dire le bouton, son texte ni le programme ; un programme qui insiste ne remplit pas le journal (une ligne au premier refus, puis quand le total double) | `crates/ic-coeur/src/gestes/refus.rs`, `ligne_du_journal`, `src/bords/systeme/apparence.rs`, `appliquer` | `tests/boutons_sensibles.rs`, `un_refus_va_au_journal_sans_le_texte_du_bouton`, `crates/ic-coeur/src/gestes/refus.rs`, `le_premier_refus_puis_chaque_doublement` |
 
 ### Code sûr par défaut
@@ -254,8 +258,8 @@ Dit franchement :
   - les vrais clics fabriqués (`SendInput`), que rien ne distingue de la souris : seules les gardes
     de temps (`GARDE`, le délai de l'alerte) les gênent ;
   - le **focus** : un autre programme peut le poser sur un bouton sensible (un lecteur d'écran en a
-    besoin) ; si l'utilisateur appuie ensuite sur Entrée ou Espace en croyant être ailleurs, le bouton part.
-    Le contour de focus se voit ;
+    besoin). Entrée et Espace n'y font rien pendant 500 ms ; **après**, un appui de l'utilisateur qui
+    croit être ailleurs fait partir le bouton. Le contour de focus se voit ;
   - ce qui n'est pas marqué : les briques du volet, les lignes du petit menu (« Quitter » compris)
     et les interrupteurs des Paramètres sont ordinaires, pour qu'un lecteur d'écran s'en serve.
     Dans le volet et le petit menu, `GARDE` les refuse pendant les 250 premières millisecondes,
@@ -268,8 +272,18 @@ Dit franchement :
     conserve ou confirme dans une autre couleur, ni d'un rouge peint sans ce genre. Pour ceux-là, rien
     que la relecture, et le changement type n° 4 de `docs/ORGANIGRAMME.md` (§15). Chez un logiciel, aucun
     essai d'ici ne cherche ses boutons, rouges ou non ;
-  - ce que l'écran **montre** : le pont activé, un autre programme pourra lire tous les textes des
-    fenêtres (un rapport « Signaler un problème », par exemple). À juger avant de l'activer.
+  - la **lecture** : le pont activé, tout programme de la session pourra lire les textes des fenêtres (un
+    rapport « Signaler un problème », un code montré). **Accepté** (Atelier Master, 16 déc.) : un lecteur
+    d'écran a besoin de tout lire, et un programme de la session peut déjà photographier l'écran. Un
+    secret ne s'affiche donc jamais en clair : il va dans un champ de mot de passe ;
+  - l'**écriture** : le pont activé, tout programme de la session pourra remplacer le texte d'un champ
+    (`SetValue`), sans lui donner le focus, et déplacer un curseur. Ici : la recherche des Paramètres, le
+    champ d'une fenêtre simple, le texte d'un rapport que l'utilisateur relit. Aucun n'agit sans
+    un bouton. Chaque logiciel dit, pour les siens, ce qu'un texte changé peut faire et si un bouton
+    sensible le valide (`docs/MIGRATION.md`, « Les boutons sensibles ») ;
+  - un **vrai lecteur d'écran** n'a pas été essayé. Un bouton sensible n'annonce plus « cliquer » : si un
+    lecteur n'active un bouton que par cette demande, et jamais par la touche, le bouton lui devient
+    inaccessible. À essayer avant d'activer le pont, et à revoir si c'est le cas.
 - **Les polices** sont lues dans le dossier de Windows (retrouvé par `WINDIR`) et analysées par
   egui et skrifa, sans essai au hasard de notre part.
 - **Les bibliothèques système** chargées par les dépendances (OpenGL) suivent l'ordre de recherche
@@ -288,7 +302,7 @@ Dit franchement :
 | Fichiers écrits | `src/bords/fenetres/signaler/sortie.rs`, `src/bords/systeme/enregistrer_sous.rs`, `src/dessin/capture.rs` | écriture sur le disque |
 | Dossier choisi | `src/bords/systeme/dossier.rs` | chemin venu des réglages et de l'utilisateur |
 | Journal | `journal/` (tout) ; surtout `journal/src/disque/vrai.rs`, `journal/src/sel.rs`, `journal/src/ecrivain.rs`, `journal/src/plantage.rs`, `journal/coeur/src/nettoyage/` | données privées, fichiers partagés entre processus, liens |
-| Clics d'un autre programme | `src/dessin/controles/sensible.rs`, et chaque bouton qui installe, efface ou confirme | tout programme de la session peut en demander un, dès que le pont des lecteurs d'écran est activé |
+| Clics d'un autre programme | `src/dessin/controles/sensible.rs`, `sensible/focus.rs`, `crates/ic-coeur/src/gestes/refus.rs`, et chaque bouton qui installe, efface ou confirme | tout programme de la session peut en demander un, dès que le pont des lecteurs d'écran est activé |
 | Registre | `src/bords/systeme/registre.rs`, `crates/ic-coeur/src/theme/registre.rs`, `journal/src/bord/appels.rs` | valeurs modifiables par l'utilisateur |
 
 **Zones de très haute sensibilité (règles de sécurité, point 17) : aucune aujourd'hui.** La
@@ -585,3 +599,7 @@ Deux relectures, sans le vrai pont : il n'est pas activé, et les demandes sont 
   marqué ; aucun vrai clic perdu après la garde du volet.
 - **Pas vu** : le vrai chemin d'UI Automation à egui ; une vraie fenêtre ; les sous-fenêtres et les
   raccourcis, lus mais pas essayés.
+
+**À faire : le délai du focus**, `BoutonSimple::sensible` et les actions qui ne sont plus annoncées (16 déc.),
+écrits par la session de l'Atelier (Outils communs). Une relecture par une autre session est due : l'audit
+de suivi n° 13.

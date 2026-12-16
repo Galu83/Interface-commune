@@ -22,6 +22,8 @@ mod toutes_faites {
         let _: fn(&str, &str) -> ic::toutes_faites::Bouton = ic::toutes_faites::Bouton::new;
         let _: fn(ic::toutes_faites::Bouton) -> ic::toutes_faites::Bouton = ic::toutes_faites::Bouton::accent;
         let _: fn(ic::toutes_faites::Bouton) -> ic::toutes_faites::Bouton = ic::toutes_faites::Bouton::danger;
+        let _: fn(ic::toutes_faites::Bouton) -> ic::toutes_faites::Bouton =
+            ic::toutes_faites::Bouton::sensible;
         let _: fn(ic::toutes_faites::Bouton, char) -> ic::toutes_faites::Bouton =
             ic::toutes_faites::Bouton::glyphe;
         let _: fn(ic::toutes_faites::Bouton) -> ic::toutes_faites::Bouton =
@@ -85,6 +87,7 @@ mod toutes_faites {
                 genre,
                 actif,
                 confirmer,
+                sensible,
             } = v;
             let _: (
                 &String,
@@ -93,7 +96,8 @@ mod toutes_faites {
                 &ic::dessin::Genre,
                 &bool,
                 &String,
-            ) = (cle, texte, glyphe, genre, actif, confirmer);
+                &bool,
+            ) = (cle, texte, glyphe, genre, actif, confirmer, sensible);
         };
         let _ = |v: &ic::toutes_faites::Champ| {
             let ic::toutes_faites::Champ { cle, libelle, valeur } = v;

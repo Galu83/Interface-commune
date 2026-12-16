@@ -69,7 +69,7 @@ const PERMISES: [Permise; 8] = [
     },
     Permise {
         fichier: "src/dessin/toutes_faites/simple.rs",
-        ligne: "if g == Genre::Danger {",
+        ligne: "if b.sensible || g == Genre::Danger {",
         raison: "le test du genre qui choisit `sensible` (essayé par \
                  `fenetre_simple_les_boutons_rouges_sont_sensibles`)",
     },

@@ -40,17 +40,20 @@
   1. **faite** (15 déc., C-145) : une garde commune,
      `dessin::sensible` ; un bouton sensible refuse le « clic » venu d'AccessKit et le note au
      journal, sans donnée privée (`docs/SECURITE.md`, « Clics demandés par un autre programme »).
-     Reste, avant l'étape 2 : chaque logiciel marque ses boutons (`MIGRATION.md`, « Les boutons
-     sensibles ») ; juger les briques du volet, que rien ne permet de marquer, et ce qu'un autre
-     programme pourra lire des fenêtres ; le focus qu'un autre programme pose sur un bouton
-     sensible. Une proposition pour chacun, puis l'accord de l'Atelier Master ;
+     Les quatre points ouverts sont tranchés (accord de l'Atelier Master, 16 déc.) : la lecture et
+     l'écriture des fenêtres sont acceptées et déclarées ; le focus posé par un autre programme fait
+     attendre 500 ms (**fait**) ; briques, « Quitter » et interrupteurs restent ordinaires, sauf un
+     interrupteur qui donne un accès ou coupe une protection ; un bouton de fenêtre simple se marque
+     par `BoutonSimple::sensible` (**fait**). Reste, avant l'étape 2 : un audit de suivi ;
+     `verifier-branche` refuse un bouton rouge non marqué chez les logiciels ; chaque logiciel relit
+     ses boutons, ses interrupteurs et ses champs (`MIGRATION.md`, « Les boutons sensibles ») ;
   2. alors seulement, la fonction activée ici ; cargo deny et licences vérifiés
      (`accesskit_winit`, `accesskit_windows`), taille de l'exe mesurée avant et après ;
-  3. une relecture de sécurité, puis l'accord de l'Atelier Master.
+     un vrai lecteur d'écran doit pouvoir activer un bouton sensible, sinon on revoit ce point ;
+  3. une relecture de sécurité, puis l'accord écrit de l'Atelier Master.
   **D'ici là, aucun projet n'active `accesskit`** : Cargo l'allumerait pour tout l'espace. Ici,
   `tests/securite.rs` (`le_pont_des_lecteurs_d_ecran_n_est_pas_active`) échoue si une crate du
-  pont entre dans `Cargo.lock` ; chez un logiciel, rien ne l'arrête encore (à faire avant
-  l'étape 2, dans `verifier-branche`, qui lit déjà ses fichiers Cargo).
+  pont entre dans `Cargo.lock` ; chez un logiciel, `verifier-branche` la refuse (VB-45).
   Constaté par le banc (15 déc.) : sans elle, UI Automation ne voit rien du contenu des fenêtres
   d'egui ; un lecteur d'écran n'y lit rien. À juger à part.
 - **Des noms publics qu'aucun logiciel ne prend** (relevé du 11 déc., `REPORT.md` §7), gardés parce

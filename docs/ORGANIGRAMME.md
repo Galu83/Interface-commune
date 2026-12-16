@@ -154,7 +154,7 @@ complète, bloc par bloc, est au §13.
     la fenêtre fermée gardée cachée puis reprise (C-131), la fenêtre rouverte pendant qu'elle se
     ferme (C-134), la fenêtre fautive fermée (C-143) ; l'alerte du volet (C-122), « Signaler un
     problème » (C-136 à C-140), le presse-papiers des champs (C-142), la ligne du journal d'un
-    bouton sensible (C-145) ;
+    bouton sensible et le délai après un focus posé par un autre programme (C-145) ;
   - **les décisions de secours** : « plus de `secours::RECREATIONS_EN_RAFALE` pertes de la
     fenêtre dans `secours::RAFALE` → menu de secours » (C-51), « une fenêtre ne répond plus → la
     fermeture n'attend pas plus de `secours::ATTENTE_FERMETURE` » (C-12,
@@ -231,8 +231,9 @@ complète, bloc par bloc, est au §13.
   pastilles, briques du volet (`Brique`, qui porte une texture d'egui et reste donc ici) ; la
   conversion des couleurs du cœur en couleurs d'egui ; la traduction d'une touche d'egui pour
   `touches` ; **la garde des boutons sensibles** (`dessin::sensible`, C-145), seul endroit qui
-  refuse un clic demandé par un autre programme : elle est là, et pas dans les bords, pour tenir
-  dans toute fenêtre sans rien à brancher.
+  refuse un clic demandé par un autre programme, et l'Entrée qui suit de trop près un focus posé par
+  lui (un greffon d'egui, posé au premier bouton sensible) : elle est là, et pas dans les bords, pour
+  tenir dans toute fenêtre sans rien à brancher.
 - **Ne fait pas** : décider (les touches du menu de choix, le placement, la recherche viennent du
   cœur).
 - **Entrées / sorties** : une palette, des textes, la valeur courante → ce que l'utilisateur a

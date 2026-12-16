@@ -39,6 +39,9 @@ pub struct BoutonSimple {
     /// Non vide : un premier clic demande confirmation (ce texte, en rouge ; le bouton devient
     /// « Confirmer »), le second valide.
     pub confirmer: String,
+    /// Aucun autre programme ne le clique ([`BoutonSimple::sensible`]). Un bouton rouge l'est
+    /// toujours, quoi que dise ce champ.
+    pub sensible: bool,
 }
 
 impl BoutonSimple {
@@ -51,6 +54,7 @@ impl BoutonSimple {
             genre: Genre::Normal,
             actif: true,
             confirmer: String::new(),
+            sensible: false,
         }
     }
 
@@ -64,6 +68,13 @@ impl BoutonSimple {
     /// « Confirmer » de [`BoutonSimple::confirmer`].
     pub fn danger(mut self) -> BoutonSimple {
         self.genre = Genre::Danger;
+        self
+    }
+
+    /// Aucun autre programme ne le clique ([`dessin::sensible`]), sans être rouge : pour un bouton
+    /// qui donne un accès, installe ou confirme. D'accent, Entrée le valide toujours.
+    pub fn sensible(mut self) -> BoutonSimple {
+        self.sensible = true;
         self
     }
 
@@ -444,10 +455,10 @@ fn boutons(ui: &mut Ui, p: &Palette, t: &Textes, s: &Simple, e: &mut EtatSimple)
                     (b.texte.as_str(), b.genre)
                 };
                 let dessiner = |ui: &mut Ui| dessin::bouton(ui, p, b.glyphe, texte, g);
-                // En rouge, il détruit ou il confirme : sensible.
+                // En rouge, il détruit ou il confirme : toujours sensible.
                 let r = ui
                     .add_enabled_ui(b.actif, |ui| {
-                        if g == Genre::Danger {
+                        if b.sensible || g == Genre::Danger {
                             dessin::sensible(ui, dessiner)
                         } else {
                             dessiner(ui)
@@ -479,9 +490,12 @@ fn boutons(ui: &mut Ui, p: &Palette, t: &Textes, s: &Simple, e: &mut EtatSimple)
 /// règle : `ic_coeur::gestes::simple::valider`).
 fn valider(ui: &Ui, s: &Simple, e: &mut EtatSimple, clic: ClicBrut) -> Option<ClicSimple> {
     let entree = ui.input(|i| i.key_pressed(egui::Key::Enter));
+    // Un bouton sensible est plus exigeant : ni touche tenue, ni focus posé à l'instant par un
+    // autre programme.
+    let sure = dessin::entree_valide(ui.ctx());
     let boutons = s.boutons.iter().map(|b| BoutonVu {
         cle: &b.cle,
-        par_entree: b.genre == Genre::Accent && b.actif,
+        par_entree: b.genre == Genre::Accent && b.actif && (sure || !b.sensible),
         question: &b.confirmer,
     });
     let cle = regles::valider(&mut e.confirmer, clic, entree, boutons)?;

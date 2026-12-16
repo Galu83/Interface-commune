@@ -28,10 +28,10 @@ impl Simple {
                 .join("\n"),
             boutons: vec![
                 BoutonSimple::new(PLUS_TARD, t.plus_tard),
-                BoutonSimple {
-                    glyphe: Some(crate::icones::INSTALLER),
-                    ..BoutonSimple::new(crate::cles::INSTALLER, t.installer_maintenant).accent()
-                },
+                BoutonSimple::new(crate::cles::INSTALLER, t.installer_maintenant)
+                    .glyphe(crate::icones::INSTALLER)
+                    .accent()
+                    .sensible(),
             ],
             ..Default::default()
         }

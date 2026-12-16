@@ -5,21 +5,31 @@
 //! fabriqués n'en voient rien. egui change cette demande en clic **au moment où il crée le
 //! bouton** ; [`sensible`] la retire donc juste avant, et la rend ensuite aux autres boutons.
 //!
-//! Aucune marque gardée d'une image à l'autre, rien à brancher : la garde tient dès la première
-//! image, dans toute fenêtre. Seule la ligne du journal a besoin d'être branchée
-//! ([`noter_les_refus`], par `Apparence::appliquer`).
+//! Un autre programme peut aussi poser le **focus** (un lecteur d'écran en a besoin) et compter
+//! sur l'Entrée de l'utilisateur : juste après, Entrée et Espace ne font rien ici ([`focus`]).
+//!
+//! Rien à brancher : la garde tient dès la première image, dans toute fenêtre. Seule la ligne du
+//! journal a besoin d'être branchée ([`noter_les_refus`], par `Apparence::appliquer`).
 
-use egui::accesskit::{Action, ActionRequest, NodeId};
-use egui::{Context, Event, Id, Ui};
+use std::collections::HashMap;
+
+use egui::accesskit::{Action, NodeId};
+use egui::{Context, Event, Id, LayerId, Ui};
 use ic_coeur::gestes::refus::ligne_du_journal;
+
+mod focus;
+
+pub(crate) use focus::entree_valide;
 
 /// Dessine `contenu` ; tout ce qui s'y clique est **sensible** : la souris et le clavier
 /// marchent comme d'habitude, mais un clic demandé par un autre programme (lecteur d'écran, UI
-/// Automation) ne fait rien, et le journal le note sans dire quel bouton.
+/// Automation) ne fait rien, et le journal le note sans dire quel bouton. Ces actions refusées ne
+/// sont pas annoncées non plus. Quand un autre programme y pose le focus, Entrée et Espace n'y
+/// font rien pendant une demi-seconde (`ic_coeur::gestes::refus::DELAI_DU_FOCUS`).
 ///
 /// Pour un bouton qu'un autre programme ne doit jamais pouvoir choisir : installer, effacer,
-/// confirmer. Un bouton ordinaire reste ordinaire : marqué, un lecteur d'écran ne peut plus que
-/// l'atteindre (le focus), et l'utilisateur appuie lui-même sur Entrée.
+/// confirmer, donner un accès. Un bouton ordinaire reste ordinaire : marqué, un lecteur d'écran ne
+/// peut plus que l'atteindre (le focus), et l'utilisateur appuie lui-même sur Entrée.
 ///
 /// ```
 /// # use interface_commune::{Palette, dessin::{self, Genre}};
@@ -29,37 +39,40 @@ use ic_coeur::gestes::refus::ligne_du_journal;
 /// # }
 /// ```
 pub fn sensible<R>(ui: &mut Ui, contenu: impl FnOnce(&mut Ui) -> R) -> R {
-    let retenues = retenir(ui.ctx());
-    if retenues.is_empty() {
-        return contenu(ui);
-    }
     let ctx = ui.ctx().clone();
-    // Une demande pour un contrôle déjà dessiné ne vise pas ce contenu.
-    let (mut a_rendre, restantes): (Vec<_>, Vec<_>) = retenues
-        .into_iter()
-        .partition(|d| est_dessine(&ctx, d.target_node));
+    focus::brancher(&ctx);
+    let mut retenus = retenir_les_demandes(&ctx);
+    retenus.extend(focus::retenir_les_touches(&ctx));
+    // Ce qui vise un contrôle déjà dessiné ne vise pas ce contenu.
+    let (mut a_rendre, restants): (Vec<_>, Vec<_>) =
+        retenus.into_iter().partition(|(but, _)| est_dessine(&ctx, *but));
+    let avant = deja_dessines(&ctx);
     let rendu = contenu(ui);
-    let (refusees, pour_la_suite): (Vec<_>, Vec<_>) = restantes
-        .into_iter()
-        .partition(|d| est_dessine(&ctx, d.target_node));
+    taire_les_actions(&ctx, &avant);
+    let (refuses, pour_la_suite): (Vec<_>, Vec<_>) =
+        restants.into_iter().partition(|(but, _)| est_dessine(&ctx, *but));
     a_rendre.extend(pour_la_suite);
-    ctx.input_mut(|i| {
-        i.events
-            .extend(a_rendre.into_iter().map(Event::AccessKitActionRequest));
-    });
-    noter(&ctx, refusees.len() as u64);
+    if !a_rendre.is_empty() {
+        ctx.input_mut(|i| i.events.extend(a_rendre.into_iter().map(|(_, e)| e)));
+    }
+    // Une touche de l'utilisateur, arrivée trop tôt, n'est pas la demande d'un programme.
+    let demandes = refuses
+        .iter()
+        .filter(|(_, e)| matches!(e, Event::AccessKitActionRequest(_)));
+    noter(&ctx, demandes.count() as u64);
     rendu
 }
 
-/// Retire de cette image les demandes d'un autre programme qui valent un clic, et les rend.
-fn retenir(ctx: &Context) -> Vec<ActionRequest> {
+/// Retire de cette image les demandes d'un autre programme qui valent un clic, et les rend avec
+/// le contrôle que chacune vise.
+fn retenir_les_demandes(ctx: &Context) -> Vec<(NodeId, Event)> {
     let mut retenues = Vec::new();
     ctx.input_mut(|i| {
         i.events.retain(|e| {
             if let Event::AccessKitActionRequest(d) = e
                 && vaut_un_clic(d.action)
             {
-                retenues.push(d.clone());
+                retenues.push((d.target_node, e.clone()));
                 return false;
             }
             true
@@ -67,6 +80,52 @@ fn retenir(ctx: &Context) -> Vec<ActionRequest> {
     });
     retenues
 }
+
+/// Combien de contrôles chaque couche a déjà, si l'arbre des lecteurs d'écran se construit ;
+/// vide, et rien à taire, quand personne ne le demande.
+fn deja_dessines(ctx: &Context) -> Option<HashMap<LayerId, usize>> {
+    ctx.has_accesskit_node(egui::accesskit_root_id()).then(|| {
+        ctx.viewport(|v| {
+            let couches = v.this_pass.widgets.layers();
+            couches.map(|(couche, c)| (*couche, c.len())).collect()
+        })
+    })
+}
+
+/// Les contrôles dessinés depuis `avant` n'annoncent plus les actions qui y sont refusées.
+fn taire_les_actions(ctx: &Context, avant: &Option<HashMap<LayerId, usize>>) {
+    let Some(avant) = avant else {
+        return;
+    };
+    let nouveaux: Vec<Id> = ctx.viewport(|v| {
+        let couches = v.this_pass.widgets.layers();
+        couches
+            .flat_map(|(couche, c)| c.iter().skip(avant.get(couche).copied().unwrap_or(0)))
+            .map(|c| c.id)
+            .collect()
+    });
+    for id in nouveaux {
+        // Sans cette question, egui créerait un nœud à un contrôle qui n'en a pas.
+        if ctx.has_accesskit_node(id) {
+            ctx.accesskit_node_builder(id, |n| {
+                ACTIONS_REFUSEES.iter().for_each(|a| n.remove_action(*a));
+            });
+        }
+    }
+}
+
+/// Les actions qui valent un clic : les mêmes que [`vaut_un_clic`] (un essai les compare).
+const ACTIONS_REFUSEES: [Action; 9] = [
+    Action::Click,
+    Action::Collapse,
+    Action::Expand,
+    Action::CustomAction,
+    Action::Decrement,
+    Action::Increment,
+    Action::ReplaceSelectedText,
+    Action::SetValue,
+    Action::ShowContextMenu,
+];
 
 /// Cette action agit-elle à la place de l'utilisateur ? Sans `_` : une action nouvelle d'AccessKit
 /// ne compile pas tant qu'on n'a pas décidé d'elle.
@@ -82,7 +141,7 @@ fn vaut_un_clic(action: Action) -> bool {
         | Action::SetValue
         | Action::ShowContextMenu => true,
         // Aller au bouton, le montrer, le lire : le lecteur d'écran en a besoin. (Le focus, egui
-        // l'a de toute façon déjà donné au début de l'image.)
+        // l'a de toute façon déjà donné au début de l'image : voir `focus`.)
         Action::Focus
         | Action::Blur
         | Action::HideTooltip
@@ -133,5 +192,44 @@ fn noter(ctx: &Context, nouveaux: u64) {
     });
     if let (Some(Journal(journal)), Some(ligne)) = (journal, ligne_du_journal(deja, nouveaux)) {
         journal(ligne);
+    }
+}
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+
+    /// Ce qui n'est plus annoncé est exactement ce qui est refusé. Une action nouvelle d'AccessKit
+    /// ne compile pas dans `vaut_un_clic` : l'ajouter ici aussi.
+    #[test]
+    fn on_n_annonce_plus_que_ce_qui_marche() {
+        let toutes = [
+            Action::Click,
+            Action::Focus,
+            Action::Blur,
+            Action::Collapse,
+            Action::Expand,
+            Action::CustomAction,
+            Action::Decrement,
+            Action::Increment,
+            Action::HideTooltip,
+            Action::ShowTooltip,
+            Action::ReplaceSelectedText,
+            Action::ScrollDown,
+            Action::ScrollLeft,
+            Action::ScrollRight,
+            Action::ScrollUp,
+            Action::ScrollIntoView,
+            Action::ScrollToPoint,
+            Action::SetScrollOffset,
+            Action::SetTextSelection,
+            Action::SetSequentialFocusNavigationStartingPoint,
+            Action::SetValue,
+            Action::ShowContextMenu,
+        ];
+        for action in toutes {
+            let tue = ACTIONS_REFUSEES.contains(&action);
+            assert_eq!(tue, vaut_un_clic(action), "{action:?}");
+        }
     }
 }

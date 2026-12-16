@@ -47,7 +47,7 @@ que les logiciels n'aient rien à changer.
 | Où | Quoi |
 |---|---|
 | `dessin.rs` | les contrôles, repris à leur ancien chemin (`dessin::carte`, `interrupteur`…) |
-| `controles/` | `base` (contour de focus, icône, lignes du volet et du petit menu, boutons), `interrupteur` (interrupteur, interrupteur écrit, roue dentée), `raccourci` (champ de raccourci), `cartes` (titres, cartes, bandeau et état des Paramètres), `sensible` (le bouton qu'aucun autre programme ne clique, C-145) |
+| `controles/` | `base` (contour de focus, icône, lignes du volet et du petit menu, boutons), `interrupteur` (interrupteur, interrupteur écrit, roue dentée), `raccourci` (champ de raccourci), `cartes` (titres, cartes, bandeau et état des Paramètres), `sensible` (le bouton qu'aucun autre programme ne clique, C-145) et `sensible/focus` (le focus posé par un autre programme, par fenêtre, et les touches qui attendent) |
 | `polices.rs` | la police de chaque usage (`texte`, `semibold`, `titre`, `icones`) et `icone_posee` : la police d'icônes a-t-elle ce glyphe ? Le dessin ne lit aucun fichier : les bords lisent les polices de Windows et les posent dans egui, le dessin les y trouve |
 | `essais.rs` | ce qui sert aux essais du dessin : poser sur egui les polices du PC, comme le font les fenêtres |
 | `couleur.rs`, `apparence.rs` | de `Rgb` à la couleur d'egui ; la palette, les styles de texte et les espacements donnés à egui (bloc L ; repris par `Apparence::appliquer`) |
