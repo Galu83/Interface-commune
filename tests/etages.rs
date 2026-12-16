@@ -24,6 +24,9 @@ use std::path::{Path, PathBuf};
 #[path = "commun/imports.rs"]
 mod imports_deplies;
 use imports_deplies::{est_identifiant, imports};
+#[path = "commun/sources.rs"]
+mod sources;
+use sources::sources;
 
 const RACINE: &str = env!("CARGO_MANIFEST_DIR");
 const VERROU: &str = include_str!("../Cargo.lock");
@@ -48,23 +51,6 @@ const INTERDITES_AU_COEUR: [&str; 12] = [
 fn lire(relatif: &str) -> String {
     let chemin = Path::new(RACINE).join(relatif);
     fs::read_to_string(&chemin).unwrap_or_else(|e| panic!("{relatif} illisible : {e}"))
-}
-
-/// Tous les fichiers `.rs` sous un dossier (aucun s'il n'existe pas).
-fn sources(dossier: &Path) -> Vec<PathBuf> {
-    let mut trouves = Vec::new();
-    let Ok(entrees) = fs::read_dir(dossier) else {
-        return trouves;
-    };
-    for entree in entrees.flatten() {
-        let chemin = entree.path();
-        if chemin.is_dir() {
-            trouves.extend(sources(&chemin));
-        } else if chemin.extension().is_some_and(|e| e == "rs") {
-            trouves.push(chemin);
-        }
-    }
-    trouves
 }
 
 /// Le code sans ses commentaires (`//…` jusqu'au bout de la ligne, `/* … */`). Un `//` dans une

@@ -424,6 +424,45 @@ fn parametres_effacer_et_retablir_sont_sensibles() {
     }
 }
 
+/// La question ouverte par `question` (son « oui » se montre) ne survit pas à un changement de
+/// page : ni par la navigation, ni par `aller_a`.
+fn une_page_changee_referme(question: &str, oui: &str) {
+    let t = &textes::FRANCAIS;
+    let l = Essai::new(EtatMiseAJour::Inconnu);
+    let s = RefCell::new(Parametres::new(&l, Some("general")));
+    let mut f = parametres(&l, &s);
+    f.souris(question);
+    assert!(f.cherche(oui).is_some(), "la question se pose");
+    f.souris(t.a_propos);
+    assert_eq!(s.borrow().cle(), "a_propos");
+    f.souris(t.general);
+    assert!(f.cherche(question).is_some(), "de retour sur la page");
+    assert!(
+        f.cherche(oui).is_none(),
+        "« {oui} » encore là après la navigation"
+    );
+    f.souris(question);
+    assert!(f.cherche(oui).is_some(), "la question se repose");
+    s.borrow_mut().aller_a("a_propos");
+    s.borrow_mut().aller_a("general");
+    f.calme();
+    assert!(f.cherche(question).is_some(), "de retour sur la page");
+    assert!(f.cherche(oui).is_none(), "« {oui} » encore là après `aller_a`");
+    assert!(l.recues().is_empty(), "rien n'a été fait");
+}
+
+#[test]
+fn la_question_effacer_se_referme_en_changeant_de_page() {
+    let t = &textes::FRANCAIS;
+    une_page_changee_referme(t.effacer_le_journal, t.oui_effacer);
+}
+
+#[test]
+fn la_question_retablir_se_referme_en_changeant_de_page() {
+    let t = &textes::FRANCAIS;
+    une_page_changee_referme(t.retablir_bouton, t.oui_retablir);
+}
+
 #[test]
 fn parametres_installer_est_sensible_et_rechercher_ordinaire() {
     let t = &textes::FRANCAIS;

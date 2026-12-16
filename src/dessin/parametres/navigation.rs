@@ -175,11 +175,7 @@ impl Parametres {
         r.widget_info(|| egui::WidgetInfo::selected(egui::Role::Tab, true, choisie, &nom));
         dessin::focus(ui, p, &r, NAVIGATION_ARRONDI);
         if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-            self.page = i;
-            self.sous_page = None;
-            self.recherche_page = self.recherche.trim().to_string();
-            self.confirmer_retablir = false;
-            self.confirmer_effacer = false;
+            self.montrer_la_page(i, self.recherche.trim().to_string());
         }
     }
 

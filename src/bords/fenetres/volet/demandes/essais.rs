@@ -8,17 +8,20 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
+use eframe::egui::accesskit::{Action, ActionRequest, NodeId, TreeId};
 
 use super::super::{Etape, Montrer, ParSurface, Sortie, Veilleur};
 use super::Volet;
 use crate::alerte;
 use crate::apparence::Apparence;
 use crate::bords::verrou::verrou;
-use crate::fenetres::{Demande, Garde, Liens, Ouvert, Reception, canal};
+use crate::briques::Brique;
+use crate::fenetres::{Demande, GARDE_MAX, Garde, Liens, Ouvert, Reception, canal};
 use crate::theme::{ChoixWindows, Surface};
 use crate::{Communs, Etat, GenreEtat, Identite, Logiciel, Reglages, Valeur};
 
-/// Un logiciel inventé, qui garde son journal.
+/// Un logiciel inventé, un interrupteur dans son volet ; il garde son journal, et y note ce qu'on
+/// lui change.
 struct Essai {
     identite: Identite,
     journal: Arc<Mutex<Vec<String>>>,
@@ -33,7 +36,9 @@ impl Reglages for Essai {
     fn communs(&self) -> Communs {
         Communs::default()
     }
-    fn changer(&self, _: &str, _: Valeur) {}
+    fn changer(&self, cle: &str, _: Valeur) {
+        self.noter(format!("changé : {cle}"));
+    }
 }
 
 impl Logiciel for Essai {
@@ -44,6 +49,14 @@ impl Logiciel for Essai {
             ligne: "Prêt".into(),
             detail: None,
         }
+    }
+    fn briques(&self) -> Vec<Brique> {
+        vec![Brique::Interrupteur {
+            cle: "reglage".into(),
+            glyphe: None,
+            texte: "Un réglage".into(),
+            actif: false,
+        }]
     }
     fn quitter(&self) {}
     fn noter(&self, ligne: String) {
@@ -223,6 +236,51 @@ fn une_demande_pour_la_surface_deja_montree_n_est_plus_ignoree() {
     );
     assert_eq!(v.liens.ouvert(), Ouvert::Surface(Surface::Volet));
     journal_avec(&journal, "cachée pour Windows : rouvert");
+}
+
+/// Une image entière de la fenêtre (`eframe::App::ui`), sans fenêtre Windows, avec un clic demandé
+/// sur l'interrupteur du volet ; à la première image, il n'existe pas encore.
+fn image_avec_clic(v: &mut Volet, ctx: &egui::Context, interrupteur: Option<NodeId>) -> Option<NodeId> {
+    let clic = |target_node| {
+        egui::Event::AccessKitActionRequest(ActionRequest {
+            action: Action::Click,
+            target_tree: TreeId::ROOT,
+            target_node,
+            data: None,
+        })
+    };
+    let entree = egui::RawInput {
+        events: interrupteur.map(clic).into_iter().collect(),
+        ..Default::default()
+    };
+    let mut cadre = eframe::Frame::_new_kittest();
+    let mut sortie = ctx.run_ui(entree, |ui| eframe::App::ui(v, ui, &mut cadre));
+    sortie.textures_delta.clear();
+    let arbre = sortie.platform_output.accesskit_update?;
+    let trouve = arbre.nodes.iter().find(|(_, n)| n.label() == Some("Un réglage"));
+    trouve.map(|(id, _)| *id)
+}
+
+/// La fenêtre dit bien au dessin si les gestes comptent : un réglage ne change pas tant que la
+/// garde n'est pas levée, et change ensuite.
+#[test]
+fn la_fenetre_ne_laisse_changer_un_reglage_que_la_garde_levee() {
+    let (_demandes, reception) = canal();
+    let (mut v, journal) = volet(&reception, montree(Surface::Volet));
+    let ctx = egui::Context::default();
+    ctx.enable_accesskit();
+    let interrupteur = image_avec_clic(&mut v, &ctx, None);
+    assert!(interrupteur.is_some(), "l'interrupteur est dans le volet");
+    image_avec_clic(&mut v, &ctx, interrupteur);
+    assert_eq!(*verrou(&journal), [""; 0], "pendant la garde");
+
+    let mut levee = Garde::default();
+    assert_eq!(levee.filtrer(None::<()>, GARDE_MAX, false), None);
+    if let Etape::Montree { garde, .. } = &mut v.etape {
+        *garde = levee;
+    }
+    image_avec_clic(&mut v, &ctx, interrupteur);
+    assert_eq!(*verrou(&journal), ["changé : reglage"], "la garde levée");
 }
 
 /// C-130 : une ouverture refermée par un clic avant d'apparaître est notée.

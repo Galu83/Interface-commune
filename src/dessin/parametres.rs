@@ -126,10 +126,42 @@ impl Parametres {
     /// Va à la page de cette clé, si elle existe.
     pub fn aller_a(&mut self, cle: &str) {
         if let Some(i) = coeur::rang_de_cle(&self.pages, cle) {
-            self.page = i;
-            self.sous_page = None;
-            self.recherche_page.clear();
+            self.montrer_la_page(i, String::new());
         }
+    }
+
+    /// Montre la page de ce rang, choisie en cherchant ces mots. **Le seul endroit qui change de
+    /// page** : la sous-page et les questions restées ouvertes (« effacer ? », « rétablir ? ») s'y
+    /// referment. La même page gardée à un autre rang n'est pas un changement ([`Parametres::suivre`]).
+    /// Les champs sont tous nommés, sans `..` : un champ neuf ne compile pas tant qu'on n'a pas
+    /// décidé s'il se referme ou s'il se garde.
+    fn montrer_la_page(&mut self, rang: usize, recherche: String) {
+        let Parametres {
+            // Ce qui change avec la page.
+            page,
+            sous_page,
+            recherche_page,
+            confirmer_retablir,
+            confirmer_effacer,
+            // Ce qui se garde d'une page à l'autre.
+            pages: _,
+            recherche: _,
+            annulation: _,
+            confirmation: _,
+            focus_conserver: _,
+            redemarrage: _,
+            avant_image: _,
+            textes: _,
+            faite_avec: _,
+            logo: _,
+            session: _,
+            animations: _,
+        } = self;
+        *page = rang;
+        *sous_page = None;
+        *recherche_page = recherche;
+        *confirmer_retablir = false;
+        *confirmer_effacer = false;
     }
 
     /// Va à la page de cette clé comme si l'utilisateur avait tapé `tape` dans « Rechercher un
@@ -173,11 +205,7 @@ impl Parametres {
         self.pages = navigation_de(l, &self.textes, accueil, &propres);
         match coeur::page_suivie(&self.pages, &cle) {
             PageSuivie::Gardee(i) => self.page = i,
-            PageSuivie::Perdue(i) => {
-                self.page = i;
-                self.sous_page = None;
-                self.recherche_page.clear();
-            }
+            PageSuivie::Perdue(i) => self.montrer_la_page(i, String::new()),
         }
     }
 
