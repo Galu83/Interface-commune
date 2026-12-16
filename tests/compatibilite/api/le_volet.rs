@@ -113,6 +113,7 @@ mod briques {
                 en_charge,
                 eteint,
                 bouton,
+                bouton_sensible,
                 aide_niveau,
             } = v;
             let _: (
@@ -122,8 +123,18 @@ mod briques {
                 &bool,
                 &bool,
                 &Option<(String, String)>,
+                &bool,
                 &Option<String>,
-            ) = (image, teinte, niveau, en_charge, eteint, bouton, aide_niveau);
+            ) = (
+                image,
+                teinte,
+                niveau,
+                en_charge,
+                eteint,
+                bouton,
+                bouton_sensible,
+                aide_niveau,
+            );
         };
     }
 

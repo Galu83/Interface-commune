@@ -1224,7 +1224,8 @@ if r.clicked() { … }
   « Conserver », « Oui, effacer », « Oui, rétablir », le bouton qui confirme l'alerte du volet, et
   dans une fenêtre simple les boutons `danger()` et le « Confirmer » de `confirmer(…)`.
 - **Une brique du volet** ne se marque pas. Celle qui doit l'être devient un `Brique::ChoixIllustre`
-  avec `confirmer`.
+  avec `confirmer`. Le petit bouton d'une brique « appareil » (« Oublier »), lui, se marque :
+  `PlusAppareil { bouton_sensible: true, .. }` (un champ public de plus).
 - Un refus s'écrit au journal, sans le texte du bouton, si `sonde::brancher_le_journal` a été
   appelé (fait par `Horloge` et `FenetresCommunes` ; un logiciel aux Paramètres seuls l'appelle
   lui-même) et si la fenêtre a reçu `Apparence::appliquer` (fait dans celles de la bibliothèque).

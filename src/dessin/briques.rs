@@ -163,6 +163,9 @@ pub struct PlusAppareil {
     /// Un petit bouton à droite de la sous-ligne : (clé rendue à `Reglages::action`, volet
     /// fermé ; texte), par exemple « Oublier » un appareil éteint.
     pub bouton: Option<(String, String)>,
+    /// Aucun autre programme ne clique ce petit bouton ([`crate::dessin::sensible`]) : pour celui
+    /// qui perd une donnée sans retour. La brique elle-même reste ordinaire.
+    pub bouton_sensible: bool,
     /// Une bulle d'aide sur le niveau (par exemple ce que veut dire « ≈ »).
     pub aide_niveau: Option<String>,
 }

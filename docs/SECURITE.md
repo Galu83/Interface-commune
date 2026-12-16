@@ -266,7 +266,8 @@ Dit franchement :
     quelle que soit l'origine du clic, réglages compris (`src/dessin/volet.rs`, `volet` ;
     `la_garde_retient_aussi_les_reglages`) ; après, ils comptent. Un logiciel ne peut pas marquer
     une brique : celle qui doit l'être passe par
-    `Brique::ChoixIllustre` avec `confirmer` ;
+    `Brique::ChoixIllustre` avec `confirmer` ; le petit bouton d'une brique « appareil » se marque par
+    `PlusAppareil::bouton_sensible` (`volet_le_bouton_d_un_appareil_se_marque`) ;
   - un bouton sensible **oublié**, s'il n'est pas rouge. `tests/boutons_rouges.rs` refuse un
     `Genre::Danger` hors de `sensible` ; il ne peut rien dire d'un bouton qui installe, redémarre,
     conserve ou confirme dans une autre couleur, ni d'un rouge peint sans ce genre. Pour ceux-là, rien

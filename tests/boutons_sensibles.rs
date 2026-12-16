@@ -19,7 +19,7 @@ use std::thread::{self, ThreadId};
 use egui::accesskit::{Action, ActionData, ActionRequest, Node, NodeId, Role, TreeId};
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Ui, ViewportId, ViewportInfo};
 use interface_commune::alerte::Alerte;
-use interface_commune::briques::{Brique, Case};
+use interface_commune::briques::{self, Brique, Case, GesteBrique, PlusAppareil};
 use interface_commune::dessin::{self, Genre};
 use interface_commune::parametres::{Contexte, Parametres};
 use interface_commune::surface::{self, Choisi};
@@ -732,6 +732,48 @@ fn volet_confirmer_est_sensible() {
     f.clic_d_un_programme("Bureau");
     f.souris("Afficher quand même");
     assert_eq!(*choisis.borrow(), [Choisi::Rapide("bureau".into())]);
+}
+
+/// Le petit bouton d'un appareil du volet : sensible si le logiciel le marque, ordinaire sinon.
+#[test]
+fn volet_le_bouton_d_un_appareil_se_marque() {
+    for marque in [true, false] {
+        let brique = Brique::Appareil {
+            cle: Some("montrer".into()),
+            glyphe: '\u{E962}',
+            nom: "Souris inventée".into(),
+            pourcentage: None,
+            sous_ligne: Some("Éteinte".into()),
+            plus: PlusAppareil {
+                bouton: Some(("oublier".into(), "Oublier".into())),
+                bouton_sensible: marque,
+                ..Default::default()
+            },
+        };
+        let gestes = RefCell::new(Vec::new());
+        let mut f = Fenetre::new(|ui, p| {
+            gestes
+                .borrow_mut()
+                .extend(briques::dessiner(ui, p, std::slice::from_ref(&brique)))
+        });
+        let nom = f
+            .noeuds
+            .iter()
+            .filter_map(|(_, n)| n.label())
+            .find(|l| l.contains("Oublier"))
+            .expect("le petit bouton")
+            .to_string();
+        f.clic_d_un_programme(&nom);
+        assert_eq!(gestes.take().is_empty(), marque, "cliqué par un programme");
+        f.souris(&nom);
+        assert_eq!(gestes.take(), [GesteBrique::Action("oublier".into())]);
+        f.clic_d_un_programme("Souris inventée");
+        assert_eq!(
+            gestes.take(),
+            [GesteBrique::Action("montrer".into())],
+            "la brique"
+        );
+    }
 }
 
 /// La fenêtre simple : un bouton rouge (il détruit, ou il confirme) est sensible, les autres non.

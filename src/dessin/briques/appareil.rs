@@ -112,7 +112,14 @@ pub(super) fn appareil(
             0.0
         };
     let (geste, fin) = match &plus.bouton {
-        Some((cle_b, texte_b)) => bouton(ui, p, nom, cle_b, texte_b, y2, &g),
+        Some((cle_b, texte_b)) => {
+            let dessiner = |ui: &mut Ui| bouton(ui, p, nom, cle_b, texte_b, y2, &g);
+            if plus.bouton_sensible {
+                dessin::sensible(ui, dessiner)
+            } else {
+                dessiner(ui)
+            }
+        }
         None => (None, g.x1),
     };
     if let Some(s) = sous_ligne {
