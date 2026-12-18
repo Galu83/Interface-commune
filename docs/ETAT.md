@@ -22,6 +22,14 @@
   restaient ouverts. **Versions publiques d'un logiciel** : permises sur 9c259c4,
   4ea380e, 6cbda06 et e77f8cb ; pas sur fe61251, 9a349be, 922ff10 ni 539feb9. Le prochain changement de `src/`
   ou `crates/` est jugé par l'audit d'après.
+- **Le volet qui ne s'ouvrait plus au clic gauche** (C-146, signalé par KVMSoft sur 9c259c4, 18 déc.) :
+  corrigé en b79493d, relu par l'Atelier Master. KVMSoft le demande en version publique, ce qui déclenche
+  **l'audit n° 14** sur bdb1193, 9be3fd9, 949303c et b79493d. Points à couvrir : ce qui n'est pas prouvé
+  (rouverture d'une surface réduite, déblocage sur une vraie fenêtre, appel par la logique d'eframe) ; la
+  limite de 2 s sur un PC chargé ou au retour de veille ; avec aucune fenêtre connue, le clic ferme encore, et
+  c'est la surveillance qui débloque. Jusqu'à l'audit, versions publiques sur 9c259c4 ; une version d'essai
+  pour le propriétaire peut prendre b79493d, et KVMSoft relit ensuite son journal (« réduit en pleine mise en
+  place », « ouverture abandonnée »).
 - **L'audit complet du 12 déc.** (cc3c646, 38 défauts) **et son audit de suivi** (0fece72,
   « pas à la hauteur » : 10 « en partie », 36 défauts nouveaux A12b, bloquant A12b-27 ;
   `docs/audits/2026-12-12-suivi.md`) : tout est corrigé, chaque défaut avec son commit dans
