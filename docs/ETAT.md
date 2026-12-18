@@ -16,20 +16,20 @@
 
 ## Points ouverts
 
-- **Audits de suivi : « à la hauteur » sur 9c259c4** (contrôle du n° 13, 16 déc., note 9,5 ;
-  `docs/audits/SUIVI.md`). Deux défauts mineurs, A13c-1 et A13c-2, et le volet trop haut de 2 points (signalé
-  par PowerPeek), corrigés selon nous : le prochain audit les juge ; A13c-1 et A13c-2 seraient bloquants s'ils
-  restaient ouverts. **Versions publiques d'un logiciel** : permises sur 9c259c4,
-  4ea380e, 6cbda06 et e77f8cb ; pas sur fe61251, 9a349be, 922ff10 ni 539feb9. Le prochain changement de `src/`
-  ou `crates/` est jugé par l'audit d'après.
+- **Audits de suivi : « à la hauteur » sur 0496eb5** (n° 14, 18 déc., note 9,5 ; `docs/audits/SUIVI.md`).
+  Versions publiques : pas sur fe61251, 9a349be, 922ff10 ni 539feb9. Le prochain changement de `src/` ou
+  `crates/` est jugé par l'audit d'après.
 - **Le volet qui ne s'ouvrait plus au clic gauche** (C-146, signalé par KVMSoft sur 9c259c4, 18 déc.) :
-  corrigé en b79493d, relu par l'Atelier Master. KVMSoft le demande en version publique, ce qui déclenche
-  **l'audit n° 14** sur bdb1193, 9be3fd9, 949303c et b79493d. Points à couvrir : ce qui n'est pas prouvé
-  (rouverture d'une surface réduite, déblocage sur une vraie fenêtre, appel par la logique d'eframe) ; la
-  limite de 2 s sur un PC chargé ou au retour de veille ; avec aucune fenêtre connue, le clic ferme encore, et
-  c'est la surveillance qui débloque. Jusqu'à l'audit, versions publiques sur 9c259c4 ; une version d'essai
-  pour le propriétaire peut prendre b79493d, et KVMSoft relit ensuite son journal (« réduit en pleine mise en
-  place », « ouverture abandonnée »).
+  corrigé en b79493d. **Audit n° 14 sur 0496eb5 : à la hauteur** (`docs/audits/2026-12-18-suivi-14.md`), sur
+  b48d3b1, bdb1193, 9be3fd9, 949303c et b79493d. A13c-1, A13c-2 et « volet trop haut » sont fermés. **Versions
+  publiques d'un logiciel** : permises sur 0496eb5, b79493d, 9c259c4, 4ea380e, 6cbda06 et e77f8cb. **Restent
+  ouverts, mineurs**, à corriger avec le prochain vrai changement, sinon bloquants au second audit :
+  - A14-1 : quand Windows refuse l'opacité, le clic ferme encore à l'aveugle ; un volet montré puis réduit peut
+    encore se bloquer ;
+  - A14-2 : quatre fautes des lectures de Windows passent les essais ;
+  - les remarques R-1 à R-3 (`docs/audits/SUIVI.md`).
+  KVMSoft relit le journal de sa première version avec la correction (« réduit en pleine mise en place »,
+  « ouverture abandonnée ») : c'est la seule preuve sur une vraie fenêtre.
 - **L'audit complet du 12 déc.** (cc3c646, 38 défauts) **et son audit de suivi** (0fece72,
   « pas à la hauteur » : 10 « en partie », 36 défauts nouveaux A12b, bloquant A12b-27 ;
   `docs/audits/2026-12-12-suivi.md`) : tout est corrigé, chaque défaut avec son commit dans

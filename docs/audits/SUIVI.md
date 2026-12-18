@@ -407,8 +407,8 @@ blocage des versions publiques est levé sur 9c259c4** ; 4ea380e, 6cbda06 et e77
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A13c-1 | mineur, 5a | racine | après « Non » au clavier, le focus est perdu ; Tab repart de la recherche | ouvert ; corrigé selon nous : le focus revient au bouton de la question, la touche une fois relâchée |
-| A13c-2 | mineur, 5b | racine | aucun essai ne tient la remise à zéro de l'heure de l'accent (`simple.rs`) | ouvert ; corrigé selon nous : `fenetre_simple_un_accent_sensible_revenu_attend_de_nouveau` |
+| A13c-1 | mineur, 5a | racine | après « Non » au clavier, le focus est perdu ; Tab repart de la recherche | fermé (suivi n° 14), commit b48d3b1 : le focus revient au bouton de la question, la touche une fois relâchée |
+| A13c-2 | mineur, 5b | racine | aucun essai ne tient la remise à zéro de l'heure de l'accent (`simple.rs`) | fermé (suivi n° 14), commit b48d3b1 : `fenetre_simple_un_accent_sensible_revenu_attend_de_nouveau` |
 
 **Décision de l'Atelier Master sur la baisse des notes** : 5a et 5b sont un demi-point sous le contrôle du n° 12,
 mais la règle compte la baisse « entre deux audits », donc depuis le n° 13 : aucune baisse. En contrepartie,
@@ -423,8 +423,32 @@ A13c-2 par le prochain audit.
 
 | Défaut | Paquet | En bref | État |
 |---|---|---|---|
-| Volet trop haut | racine | chaque appareil au petit bouton sensible grandit le volet de 2 points (`src/dessin/briques/appareil.rs`) | ouvert ; corrigé selon nous, commit 9be3fd9 : `volet_un_bouton_sensible_ne_grandit_pas_le_volet` |
+| Volet trop haut | racine | chaque appareil au petit bouton sensible grandit le volet de 2 points (`src/dessin/briques/appareil.rs`) | fermé (suivi n° 14), commit 9be3fd9 : `volet_un_bouton_sensible_ne_grandit_pas_le_volet` |
 
 Décision de l'Atelier Master : le prochain audit part au prochain vrai changement de la bibliothèque, ou dès qu'un
 logiciel a besoin de ces corrections en version publique, et dans tous les cas avant d'activer `accesskit`. D'ici
 là, les logiciels restent sur 9c259c4.
+
+## Quatorzième audit de suivi (18 déc., sur `main` 0496eb5, diff 9c259c4..0496eb5)
+
+Rapport : `docs/audits/2026-12-18-suivi-14.md`. Déclenché par KVMSoft, qui demande en version publique la correction
+du volet qui ne s'ouvrait plus au clic gauche (C-146, b79493d). Il couvre b48d3b1, bdb1193, 9be3fd9, 949303c et
+b79493d. **À la hauteur**, sous réserve d'E1, que l'auditeur ne pouvait pas lancer. L'Atelier Master a vérifié E1 :
+`verifier-branche` LIVRABLE après b79493d, et 0496eb5 ne touche que la documentation. Les vérifications GitHub de
+b79493d sont réussies (passage n° 50277136005). La note de la racine reste 9,5 (5a et 5b à 9,5, le reste à 10) ;
+`ic-coeur` est à 10 partout ; aucune note ne baisse. **Le blocage des versions publiques est levé sur 0496eb5 et
+b79493d** ; 9c259c4, 4ea380e, 6cbda06 et e77f8cb restent permis.
+
+A13c-1, A13c-2 et « Volet trop haut » sont fermés (tableaux du n° 13).
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A14-1 | mineur, 5a | racine | quand Windows refuse l'opacité, `surface_prete` n'est jamais posée : le clic ferme à l'aveugle, et un volet montré puis vu réduit peut encore se bloquer comme avant C-146 ; non écrit | ouvert |
+| A14-2 | mineur, 5b | racine | les lectures de Windows du bord ne sont essayées qu'avec une poignée nulle ou inexistante : quatre fautes passent (`montree_pour_windows` inversé, `visible` de `deja_montree` inversé, réveil de la surveillance retiré, appel de `volet/app.rs` retiré) | ouvert |
+
+Remarques, non notées : R-1 (dans `cacher`, noter « rien d'ouvert » avant de cacher la fenêtre), R-2 (écrire au
+C-146 le risque d'abandon à tort à 2 s, au retour de veille ou sur un PC chargé), R-3 (le commentaire de
+`volet/app.rs` sur la logique ne cite pas la surveillance ; `docs/ETAT.md` omettait b48d3b1).
+
+Décision de l'Atelier Master : A14-1 et A14-2 se corrigent avant le prochain audit, avec le prochain vrai changement
+de la bibliothèque. S'ils restent ouverts deux audits de suite, ils deviendront bloquants.
