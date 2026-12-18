@@ -27,8 +27,9 @@ use crate::surface::Choisi;
 use crate::systeme;
 use crate::theme::{self, Surface};
 use ic_coeur::gestes::ouverture::{
-    IMAGE_BLOQUEE, IMAGES_DE_MISE_EN_PLACE_MAX, IMAGES_DE_PREPARATION, fermer_sans_choix, nom_au_journal,
-    redemander_le_focus,
+    IMAGE_BLOQUEE, IMAGES_DE_MISE_EN_PLACE_MAX, IMAGES_DE_PREPARATION, PAS_DE_SURVEILLANCE,
+    SuiteDeLaMiseEnPlace, fermer_sans_choix, nom_au_journal, phrase_mise_en_place_abandonnee,
+    phrase_mise_en_place_debloquee, redemander_le_focus, surveiller_la_mise_en_place,
 };
 
 pub(super) struct Volet<'a> {
@@ -72,6 +73,8 @@ pub(super) struct Volet<'a> {
     pub(super) activite_a: Instant,
     /// Les demandes laissées sans être lues à la fermeture de la fenêtre ont été notées.
     pub(super) pas_lues_notees: bool,
+    /// La mise en place en cours a déjà été débloquée une fois (noté au journal une seule fois).
+    pub(super) mise_en_place_debloquee: bool,
 }
 
 impl Volet<'_> {
@@ -259,6 +262,51 @@ impl Volet<'_> {
             Some(t) if a_sa_taille(t, px) => None,
             _ => Some(voulue),
         }
+    }
+
+    /// Surveille la mise en place à chaque réveil de la logique, qui tourne même quand eframe ne
+    /// fait aucune image (fenêtre vue réduite) : la mise en place n'avance que dans une image
+    /// ([`Volet::mettre_en_place`]). Vue réduite, la fenêtre perd sa marque et est remontrée (une
+    /// fois noté au journal) ; au bout de [`MISE_EN_PLACE_MAX`](ic_coeur::gestes::ouverture::MISE_EN_PLACE_MAX),
+    /// la mise en place est abandonnée : la fenêtre est cachée, plus rien n'est noté ouvert, et le
+    /// clic suivant ouvre de nouveau. Avant, une ouverture restée en route gardait le volet noté
+    /// ouvert pour toujours, et chaque clic sur l'icône était pris pour un clic qui ferme.
+    pub(super) fn surveiller_la_mise_en_place(&mut self, ctx: &egui::Context) {
+        let Etape::MiseEnPlace { m, images } = self.etape else {
+            return;
+        };
+        let reduite = self.hwnd.is_some_and(systeme::vue_reduite);
+        let depuis = m.recue.elapsed();
+        match surveiller_la_mise_en_place(depuis, reduite) {
+            SuiteDeLaMiseEnPlace::Continuer => {}
+            SuiteDeLaMiseEnPlace::Debloquer => {
+                if let Some(h) = self.hwnd {
+                    systeme::demarquer_reduite(h);
+                    if systeme::vue_reduite(h) {
+                        // Réduite pour de vrai (pas seulement marquée) : remontrée à sa taille.
+                        systeme::montrer_sans_activer(h);
+                    }
+                }
+                if !self.mise_en_place_debloquee {
+                    self.mise_en_place_debloquee = true;
+                    noter(
+                        &self.logiciel,
+                        phrase_mise_en_place_debloquee(m.surface, images, depuis),
+                    );
+                }
+                ctx.request_repaint();
+            }
+            SuiteDeLaMiseEnPlace::Abandonner => {
+                let visible = self.hwnd.is_some_and(|h| systeme::visible_et_style(h).0);
+                noter(
+                    &self.logiciel,
+                    phrase_mise_en_place_abandonnee(m.surface, images, depuis, reduite, visible),
+                );
+                self.cacher(ctx, m.surface);
+                return;
+            }
+        }
+        ctx.request_repaint_after(PAS_DE_SURVEILLANCE);
     }
 
     /// Montrée encore invisible : d'abord sur le bon écran (elle prend son échelle), puis à

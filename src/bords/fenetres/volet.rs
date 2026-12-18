@@ -413,6 +413,7 @@ pub fn veiller(
                 marquee_au_reveil: None,
                 activite_a: Instant::now(),
                 pas_lues_notees: false,
+                mise_en_place_debloquee: false,
             }))
         }),
     );

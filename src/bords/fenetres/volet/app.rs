@@ -66,6 +66,7 @@ impl eframe::App for Volet<'_> {
             return;
         }
         self.lire(ctx);
+        self.surveiller_la_mise_en_place(ctx);
         if let Some(dans) = self.liens.autres.prochaine_image() {
             // Une autre fenêtre à ouvrir, à amener devant ou à fermer : il faut une image
             // complète, même la fenêtre principale cachée (sans fenêtre visible, egui n'en

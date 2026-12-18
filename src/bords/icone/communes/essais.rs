@@ -130,6 +130,8 @@ struct AvecFenetre {
     identite: crate::Identite,
     principale: Option<crate::FenetrePrincipale>,
     ouvertures: std::sync::atomic::AtomicUsize,
+    /// Les lignes de son journal.
+    notes: std::sync::Mutex<Vec<String>>,
 }
 
 impl crate::Reglages for AvecFenetre {
@@ -154,7 +156,9 @@ impl Logiciel for AvecFenetre {
         }
     }
     fn quitter(&self) {}
-    fn noter(&self, _: String) {}
+    fn noter(&self, ligne: String) {
+        crate::bords::verrou::verrou(&self.notes).push(ligne);
+    }
     fn fenetre_principale(&self) -> Option<crate::FenetrePrincipale> {
         self.principale
     }
@@ -175,6 +179,7 @@ fn avec_fenetre(principale: Option<crate::FenetrePrincipale>) -> Arc<AvecFenetre
         },
         principale,
         ouvertures: Default::default(),
+        notes: Default::default(),
     })
 }
 
@@ -238,4 +243,56 @@ fn double_clic_la_fenetre_principale() {
     double_clic(&mut a, 0);
     assert_eq!(l.ouvertures.load(Ordering::Acquire), 0);
     assert_eq!(reception.prendre(), Ok(Some(Demande::Parametres(None))));
+}
+
+/// Régression (le volet ne s'ouvrait plus au clic gauche) : le volet noté ouvert, mais que
+/// Windows ne montre pas, se rouvre au clic au lieu d'être « fermé » sans rien envoyer ; le
+/// journal du logiciel le dit. Sans fenêtre connue, le clic ferme, et le journal le dit aussi.
+#[test]
+fn le_clic_sur_un_volet_que_windows_ne_montre_pas_le_rouvre_et_le_note() {
+    use crate::fenetres::Ouvert;
+    let t0 = Instant::now();
+    let double = Duration::from_millis(500);
+    let geste = EvenementZone {
+        icone: "principale".into(),
+        message: Message::Selection,
+        ancre: [1500, 1050],
+        rect: [1490, 1040, 1514, 1072],
+    };
+    let l = avec_fenetre(None);
+    let (demandes, reception) = fenetres::canal();
+    let liens = Arc::new(Liens::default());
+    let mut a = Aiguilleur::new(liens.clone(), demandes).avec_logiciel(l.clone());
+    let perdue: isize = 0x0BAD_F00C;
+    assert!(
+        !crate::systeme::fenetre_existe(perdue),
+        "la poignée d'essai existe"
+    );
+    liens.surface_prete.store(perdue, Ordering::Release);
+    liens.mettre(Ouvert::Surface(Surface::Volet));
+    // Des clics espacés (pas de double-clic) : chacun envoie la demande.
+    for n in 0..3_u64 {
+        a.recevoir(&geste, t0 + Duration::from_secs(n), double);
+        assert!(
+            matches!(reception.prendre(), Ok(Some(Demande::Volet { .. }))),
+            "clic {n}"
+        );
+        assert!(!liens.fermer.load(Ordering::Acquire), "fermeture à l'aveugle");
+    }
+    let notes = crate::bords::verrou::verrou(&l.notes).clone();
+    assert_eq!(notes.len(), 3, "{notes:?}");
+    assert!(
+        notes.iter().all(|n| n.contains("Windows ne le montre pas")),
+        "{notes:?}"
+    );
+    // Sans fenêtre connue : le clic ferme, noté.
+    liens.surface_prete.store(0, Ordering::Release);
+    a.recevoir(&geste, t0 + Duration::from_secs(10), double);
+    assert!(liens.fermer.load(Ordering::Acquire));
+    assert_eq!(reception.prendre(), Ok(None));
+    let notes = crate::bords::verrou::verrou(&l.notes).clone();
+    assert!(
+        notes.last().is_some_and(|n| n.contains("fermeture demandée")),
+        "{notes:?}"
+    );
 }

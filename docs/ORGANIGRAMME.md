@@ -11,7 +11,7 @@ code de `main` et à `ANALYSE.md`. Le propriétaire a choisi le 24 novembre la *
 pendant que l'ancienne reste utilisable. `IDEAL.md` reste tel quel, comme trace.
 
 **Sources** :
-- **`docs/COMPORTEMENTS.md`** : les 145 comportements à garder (116 au jour de ce document ; le
+- **`docs/COMPORTEMENTS.md`** : les 146 comportements à garder (116 au jour de ce document ; le
   reste est venu de `main`, `docs/REPORT.md`), chacun avec son essai. C'est le
   critère de bascule (méthode, §5, étape 4) : la nouvelle bibliothèque n'en perd aucun ;
 - les filets posés sur l'ancienne (branche `claude/filets-interface`) : les **images de
@@ -151,6 +151,8 @@ complète, bloc par bloc, est au §13.
     réduite (C-79), le plan des écrans d'un choix illustré (`plan_des_cases`), la place d'un menu
     de choix (`menu_choix::placer`), la place au changement d'échelle ;
   - ce qui se décide des fenêtres et de leurs demandes : la demande d'ouverture pas lue (C-130),
+    le clic sur une surface notée ouverte que Windows ne montre pas et la mise en place restée en
+    route (C-146),
     la fenêtre fermée gardée cachée puis reprise (C-131), la fenêtre rouverte pendant qu'elle se
     ferme (C-134), la fenêtre fautive fermée (C-143) ; l'alerte du volet (C-122), « Signaler un
     problème » (C-136 à C-140), le presse-papiers des champs (C-142), la ligne du journal d'un
@@ -783,7 +785,7 @@ trouvés sans bloc sont en gras.
 | G Volet, menu | C-25 ; C-30, C-31 (première image) ; **C-33** ; **C-34** (veilleur, avec J) ; bandeau (C-118) ; alerte (C-122) |
 | H Paramètres, fenêtres toutes faites | pages communes, Mise à jour, fenêtre simple, « est prête », lecture ; « Signaler un problème » (C-136 à C-140, avec J) |
 | I Captures | C-115 (images de référence) |
-| J Boucles des fenêtres | **C-32** ; **C-35** ; C-60 ; C-62 ; recréation ; façon 2 (boucle du logiciel) ; le volet au repos et ses demandes (C-123, C-125, C-129, C-130) ; les autres fenêtres (C-124, C-131, C-133 à C-135, C-141, C-143) ; le presse-papiers (C-142) |
+| J Boucles des fenêtres | **C-32** ; **C-35** ; C-60 ; C-62 ; recréation ; façon 2 (boucle du logiciel) ; le volet au repos et ses demandes (C-123, C-125, C-129, C-130, C-146) ; les autres fenêtres (C-124, C-131, C-133 à C-135, C-141, C-143) ; le presse-papiers (C-142) |
 | K Guichet | demandes de tout fil |
 | L Système | C-92 ; C-127 (le thème sur message) ; C-112 ; **C-113** ; DPI ; DWM |
 | M Icône | **C-09** ; **C-10** ; **C-11** ; **C-13** ; C-06 (Explorateur) ; C-45 (menu de secours) ; notifications |

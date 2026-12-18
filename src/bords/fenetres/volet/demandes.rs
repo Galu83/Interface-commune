@@ -75,6 +75,7 @@ impl Volet<'_> {
                 liens.mettre(Ouvert::Surface(s));
                 self.a_eu_le_focus = false;
                 self.focus_redemande = false;
+                self.mise_en_place_debloquee = false;
                 // Refait par le fil des fenêtres si la fenêtre est perdue avant de se montrer.
                 liens.poser_en_cours(Some(d.clone()));
                 self.sortie.borrow_mut().en_cours = Some(d);
@@ -124,7 +125,7 @@ impl Volet<'_> {
     /// Une demande pour la surface déjà montrée ([`SuiteDeLaDemande::Ignorer`]) : jamais ignorée en
     /// silence (C-130). Encore en mise en place, elle est relancée : la fenêtre est montrée de
     /// nouveau et une image demandée (une ouverture restée en route, faute d'image, repart au
-    /// clic suivant au lieu de l'attendre pour toujours). Dite montrée mais cachée pour Windows,
+    /// clic suivant au lieu de l'attendre pour toujours). Dite montrée mais cachée ou réduite pour Windows,
     /// elle est rouverte (rend [`SuiteDeLaDemande::Montrer`]). Montrée et visible, la demande est en double.
     /// Chaque cas est noté au journal.
     fn deja_montree(&mut self, ctx: &egui::Context) -> SuiteDeLaDemande {
@@ -135,7 +136,10 @@ impl Volet<'_> {
                 return SuiteDeLaDemande::Ignorer;
             }
         };
-        let visible = self.hwnd.is_some_and(|h| systeme::visible_et_style(h).0);
+        // Réduite, elle ne ferait aucune image : comme cachée.
+        let visible = self
+            .hwnd
+            .is_some_and(|h| systeme::visible_et_style(h).0 && !systeme::vue_reduite(h));
         let que_faire = deja_montree(mise_en_place, visible);
         let phrase = phrase_deja_montree(m.surface, que_faire, m.recue.elapsed());
         noter(&self.logiciel, phrase);

@@ -1271,6 +1271,23 @@ Rien à changer. Pendant les 250 premières millisecondes du volet, et pendant s
 clic ou une touche sur un interrupteur ou des segments n'appelle plus `Reglages::changer` : jusqu'ici,
 seuls les choix qui ferment le volet étaient retenus.
 
+## Le volet qui ne s'ouvrait plus au clic gauche (C-146, signalé par KVMSoft, pour tous)
+
+Rien à changer. Le volet pouvait rester noté ouvert alors que sa fenêtre était restée réduite en pleine
+ouverture. Chaque clic gauche était alors pris pour un clic qui ferme : rien ne s'ouvrait, et rien
+n'était écrit au journal. Le clic droit marchait toujours. Désormais :
+
+- un clic sur une surface notée ouverte, mais que Windows ne montre pas (cachée ou réduite), envoie la
+  demande d'ouverture, et la fenêtre la relance ou la rouvre ;
+- une mise en place restée en route est remontrée si sa fenêtre est vue réduite. Après 2 s, elle est
+  abandonnée, et le clic suivant ouvre de nouveau ;
+- nouvelles lignes du journal : « Icône : clic sur le volet, déjà montré : fermeture demandée. »,
+  « Icône : clic ignoré : … vient de se fermer … », « Icône : … était noté ouvert, mais Windows ne le
+  montre pas … », « Volet : … était vu réduit en pleine mise en place … : remontré. » et « Volet :
+  ouverture abandonnée (…) : le prochain clic la refait. ». Les lignes « Icône : … » ne s'écrivent que
+  pour les clics que la bibliothèque reçoit elle-même (`horloge`, `zone`). Un logiciel qui appelle
+  `fenetres::envoyer_le_clic` lui-même profite de la correction, mais sans ces lignes.
+
 ## Pour tous
 
 - `deny.toml` : `allow-git` pour ce dépôt seul.

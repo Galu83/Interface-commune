@@ -12,7 +12,7 @@ use ic_coeur::gestes::secours::{Fin, Perte, RAFALE, RECREATIONS_EN_RAFALE, Repri
 use super::boucle::{GardeDuFil, SuiteDeLaDemande, boucle_des_fenetres, suite};
 use super::canal::canal;
 use super::faux_moteur::{Faux, Supervisee, Tour, menu, volet};
-use super::liens::{Aiguillage, Demande, Liens, envoyer_le_clic, ouvrir_le_volet};
+use super::liens::{Aiguillage, Demande, Liens, aiguiller_le_clic, envoyer_le_clic, ouvrir_le_volet};
 use crate::theme::Surface;
 
 mod panique;
@@ -426,4 +426,60 @@ fn suite_des_demandes() {
         suite(&Demande::Quitter, Some(Surface::Menu)),
         SuiteDeLaDemande::Sortir
     );
+}
+
+/// Régression (le volet ne s'ouvrait plus au clic gauche, le clic droit marchait) : le volet
+/// noté ouvert, mais que Windows ne montre pas, n'est plus « fermé » à chaque clic sans rien
+/// envoyer : la demande d'ouverture part, et le journal le dit. Sans fenêtre connue, le clic
+/// ferme comme avant, et le dit aussi.
+#[test]
+fn le_volet_note_ouvert_mais_pas_montre_se_rouvre_au_clic() {
+    let liens = Liens::default();
+    let (demandes, reception) = canal();
+    let icone = [10, 10, 42, 42];
+    // Une poignée qui n'est la fenêtre de personne : pas montrée pour Windows.
+    let perdue: isize = 0x0BAD_F00C;
+    assert!(
+        !crate::systeme::fenetre_existe(perdue),
+        "la poignée d'essai existe"
+    );
+    liens.surface_prete.store(perdue, Ordering::Release);
+    liens.mettre(Ouvert::Surface(Surface::Volet));
+    for _ in 0..3 {
+        let (a, phrase) = aiguiller_le_clic(&liens, &demandes, Surface::Volet, icone, None, Instant::now());
+        assert_eq!(a, Aiguillage::Envoye);
+        assert!(matches!(reception.prendre(), Ok(Some(Demande::Volet { .. }))));
+        assert!(
+            !liens.fermer.load(Ordering::Acquire),
+            "fermeture demandée à l'aveugle"
+        );
+        let phrase = phrase.expect("aucune ligne au journal");
+        assert!(phrase.contains("Windows ne le montre pas"), "{phrase}");
+    }
+    // Le chemin public fait de même.
+    let a = envoyer_le_clic(&liens, &demandes, Surface::Volet, icone, None, Instant::now());
+    assert_eq!(a, Aiguillage::Envoye);
+    assert!(matches!(reception.prendre(), Ok(Some(Demande::Volet { .. }))));
+
+    // Aucune fenêtre connue : le second clic ferme, comme avant, et le journal le dit.
+    liens.surface_prete.store(0, Ordering::Release);
+    let (a, phrase) = aiguiller_le_clic(&liens, &demandes, Surface::Volet, icone, None, Instant::now());
+    assert_eq!(a, Aiguillage::Rien);
+    assert!(liens.fermer.load(Ordering::Acquire));
+    assert_eq!(reception.prendre(), Ok(None));
+    assert!(phrase.is_some_and(|p| p.contains("fermeture demandée")));
+
+    // Juste fermé : ignoré, noté.
+    liens.fermer.store(false, Ordering::Release);
+    liens.mettre(Ouvert::Rien);
+    *crate::bords::verrou::verrou(&liens.ferme_a) = Some((Instant::now(), Surface::Volet));
+    let (a, phrase) = aiguiller_le_clic(&liens, &demandes, Surface::Volet, icone, None, Instant::now());
+    assert_eq!(a, Aiguillage::Rien);
+    assert_eq!(reception.prendre(), Ok(None));
+    assert!(phrase.is_some_and(|p| p.contains("clic ignoré")));
+
+    // Ouverture ordinaire : aucune ligne.
+    let (a, phrase) = aiguiller_le_clic(&liens, &demandes, Surface::Menu, icone, None, Instant::now());
+    assert_eq!(a, Aiguillage::Envoye);
+    assert_eq!(phrase, None);
 }

@@ -9,8 +9,9 @@ use std::time::{Duration, Instant};
 use super::decodage::{EvenementZone, Message};
 use super::fil::{Secours, attendre_la_fin, lancer_le_fil_des_fenetres};
 use crate::Logiciel;
+use crate::bords::fenetres::liens::aiguiller_le_clic;
 use crate::bords::ignorer::ignorer;
-use crate::fenetres::{self, Aiguillage, Demande, Demandes, Liens, envoyer_le_clic};
+use crate::fenetres::{self, Aiguillage, Demande, Demandes, Liens};
 use crate::place::Limites;
 use crate::zone::Zone;
 use ic_coeur::gestes::aiguilleur::{
@@ -99,7 +100,13 @@ impl Aiguilleur {
             }
             Ordre::Surface { surface, ancre } => (surface, ancre),
         };
-        match envoyer_le_clic(&self.liens, &self.demandes, surface, e.rect, ancre, maintenant) {
+        let (aiguillage, phrase) =
+            aiguiller_le_clic(&self.liens, &self.demandes, surface, e.rect, ancre, maintenant);
+        // Un clic qui ferme, ignoré ou rouvert laisse une trace (une seule ligne par clic).
+        if let (Some(p), Some(l)) = (phrase, &self.logiciel) {
+            l.noter(p);
+        }
+        match aiguillage {
             Aiguillage::Rien => SuiteDuGeste::Rien,
             Aiguillage::Envoye => {
                 // La fenêtre prête se montre tout de suite, encore invisible.

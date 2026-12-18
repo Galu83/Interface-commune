@@ -7,7 +7,9 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use ic_coeur::gestes::ouverture::{DecisionDuClic, Ouvert, decider_le_clic};
+use ic_coeur::gestes::ouverture::{
+    DecisionDuClic, Ouvert, decider_le_clic, decider_le_clic_vu, phrase_du_clic,
+};
 
 use super::autres::AutresFenetres;
 use super::canal::{Demandes, Reception};
@@ -62,6 +64,10 @@ pub enum Aiguillage {
 /// ([`Demandes`]). Si le fil des fenêtres ne répond plus, l'icône passe au menu de secours pour
 /// de bon ([`Liens::egui_impossible`]). Le même pour l'icône unique (`horloge`) et pour les
 /// icônes d'une `zone`.
+///
+/// Une surface notée ouverte que Windows ne montre pas (cachée, ou réduite : elle ne ferait
+/// aucune image et ne lirait jamais la demande de fermeture) n'est pas fermée : la demande
+/// d'ouverture part ([`decider_le_clic_vu`]).
 pub fn envoyer_le_clic(
     liens: &Liens,
     demandes: &Demandes,
@@ -70,10 +76,34 @@ pub fn envoyer_le_clic(
     ancre: Option<[i32; 2]>,
     clic: Instant,
 ) -> Aiguillage {
+    aiguiller_le_clic(liens, demandes, surface, icone, ancre, clic).0
+}
+
+/// [`envoyer_le_clic`], avec la ligne du journal d'un clic qui n'ouvre pas tout droit (fermé,
+/// ignoré, ou rouvert parce que Windows ne montre pas la surface ; [`phrase_du_clic`]).
+pub(crate) fn aiguiller_le_clic(
+    liens: &Liens,
+    demandes: &Demandes,
+    surface: Surface,
+    icone: Rect,
+    ancre: Option<[i32; 2]>,
+    clic: Instant,
+) -> (Aiguillage, Option<String>) {
     if liens.egui_impossible.load(Ordering::Acquire) {
-        return Aiguillage::Secours;
+        return (Aiguillage::Secours, None);
     }
-    match decider_le_clic(liens.ouvert(), surface, liens.juste_fermee(surface)) {
+    let (ouvert, juste) = (liens.ouvert(), liens.juste_fermee(surface));
+    let brute = decider_le_clic(ouvert, surface, juste);
+    let finale = match brute {
+        // Windows n'est lu que si le clic fermerait.
+        DecisionDuClic::Fermer => {
+            let montree = crate::systeme::montree_pour_windows(liens.surface_prete.load(Ordering::Acquire));
+            decider_le_clic_vu(ouvert, surface, juste, montree)
+        }
+        d @ (DecisionDuClic::Ouvrir | DecisionDuClic::Ignorer) => d,
+    };
+    let phrase = phrase_du_clic(surface, brute, finale);
+    let aiguillage = match finale {
         DecisionDuClic::Fermer => {
             liens.fermer_la_fenetre();
             Aiguillage::Rien
@@ -95,11 +125,12 @@ pub fn envoyer_le_clic(
             };
             if demandes.send(d).is_err() {
                 liens.egui_impossible.store(true, Ordering::Release);
-                return Aiguillage::Secours;
+                return (Aiguillage::Secours, phrase);
             }
             Aiguillage::Envoye
         }
-    }
+    };
+    (aiguillage, phrase)
 }
 
 /// Ouvre le volet **par le logiciel** (un raccourci clavier, sans clic sur l'icône) contre

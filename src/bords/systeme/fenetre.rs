@@ -241,6 +241,18 @@ pub fn vue_reduite(h: isize) -> bool {
     unsafe { IsIconic(hwnd(h)) }.as_bool()
 }
 
+/// La fenêtre est-elle montrée pour Windows : visible et pas réduite ? `None` pour 0 (aucune
+/// fenêtre). Lu par le fil de l'icône sur la fenêtre du volet (simples lectures, de n'importe
+/// quel fil) : une surface notée ouverte que Windows ne montre pas ne se ferme pas d'un clic.
+pub(crate) fn montree_pour_windows(h: isize) -> Option<bool> {
+    if h == 0 {
+        return None;
+    }
+    let f = hwnd(h);
+    // SAFETY: simples lectures ; une poignée périmée renvoie faux (pas montrée).
+    Some(unsafe { IsWindowVisible(f).as_bool() && !IsIconic(f).as_bool() })
+}
+
 /// Pour le diagnostic : la fenêtre est-elle visible pour Windows, et son style (`GWL_STYLE`).
 pub fn visible_et_style(h: isize) -> (bool, isize) {
     let f = hwnd(h);

@@ -15,8 +15,8 @@ pub use crate::bords::systeme::ecran::{
     ecran_autour, effets_d_animation, position_souris, temps_double_clic, zone_de_travail_pres_de,
 };
 pub(crate) use crate::bords::systeme::fenetre::{
-    cacher, habiller, marquer_reduite, montrer_sans_activer, premier_plan, sans_cadre, sans_focus,
-    taille_fenetre, transparente,
+    cacher, habiller, marquer_reduite, montree_pour_windows, montrer_sans_activer, premier_plan, sans_cadre,
+    sans_focus, taille_fenetre, transparente,
 };
 pub use crate::bords::systeme::fenetre::{
     demarquer_reduite, deplacer, fenetre_du_fil, fenetre_existe, hwnd_de, poser, rect_fenetre, reveiller,

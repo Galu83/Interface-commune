@@ -46,6 +46,113 @@ pub fn decider_le_clic(ouvert: Ouvert, surface: Surface, juste_fermee: bool) -> 
     }
 }
 
+/// La décision d'un clic sur l'icône ([`decider_le_clic`]), corrigée par ce que Windows dit de
+/// la fenêtre de la surface : `montree` vaut `Some(true)` si elle est visible et pas réduite,
+/// `Some(false)` si elle est cachée ou réduite, `None` si aucune fenêtre n'est connue.
+///
+/// Une surface notée ouverte que Windows ne montre pas n'est pas « fermée » par le clic : seule
+/// une image dessinée lit la demande de fermeture, et une fenêtre vue réduite n'en fait aucune
+/// (eframe ne fait alors que sa logique). Avant, chaque clic suivant était pris pour un second
+/// clic qui ferme, sans rien envoyer : le volet ne s'ouvrait plus jusqu'au redémarrage du
+/// logiciel. La demande d'ouverture part donc, et la fenêtre la relance ou la rouvre
+/// (`demandes::deja_montree`).
+pub fn decider_le_clic_vu(
+    ouvert: Ouvert,
+    surface: Surface,
+    juste_fermee: bool,
+    montree: Option<bool>,
+) -> DecisionDuClic {
+    match decider_le_clic(ouvert, surface, juste_fermee) {
+        DecisionDuClic::Fermer if montree == Some(false) => DecisionDuClic::Ouvrir,
+        d @ (DecisionDuClic::Ouvrir | DecisionDuClic::Fermer | DecisionDuClic::Ignorer) => d,
+    }
+}
+
+/// La ligne du journal d'un clic sur l'icône qui n'ouvre pas tout droit : `brute`, la décision
+/// d'après ce qui est noté ouvert ([`decider_le_clic`]) ; `finale`, celle qui est suivie
+/// ([`decider_le_clic_vu`]). Aucune ligne pour une ouverture ordinaire. Un clic qui ferme, ou
+/// qui est ignoré, laisse ainsi toujours une trace.
+pub fn phrase_du_clic(surface: Surface, brute: DecisionDuClic, finale: DecisionDuClic) -> Option<String> {
+    let nom = super::demandes::nom_de(surface);
+    match (brute, finale) {
+        (DecisionDuClic::Fermer, DecisionDuClic::Fermer) => Some(format!(
+            "Icône : clic sur {nom}, déjà montré : fermeture demandée."
+        )),
+        (DecisionDuClic::Ignorer, _) => Some(format!(
+            "Icône : clic ignoré : {nom} vient de se fermer (moins de {} ms).",
+            ANTI_REBOND.as_millis()
+        )),
+        (DecisionDuClic::Fermer, _) => Some(format!(
+            "Icône : {nom} était noté ouvert, mais Windows ne le montre pas (caché ou réduit) : demande d'ouverture envoyée."
+        )),
+        (DecisionDuClic::Ouvrir, _) => None,
+    }
+}
+
+/// Une mise en place (la fenêtre montrée encore invisible, qui prend son écran, sa taille et sa
+/// place) plus longue que ce temps est abandonnée : la fenêtre est cachée, plus rien n'est noté
+/// ouvert, et le clic suivant ouvre de nouveau. Elle dure d'ordinaire quelques millisecondes.
+pub const MISE_EN_PLACE_MAX: Duration = Duration::from_secs(2);
+
+/// Pendant une mise en place, la fenêtre se réveille au moins à ce pas pour la surveiller
+/// ([`surveiller_la_mise_en_place`]), même sans image dessinée.
+pub const PAS_DE_SURVEILLANCE: Duration = Duration::from_millis(250);
+
+/// Ce que la surveillance d'une mise en place décide ([`surveiller_la_mise_en_place`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SuiteDeLaMiseEnPlace {
+    /// Elle avance : rien à faire.
+    Continuer,
+    /// La fenêtre est vue réduite : elle ne ferait plus aucune image, la mise en place resterait
+    /// en route pour toujours. La marque est retirée, la fenêtre remontrée.
+    Debloquer,
+    /// Trop longue ([`MISE_EN_PLACE_MAX`]) : abandonnée, la fenêtre cachée.
+    Abandonner,
+}
+
+/// La surveillance d'une mise en place, `depuis` la demande reçue ; `reduite` : sa fenêtre est
+/// vue réduite (`IsIconic`, ce que lit eframe pour ne faire que la logique, sans image).
+pub fn surveiller_la_mise_en_place(depuis: Duration, reduite: bool) -> SuiteDeLaMiseEnPlace {
+    if depuis >= MISE_EN_PLACE_MAX {
+        SuiteDeLaMiseEnPlace::Abandonner
+    } else if reduite {
+        SuiteDeLaMiseEnPlace::Debloquer
+    } else {
+        SuiteDeLaMiseEnPlace::Continuer
+    }
+}
+
+/// La ligne du journal d'une mise en place débloquée : la fenêtre était vue réduite.
+pub fn phrase_mise_en_place_debloquee(surface: Surface, images: u8, depuis: Duration) -> String {
+    format!(
+        "Volet : {} était vu réduit en pleine mise en place ({images} image(s), {} ms après la demande) : remontré.",
+        super::demandes::nom_de(surface),
+        depuis.as_millis()
+    )
+}
+
+/// La ligne du journal d'une mise en place abandonnée ([`MISE_EN_PLACE_MAX`]) ; `reduite` et
+/// `visible` : ce que Windows disait de sa fenêtre à ce moment.
+pub fn phrase_mise_en_place_abandonnee(
+    surface: Surface,
+    images: u8,
+    depuis: Duration,
+    reduite: bool,
+    visible: bool,
+) -> String {
+    format!(
+        "Volet : ouverture abandonnée ({}, {images} image(s) de mise en place en {} ms ; fenêtre réduite : {}, visible : {}) : le prochain clic la refait.",
+        super::demandes::nom_de(surface),
+        depuis.as_millis(),
+        oui_non(reduite),
+        oui_non(visible)
+    )
+}
+
+fn oui_non(b: bool) -> &'static str {
+    if b { "oui" } else { "non" }
+}
+
 /// Après la fermeture du volet ou du petit menu, un clic sur l'icône ne le rouvre pas
 /// pendant ce temps (ce clic est celui qui l'a fermé).
 pub(crate) const ANTI_REBOND: Duration = Duration::from_millis(400);
@@ -377,6 +484,103 @@ mod essais {
                 DecisionDuClic::Ouvrir
             );
         }
+    }
+
+    /// Régression (volet qui ne s'ouvrait plus) : la surface notée ouverte, mais que Windows ne
+    /// montre pas (cachée ou réduite), n'est plus « fermée » par le clic : la demande d'ouverture
+    /// part. Montrée pour Windows, ou sans fenêtre connue, le clic la ferme comme avant ; les
+    /// autres décisions ne changent jamais.
+    #[test]
+    fn un_clic_sur_une_surface_que_windows_ne_montre_pas_l_ouvre() {
+        for surface in [Surface::Volet, Surface::Menu] {
+            let notee = Ouvert::Surface(surface);
+            assert_eq!(
+                decider_le_clic_vu(notee, surface, false, Some(false)),
+                DecisionDuClic::Ouvrir,
+                "{surface:?} cachée ou réduite"
+            );
+            assert_eq!(
+                decider_le_clic_vu(notee, surface, true, Some(false)),
+                DecisionDuClic::Ouvrir
+            );
+            for montree in [Some(true), None] {
+                assert_eq!(
+                    decider_le_clic_vu(notee, surface, false, montree),
+                    DecisionDuClic::Fermer,
+                    "{surface:?} {montree:?}"
+                );
+            }
+            for ouvert in [Ouvert::Rien, Ouvert::Parametres] {
+                for juste in [false, true] {
+                    for montree in [Some(true), Some(false), None] {
+                        assert_eq!(
+                            decider_le_clic_vu(ouvert, surface, juste, montree),
+                            decider_le_clic(ouvert, surface, juste)
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// Un clic qui ferme, qui est ignoré, ou qui rouvre une surface que Windows ne montre pas,
+    /// laisse une ligne au journal ; une ouverture ordinaire, aucune.
+    #[test]
+    fn les_clics_qui_n_ouvrent_pas_tout_droit_sont_notes() {
+        use DecisionDuClic::{Fermer, Ignorer, Ouvrir};
+        let ferme = phrase_du_clic(Surface::Volet, Fermer, Fermer).expect("fermer");
+        assert!(
+            ferme.contains("le volet") && ferme.contains("fermeture demandée"),
+            "{ferme}"
+        );
+        let ignore = phrase_du_clic(Surface::Menu, Ignorer, Ignorer).expect("ignorer");
+        assert!(
+            ignore.contains("le petit menu") && ignore.contains("400 ms"),
+            "{ignore}"
+        );
+        let rouvre = phrase_du_clic(Surface::Volet, Fermer, Ouvrir).expect("rouvrir");
+        assert!(rouvre.contains("demande d'ouverture envoyée"), "{rouvre}");
+        assert_eq!(phrase_du_clic(Surface::Volet, Ouvrir, Ouvrir), None);
+    }
+
+    /// Une mise en place qui avance continue ; vue réduite, elle est débloquée ; à 2 s, réduite ou
+    /// non, elle est abandonnée.
+    #[test]
+    fn une_mise_en_place_restee_en_route_est_debloquee_puis_abandonnee() {
+        let ms = Duration::from_millis;
+        assert_eq!(
+            surveiller_la_mise_en_place(ms(5), false),
+            SuiteDeLaMiseEnPlace::Continuer
+        );
+        assert_eq!(
+            surveiller_la_mise_en_place(ms(5), true),
+            SuiteDeLaMiseEnPlace::Debloquer
+        );
+        let juste_avant = MISE_EN_PLACE_MAX - ms(1);
+        assert_eq!(
+            surveiller_la_mise_en_place(juste_avant, false),
+            SuiteDeLaMiseEnPlace::Continuer
+        );
+        assert_eq!(
+            surveiller_la_mise_en_place(juste_avant, true),
+            SuiteDeLaMiseEnPlace::Debloquer
+        );
+        for reduite in [false, true] {
+            assert_eq!(
+                surveiller_la_mise_en_place(MISE_EN_PLACE_MAX, reduite),
+                SuiteDeLaMiseEnPlace::Abandonner
+            );
+        }
+        assert_eq!(MISE_EN_PLACE_MAX, Duration::from_secs(2));
+        assert!(PAS_DE_SURVEILLANCE < MISE_EN_PLACE_MAX);
+        let p = phrase_mise_en_place_debloquee(Surface::Volet, 1, ms(40));
+        assert!(
+            p.contains("le volet") && p.contains("40 ms") && p.contains("remontré"),
+            "{p}"
+        );
+        let p = phrase_mise_en_place_abandonnee(Surface::Menu, 0, ms(2_000), true, false);
+        assert!(p.contains("le petit menu") && p.contains("2000 ms"), "{p}");
+        assert!(p.contains("réduite : oui") && p.contains("visible : non"), "{p}");
     }
 
     /// Le journal note la première ouverture et toute ouverture de plus de 150 ms, avec le

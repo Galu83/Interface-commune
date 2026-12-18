@@ -107,6 +107,7 @@ fn volet(reception: &Reception, etape: Etape) -> (Volet<'_>, Arc<Mutex<Vec<Strin
         marquee_au_reveil: None,
         activite_a: Instant::now(),
         pas_lues_notees: false,
+        mise_en_place_debloquee: false,
     };
     (volet, journal)
 }
@@ -208,7 +209,7 @@ fn clic(surface: Surface) -> Demande {
 }
 
 /// C-130 : une demande pour la surface encore en mise en place la relance : une image est
-/// demandée, et le journal le dit. Dite montrée mais cachée pour Windows, elle est rouverte.
+/// demandée, et le journal le dit. Dite montrée mais cachée ou réduite pour Windows, elle est rouverte.
 #[test]
 fn une_demande_pour_la_surface_deja_montree_n_est_plus_ignoree() {
     let (_demandes, reception) = canal();
@@ -235,7 +236,7 @@ fn une_demande_pour_la_surface_deja_montree_n_est_plus_ignoree() {
         "pas rouvert"
     );
     assert_eq!(v.liens.ouvert(), Ouvert::Surface(Surface::Volet));
-    journal_avec(&journal, "cachée pour Windows : rouvert");
+    journal_avec(&journal, "cachée ou réduite pour Windows : rouvert");
 }
 
 /// Une image entière de la fenêtre (`eframe::App::ui`), sans fenêtre Windows, avec un clic demandé
@@ -310,4 +311,50 @@ fn les_demandes_pas_lues_a_la_sortie_sont_notees_une_fois() {
     std::thread::sleep(Duration::from_millis(50));
     let lignes = journal_avec(&journal, "la fenêtre du volet se ferme");
     assert_eq!(lignes.len(), 1, "{lignes:?}");
+}
+
+/// Régression (le volet ne s'ouvrait plus) : une mise en place restée en route n'attend plus
+/// pour toujours. La logique, appelée même sans image, la surveille : encore récente, elle
+/// continue et un réveil est demandé ; au-delà de 2 s, elle est abandonnée, la fenêtre cachée,
+/// plus rien n'est noté ouvert (le clic suivant ouvre), et le journal le dit.
+#[test]
+fn une_mise_en_place_restee_en_route_est_abandonnee() {
+    let (_demandes, reception) = canal();
+    let recente = Etape::MiseEnPlace {
+        m: demandee(Surface::Volet),
+        images: 1,
+    };
+    let (mut v, journal) = volet(&reception, recente);
+    v.liens.mettre(Ouvert::Surface(Surface::Volet));
+    let ctx = egui::Context::default();
+    let reveils = Arc::new(AtomicU32::new(0));
+    let r = reveils.clone();
+    ctx.set_request_repaint_callback(move |_| {
+        r.fetch_add(1, Ordering::AcqRel);
+    });
+    v.surveiller_la_mise_en_place(&ctx);
+    assert!(matches!(v.etape, Etape::MiseEnPlace { images: 1, .. }));
+    assert_eq!(v.liens.ouvert(), Ouvert::Surface(Surface::Volet));
+
+    let mut ancienne = demandee(Surface::Volet);
+    ancienne.recue = Instant::now()
+        .checked_sub(Duration::from_secs(3))
+        .expect("horloge trop jeune");
+    v.etape = Etape::MiseEnPlace {
+        m: ancienne,
+        images: 2,
+    };
+    v.surveiller_la_mise_en_place(&ctx);
+    assert!(matches!(v.etape, Etape::Cachee), "pas abandonnée");
+    assert_eq!(v.liens.ouvert(), Ouvert::Rien, "toujours notée ouverte");
+    let lignes = journal_avec(&journal, "ouverture abandonnée");
+    assert!(
+        lignes.iter().any(|l| l.contains("le volet, 2 image(s)")),
+        "{lignes:?}"
+    );
+
+    // Hors mise en place, rien.
+    v.etape = montree(Surface::Volet);
+    v.surveiller_la_mise_en_place(&ctx);
+    assert!(matches!(v.etape, Etape::Montree { .. }));
 }

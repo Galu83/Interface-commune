@@ -102,12 +102,13 @@ pub enum DejaMontree {
     Rien,
     /// Encore en mise en place : elle est relancée (montrée encore, une image demandée).
     Relancer,
-    /// Dite montrée, mais cachée pour Windows : elle est ouverte de nouveau, en entier.
+    /// Dite montrée, mais cachée ou réduite pour Windows : elle est ouverte de nouveau, en entier.
     Rouvrir,
 }
 
 /// Que faire d'une demande pour la surface déjà montrée ? `mise_en_place` : elle est encore en
-/// mise en place ; `visible` : sa fenêtre est visible pour Windows (`IsWindowVisible`).
+/// mise en place ; `visible` : sa fenêtre est visible pour Windows (`IsWindowVisible`) et pas
+/// réduite (`IsIconic` : eframe n'en ferait aucune image).
 pub fn deja_montree(mise_en_place: bool, visible: bool) -> DejaMontree {
     match (mise_en_place, visible) {
         (true, _) => DejaMontree::Relancer,
@@ -138,7 +139,7 @@ pub fn phrase_deja_montree(s: Surface, que_faire: DejaMontree, depuis: Duration)
             nom_de(s)
         ),
         DejaMontree::Rouvrir => format!(
-            "Volet : {} était dit montré (depuis {ms} ms) mais sa fenêtre est cachée pour Windows : rouvert.",
+            "Volet : {} était dit montré (depuis {ms} ms) mais sa fenêtre est cachée ou réduite pour Windows : rouvert.",
             nom_de(s)
         ),
     }
