@@ -97,7 +97,8 @@ pub(crate) fn aiguiller_le_clic(
     let finale = match brute {
         // Windows n'est lu que si le clic fermerait.
         DecisionDuClic::Fermer => {
-            let montree = crate::systeme::montree_pour_windows(liens.surface_prete.load(Ordering::Acquire));
+            let montree =
+                crate::systeme::montree_pour_windows(liens.fenetre_du_volet.load(Ordering::Acquire));
             decider_le_clic_vu(ouvert, surface, juste, montree)
         }
         d @ (DecisionDuClic::Ouvrir | DecisionDuClic::Ignorer) => d,
@@ -179,6 +180,10 @@ pub struct Liens {
     /// principal la montre lui-même au clic, encore transparente, pour qu'elle se dessine
     /// tout de suite.
     pub surface_prete: AtomicIsize,
+    /// La fenêtre du volet et du petit menu, préparée (0 : aucune), que Windows ait accepté son
+    /// opacité ou non : [`Liens::surface_prete`] ne la dit que dans le premier cas. Le clic y lit
+    /// si la surface notée ouverte est vraiment montrée ([`aiguiller_le_clic`], C-146).
+    fenetre_du_volet: AtomicIsize,
     /// La fenêtre du volet qui répond aux demandes de signe de vie de la sonde (`bords::signe`,
     /// C-132) ; valable seulement si c'est aussi [`Liens::surface_prete`].
     pub(super) surface_a_l_ecoute: AtomicIsize,
@@ -212,6 +217,17 @@ impl Liens {
         *verrou(&self.ouvert) = o;
     }
 
+    /// La fenêtre du volet est préparée : le clic peut demander à Windows si elle est montrée.
+    pub(crate) fn retenir_la_fenetre(&self, h: isize) {
+        self.fenetre_du_volet.store(h, Ordering::Release);
+    }
+
+    /// Plus aucune fenêtre du volet : ni prête à être montrée, ni à regarder au clic.
+    pub(crate) fn plus_de_fenetre(&self) {
+        self.surface_prete.store(0, Ordering::Release);
+        self.fenetre_du_volet.store(0, Ordering::Release);
+    }
+
     /// L'alerte que le volet montrera (`None` : aucune).
     pub(crate) fn poser_alerte(&self, cle: Option<String>) {
         *verrou(&self.alerte_voulue) = cle;
@@ -235,7 +251,7 @@ impl Liens {
     /// La fenêtre du volet n'existe plus : plus rien n'est montré ni prêt, aucune fenêtre ne
     /// lit les demandes.
     pub(super) fn oublier_la_surface(&self, demandes: &Reception) {
-        self.surface_prete.store(0, Ordering::Release);
+        self.plus_de_fenetre();
         self.mettre(Ouvert::Rien);
         self.fermer.store(false, Ordering::Release);
         *verrou(&self.contexte) = None;
@@ -298,7 +314,7 @@ impl Liens {
     /// préparer.
     pub fn tout_fermer(&self) {
         self.quitter.store(true, Ordering::Release);
-        self.surface_prete.store(0, Ordering::Release);
+        self.plus_de_fenetre();
         self.fermer.store(true, Ordering::Release);
         if let Some(c) = self.contexte_egui() {
             c.send_viewport_cmd(egui::ViewportCommand::Close);

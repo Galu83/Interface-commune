@@ -419,7 +419,7 @@ pub fn veiller(
     );
     demandes.lecteur(None);
     liens.autres.lier(None);
-    liens.surface_prete.store(0, Ordering::Release);
+    liens.plus_de_fenetre();
     liens.autres.racine(0);
     demandes.racine(0);
     let mut s = sortie.borrow_mut();

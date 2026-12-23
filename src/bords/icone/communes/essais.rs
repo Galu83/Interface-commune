@@ -268,7 +268,7 @@ fn le_clic_sur_un_volet_que_windows_ne_montre_pas_le_rouvre_et_le_note() {
         !crate::systeme::fenetre_existe(perdue),
         "la poignée d'essai existe"
     );
-    liens.surface_prete.store(perdue, Ordering::Release);
+    liens.retenir_la_fenetre(perdue);
     liens.mettre(Ouvert::Surface(Surface::Volet));
     // Des clics espacés (pas de double-clic) : chacun envoie la demande.
     for n in 0..3_u64 {
@@ -286,7 +286,7 @@ fn le_clic_sur_un_volet_que_windows_ne_montre_pas_le_rouvre_et_le_note() {
         "{notes:?}"
     );
     // Sans fenêtre connue : le clic ferme, noté.
-    liens.surface_prete.store(0, Ordering::Release);
+    liens.plus_de_fenetre();
     a.recevoir(&geste, t0 + Duration::from_secs(10), double);
     assert!(liens.fermer.load(Ordering::Acquire));
     assert_eq!(reception.prendre(), Ok(None));

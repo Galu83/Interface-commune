@@ -108,7 +108,13 @@ impl Volet<'_> {
     }
 
     /// Cache la fenêtre (invisible pour la prochaine fois) ; plus rien n'est montré.
+    ///
+    /// La fermeture est notée **avant** de cacher la fenêtre : un clic sur l'icône tombé entre les
+    /// deux verrait une surface notée ouverte que Windows ne montre pas, et la rouvrirait
+    /// (C-146) ; il la voit juste fermée, et ne fait rien.
     fn cacher(&mut self, ctx: &egui::Context, surface: Surface) {
+        *verrou(&self.liens.ferme_a) = Some((Instant::now(), surface));
+        self.liens.mettre(Ouvert::Rien);
         self.veilleur.desactiver();
         // L'alerte d'un choix à confirmer ne survit pas au volet : rien n'a été confirmé.
         crate::alerte::retirer(ctx);
@@ -127,11 +133,8 @@ impl Volet<'_> {
                 m.surrender_focus(id);
             }
         });
-        let liens = &self.liens;
-        liens.mettre(Ouvert::Rien);
-        *verrou(&liens.ferme_a) = Some((Instant::now(), surface));
         self.sortie.borrow_mut().en_cours = None;
-        liens.poser_en_cours(None);
+        self.liens.poser_en_cours(None);
         self.etape = Etape::Cachee;
     }
 
@@ -139,7 +142,7 @@ impl Volet<'_> {
     /// autres fenêtres se ferment avec elle.
     pub(super) fn sortir(&mut self, ctx: &egui::Context) {
         self.fin_voulue = true;
-        self.liens.surface_prete.store(0, Ordering::Release);
+        self.liens.plus_de_fenetre();
         self.liens.autres.racine(0);
         self.demandes.racine(0);
         self.sortie.borrow_mut().suite = self.sortie_voulue.take();
@@ -172,6 +175,11 @@ impl Volet<'_> {
             return;
         }
         self.etape = Etape::Cachee;
+        if let Some(h) = self.hwnd {
+            // Même si Windows refuse l'opacité : sans elle, un volet montré puis vu réduit se
+            // « fermait » à l'aveugle à chaque clic (C-146).
+            self.liens.retenir_la_fenetre(h);
+        }
         if self.transparente
             && let Some(h) = self.hwnd
         {

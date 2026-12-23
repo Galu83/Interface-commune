@@ -41,7 +41,8 @@ impl eframe::App for Volet<'_> {
     }
 
     /// Appelé avant chaque image, et seul quand la fenêtre est vue réduite (cachée au repos,
-    /// [`Volet::sans_dessin_au_repos`]) : lit les demandes.
+    /// [`Volet::sans_dessin_au_repos`], ou restée réduite en pleine ouverture) : lit les demandes,
+    /// puis surveille la mise en place ([`Volet::surveiller_la_mise_en_place`], C-146).
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         REVEILS_DE_LA_LOGIQUE.fetch_add(1, Ordering::AcqRel);
         crate::sonde::battement();

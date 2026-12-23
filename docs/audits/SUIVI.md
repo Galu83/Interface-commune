@@ -443,12 +443,13 @@ A13c-1, A13c-2 et « Volet trop haut » sont fermés (tableaux du n° 13).
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A14-1 | mineur, 5a | racine | quand Windows refuse l'opacité, `surface_prete` n'est jamais posée : le clic ferme à l'aveugle, et un volet montré puis vu réduit peut encore se bloquer comme avant C-146 ; non écrit | ouvert |
-| A14-2 | mineur, 5b | racine | les lectures de Windows du bord ne sont essayées qu'avec une poignée nulle ou inexistante : quatre fautes passent (`montree_pour_windows` inversé, `visible` de `deja_montree` inversé, réveil de la surveillance retiré, appel de `volet/app.rs` retiré) | ouvert |
+| A14-1 | mineur, 5a | racine | quand Windows refuse l'opacité, `surface_prete` n'est jamais posée : le clic ferme à l'aveugle, et un volet montré puis vu réduit peut encore se bloquer comme avant C-146 ; non écrit | ouvert ; corrigé selon nous : le clic lit une poignée à part, retenue même sans opacité ; `sans_opacite_le_clic_regarde_quand_meme_la_fenetre` |
+| A14-2 | mineur, 5b | racine | les lectures de Windows du bord ne sont essayées qu'avec une poignée nulle ou inexistante : quatre fautes passent (`montree_pour_windows` inversé, `visible` de `deja_montree` inversé, réveil de la surveillance retiré, appel de `volet/app.rs` retiré) | ouvert ; corrigé selon nous : `tests/clic_sur_le_volet.rs` sur la vraie fenêtre voilée, et le réveil vérifié ; les quatre fautes échouent |
 
 Remarques, non notées : R-1 (dans `cacher`, noter « rien d'ouvert » avant de cacher la fenêtre), R-2 (écrire au
 C-146 le risque d'abandon à tort à 2 s, au retour de veille ou sur un PC chargé), R-3 (le commentaire de
-`volet/app.rs` sur la logique ne cite pas la surveillance ; `docs/ETAT.md` omettait b48d3b1).
+`volet/app.rs` sur la logique ne cite pas la surveillance ; `docs/ETAT.md` omettait b48d3b1). Traitées toutes les
+trois avec A14-1 et A14-2.
 
 Décision de l'Atelier Master : A14-1 et A14-2 se corrigent avant le prochain audit, avec le prochain vrai changement
 de la bibliothèque. S'ils restent ouverts deux audits de suite, ils deviendront bloquants.

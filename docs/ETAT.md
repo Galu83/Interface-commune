@@ -22,12 +22,9 @@
 - **Le volet qui ne s'ouvrait plus au clic gauche** (C-146, signalé par KVMSoft sur 9c259c4, 18 déc.) :
   corrigé en b79493d. **Audit n° 14 sur 0496eb5 : à la hauteur** (`docs/audits/2026-12-18-suivi-14.md`), sur
   b48d3b1, bdb1193, 9be3fd9, 949303c et b79493d. A13c-1, A13c-2 et « volet trop haut » sont fermés. **Versions
-  publiques d'un logiciel** : permises sur 0496eb5, b79493d, 9c259c4, 4ea380e, 6cbda06 et e77f8cb. **Restent
-  ouverts, mineurs**, à corriger avec le prochain vrai changement, sinon bloquants au second audit :
-  - A14-1 : quand Windows refuse l'opacité, le clic ferme encore à l'aveugle ; un volet montré puis réduit peut
-    encore se bloquer ;
-  - A14-2 : quatre fautes des lectures de Windows passent les essais ;
-  - les remarques R-1 à R-3 (`docs/audits/SUIVI.md`).
+  publiques d'un logiciel** : permises sur 0496eb5, b79493d, 9c259c4, 4ea380e, 6cbda06 et e77f8cb. A14-1,
+  A14-2 et les remarques R-1 à R-3 sont **corrigés selon nous** (23 déc., `docs/audits/SUIVI.md`) : le prochain
+  audit les juge ; restés ouverts, ils y seraient bloquants. Ce commit attend cet audit pour une version publique.
   KVMSoft relit le journal de sa première version avec la correction (« réduit en pleine mise en place »,
   « ouverture abandonnée ») : c'est la seule preuve sur une vraie fenêtre.
 - **L'audit complet du 12 déc.** (cc3c646, 38 défauts) **et son audit de suivi** (0fece72,

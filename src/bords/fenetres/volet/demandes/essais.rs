@@ -335,6 +335,8 @@ fn une_mise_en_place_restee_en_route_est_abandonnee() {
     v.surveiller_la_mise_en_place(&ctx);
     assert!(matches!(v.etape, Etape::MiseEnPlace { images: 1, .. }));
     assert_eq!(v.liens.ouvert(), Ouvert::Surface(Surface::Volet));
+    // Sans ce réveil, rien ne la surveillerait plus : aucune image ne vient.
+    assert_eq!(reveils.load(Ordering::Acquire), 1, "aucun réveil demandé");
 
     let mut ancienne = demandee(Surface::Volet);
     ancienne.recue = Instant::now()
@@ -357,4 +359,52 @@ fn une_mise_en_place_restee_en_route_est_abandonnee() {
     v.etape = montree(Surface::Volet);
     v.surveiller_la_mise_en_place(&ctx);
     assert!(matches!(v.etape, Etape::Montree { .. }));
+}
+
+/// A14-1 : Windows refuse l'opacité à la fenêtre du volet. Elle n'est jamais « prête » (ni fondu,
+/// ni réveil immédiat), mais le clic sait quand même si elle est montrée : un volet noté ouvert
+/// que Windows ne montre pas se rouvre. La fermeture oublie la fenêtre.
+#[test]
+fn sans_opacite_le_clic_regarde_quand_meme_la_fenetre() {
+    // La fenêtre de personne : Windows y refuse tout, l'opacité aussi.
+    let refusee: isize = 0x0BAD_F00C;
+    assert!(
+        !crate::systeme::fenetre_existe(refusee),
+        "la poignée d'essai existe"
+    );
+    let (demandes, reception) = canal();
+    let (mut v, _) = volet(&reception, Etape::Preparation(0));
+    v.hwnd = Some(refusee);
+    let ctx = egui::Context::default();
+    for n in 0..=ic_coeur::gestes::ouverture::IMAGES_DE_PREPARATION {
+        v.preparer(&ctx, n);
+    }
+    assert!(matches!(v.etape, Etape::Cachee), "pas préparée");
+    assert!(!v.transparente, "opacité acceptée");
+    assert_eq!(v.liens.surface_prete.load(Ordering::Acquire), 0);
+
+    let cliquer = |v: &Volet<'_>| {
+        crate::fenetres::envoyer_le_clic(
+            &v.liens,
+            &demandes,
+            Surface::Volet,
+            [10, 10, 42, 42],
+            None,
+            Instant::now(),
+        )
+    };
+    v.liens.mettre(Ouvert::Surface(Surface::Volet));
+    assert_eq!(cliquer(&v), crate::fenetres::Aiguillage::Envoye);
+    assert!(
+        !v.liens.fermer.load(Ordering::Acquire),
+        "fermeture demandée à l'aveugle"
+    );
+    assert!(matches!(reception.prendre(), Ok(Some(Demande::Volet { .. }))));
+
+    v.sortir(&ctx);
+    assert_eq!(
+        cliquer(&v),
+        crate::fenetres::Aiguillage::Rien,
+        "fenêtre pas oubliée"
+    );
 }

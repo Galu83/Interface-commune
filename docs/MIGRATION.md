@@ -1288,6 +1288,9 @@ n'était écrit au journal. Le clic droit marchait toujours. Désormais :
   pour les clics que la bibliothèque reçoit elle-même (`horloge`, `zone`). Un logiciel qui appelle
   `fenetres::envoyer_le_clic` lui-même profite de la correction, mais sans ces lignes.
 
+La correction vaut aussi quand Windows refuse l'opacité à la fenêtre du volet (A14-1) : `Liens::surface_prete`
+reste alors à 0, mais le clic regarde quand même la fenêtre.
+
 ## Pour tous
 
 - `deny.toml` : `allow-git` pour ce dépôt seul.

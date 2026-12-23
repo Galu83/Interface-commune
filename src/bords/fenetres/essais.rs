@@ -443,7 +443,8 @@ fn le_volet_note_ouvert_mais_pas_montre_se_rouvre_au_clic() {
         !crate::systeme::fenetre_existe(perdue),
         "la poignée d'essai existe"
     );
-    liens.surface_prete.store(perdue, Ordering::Release);
+    // Prête (`surface_prete`) ou non : seule compte la fenêtre retenue.
+    liens.retenir_la_fenetre(perdue);
     liens.mettre(Ouvert::Surface(Surface::Volet));
     for _ in 0..3 {
         let (a, phrase) = aiguiller_le_clic(&liens, &demandes, Surface::Volet, icone, None, Instant::now());
@@ -462,7 +463,7 @@ fn le_volet_note_ouvert_mais_pas_montre_se_rouvre_au_clic() {
     assert!(matches!(reception.prendre(), Ok(Some(Demande::Volet { .. }))));
 
     // Aucune fenêtre connue : le second clic ferme, comme avant, et le journal le dit.
-    liens.surface_prete.store(0, Ordering::Release);
+    liens.plus_de_fenetre();
     let (a, phrase) = aiguiller_le_clic(&liens, &demandes, Surface::Volet, icone, None, Instant::now());
     assert_eq!(a, Aiguillage::Rien);
     assert!(liens.fermer.load(Ordering::Acquire));

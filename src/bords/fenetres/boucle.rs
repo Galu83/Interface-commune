@@ -161,7 +161,7 @@ impl<'h> Etat<'h> {
         let premiere_preparation = !self.deja_preparee;
         self.deja_preparee = true;
         let en_cours = liens.prendre_en_cours();
-        liens.surface_prete.store(0, Ordering::Release);
+        liens.plus_de_fenetre();
         liens.mettre(Ouvert::Rien);
         *verrou(&liens.contexte) = None;
         match r {
@@ -302,7 +302,7 @@ impl GardeDuFil {
 impl Drop for GardeDuFil {
     fn drop(&mut self) {
         let l = &self.liens;
-        l.surface_prete.store(0, Ordering::Release);
+        l.plus_de_fenetre();
         l.mettre(Ouvert::Rien);
         if l.quitter.load(Ordering::Acquire) {
             return;

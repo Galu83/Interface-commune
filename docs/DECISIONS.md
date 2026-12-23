@@ -473,3 +473,10 @@ par `verifier-branche`.
 29. **Le numéro de version reste 0.1.0 à la bascule** (15 déc., décision de l'Atelier) : les
     logiciels prennent la bibliothèque par son `rev`, jamais par son numéro. Un autre numéro leur
     ferait changer une ligne de plus, à l'aller comme au retour, sans rien leur apprendre.
+
+## Le clic et la vraie fenêtre du volet
+
+30. **`tests/clic_sur_le_volet.rs`** (23 déc., A14-2) : un `#[allow]` neuf, `unsafe_code` ; l'essai pose
+    lui-même le style « réduite » sur la fenêtre voilée du volet (`SetWindowLongPtrW`), comme le relevé
+    chez un utilisateur, et la bibliothèque ne l'offre pas (`marquer_reduite` refuse une fenêtre
+    visible). Ni état global, ni `// VERROU`.
