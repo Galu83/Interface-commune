@@ -479,4 +479,6 @@ par `verifier-branche`.
 30. **`tests/clic_sur_le_volet.rs`** (23 déc., A14-2) : un `#[allow]` neuf, `unsafe_code` ; l'essai pose
     lui-même le style « réduite » sur la fenêtre voilée du volet (`SetWindowLongPtrW`), comme le relevé
     chez un utilisateur, et la bibliothèque ne l'offre pas (`marquer_reduite` refuse une fenêtre
-    visible). Ni état global, ni `// VERROU`.
+    visible). Ni état global, ni `// VERROU`. Même dérogation pour `clic_sur_le_volet/sourde.rs` (S-1 du
+    suivi n° 15) : une procédure de l'essai y refuse `WM_QUERYOPEN`. Retirer le seul réveil de l'essai ne
+    prouvait rien : celui de `Demandes::send` remontrait la fenêtre avant que la demande soit lue.

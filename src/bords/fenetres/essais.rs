@@ -2,7 +2,7 @@
 //! surface préparée une fois, la fenêtre perdue recréée et le clic refait, les pertes en
 //! rafale, la supervision d'une boucle du logiciel, le dernier filet du fil.
 
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -364,12 +364,34 @@ fn ouvrir_le_volet_par_le_logiciel() {
     assert!(matches!(reception.prendre(), Ok(Some(Demande::Volet { .. }))));
     assert_eq!(liens.prendre_alerte().as_deref(), Some("bureau"));
     assert_eq!(liens.prendre_alerte(), None, "prise une seule fois");
-    // Déjà montré : rien n'est demandé (il ne se ferme pas), l'alerte attend le volet.
+    // Déjà montré, aucune fenêtre connue : rien n'est demandé (il ne se ferme pas), l'alerte attend
+    // le volet.
     liens.mettre(Ouvert::Surface(Surface::Volet));
     let a = ouvrir_le_volet(&liens, &demandes, icone, Some("bureau".into()), Instant::now());
     assert_eq!(a, Aiguillage::Rien);
     assert!(matches!(reception.prendre(), Ok(None)));
     assert_eq!(liens.prendre_alerte().as_deref(), Some("bureau"));
+    // Noté ouvert, mais pas montré par Windows (A15-1) : redemandé, avec son alerte.
+    let perdue: isize = 0x0BAD_F00C;
+    assert!(
+        !crate::systeme::fenetre_existe(perdue),
+        "la poignée d'essai existe"
+    );
+    liens.retenir_la_fenetre(perdue);
+    let a = ouvrir_le_volet(&liens, &demandes, icone, Some("bureau".into()), Instant::now());
+    assert_eq!(a, Aiguillage::Envoye);
+    assert!(matches!(reception.prendre(), Ok(Some(Demande::Volet { .. }))));
+    assert_eq!(liens.prendre_alerte().as_deref(), Some("bureau"));
+    // Montré par Windows (le bureau, toujours visible) : il reste, rien n'est demandé.
+    // SAFETY: simple lecture.
+    let visible = unsafe { windows::Win32::UI::WindowsAndMessaging::GetDesktopWindow() }.0 as isize;
+    assert_eq!(crate::systeme::montree_pour_windows(visible), Some(true));
+    liens.retenir_la_fenetre(visible);
+    let a = ouvrir_le_volet(&liens, &demandes, icone, Some("bureau".into()), Instant::now());
+    assert_eq!(a, Aiguillage::Rien);
+    assert!(matches!(reception.prendre(), Ok(None)));
+    assert_eq!(liens.prendre_alerte().as_deref(), Some("bureau"));
+    liens.plus_de_fenetre();
     // Le volet seul : aucune alerte en attente.
     liens.mettre(Ouvert::Rien);
     liens.poser_alerte(Some("salon".into()));
@@ -404,6 +426,25 @@ fn le_canal_compte_les_demandes_pas_lues() {
     assert!(matches!(reception.recevoir(), Some(Demande::Menu { .. })));
     assert_eq!(reception.attente(), None);
     assert_eq!(reception.prendre(), Ok(None));
+}
+
+/// Une demande réveille d'elle-même la fenêtre qui les lit, sans attendre la sonde : sans opacité,
+/// rien d'autre ne le ferait tout de suite (A14-1). Plus de lecteur : plus aucun réveil.
+#[test]
+fn une_demande_reveille_la_fenetre_qui_les_lit() {
+    let (demandes, reception) = canal();
+    let ctx = egui::Context::default();
+    let images = Arc::new(AtomicU32::new(0));
+    let i = images.clone();
+    ctx.set_request_repaint_callback(move |_| {
+        i.fetch_add(1, Ordering::AcqRel);
+    });
+    reception.lecteur(Some(ctx));
+    demandes.send(volet()).unwrap();
+    assert_eq!(images.load(Ordering::Acquire), 1);
+    reception.lecteur(None);
+    demandes.send(volet()).unwrap();
+    assert_eq!(images.load(Ordering::Acquire), 1);
 }
 
 /// Clic gauche : le volet ; clic droit : le petit menu ; une autre fenêtre : on rend la

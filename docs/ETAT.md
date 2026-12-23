@@ -17,15 +17,15 @@
 ## Points ouverts
 
 - **Audits de suivi : « à la hauteur » sur 61c50d4** (n° 15, 23 déc., note 9,5 ; `docs/audits/SUIVI.md`).
-  **Versions publiques d'un logiciel** : permises sur 0496eb5, b79493d, 9c259c4, 4ea380e, 6cbda06 et e77f8cb ;
-  pas sur fe61251, 9a349be, 922ff10 ni 539feb9. Sur 61c50d4, elles attendent l'écrit de
-  l'Atelier Master ; sa condition est remplie (sobriété n° 51277896150 et banc n° 51277900361, verts). Le prochain
-  changement de `src/` ou `crates/` est jugé par l'audit d'après.
+  **Versions publiques d'un logiciel** : permises sur 61c50d4, e0b8119, 0496eb5, b79493d, 9c259c4, 4ea380e,
+  6cbda06 et e77f8cb ; pas sur fe61251, 9a349be, 922ff10 ni 539feb9. Sobriété n° 51277896150 et banc
+  n° 51277900361 verts sur 61c50d4 ; à surveiller : la préparation, 272 ms pour 281. Un changement de `src/` ou
+  `crates/` d'après (A15-1 compris) attend son propre audit, lancé quand un logiciel en a besoin.
 - **Le volet qui ne s'ouvrait plus au clic gauche** (C-146, signalé par KVMSoft sur 9c259c4, 18 déc.) :
-  corrigé en b79493d, complété en 61c50d4 ; A14-1 et A14-2 sont fermés. Reste **A15-1**, mineur : l'ouverture
-  par le logiciel ne regarde pas Windows. KVMSoft relit le journal de sa première version avec la correction
-  (« réduit en pleine mise en place », « ouverture abandonnée ») : c'est la seule preuve chez un utilisateur, avec
-  la cause d'origine.
+  corrigé en b79493d, complété en 61c50d4 ; A14-1 et A14-2 sont fermés. **A15-1**, mineur (l'ouverture
+  par le logiciel ne regardait pas Windows), est corrigé selon nous : le prochain audit le juge.
+  KVMSoft relit le journal de sa première version avec la correction (« réduit en pleine mise en place »,
+  « ouverture abandonnée ») : c'est la seule preuve chez un utilisateur, avec la cause d'origine.
 - **L'audit complet du 12 déc.** (cc3c646, 38 défauts) **et son audit de suivi** (0fece72,
   « pas à la hauteur » : 10 « en partie », 36 défauts nouveaux A12b, bloquant A12b-27 ;
   `docs/audits/2026-12-12-suivi.md`) : tout est corrigé, chaque défaut avec son commit dans

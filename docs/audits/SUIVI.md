@@ -466,11 +466,15 @@ A14-1 et A14-2 sont fermés (tableau du n° 14) ; R-1 à R-3 sont faites. L'Atel
   l'audit n° 14 ne l'avait pas relevé. Décision de l'Atelier Master : aucune version publique sur 61c50d4 tant que
   les deux passages sur ce commit ne sont pas verts et qu'il ne l'a pas écrit ; 0496eb5 reste permis. **Les deux passages
   sont verts** (23 déc.) : sobriété n° 51277896150, 17 budgets tenus sur 17 ; banc n° 51277900361, 0 écart sur 8
-  vérifications.
+  vérifications. **Réserve levée par l'Atelier Master (23 déc.) : versions publiques permises sur 61c50d4**, et sur
+  e0b8119, qui ne touche que la documentation ; les commits déjà permis le restent.
+- **À surveiller** : la préparation de la fenêtre, 272 ms pour une limite de 281 (essais de 258 à 327). Si le
+  prochain passage la dépasse, le relancer une fois avant de chercher une cause, et donner les deux chiffres à
+  l'Atelier Master.
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A15-1 | mineur, 5a | racine | l'ouverture par le logiciel (`ouvrir_le_volet`, C-123) ne regarde pas Windows : volet noté ouvert mais vu réduit, elle reste sans effet jusqu'au prochain clic sur l'icône ; présent avant ce diff | ouvert |
+| A15-1 | mineur, 5a | racine | l'ouverture par le logiciel (`ouvrir_le_volet`, C-123) ne regarde pas Windows : volet noté ouvert mais vu réduit, elle reste sans effet jusqu'au prochain clic sur l'icône ; présent avant ce diff | ouvert ; corrigé selon nous : elle lit la même poignée que le clic et redemande le volet ; `ouvrir_le_volet_par_le_logiciel` (pas montré, montré, aucune fenêtre connue) |
 
 **Décision de l'Atelier Master sur la note** : A15-1 était la remarque S-3 de l'auditeur ; relue et confirmée, elle
 est inscrite comme défaut. 5a de la racine est donc à 9,5 au lieu de 10 : aucune baisse depuis le n° 14. 5b passe à
@@ -478,4 +482,6 @@ est inscrite comme défaut. 5a de la racine est donc à 9,5 au lieu de 10 : aucu
 
 Remarques, non notées : S-1 (le scénario « réduit » de `tests/clic_sur_le_volet.rs` sans le réveil fait par
 l'essai), S-2 (la phrase de `docs/ETAT.md` sur la seule preuve ; faite), S-4 (la doc d'`Aiguillage::Envoye` quand
-`surface_prete` vaut 0). S-1 et S-4 se traitent avec A15-1.
+`surface_prete` vaut 0). S-1 et S-4 sont faites
+avec A15-1 : pour S-1, la fenêtre de l'essai refuse tout réveil du dehors, car retirer le seul réveil de l'essai ne
+prouvait rien (celui de `Demandes::send` la remontrait).

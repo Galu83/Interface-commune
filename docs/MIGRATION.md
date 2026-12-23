@@ -1291,6 +1291,9 @@ n'était écrit au journal. Le clic droit marchait toujours. Désormais :
 La correction vaut aussi quand Windows refuse l'opacité à la fenêtre du volet (A14-1) : `Liens::surface_prete`
 reste alors à 0, mais le clic regarde quand même la fenêtre.
 
+Elle vaut aussi pour `Poste::ouvrir_volet` (A15-1) : un volet noté ouvert que Windows ne montre pas se rouvre,
+au lieu de rester sans effet jusqu'au prochain clic sur l'icône.
+
 ## Pour tous
 
 - `deny.toml` : `allow-git` pour ce dépôt seul.

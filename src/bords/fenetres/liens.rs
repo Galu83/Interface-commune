@@ -51,7 +51,9 @@ pub enum Aiguillage {
     /// Rien à faire de plus : le clic ferme la surface montrée, ou il est ignoré.
     Rien,
     /// La demande est partie au fil des fenêtres : réveiller la fenêtre prête
-    /// ([`Liens::surface_prete`]) pour qu'elle se montre tout de suite.
+    /// ([`Liens::surface_prete`]) pour qu'elle se montre tout de suite. À 0 (Windows refuse
+    /// l'opacité, ou la fenêtre se prépare), rien à réveiller : la demande suffit, lue environ
+    /// 0,1 s plus tard.
     Envoye,
     /// Les fenêtres modernes sont impossibles (ou le fil des fenêtres ne répond plus) : le
     /// menu de secours de Windows, au point du clic.
@@ -96,11 +98,7 @@ pub(crate) fn aiguiller_le_clic(
     let brute = decider_le_clic(ouvert, surface, juste);
     let finale = match brute {
         // Windows n'est lu que si le clic fermerait.
-        DecisionDuClic::Fermer => {
-            let montree =
-                crate::systeme::montree_pour_windows(liens.fenetre_du_volet.load(Ordering::Acquire));
-            decider_le_clic_vu(ouvert, surface, juste, montree)
-        }
+        DecisionDuClic::Fermer => decider_le_clic_vu(ouvert, surface, juste, liens.montree_pour_windows()),
         d @ (DecisionDuClic::Ouvrir | DecisionDuClic::Ignorer) => d,
     };
     let phrase = phrase_du_clic(surface, brute, finale);
@@ -137,7 +135,8 @@ pub(crate) fn aiguiller_le_clic(
 /// Ouvre le volet **par le logiciel** (un raccourci clavier, sans clic sur l'icône) contre
 /// l'icône `icone`, et y montre tout de suite l'alerte du choix `alerte` (`crate::alerte`) ;
 /// `None` : le volet seul. Il ne se ferme jamais ainsi : déjà montré, il reste, et montre
-/// l'alerte. Le petit menu montré laisse la place au volet.
+/// l'alerte. Noté ouvert mais pas montré par Windows (caché ou réduit), il est redemandé, comme au
+/// clic (C-146). Le petit menu montré laisse la place au volet.
 pub(crate) fn ouvrir_le_volet(
     liens: &Liens,
     demandes: &Demandes,
@@ -149,7 +148,8 @@ pub(crate) fn ouvrir_le_volet(
         return Aiguillage::Secours;
     }
     liens.poser_alerte(alerte);
-    if liens.ouvert() == Ouvert::Surface(Surface::Volet) {
+    // Réduit, il ne ferait aucune image : l'alerte ne se verrait pas, et rien ne le remontrerait.
+    if liens.ouvert() == Ouvert::Surface(Surface::Volet) && liens.montree_pour_windows() != Some(false) {
         liens.redessiner();
         return Aiguillage::Rien;
     }
@@ -220,6 +220,12 @@ impl Liens {
     /// La fenêtre du volet est préparée : le clic peut demander à Windows si elle est montrée.
     pub(crate) fn retenir_la_fenetre(&self, h: isize) {
         self.fenetre_du_volet.store(h, Ordering::Release);
+    }
+
+    /// La fenêtre du volet est-elle montrée pour Windows, visible et pas réduite ? `None` : aucune
+    /// fenêtre connue.
+    fn montree_pour_windows(&self) -> Option<bool> {
+        crate::systeme::montree_pour_windows(self.fenetre_du_volet.load(Ordering::Acquire))
     }
 
     /// Plus aucune fenêtre du volet : ni prête à être montrée, ni à regarder au clic.
