@@ -443,8 +443,8 @@ A13c-1, A13c-2 et « Volet trop haut » sont fermés (tableaux du n° 13).
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A14-1 | mineur, 5a | racine | quand Windows refuse l'opacité, `surface_prete` n'est jamais posée : le clic ferme à l'aveugle, et un volet montré puis vu réduit peut encore se bloquer comme avant C-146 ; non écrit | ouvert ; corrigé selon nous : le clic lit une poignée à part, retenue même sans opacité ; `sans_opacite_le_clic_regarde_quand_meme_la_fenetre` |
-| A14-2 | mineur, 5b | racine | les lectures de Windows du bord ne sont essayées qu'avec une poignée nulle ou inexistante : quatre fautes passent (`montree_pour_windows` inversé, `visible` de `deja_montree` inversé, réveil de la surveillance retiré, appel de `volet/app.rs` retiré) | ouvert ; corrigé selon nous : `tests/clic_sur_le_volet.rs` sur la vraie fenêtre voilée, et le réveil vérifié ; les quatre fautes échouent |
+| A14-1 | mineur, 5a | racine | quand Windows refuse l'opacité, `surface_prete` n'est jamais posée : le clic ferme à l'aveugle, et un volet montré puis vu réduit peut encore se bloquer comme avant C-146 ; non écrit | fermé (suivi n° 15), commit 61c50d4 : le clic lit une poignée à part, retenue même sans opacité ; `sans_opacite_le_clic_regarde_quand_meme_la_fenetre` |
+| A14-2 | mineur, 5b | racine | les lectures de Windows du bord ne sont essayées qu'avec une poignée nulle ou inexistante : quatre fautes passent (`montree_pour_windows` inversé, `visible` de `deja_montree` inversé, réveil de la surveillance retiré, appel de `volet/app.rs` retiré) | fermé (suivi n° 15), commit 61c50d4 : `tests/clic_sur_le_volet.rs` sur la vraie fenêtre voilée, et le réveil vérifié ; les quatre fautes échouent |
 
 Remarques, non notées : R-1 (dans `cacher`, noter « rien d'ouvert » avant de cacher la fenêtre), R-2 (écrire au
 C-146 le risque d'abandon à tort à 2 s, au retour de veille ou sur un PC chargé), R-3 (le commentaire de
@@ -453,3 +453,29 @@ trois avec A14-1 et A14-2.
 
 Décision de l'Atelier Master : A14-1 et A14-2 se corrigent avant le prochain audit, avec le prochain vrai changement
 de la bibliothèque. S'ils restent ouverts deux audits de suite, ils deviendront bloquants.
+
+## Quinzième audit de suivi (23 déc., sur `main` 61c50d4, diff 0496eb5..61c50d4)
+
+Rapport : `docs/audits/2026-12-23-suivi-15.md`. Il juge les corrections d'A14-1 et d'A14-2 (61c50d4) ; 440f199 ne
+touche que la documentation. **À la hauteur**, sous réserve d'E1 et d'E4, que l'auditeur ne pouvait pas contrôler.
+A14-1 et A14-2 sont fermés (tableau du n° 14) ; R-1 à R-3 sont faites. L'Atelier Master a relu les trois preuves.
+
+- **E1** : `verifier-branche` LIVRABLE sur 61c50d4 exactement (1 210 essais), et les vérifications GitHub de ce
+  commit sont réussies (passage n° 51273946688).
+- **E4** : la sobriété et le banc n'avaient pas été relancés depuis 949303c, donc jamais avec C-146 (b79493d) ;
+  l'audit n° 14 ne l'avait pas relevé. Décision de l'Atelier Master : aucune version publique sur 61c50d4 tant que
+  les deux passages sur ce commit ne sont pas verts et qu'il ne l'a pas écrit ; 0496eb5 reste permis. **Les deux passages
+  sont verts** (23 déc.) : sobriété n° 51277896150, 17 budgets tenus sur 17 ; banc n° 51277900361, 0 écart sur 8
+  vérifications.
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A15-1 | mineur, 5a | racine | l'ouverture par le logiciel (`ouvrir_le_volet`, C-123) ne regarde pas Windows : volet noté ouvert mais vu réduit, elle reste sans effet jusqu'au prochain clic sur l'icône ; présent avant ce diff | ouvert |
+
+**Décision de l'Atelier Master sur la note** : A15-1 était la remarque S-3 de l'auditeur ; relue et confirmée, elle
+est inscrite comme défaut. 5a de la racine est donc à 9,5 au lieu de 10 : aucune baisse depuis le n° 14. 5b passe à
+10, le reste est à 10 ; `ic-coeur` est à 10 partout. Note du projet : 9,5.
+
+Remarques, non notées : S-1 (le scénario « réduit » de `tests/clic_sur_le_volet.rs` sans le réveil fait par
+l'essai), S-2 (la phrase de `docs/ETAT.md` sur la seule preuve ; faite), S-4 (la doc d'`Aiguillage::Envoye` quand
+`surface_prete` vaut 0). S-1 et S-4 se traitent avec A15-1.
