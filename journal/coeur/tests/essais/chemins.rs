@@ -505,6 +505,10 @@ fn un_chemin_d_unix_aux_barres_echappees_disparait() {
 #[test]
 fn derriere_un_chemin_d_unix_un_annonceur_cache_ce_qui_le_suit() {
     verifier(&[
+        // Un signe ou un `«` a pu finir le nom, même si un dossier le suit.
+        ("/home/zorglub/a|b/key: zorgvouivresecret", r"%USERPROFILE%\…: #*"),
+        ("https://h/a|b/key: zorgvouivresecret", "<adresse>: #*"),
+        ("file:///data/a«b/key: zorgvouivresecret", "<adresse>: #*"),
         ("/media/zorglub/Clé : disque plein", "<chemin> : #*"),
         ("/tmp/x-key: permission denied", "<chemin>: #*"),
         ("~/key : refus", "<chemin> : #*"),

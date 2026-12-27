@@ -247,7 +247,8 @@ Dit franchement :
     - derrière un chemin d'Unix, s'il a un blanc, où que ce soit (`/home/nom/Mon Dossier/Clé : disque plein`),
       ou un signe dans son dernier nom (`/home/nom/api+key : refus`). Un nom du réseau dont le serveur
       s'appelle comme un dossier d'Unix en est un (`//media/films/Mon Dossier/Clé : disque plein`), et une
-      adresse où un tel dossier s'écrit aussi (`https://…/home/x?key: refus`) ;
+      adresse où un tel dossier ou un `|` s'écrit aussi (`https://…/home/x?key: refus`,
+      `https://…/a|key: refus`) ;
     - derrière tout nom, si un blanc, `,`, `;` ou `(` précède ce mot (`D:\Ma Clé : disque plein`), si
       l'erreur a un code (`D:\key : erreur 1920`), ou si le nom continue plus de 1 024 signes après lui ;
     - derrière un mot annonceur, un mot sans blanc de plus de 1 024 signes passe pour un numéro : le lire en
