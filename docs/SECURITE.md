@@ -215,6 +215,13 @@ Dit franchement :
       `a:/tmp/x <Nom>/y` se lit comme sur le lecteur `a:` de Windows, et `-v /data/a:/home/nom/x 10:30:00 y`
       (un dossier donné à un conteneur) devient `-v /data/%USERPROFILE%\…:30:00 y`. Rien ne dit lequel des
       deux c'est ;
+    - *la fin*, derrière `:` et un blanc, de deux assemblages où le mot annonceur n'annonce rien de plus :
+      « n° » collé à un dossier (`/home/nom | n°/x.txt\/Mon Disque: numéro`), et « S/N » ou « série » devant une
+      parenthèse ou un crochet (le point suivant). Avant que le chemin d'Unix parte en entier, le second
+      nettoyage cachait parfois cette fin, par hasard ;
+  - derrière « S/N » ou « série », ce qui suit une parenthèse ou un crochet refermé : seul le dedans est pris
+    pour le numéro. `S/N (usb) : 4C53…` devient `S/N (#numéro-…) : 4C53…`, et `/tmp/x api-key S/N (usb) : 4C53…`
+    devient `<chemin> : 4C53…`, même si un autre mot annonceur vient avant ;
   - derrière un nom déjà caché qui contient, collé à lui, le mot qui annonce un numéro : une valeur dont
     les trois premiers mots ne ressemblent pas à un numéro. Sans cela, l'erreur écrite là ne se lirait
     plus. Les noms concernés : un chemin à lecteur (`D:\Série : ABC`), du réseau
@@ -222,7 +229,12 @@ Dit franchement :
     adresse (`nas-serial.example.com : ABC`, `https://…/x?key: secret`), une variable
     (`%ZORG%\x --api-key: secret`), un appareil de Windows (`\Device\x\y --api-key: secret`) ou un appareil (`hid#zorg-serial: ABC`). Un chemin d'Unix, seulement si le mot
     est dans le nom lui-même, sans blanc (`/home/nom/x/api-key: secret`, `file:///data/Clé: secret`) : derrière
-    un blanc ou un signe, la valeur se cache (`/home/nom/x --api-key: secret`). Se lit donc :
+    un blanc ou un signe, la valeur se cache (`/home/nom/x --api-key: secret`). Elle se cache aussi derrière un
+    dossier d'Unix écrit après la fin d'un chemin de Windows ou du réseau
+    (`C:\x.txt vers /run/user/1000/gvfs/mtp:host=[usb:001,007]/x --api-key: secret`). Elle se lit derrière un
+    dossier d'Unix **collé** à un appareil (`\\?\hid#…/dev/disk/by-label/x --key: secret`) ou à une adresse IPv6
+    (`2001:db8::77)~\/x\/y --api-key: secret`), et derrière un second nom de la ligne, même si un premier
+    secret s'est caché (`/tmp/x --api-key: secret C:\y.txt --api-key: autre`). Se lit donc :
     - *en entier*, **un secret sans aucun chiffre** (`D:\x\y.txt --api-key: secret`), ou de trois signes au plus
       (`D:\x --api-key: a1b`) ;
     - *en entier*, un vrai numéro après trois mots : `D:\Clé : valeur lue pour ce disque 4C530001234` ;

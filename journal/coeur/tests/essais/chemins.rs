@@ -521,6 +521,15 @@ fn derriere_un_chemin_d_unix_un_annonceur_cache_ce_qui_le_suit() {
         (r#"/tmp/x/{"key": "zorgvouivresecret"}"#, r##"<chemin>": "#*"}"##),
         ("/tmp/x 'serial': 'ZORGVOU'", "<chemin>: '#*'"),
         ("/tmp/x [serial : ZORGVOU", "<chemin> : #*"),
+        (r"Documents\x\Clé : disque plein", "<chemin> : #*"),
+    ]);
+}
+
+/// La même chose sous le profil, derrière une adresse, un serveur ou un lecteur : la phrase se cache,
+/// et l'erreur derrière le nom lui-même se lit.
+#[test]
+fn derriere_un_dossier_d_unix_sous_un_autre_nom_le_secret_part() {
+    verifier(&[
         ("file:///data/x --api-key: zorgvouivresecret", "<adresse>: #*"),
         (
             r#"file:///data/x/{"key": "zorgvouivresecret"}"#,
@@ -560,6 +569,10 @@ fn derriere_un_chemin_d_unix_un_annonceur_cache_ce_qui_le_suit() {
             "<adresse>: #*",
         ),
         (
+            "https://h/home/_zorglub/x --api-key: zorgvouivresecret",
+            "<adresse>: #*",
+        ),
+        (
             "http://dev/disk/by-label/x --api-key: zorgvouivresecret",
             "<adresse>: #*",
         ),
@@ -567,7 +580,6 @@ fn derriere_un_chemin_d_unix_un_annonceur_cache_ce_qui_le_suit() {
             "zorglub@nas:/home/_zorglub/x --api-key: zorgvouivresecret",
             "<adresse>:%USERPROFILE%\\…: #*",
         ),
-        (r"Documents\x\Clé : disque plein", "<chemin> : #*"),
         // Le nom lui-même, sous le profil ou dans une adresse : l'erreur se lit.
         (
             "/home/zorglub/Clé : disque plein",
@@ -579,6 +591,13 @@ fn derriere_un_chemin_d_unix_un_annonceur_cache_ce_qui_le_suit() {
             r"%USERPROFILE%\… : #*",
         ),
         ("file:///data/Clé : disque plein", "<adresse> : disque plein"),
+        ("file:///data/usb-serial 1000 : zorgvou", "<adresse>"),
+        (
+            r"C:\x.txt vers /run/user/1000/gvfs/mtp:host=[usb:001,007]/x --api-key: zorgvouivresecret",
+            r"C:\…: #*",
+        ),
+        ("file:///data/x:serial: a b c zorgvou1234", "<adresse>: #*"),
+        (r"file:\/\/\/data:serial: a b c zorgvou1234", "<adresse>: #*"),
         (r"\/tmp\/key : refus", "<réseau> : refus"),
     ]);
 }
@@ -967,6 +986,33 @@ fn la_fin_qui_se_lit_encore_d_un_chemin_d_unix() {
         ("//usr/share/x 10:30:00 Zorglub", "<réseau>:30:00 Zorglub"),
         (r"a\b/tmp/x 10:30:00 Zorglub", "<chemin>:30:00 Zorglub"),
         ("%TEMP%/var/x 10:30:00 Zorglub", r"%TEMP%\…:30:00 Zorglub"),
+        // Derrière « S/N » ou « série », seul ce qui est entre parenthèses ou crochets est le numéro.
+        ("S/N (usb) : ZORGLUB4C53", "S/N (#*) : ZORGLUB4C53"),
+        ("/tmp/x api-key S/N (usb) : ZORGLUB4C53", "<chemin> : ZORGLUB4C53"),
+        (
+            "/home/_zorglub \"api-key\" (S/N [usb]) : ZORGLUB4C53",
+            r"%USERPROFILE%\… : ZORGLUB4C53",
+        ),
+        // « n° » collé à un dossier n'annonce rien.
+        (
+            r"/home/_zorglub | n°/x.txt\/Mon Disque: zorgvou12",
+            r"%USERPROFILE%\…: zorgvou12",
+        ),
+        // Un dossier d'Unix collé à un appareil de Windows ou à une adresse IPv6 : le nom d'avant finit
+        // au dernier mot, annonceur compris.
+        (
+            r"\\?\hid#vid_1b1c&pid_0001#7&aa11/dev/disk/by-label/x --key: zorgvouivresecret",
+            "1B1C:0001#*: zorgvouivresecret",
+        ),
+        (
+            r"2001:db8::77)~\/@zorglub\/plan.txt --api-key: zorgvouivresecret",
+            "<adresse>: zorgvouivresecret",
+        ),
+        // Deux secrets : le premier part, le second suit la règle du nom qui le précède.
+        (
+            r"/tmp/x --api-key: zorgvouivresecret C:\y.txt --api-key: zorgvouautre",
+            "<chemin>: #*: zorgvouautre",
+        ),
         // Ce que le chemin emporte avec lui.
         (
             r#"{"chemin":"/home/zorglub/x","erreur":"lecture/écriture refusée"}"#,

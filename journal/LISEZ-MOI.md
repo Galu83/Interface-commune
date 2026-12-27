@@ -145,6 +145,9 @@ lecteur, à variable (`%ZORG%\…`), du réseau, d'un appareil, sous le profil o
 est pris pour un morceau de ce nom. Se lisent alors un secret sans chiffre ou de trois signes au plus (`D:\x\y.txt --api-key: secret`, `/home/nom/x/api-key: secret`,
 `https://…/x?key: secret`) et un numéro après trois mots (`D:\Clé : valeur lue pour ce disque 4C53…`).
 
+**Écrire le numéro juste derrière son mot** (`S/N : 4C53…`). Dans `S/N (usb) : 4C53…`, « usb » est pris pour
+le numéro et `4C53…` se lit.
+
 `GET /run/status 404` devient `GET <chemin>`, et `/tmp/x.rs:12:5: panne` devient `<chemin>: panne`, sans son
 numéro de ligne. Un guillemet n'y suffit pas : si un `/` vient plus loin, le chemin d'Unix va jusqu'à lui.
 `{"chemin":"/home/nom/x","erreur":"lecture/écriture refusée"}` devient `{"chemin":"%USERPROFILE%\…"}` : note

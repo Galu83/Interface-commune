@@ -96,10 +96,11 @@ fn apres_le_protocole(c: &[char], i: usize) -> Option<usize> {
     apres("://").or_else(echappee)
 }
 
-/// L'adresse d'un fichier d'Unix, commencée à `debut`, est-elle finie à `i` si, comme une autre
-/// adresse, elle n'a pas de blanc ? Le reste peut être la phrase.
-pub(super) fn finie(c: &[char], debut: usize, i: usize) -> bool {
-    apres_le_protocole(c, debut).is_some_and(|d| un_fichier_d_unix(c, d) && fin_d_adresse(c, d) <= i)
+/// Où finit l'adresse d'un fichier d'Unix, commencée à `debut`, si, comme une autre adresse, elle n'a
+/// pas de blanc : le reste peut être la phrase. `None` pour tout autre nom.
+pub(super) fn fin_sans_blanc(c: &[char], debut: usize) -> Option<usize> {
+    let fichier = apres_le_protocole(c, debut).filter(|d| un_fichier_d_unix(c, *d))?;
+    Some(fin_d_adresse(c, fichier))
 }
 
 /// `protocole://…`, quel qu'il soit.

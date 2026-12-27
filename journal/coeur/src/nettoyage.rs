@@ -187,13 +187,17 @@ fn morceau_d_un_nom(c: &[char], i: usize, numero: &Morceau, trouves: &[Morceau])
         let devant = entre(c, m.debut, i);
         // Le serveur lui-même (`\\S/N AB12`) n'est le dossier de personne ; d'un chemin sans lecteur,
         // rien ne dit où il finit. Un chemin d'Unix avale la phrase qui le suit : l'annonceur peut en
-        // venir (`/home/x/{"key": "…"}`, `/home/x/y --api-key: …`, `file:///data/x --api-key: …`).
+        // venir (`/home/x/{"key": "…"}`, `/home/x/y --api-key: …`, `file:///data/x --api-key: …`),
+        // et la valeur aussi (`file:///data/usb-serial 1000 : …`).
         let serveur = m.neuf == marques::RESEAU && devant.iter().all(|x| separe(*x));
         let sans_lecteur = m.neuf.ends_with(marques::CHEMIN);
+        let adresse = adresses::fin_sans_blanc(c, m.debut);
         let phrase = devant.iter().any(|x| chemins::signe(*x))
-            || adresses::finie(c, m.debut, i)
-            || (!chemins::dans_un_nom(devant) && chemins::d_unix(c, m.debut, i, m.neuf == marques::ADRESSE));
-        !(serveur || sans_lecteur || phrase || numeros::annonce_un_numero(c, numero, m.fin))
+            || adresse.is_some_and(|fin| fin <= i)
+            || (!chemins::dans_un_nom(devant)
+                && (adresse.is_some() || chemins::d_unix(c, m.debut, i, m.neuf == marques::ADRESSE)));
+        let fin = adresse.map_or(m.fin, |fin| fin.min(m.fin));
+        !(serveur || sans_lecteur || phrase || numeros::annonce_un_numero(c, numero, fin))
     })
 }
 

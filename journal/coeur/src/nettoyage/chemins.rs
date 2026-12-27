@@ -149,15 +149,18 @@ fn barres(c: &[char], i: usize) -> usize {
 
 /// Le nom repéré en `debut`, lu jusqu'à `i`, est-il un chemin d'Unix ? Il commence par un seul `/`, ou un
 /// dossier d'Unix y commence, même derrière une adresse (`nom@nas:/home/…`) ou pris par la règle du
-/// réseau (`//run/user/…`). Trop long pour être relu, il l'est.
+/// réseau (`//run/user/…`). Trop long pour être relu, il l'est. Et derrière la fin d'un nom de Windows
+/// (`C:\x /run/user/1000/…:001/x`), c'est lui qui a pris la suite.
 pub(super) fn d_unix(c: &[char], debut: usize, i: usize, adresse: bool) -> bool {
     let commence = |j: usize| {
         let ici = barres(c, j) > 0 && !separe(avant(c, j));
         ici && (adresse || debut_de_mot(c, j))
             && (sous_une_racine(c, j) || nom_du_profil(c, tant_que(c, j, separe), true).is_some())
     };
-    !lecteur(c, debut + prefixe(c, debut))
-        && (barres(c, debut) == 1 || i - debut > RELUES || (debut..i).any(commence))
+    let windows_fini = || !adresse && c.get(..=i).is_some_and(|lu| fin(lu, debut) < i);
+    let sans_lecteur = !lecteur(c, debut + prefixe(c, debut))
+        && (barres(c, debut) == 1 || i - debut > RELUES || (debut..i).any(commence));
+    sans_lecteur || windows_fini()
 }
 
 /// `devant`, le début d'un chemin d'Unix, est-il encore dans un nom ? Avec un blanc, ou un signe depuis
