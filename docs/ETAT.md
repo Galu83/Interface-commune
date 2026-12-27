@@ -16,19 +16,19 @@
 
 ## Points ouverts
 
-- **Audits de suivi : « à la hauteur » sur 61c50d4** (n° 15, 23 déc., note 9,5 ; `docs/audits/SUIVI.md`).
-  **Versions publiques d'un logiciel** : permises sur 61c50d4, e0b8119, 0496eb5, b79493d, 9c259c4, 4ea380e,
-  6cbda06 et e77f8cb ; pas sur fe61251, 9a349be, 922ff10 ni 539feb9. Sobriété n° 51277896150 et banc
-  n° 51277900361 verts sur 61c50d4 ; à surveiller : la préparation, 272 ms pour 281. Un changement de `src/` ou
-  `crates/` d'après (A15-1 compris) attend son propre audit, lancé quand un logiciel en a besoin.
+- **Audits de suivi : « pas à la hauteur » sur 437d348** (n° 16, 27 déc., note 8,5 ; `docs/audits/SUIVI.md`) :
+  A15-1 est fermé ; cinq défauts d'avant ce diff, A16-1 à A16-5, à corriger, puis l'audit n° 17. Le dernier « à la
+  hauteur » : 61c50d4 (n° 15). **Versions publiques d'un logiciel Windows seul** : permises sur 61c50d4, e0b8119,
+  0496eb5, b79493d, 9c259c4, 4ea380e, 6cbda06 et e77f8cb ; pas sur 437d348, fe61251, 9a349be, 922ff10 ni 539feb9.
+  **Pour un logiciel qui tourne sous Linux ou sur un Mac : sur aucun commit** avant l'audit n° 17. Une version
+  d'essai pour le propriétaire peut prendre 437d348.
 - **Le volet qui ne s'ouvrait plus au clic gauche** (C-146, signalé par KVMSoft sur 9c259c4, 18 déc.) :
-  corrigé en b79493d, complété en 61c50d4 ; A14-1 et A14-2 sont fermés. **A15-1**, mineur (l'ouverture
-  par le logiciel ne regardait pas Windows), est corrigé selon nous : le prochain audit le juge.
-  KVMSoft relit le journal de sa première version avec la correction (« réduit en pleine mise en place »,
-  « ouverture abandonnée ») : c'est la seule preuve chez un utilisateur, avec la cause d'origine.
+  corrigé en b79493d, complété en 61c50d4, puis en c134f8f pour l'ouverture par le logiciel ; A14-1, A14-2 et
+  A15-1 sont fermés. KVMSoft relit le journal de sa première version avec la correction (« réduit en pleine mise
+  en place », « ouverture abandonnée ») : c'est la seule preuve chez un utilisateur, avec la cause d'origine.
 - **Chemins d'Unix dans les rapports** (demande de KVMSoft, 27 déc.) : le nettoyage cache aussi `/run`
-  (clés USB, partages `gvfs`), `/tmp`, `/srv`, `/opt`, `/var` et `/private`, même derrière un signe.
-  Une version publique qui le prend attend l'audit n° 16.
+  (clés USB, partages `gvfs`), `/tmp`, `/srv`, `/opt`, `/var` et `/private`, même derrière un signe. Des
+  chemins aux noms inhabituels se lisent encore, en entier ou en partie (A16-1, A16-2).
 - **L'audit complet du 12 déc.** (cc3c646, 38 défauts) **et son audit de suivi** (0fece72,
   « pas à la hauteur » : 10 « en partie », 36 défauts nouveaux A12b, bloquant A12b-27 ;
   `docs/audits/2026-12-12-suivi.md`) : tout est corrigé, chaque défaut avec son commit dans

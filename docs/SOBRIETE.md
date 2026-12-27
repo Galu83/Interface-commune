@@ -61,15 +61,16 @@ versions passent sur le même serveur, dans le même passage ; un chiffre seul n
 
 ## Les chiffres
 
-**Dernière mesure** (23 déc. 2026) : passage n° 51277896150 du workflow « Sobriété », sur 61c50d4 (`main`), le
-commit jugé par le suivi n° 15, le premier mesuré avec C-146 : **les 17 budgets tenus**. L'ancienne version est
-toujours c33849c. Le tableau ci-dessous est celui de ce passage.
+**Dernière mesure** (27 déc. 2026) : passage n° 52156752961 du workflow « Sobriété », sur 437d348 (`main`), le
+commit jugé par le suivi n° 16 : **les 17 budgets tenus**. L'ancienne version est toujours c33849c. Le tableau
+ci-dessous est celui de ce passage.
 
 **Mesurés avant**, les 17 budgets tenus à chaque fois. GitHub ne donne pas toujours le même processeur : les
 temps changent alors pour les **deux** versions à la fois. Seul l'écart entre les deux se lit.
 
 | Passage | Commit | Processeur (AMD EPYC) | Volet à froid, montré : refonte, ancienne |
 |---|---|---|---|
+| 52156752961 (27 déc.) | 437d348 | 9V74 | 4,0 ms ; 4,0 ms |
 | 51277896150 (23 déc.) | 61c50d4 | 7763 | 4,3 ms ; 4,1 ms |
 | 49741526287 (16 déc.) | 949303c | 7763 | 4,2 ms ; 4,1 ms |
 | 49693279422 (16 déc.) | 4ea380e | 7763 | 4,4 ms ; 4,3 ms |
@@ -83,28 +84,28 @@ dépendances n'ont changé. L'ancienne version est c33849c (`main` 262ae1f, avec
 mesure). **Tous les budgets sont tenus** : la refonte n'est pas plus lourde que l'ancienne.
 Le premier passage (n° 48918312870, sur f754e62) donnait le même verdict.
 
-Serveur : AMD EPYC 7763, 4 processeurs logiques, 16 Go de mémoire, Windows Server 2025 Datacenter.
+Serveur : AMD EPYC 9V74, 4 processeurs logiques, 16 Go de mémoire, Windows Server 2025 Datacenter.
 
 | mesure | refonte | ancienne | budget |
 |---|---|---|---|
-| `preparation_ms` | 272.0 (258.6–327.1) | 264.6 (259.0–275.5) | tenu (≤ 281.0) |
-| `memoire_prete_mo` | 56.2 (55.9–58.0) | 57.8 (56.8–59.8) | tenu (≤ 60.9) |
-| `volet_froid_montre_ms` | 4.3 (3.9–4.9) | 4.1 (3.8–4.4) | tenu (≤ 6.1) |
-| `volet_froid_fini_ms` | 5.6 (5.4–6.6) | 5.5 (5.2–5.8) | tenu (≤ 7.5) |
+| `preparation_ms` | 276.7 (272.8–282.7) | 275.9 (273.5–286.0) | tenu (≤ 289.7) |
+| `memoire_prete_mo` | 56.9 (56.4–58.9) | 57.8 (56.8–59.0) | tenu (≤ 60.7) |
+| `volet_froid_montre_ms` | 4.0 (3.9–4.3) | 4.0 (3.8–4.1) | tenu (≤ 6.0) |
+| `volet_froid_fini_ms` | 5.3 (5.2–5.7) | 5.3 (5.1–5.4) | tenu (≤ 7.3) |
 | `images_volet_ouvert_par_s` | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | tenu (≤ 0.2) |
 | `volet_reste_ouvert` | 1.0 (1.0–1.0) | 1.0 (1.0–1.0) | — |
-| `memoire_volet_ouvert_mo` | 56.2 (55.9–58.0) | 57.8 (56.8–59.8) | tenu (≤ 60.9) |
-| `menu_froid_montre_ms` | 13.4 (13.0–14.6) | 13.4 (13.3–13.5) | tenu (≤ 15.4) |
-| `menu_froid_fini_ms` | 14.2 (13.6–15.5) | 14.2 (14.0–14.3) | tenu (≤ 16.2) |
-| `volet_chaud_montre_ms` | 2.6 (2.5–3.1) | 2.6 (2.4–2.7) | tenu (≤ 4.6) |
-| `volet_chaud_fini_ms` | 3.7 (3.6–4.3) | 3.7 (3.5–3.8) | tenu (≤ 5.7) |
-| `menu_chaud_montre_ms` | 2.7 (2.5–3.0) | 2.7 (2.6–2.8) | tenu (≤ 4.7) |
-| `menu_chaud_fini_ms` | 4.0 (3.7–4.3) | 3.8 (3.7–4.0) | tenu (≤ 5.8) |
-| `memoire_parametres_mo` | 63.5 (62.8–64.7) | 64.7 (64.4–66.7) | tenu (≤ 67.9) |
+| `memoire_volet_ouvert_mo` | 56.9 (56.4–58.9) | 57.8 (56.8–59.0) | tenu (≤ 60.7) |
+| `menu_froid_montre_ms` | 13.4 (12.8–13.9) | 13.2 (12.8–14.3) | tenu (≤ 15.2) |
+| `menu_froid_fini_ms` | 14.1 (13.6–14.5) | 13.9 (13.6–15.2) | tenu (≤ 15.9) |
+| `volet_chaud_montre_ms` | 2.4 (2.4–2.8) | 2.5 (2.3–3.1) | tenu (≤ 4.5) |
+| `volet_chaud_fini_ms` | 3.6 (3.5–3.9) | 3.5 (3.5–4.3) | tenu (≤ 5.5) |
+| `menu_chaud_montre_ms` | 2.5 (2.4–2.9) | 2.6 (2.5–2.7) | tenu (≤ 4.6) |
+| `menu_chaud_fini_ms` | 3.7 (3.6–4.4) | 3.7 (3.6–3.8) | tenu (≤ 5.7) |
+| `memoire_parametres_mo` | 64.2 (63.1–66.2) | 64.5 (63.4–65.7) | tenu (≤ 67.7) |
 | `images_repos_par_s` | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | tenu (≤ 0.0) |
 | `reveils_repos_par_s` | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | tenu (≤ 0.0) |
-| `memoire_repos_mo` | 63.5 (62.8–64.6) | 64.7 (64.3–66.6) | tenu (≤ 67.9) |
-| `memoire_pointe_mo` | 65.7 (64.2–68.0) | 66.4 (65.6–67.7) | tenu (≤ 69.7) |
+| `memoire_repos_mo` | 64.1 (63.1–66.2) | 64.5 (63.4–65.7) | tenu (≤ 67.7) |
+| `memoire_pointe_mo` | 66.2 (64.2–68.0) | 65.7 (64.7–68.2) | tenu (≤ 69.2) |
 
 Chaque case : médiane (plus petit–plus grand), sur 7 essais.
 

@@ -474,7 +474,7 @@ A14-1 et A14-2 sont fermés (tableau du n° 14) ; R-1 à R-3 sont faites. L'Atel
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A15-1 | mineur, 5a | racine | l'ouverture par le logiciel (`ouvrir_le_volet`, C-123) ne regarde pas Windows : volet noté ouvert mais vu réduit, elle reste sans effet jusqu'au prochain clic sur l'icône ; présent avant ce diff | ouvert ; corrigé selon nous : elle lit la même poignée que le clic et redemande le volet ; `ouvrir_le_volet_par_le_logiciel` (pas montré, montré, aucune fenêtre connue) |
+| A15-1 | mineur, 5a | racine | l'ouverture par le logiciel (`ouvrir_le_volet`, C-123) ne regarde pas Windows : volet noté ouvert mais vu réduit, elle reste sans effet jusqu'au prochain clic sur l'icône ; présent avant ce diff | fermé (suivi n° 16), commit c134f8f : elle lit la même poignée que le clic et redemande le volet ; `ouvrir_le_volet_par_le_logiciel` (pas montré, montré, aucune fenêtre connue) |
 
 **Décision de l'Atelier Master sur la note** : A15-1 était la remarque S-3 de l'auditeur ; relue et confirmée, elle
 est inscrite comme défaut. 5a de la racine est donc à 9,5 au lieu de 10 : aucune baisse depuis le n° 14. 5b passe à
@@ -485,3 +485,42 @@ l'essai), S-2 (la phrase de `docs/ETAT.md` sur la seule preuve ; faite), S-4 (la
 `surface_prete` vaut 0). S-1 et S-4 sont faites
 avec A15-1 : pour S-1, la fenêtre de l'essai refuse tout réveil du dehors, car retirer le seul réveil de l'essai ne
 prouvait rien (celui de `Demandes::send` la remontrait).
+
+## Seizième audit de suivi (27 déc., sur `main` 437d348, diff 61c50d4..437d348)
+
+Rapport : `docs/audits/2026-12-27-suivi-16.md`. Il juge la correction d'A15-1 (c134f8f) et les chemins d'Unix du
+nettoyage (49b807a, 437d348). **Pas à la hauteur** : A15-1 est fermé (tableau du n° 15), S-1 et S-4 sont faites ;
+cinq défauts nouveaux, tous dans des chemins d'avant ce diff, aucun créé par lui. Note du projet : 8,5
+(`journal/coeur` : critère 1 à 9,5, 5a à 8,5 ; racine : 5a à 9,5 ; le reste à 10).
+
+- **E1** : réserve levée par l'Atelier Master. `verifier-branche` LIVRABLE, 1 216 essais ; le relevé ne cite pas le
+  commit, mais ses dates et l'historique local le rattachent à 437d348. Vérifications GitHub : n° 52156709573.
+- **E3** : ce changement et cet audit sont inscrits dans « Relectures » de `docs/SECURITE.md`.
+- **E4** : tenue. Sobriété n° 52156752961, 17 budgets sur 17 ; banc n° 52156755802, 0 écart. **La préparation de la
+  fenêtre n'est plus à surveiller** (276,7 ms pour 289,7 ; l'écart avec l'ancienne version passe de 7,4 à 0,8 ms).
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A16-1 | moyen, 5a | `journal/coeur` | la fin d'un chemin d'Unix est cherchée avec les règles de Windows : `"`, `<`, `>`, `\|`, `»`, et `:` devant un chiffre l'arrêtent, et la suite se lit ; non écrit | ouvert |
+| A16-2 | moyen, 5a | `journal/coeur` | un dossier au nom inhabituel sous une racine d'Unix ou `/home` (`[Zorglub]`, `@zorglub`, `_zorglub`) laisse lire le chemin entier ; `~nom/`, `$HOME/…`, un chemin relatif à `/`, `file://localhost/…` à espace : non écrits | ouvert |
+| A16-3 | mineur, 1 | `journal/coeur` | le commentaire de `RACINES` dit `/dev` et `/etc` pareils chez tout le monde : faux pour `/dev/disk/by-…` et `/etc/NetworkManager/…` | ouvert |
+| A16-4 | mineur, 5a | `journal/coeur` | `a\b` suivi d'une longue suite de `/` : le temps croît comme le carré (0,4 s au plus par ligne livrée) | ouvert |
+| A16-5 | mineur, 5a | racine | une ouverture demandée par le logiciel pendant le fondu de fermeture du volet (83 ms) est perdue, sans trace | ouvert |
+
+Décisions de l'Atelier Master (27 déc.) :
+
+- **aucune version publique sur 437d348**. Les versions publiques déjà permises le restent pour un logiciel
+  **Windows seul**. Pour un logiciel qui tourne sous Linux ou sur un Mac, elles ne le sont plus : ces commits
+  laissent lire encore plus de chemins. Elles attendent l'audit n° 17 ;
+- une version d'essai pour le propriétaire peut prendre 437d348, qui cache plus que les commits d'avant ;
+- les cinq défauts se corrigent tout de suite. Pour A16-3, `/dev/disk/by-…` et `/etc/NetworkManager/…` se cachent,
+  au lieu de seulement changer le commentaire ;
+- ce qui reste lisible après la correction s'écrit, forme par forme, dans `docs/SECURITE.md` et
+  `journal/LISEZ-MOI.md` : une fuite connue mais non écrite serait de nouveau un défaut moyen.
+
+Remarques, non notées : R-1 (une image dessinée entre la pose de l'alerte et la lecture de la demande peut la
+prendre, puis la réouverture la retirer ; quelques millisecondes, jamais observé), R-2 (écrire ` : ` après un
+chemin, à dire dans `journal/LISEZ-MOI.md`), R-3 (deux essais de plus, et des racines d'Unix dans les tirages au
+hasard), R-4 (`docs/COMPORTEMENTS.md` ne cite pas le nouvel essai de l'alerte ; des lignes de `docs/MUTATIONS.md` à
+rafraîchir), R-5 (l'`assert!` de `sourde.rs` ne peut pas faire échouer l'essai). R-3, R-4 et R-5 se font avec les
+corrections, sur demande de l'Atelier Master.

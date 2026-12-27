@@ -646,3 +646,25 @@ n° 13.
 **Contrôle de la correction** (16 déc., `main` 9c259c4, par la même session d'audit, qui n'en a rien écrit :
 `docs/audits/2026-12-16-suivi-13-controle.md`) : à la hauteur, les points 1 à 4 fermés ; 28 attaques et 36 fautes
 à elle. Deux défauts mineurs trouvés (A13c-1, A13c-2), corrigés selon nous.
+
+### Relecture du 27 déc. 2026 : les chemins d'Unix du nettoyage
+
+Les racines `/run`, `/tmp`, `/srv`, `/opt`, `/var` et `/private`, et les racines derrière un signe (49b807a,
+437d348), écrites par la session de l'Atelier (Outils communs) ; relues d'abord par l'Atelier Master, puis sur
+`main` 437d348 par l'audit de suivi n° 16.
+
+- **Par** : Claude, dans la session de l'audit, qui n'en a rien écrit.
+- **Rapport** : `docs/audits/2026-12-27-suivi-16.md` (ce qui est lu ou exécuté : sa section 1 ; les formes
+  essayées, avant et après : sa section 4 ; les fautes posées : sa section 5).
+- **Trouvé avant l'audit** : un chemin derrière un retour cité (`\n/tmp/…`) et un chemin aux barres doublées
+  (`/tmp//…`) se lisaient. Corrigés en 437d348, un essai chacun.
+- **Trouvé par l'audit**, tout d'avant ce changement :
+  1. *Moyen* (A16-1). Un signe permis dans un nom d'Unix (`:` devant un chiffre, `"`, `<`, `>`, `|`, `»`)
+     arrête le chemin, et sa suite se lit. *Ouvert.*
+  2. *Moyen* (A16-2). Un dossier au nom inhabituel (`/tmp/[Zorglub]/x`, `/home/_zorglub/x`) laisse lire le
+     chemin entier ; d'autres écritures (`~zorglub/x`, `$HOME/…`, un chemin relatif à `/`, `file://localhost/…`
+     à espace) se lisent sans que ce soit écrit. *Ouvert.*
+  3. *Mineurs* (A16-3, A16-4). `/dev/disk/by-…` et `/etc/NetworkManager/…` nomment un disque, un numéro de série
+     ou un réseau ; `a\b` suivi de `/` sans fin coûte comme le carré de la ligne. *Ouverts.*
+- **Verdict de cette relecture** : pas à la hauteur. Aucune panique, et aucune fuite née de ce changement.
+- **Pas vu** : rien n'a tourné sous Linux ni sur un Mac ; les chemins y ont été donnés comme du texte.
