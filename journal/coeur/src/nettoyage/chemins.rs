@@ -5,8 +5,8 @@ use super::Caches;
 use super::DossierDuProfil;
 use super::marques::{CHEMIN, SUITE};
 use crate::texte::{
-    Morceau, a, avant, blanc_de_ligne, debut_de_mot, depuis, ecrit, entre, lettre, mal_lu, separe, suit,
-    suit_mot, tant_que,
+    Morceau, RELUES, a, avant, blanc_de_ligne, debut_de_mot, depuis, ecrit, entre, lettre, mal_lu, separe,
+    suit, suit_mot, tant_que,
 };
 
 /// Les dossiers d'Unix sous lesquels sont les fichiers de quelqu'un, à la racine : un disque ou un
@@ -147,6 +147,29 @@ fn barres(c: &[char], i: usize) -> usize {
     suite.iter().filter(|x| **x == '/').count()
 }
 
+/// Le nom repéré en `debut`, lu jusqu'à `i`, est-il un chemin d'Unix ? Il commence par un seul `/`, ou un
+/// dossier d'Unix y commence, même derrière une adresse (`nom@nas:/home/…`) ou pris par la règle du
+/// réseau (`//run/user/…`). Trop long pour être relu, il l'est.
+pub(super) fn d_unix(c: &[char], debut: usize, i: usize, adresse: bool) -> bool {
+    let commence = |j: usize| {
+        let ici = barres(c, j) > 0 && !separe(avant(c, j));
+        ici && (adresse || debut_de_mot(c, j))
+            && (sous_une_racine(c, j) || nom_du_profil(c, tant_que(c, j, separe), true).is_some())
+    };
+    !lecteur(c, debut + prefixe(c, debut))
+        && (barres(c, debut) == 1 || i - debut > RELUES || (debut..i).any(commence))
+}
+
+/// `devant`, le début d'un chemin d'Unix, est-il encore dans un nom ? Avec un blanc, ou un signe depuis
+/// son dernier séparateur, la phrase a pu commencer.
+pub(super) fn dans_un_nom(devant: &[char]) -> bool {
+    let nom = devant.iter().rev().take_while(|x| !separe(**x));
+    let un_nom = nom
+        .into_iter()
+        .all(|x| lettre(*x) || matches!(x, '.' | '_' | '-'));
+    un_nom && !devant.iter().any(|x| blanc_de_ligne(*x))
+}
+
 /// Où finit l'adresse IPv6 d'un serveur, écrite entre crochets à `i` (`[2001:db8::1]`).
 pub(super) fn entre_crochets(c: &[char], i: usize) -> Option<usize> {
     if a(c, i) != '[' {
@@ -223,16 +246,19 @@ fn du_lecteur(c: &[char], i: usize) -> Option<(usize, String)> {
     (fin > nom && !racine).then(|| (fin, format!("{}:{SUITE}", a(c, i))))
 }
 
+/// Où commence `<nom>` dans `Users\<nom>`, écrit à `i`.
+fn nom_du_profil(c: &[char], i: usize, unix: bool) -> Option<usize> {
+    let apres = suit_mot(c, i, "users").or_else(|| suit_mot(c, i, "home"))?;
+    let nom = tant_que(c, apres, separe);
+    let un_nom = if unix { !vide(a(c, nom)) } else { lettre(a(c, nom)) };
+    (nom > apres && un_nom).then_some(nom)
+}
+
 /// `Users\<nom>` à `i` : le profil de quelqu'un, quel qu'il soit. Un nom peut contenir des
 /// espaces : sans dossier derrière lui, la phrase qui suit part avec. D'`unix` (`/home/…`), il
 /// commence par n'importe quel signe.
 fn profil(c: &[char], i: usize, unix: bool) -> Option<(usize, String)> {
-    let apres = suit_mot(c, i, "users").or_else(|| suit_mot(c, i, "home"))?;
-    let nom = tant_que(c, apres, separe);
-    let un_nom = if unix { !vide(a(c, nom)) } else { lettre(a(c, nom)) };
-    if nom == apres || !un_nom {
-        return None;
-    }
+    let nom = nom_du_profil(c, i, unix)?;
     let fin = if unix { fin_d_unix(c, nom) } else { fin(c, nom) };
     let suite = if c.get(nom..fin)?.iter().any(|x| separe(*x)) {
         SUITE

@@ -530,11 +530,53 @@ fn derriere_un_chemin_d_unix_un_annonceur_cache_ce_qui_le_suit() {
             r#"/home/zorglub/x/{"key": "zorgvouivresecret"}"#,
             r##"%USERPROFILE%\…": "#*"}"##,
         ),
+        (
+            "/home/_zorglub/x --api-key: zorgvouivresecret",
+            r"%USERPROFILE%\…: #*",
+        ),
+        (
+            "/home/zorglub/x --api-key: zorgvouivresecret",
+            r"%USERPROFILE%\…: #*",
+        ),
+        (
+            "/home/_zorglub/x puis y/api-key: zorgvouivresecret",
+            r"%USERPROFILE%\…: #*",
+        ),
+        (
+            "/home/_zorglub/x;fin,api-key: zorgvouivresecret",
+            r"%USERPROFILE%\…: #*",
+        ),
+        (
+            "//run/user/1000/gvfs/mtp:host=[usb:001,007]/x --api-key: zorgvouivresecret",
+            "<réseau>: #*",
+        ),
+        (r"\/mnt\/_zorglub\/x --api-key: zorgvouivresecret", "<réseau>: #*"),
+        (
+            "///Users/_zorglub/x --api-key: zorgvouivresecret",
+            r"%USERPROFILE%\…: #*",
+        ),
+        (
+            "http://home/_zorglub/x --api-key: zorgvouivresecret",
+            "<adresse>: #*",
+        ),
+        (
+            "http://dev/disk/by-label/x --api-key: zorgvouivresecret",
+            "<adresse>: #*",
+        ),
+        (
+            "zorglub@nas:/home/_zorglub/x --api-key: zorgvouivresecret",
+            "<adresse>:%USERPROFILE%\\…: #*",
+        ),
         (r"Documents\x\Clé : disque plein", "<chemin> : #*"),
         // Le nom lui-même, sous le profil ou dans une adresse : l'erreur se lit.
         (
             "/home/zorglub/Clé : disque plein",
             r"%USERPROFILE%\… : disque plein",
+        ),
+        ("/home/_zorglub/.ssh/id-key : refus", r"%USERPROFILE%\… : refus"),
+        (
+            "/home/_zorglub/Mon Dossier/Clé : disque plein",
+            r"%USERPROFILE%\… : #*",
         ),
         ("file:///data/Clé : disque plein", "<adresse> : disque plein"),
         (r"\/tmp\/key : refus", "<réseau> : refus"),

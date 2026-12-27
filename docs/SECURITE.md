@@ -217,15 +217,17 @@ Dit franchement :
   - derrière un nom déjà caché qui contient, collé à lui, le mot qui annonce un numéro : une valeur dont
     les trois premiers mots ne ressemblent pas à un numéro. Sans cela, l'erreur écrite là ne se lirait
     plus. Les noms concernés : un chemin à lecteur (`D:\Série : ABC`), du réseau
-    (`\\nas\x --api-key: secret`), sous le profil, de Windows ou d'Unix (`/home/nom/x --api-key: secret`,
-    `/Users/nom/x 'serial': 'SECRET'`), ou une adresse (`nas-serial.example.com : ABC`,
-    `https://…/x?key: secret`). Se lit donc :
+    (`\\nas\x --api-key: secret`), sous le profil de Windows (`C:\Users\exemple\x --api-key: secret`), ou une
+    adresse (`nas-serial.example.com : ABC`, `https://…/x?key: secret`). Un chemin d'Unix, seulement si le mot
+    est dans le nom lui-même, sans blanc (`/home/nom/x/api-key: secret`, `file:///data/Clé: secret`) : derrière
+    un blanc ou un signe, la valeur se cache (`/home/nom/x --api-key: secret`). Se lit donc :
     - *en entier*, **un secret sans aucun chiffre** (`D:\x\y.txt --api-key: secret`) ;
     - *en entier*, un vrai numéro après trois mots : `D:\Clé : valeur lue pour ce disque 4C530001234` ;
   - à l'inverse, **l'erreur derrière un nom caché qui contient un mot annonceur part**, en `#numéro-…` :
     - derrière un chemin sans lecteur, de Windows ou d'Unix, caché en `<chemin>` : `Documents\x\Clé : disque plein`,
       `/media/x/Clé : disque plein`, `/var/lib/x/id.key : accès refusé`. Rien ne dit si le mot est un nom ou
       la phrase que le chemin a avalée ;
+    - derrière un chemin d'Unix, s'il a un blanc, où que ce soit (`/home/nom/Mon Dossier/Clé : disque plein`) ;
     - derrière tout nom, si un blanc, `,`, `;` ou `(` précède ce mot (`D:\Ma Clé : disque plein`), si
       l'erreur a un code (`D:\key : erreur 1920`), ou si le nom continue plus de 1 024 signes après lui ;
     - derrière un mot annonceur, un mot sans blanc de plus de 1 024 signes passe pour un numéro : le lire en
