@@ -88,7 +88,7 @@ pub(super) fn fin(c: &[char], i: usize) -> usize {
             continue;
         }
         let arret = match x {
-            '"' | '<' | '>' | '|' | '»' => true,
+            x if signe(x) => true,
             ':' => {
                 // Le `:` d'un lecteur, ou d'un port (`:8080/`), a un séparateur derrière lui : il
                 // n'arrête pas.
@@ -119,7 +119,6 @@ pub(super) fn fin_d_unix(c: &[char], i: usize) -> usize {
         ' ' => ecrit(c, *j, " (os error"),
         x => x.is_control(),
     };
-    let signe = |x| matches!(x, '"' | '<' | '>' | '|' | '»');
     let bout = (i..c.len()).find(dur).unwrap_or(c.len());
     let nom = (i..bout).rev().find(|j| a(c, *j) == '/').map_or(i, |j| j + 1);
     let tete = tant_que(c, nom, |x| !lettre(x) && !vide(x));
@@ -129,6 +128,11 @@ pub(super) fn fin_d_unix(c: &[char], i: usize) -> usize {
         fin -= 1;
     }
     fin
+}
+
+/// Un signe qui finit un nom de Windows, et le dernier nom d'un chemin d'Unix.
+pub(super) fn signe(x: char) -> bool {
+    matches!(x, '"' | '<' | '>' | '|' | '»')
 }
 
 /// Un blanc, ou la fin du texte.
@@ -320,7 +324,7 @@ fn dernier_dossier(c: &[char], i: usize, fin_lue: usize) -> usize {
 
 /// Un chemin d'Unix commence-t-il en `i` ? Un signe devant (`'/mnt/…`, `./tmp/…`) ne l'empêche pas ; un
 /// mot, si (`src/var/x`), et une variable de Windows aussi (`%APPDATA%/var/x`).
-pub(super) fn commence_d_unix(c: &[char], i: usize) -> bool {
+fn commence_d_unix(c: &[char], i: usize) -> bool {
     debut_de_mot(c, i)
         && !separe(avant(c, i))
         && (chez_soi(c, i) || racine_d_unix(c, i))

@@ -135,8 +135,16 @@ Un logiciel note donc le chemin complet que le système lui donne, jamais un che
 
 **Écrire ` : ` juste derrière un chemin** (`ouverture de /tmp/x : accès refusé`). Un nom de dossier peut
 contenir des blancs et presque tous les signes : sans ce ` : `, la phrase qui suit part avec le chemin.
-Derrière lui, l'erreur se lit, sauf si le chemin n'a ni lecteur ni racine et finit par un mot qui annonce un
-numéro (`Documents\x\Clé : disque plein` devient `<chemin> : #numéro-…`).
+Derrière lui, l'erreur se lit, sauf si le chemin contient un mot qui annonce un numéro (« Clé », « key »,
+« Série »…) et n'a pas de lecteur (`/media/x/Clé : disque plein` devient `<chemin> : #numéro-…`,
+`Documents\x\Clé : …` aussi), ou si ce mot suit un blanc (`D:\Ma Clé : …`), ou si l'erreur a un code
+(`D:\key : erreur 1920`).
+
+**Ne jamais écrire un secret derrière un chemin ou une adresse.** Un mot annonceur collé à un nom à
+lecteur, du réseau, sous le profil ou à une adresse est pris pour un morceau de ce nom. Se lisent alors
+un secret sans chiffre (`D:\x\y.txt --api-key: secret`, `/home/nom/x --api-key: secret`,
+`https://…/x?key: secret`) et un numéro après trois mots (`D:\Clé : valeur lue pour ce disque 4C53…`).
+
 `GET /run/status 404` devient `GET <chemin>`, et `/tmp/x.rs:12:5: panne` devient `<chemin>: panne`, sans son
 numéro de ligne. Un guillemet n'y suffit pas : si un `/` vient plus loin, le chemin d'Unix va jusqu'à lui.
 `{"chemin":"/home/nom/x","erreur":"lecture/écriture refusée"}` devient `{"chemin":"%USERPROFILE%\…"}` : note

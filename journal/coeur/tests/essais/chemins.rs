@@ -500,24 +500,44 @@ fn un_chemin_d_unix_aux_barres_echappees_disparait() {
     ]);
 }
 
-/// Un mot qui annonce un numéro, dernier nom d'un chemin d'Unix, n'efface pas l'erreur ; un numéro
-/// derrière lui disparaît.
+/// Un mot qui annonce un numéro, pris dans un chemin d'Unix : rien ne dit s'il est un nom ou la phrase
+/// que ce chemin a avalée. Ce qui le suit part, l'erreur aussi.
 #[test]
-fn l_erreur_derriere_un_chemin_d_unix_qui_finit_par_un_annonceur_se_lit() {
+fn derriere_un_chemin_d_unix_un_annonceur_cache_ce_qui_le_suit() {
     verifier(&[
-        ("/media/zorglub/Clé : disque plein", "<chemin> : disque plein"),
-        ("/media/zorglub/Clé USB : pleine", "<chemin> : pleine"),
-        ("/tmp/x-key: permission denied", "<chemin>: permission denied"),
-        ("/var/lib/x/id.key : accès refusé", "<chemin> : accès refusé"),
-        ("/tmp/serial : (os error 5)", "<chemin> : (os error 5)"),
-        ("~/key : refus", "<chemin> : refus"),
-        (r"\/tmp\/key : refus", "<réseau> : refus"),
-        ("/etc/NetworkManager/key : refus", "<chemin> : refus"),
-        ("/tmp/Série : AB12 3456", "<chemin> : #*"),
-        ("/tmp/Série : ABC", "<chemin> : ABC"),
-        ("/tmp/x, clé de produit : AB12 3456", "<chemin>"),
-        // D'un chemin de Windows sans lecteur, rien ne dit où il finit.
+        ("/media/zorglub/Clé : disque plein", "<chemin> : #*"),
+        ("/tmp/x-key: permission denied", "<chemin>: #*"),
+        ("~/key : refus", "<chemin> : #*"),
+        ("/tmp/Série : ABC", "<chemin> : #*"),
+        (
+            "/media/x/Clé : valeur lue pour ce disque 4C530001234",
+            "<chemin> : #*",
+        ),
+        (
+            "/var/lib/x/product.key : contenu du fichier lu ABCD1-FGHI2-KLMN3",
+            "<chemin> : #*",
+        ),
+        ("/tmp/x --api-key: zorgvouivresecret", "<chemin>: #*"),
+        (r#"/tmp/x/{"key": "zorgvouivresecret"}"#, r##"<chemin>": "#*"}"##),
+        ("/tmp/x 'serial': 'ZORGVOU'", "<chemin>: '#*'"),
+        ("/tmp/x [serial : ZORGVOU", "<chemin> : #*"),
+        ("file:///data/x --api-key: zorgvouivresecret", "<adresse>: #*"),
+        (
+            r#"file:///data/x/{"key": "zorgvouivresecret"}"#,
+            r##"<adresse>": "#*"}"##,
+        ),
+        (
+            r#"/home/zorglub/x/{"key": "zorgvouivresecret"}"#,
+            r##"%USERPROFILE%\…": "#*"}"##,
+        ),
         (r"Documents\x\Clé : disque plein", "<chemin> : #*"),
+        // Le nom lui-même, sous le profil ou dans une adresse : l'erreur se lit.
+        (
+            "/home/zorglub/Clé : disque plein",
+            r"%USERPROFILE%\… : disque plein",
+        ),
+        ("file:///data/Clé : disque plein", "<adresse> : disque plein"),
+        (r"\/tmp\/key : refus", "<réseau> : refus"),
     ]);
 }
 
@@ -916,4 +936,13 @@ fn la_fin_qui_se_lit_encore_d_un_chemin_d_unix() {
         ("/tmp/x.rs:12:5 panne", "<chemin>"),
         ("/tmp/a :panne", "<chemin>"),
     ]);
+}
+
+/// L'adresse d'un fichier sous le profil, écrite `\/`, déjà nettoyée : la nettoyer encore ne change
+/// rien.
+#[test]
+fn l_adresse_echappee_d_un_profil_se_nettoie_une_fois() {
+    let une = propre(r"file:\/\/\/D:\/Users\/exemple\/x:12 panne");
+    assert_eq!(une, r"file:\/\/\/%USERPROFILE%\…:12 panne");
+    assert_eq!(propre(&une), une);
 }

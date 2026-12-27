@@ -1,9 +1,10 @@
 //! Les adresses : Web, courriel, IPv4, IPv6, matérielles (réseau et Bluetooth). Toutes
 //! deviennent `<adresse>`.
 
+use super::DossierDuProfil;
 use super::chemins::{fin_d_unix, lecteur, vide};
 use super::marques::ADRESSE;
-use crate::texte::{a, avant, blanc_de_ligne, entre, lettre, separe, suit_mot, tant_que};
+use crate::texte::{a, avant, blanc_de_ligne, ecrit, entre, lettre, separe, suit_mot, tant_que};
 
 /// Le nom le plus long d'un protocole (`https`) cherché devant `://`.
 const PROTOCOLE_MAX: usize = 32;
@@ -70,8 +71,9 @@ fn hexa(x: char) -> bool {
 // ---------------------------------------------------------------------------------------------
 // Web et courriel
 
-/// `protocole://…`, quel qu'il soit (d'un protocole trop long, seule la suite part).
-fn web(c: &[char], i: usize) -> Option<usize> {
+/// Où commence ce qui suit `protocole://`, écrit à `i` (d'un protocole trop long, seule la suite
+/// part).
+fn apres_le_protocole(c: &[char], i: usize) -> Option<usize> {
     let deux_points = if lettre(a(c, i)) && !lettre(avant(c, i)) {
         (i..i + PROTOCOLE_MAX).find(|j| !lettre(a(c, *j)) && !matches!(a(c, *j), '+' | '.' | '-'))?
     } else {
@@ -91,7 +93,18 @@ fn web(c: &[char], i: usize) -> Option<usize> {
     // Écrite `:\/\/` (le JSON de certains programmes), l'adresse d'un site est déjà celle d'un
     // serveur du réseau.
     let echappee = || apres(r":\/\/").filter(|debut| un_fichier_d_unix(c, *debut));
-    let debut = apres("://").or_else(echappee)?;
+    apres("://").or_else(echappee)
+}
+
+/// L'adresse d'un fichier d'Unix, commencée à `debut`, est-elle finie à `i` si, comme une autre
+/// adresse, elle n'a pas de blanc ? Le reste peut être la phrase.
+pub(super) fn finie(c: &[char], debut: usize, i: usize) -> bool {
+    apres_le_protocole(c, debut).is_some_and(|d| un_fichier_d_unix(c, d) && fin_d_adresse(c, d) <= i)
+}
+
+/// `protocole://…`, quel qu'il soit.
+fn web(c: &[char], i: usize) -> Option<usize> {
+    let debut = apres_le_protocole(c, i)?;
     let fin = fin_d_adresse(c, debut);
     let fin = if un_fichier_d_unix(c, debut) {
         fin.max(fin_d_unix(c, debut))
@@ -103,12 +116,17 @@ fn web(c: &[char], i: usize) -> Option<usize> {
 
 /// Après `://`, un chemin d'Unix (`file:///data/Mon Disque/x`, ou `\/data\/x`) : ses noms ont des
 /// blancs et des signes.
-/// Un lecteur (`file:///C:/…`, `file:///c%3A/…`) et un serveur (`file:////nas/…`) sont de Windows.
+/// Un lecteur (`file:///C:/…`, `file:///c%3A/…`), un serveur (`file:////nas/…`) et la marque d'un
+/// dossier du profil (`file:\/\/\/%USERPROFILE%\…`, déjà nettoyé) sont de Windows.
 fn un_fichier_d_unix(c: &[char], i: usize) -> bool {
     let barre = i + usize::from(a(c, i) == '\\');
     let nom = barre + 1;
     let code = a(c, nom).is_ascii_alphabetic() && suit_mot(c, nom + 1, "%3a").is_some();
-    a(c, barre) == '/' && !separe(a(c, nom)) && !vide(a(c, nom)) && !lecteur(c, nom) && !code
+    let marque = DossierDuProfil::TOUS
+        .into_iter()
+        .any(|d| ecrit(c, nom, d.marque()));
+    let de_windows = lecteur(c, nom) || code || marque;
+    a(c, barre) == '/' && !separe(a(c, nom)) && !vide(a(c, nom)) && !de_windows
 }
 
 /// Où finit une adresse Web : la ponctuation de la phrase n'en est pas.

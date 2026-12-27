@@ -684,3 +684,24 @@ fn une_empreinte_sans_chiffre_compte_comme_les_autres() {
         );
     }
 }
+
+/// Un mot sans blanc de plus de 1 024 signes, derrière un annonceur, n'est pas lu en entier : il
+/// passe pour un numéro. Et un annonceur à plus de 1 024 signes de la fin d'un nom n'est plus pris pour
+/// un morceau de ce nom.
+#[test]
+fn un_mot_ou_un_nom_sans_fin_se_cache() {
+    let mot = |n: usize| "z".repeat(n);
+    verifier(&[
+        (
+            &format!("clé {} fin", mot(1024)),
+            &format!("clé {} fin", mot(1024)),
+        ),
+        (&format!("clé {} fin", mot(1025)), "clé #*"),
+        (&format!("clé de {} : absente", mot(1025)), "clé #*"),
+        (
+            &format!(r"D:\Clé\{} : disque plein", mot(1020)),
+            r"D:\… : disque plein",
+        ),
+        (&format!(r"D:\Clé\{} : disque plein", mot(1021)), r"D:\…"),
+    ]);
+}

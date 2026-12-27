@@ -214,12 +214,22 @@ Dit franchement :
       `a:/tmp/x <Nom>/y` se lit comme sur le lecteur `a:` de Windows, et `-v /data/a:/home/nom/x 10:30:00 y`
       (un dossier donné à un conteneur) devient `-v /data/%USERPROFILE%\…:30:00 y`. Rien ne dit lequel des
       deux c'est ;
-  - à l'inverse, l'erreur derrière un chemin de Windows sans lecteur dont le dernier nom annonce un numéro :
-    `Documents\x\Clé : disque plein` devient `<chemin> : #numéro-…`. D'un chemin à lecteur, du réseau ou
-    d'Unix (`/media/x/Clé : disque plein`), elle se lit ;
-  - un numéro derrière un nom déjà caché qui contient le mot qui l'annonce, s'il ne ressemble pas à un
-    numéro (`D:\Série : ABC`, `/tmp/Série : ABC`, `nas-serial.example.com : ABC`) : sans cela, l'erreur
-    écrite là ne se lirait plus ;
+  - derrière un nom déjà caché qui contient, collé à lui, le mot qui annonce un numéro : une valeur dont
+    les trois premiers mots ne ressemblent pas à un numéro. Sans cela, l'erreur écrite là ne se lirait
+    plus. Les noms concernés : un chemin à lecteur (`D:\Série : ABC`), du réseau
+    (`\\nas\x --api-key: secret`), sous le profil, de Windows ou d'Unix (`/home/nom/x --api-key: secret`,
+    `/Users/nom/x 'serial': 'SECRET'`), ou une adresse (`nas-serial.example.com : ABC`,
+    `https://…/x?key: secret`). Se lit donc :
+    - *en entier*, **un secret sans aucun chiffre** (`D:\x\y.txt --api-key: secret`) ;
+    - *en entier*, un vrai numéro après trois mots : `D:\Clé : valeur lue pour ce disque 4C530001234` ;
+  - à l'inverse, **l'erreur derrière un nom caché qui contient un mot annonceur part**, en `#numéro-…` :
+    - derrière un chemin sans lecteur, de Windows ou d'Unix, caché en `<chemin>` : `Documents\x\Clé : disque plein`,
+      `/media/x/Clé : disque plein`, `/var/lib/x/id.key : accès refusé`. Rien ne dit si le mot est un nom ou
+      la phrase que le chemin a avalée ;
+    - derrière tout nom, si un blanc, `,`, `;` ou `(` précède ce mot (`D:\Ma Clé : disque plein`), si
+      l'erreur a un code (`D:\key : erreur 1920`), ou si le nom continue plus de 1 024 signes après lui ;
+    - derrière un mot annonceur, un mot sans blanc de plus de 1 024 signes passe pour un numéro : le lire en
+      entier à chaque annonceur (`n°n°n°…`) prendrait un temps qui croît comme le carré de la ligne ;
   - une donnée derrière une marque que le texte d'origine écrivait déjà : la marque passe telle
     quelle, et rien ne commence dedans. Relire nos propres marques effacerait la phrase derrière un
     chemin déjà caché. Un logiciel n'écrit donc jamais lui-même une de nos marques

@@ -48,7 +48,8 @@ Chacun, sur une branche à lui (l'ordre Vocalis, KVMSoft, PowerPeek n'est plus d
   derrière un signe (`'/mnt/x`), quels que soient les signes de leurs noms (`/tmp/[x]/y`, `/home/_x`,
   `/media/x/Disque "y"/z`), et les noms de disques, d'appareils et de réseaux (`/dev/disk`, `/dev/mapper`,
   `/etc/NetworkManager`…) : un essai qui lisait un tel chemin dans le journal change. L'erreur
-  derrière ` : ` se lit, même quand le chemin finit par « Clé » ou « Série » : l'écrire derrière chaque chemin, sinon la phrase part avec lui. Le reste de
+  derrière ` : ` se lit : l'écrire derrière chaque chemin, sinon la phrase part avec lui. Elle part
+  quand même si le chemin d'Unix contient « Clé », « key » ou « Série » (`/media/x/Clé : disque plein`). Le reste de
   `/dev` et de `/etc`, `/proc`, `/sys` et `/usr` se lisent aussi (`journal/LISEZ-MOI.md`, « Ce que le nettoyage ne
   voit pas »).
 

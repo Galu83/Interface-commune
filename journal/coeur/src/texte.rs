@@ -126,8 +126,9 @@ pub(crate) fn depuis(debut: usize, trouve: Option<(usize, String)>) -> Option<Mo
 
 /// Les dernières lettres d'une donnée que sa règle relit. Toutes les relire ferait croître le temps
 /// comme le carré d'une longue ligne (`hid#hid#hid#…`) ; celle qui commencerait plus tôt, et irait
-/// plus loin, garderait sa fin (`docs/SECURITE.md`, « Ce qui n'est pas couvert »).
-const RELUES: usize = 1024;
+/// plus loin, garderait sa fin (`docs/SECURITE.md`, « Ce qui n'est pas couvert »). La règle des numéros
+/// s'arrête à la même longueur, dans un mot sans blanc et dans un nom ; plus loin, elle cache.
+pub(crate) const RELUES: usize = 1024;
 
 /// Tout ce que `regle` reconnaît dans le texte, sans rien y changer : elle reçoit les lettres et une
 /// position. Une marque déjà posée (`<adresse>`, `#numéro-1a2b3c`…) se passe : rien n'y commence,

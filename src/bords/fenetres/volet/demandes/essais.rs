@@ -377,17 +377,26 @@ fn un_clic_venu_apres_la_demande_du_logiciel_ferme() {
 }
 
 /// Le clic qui ferme et la lecture d'une demande plus ancienne, au même moment sur deux fils : quel
-/// que soit l'ordre, le clic ferme. Les deux fils se guettent sans dormir, avec un décalage qui
-/// change à chaque tour : sans le verrou tenu, de 7 à 331 clics se perdaient (trois passages).
+/// que soit l'ordre, le clic ferme. Les deux fils se guettent presque sans dormir, avec un décalage
+/// qui change à chaque tour : sans le verrou tenu, de 7 à 331 clics se perdaient (trois passages).
+/// Celui qui attend cède sa place de temps en temps (un seul processeur suffit), et s'arrête si
+/// l'autre est tombé.
 #[test]
 fn un_clic_pendant_la_lecture_de_la_demande_ferme() {
     const TOURS: u32 = 200_000;
+    const PATIENCE: Duration = Duration::from_secs(120);
     let demande = Instant::now();
     let clic = demande + Duration::from_millis(5);
     let liens = Liens::default();
     let (parti, fini) = (AtomicU32::new(0), AtomicU32::new(0));
     let guetter = |compteur: &AtomicU32, tour: u32| {
+        let mut lectures = 0_u32;
         while compteur.load(Ordering::Acquire) != tour {
+            lectures = lectures.wrapping_add(1);
+            if lectures.is_multiple_of(1000) {
+                assert!(demande.elapsed() < PATIENCE, "l'autre fil ne répond plus");
+                std::thread::yield_now();
+            }
             std::hint::spin_loop();
         }
     };

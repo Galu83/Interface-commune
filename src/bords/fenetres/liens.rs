@@ -385,10 +385,13 @@ mod essais {
     #[test]
     fn egui_est_appele_sans_le_verrou_du_contexte() {
         type Geste = (&'static str, fn(&Liens));
-        let gestes: [Geste; 3] = [
+        let gestes: [Geste; 4] = [
             ("redessiner", Liens::redessiner),
             ("fermer_la_fenetre", Liens::fermer_la_fenetre),
             ("tout_fermer", Liens::tout_fermer),
+            ("fermer_au_clic", |l| {
+                l.fermer_au_clic(Surface::Volet, Instant::now());
+            }),
         ];
         for (nom, geste) in gestes {
             let liens = Arc::new(Liens::default());

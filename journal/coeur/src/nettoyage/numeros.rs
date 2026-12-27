@@ -9,7 +9,7 @@
 
 use super::{Sel, marques};
 use crate::texte::{
-    JOINTURE, Morceau, a, avant, blanc_de_ligne, entre, lettre, plier, suit, suit_mot, tant_que,
+    JOINTURE, Morceau, RELUES, a, avant, blanc_de_ligne, entre, lettre, plier, suit, suit_mot, tant_que,
 };
 
 /// Une suite hexadécimale compte comme un numéro à partir de cette longueur.
@@ -148,15 +148,13 @@ pub(super) fn ici(c: &[char], i: usize, sel: &Sel) -> Option<Morceau> {
     Some(Morceau { debut, fin, neuf })
 }
 
-/// Ce qui est écrit à `i` annonce-t-il, au-delà de `apres`, une valeur qui ressemble à un numéro :
-/// tout de suite, ou derrière un signe (`clé de produit : …`) ?
-pub(super) fn annonce_un_numero(c: &[char], i: usize, apres: usize) -> bool {
+/// La valeur `annoncee` ressemble-t-elle, au-delà de `apres`, à un numéro : tout de suite, ou
+/// derrière un signe (`clé de produit : …`) ?
+pub(super) fn annonce_un_numero(c: &[char], annoncee: &Morceau, apres: usize) -> bool {
     let numero = |j| ressemble_a_un_numero(c, tant_que(c, j, |x| !lettre(x)));
-    annonce(c, i).is_some_and(|(debut, fin)| {
-        let debut = debut.max(apres);
-        let signe = (debut..fin).find(|j| signe_seul(a(c, *j)));
-        numero(debut) || signe.is_some_and(numero)
-    })
+    let debut = annoncee.debut.max(apres);
+    let signe = (debut..annoncee.fin).find(|j| signe_seul(a(c, *j)));
+    numero(debut) || signe.is_some_and(numero)
 }
 
 /// Une longue suite de chiffres hexadécimaux commence-t-elle à `i`, même collée à un mot ?
@@ -357,11 +355,13 @@ fn signe_seul(x: char) -> bool {
 
 /// Des mots (ce qui n'est ni un blanc ni un signe), [`MOTS_MAX`] au plus, puis un signe (`clé de
 /// produit : …`). Un annonceur qui annonce toujours arrête la recherche (« numéro de série : … ») :
-/// la valeur est à lui.
+/// la valeur est à lui. Un mot sans fin ([`fin_du_mot`]) vaut un signe.
 fn signe_apres_des_mots(c: &[char], debut: usize) -> bool {
     let mut j = debut;
     for _ in 0..MOTS_MAX {
-        let fin = tant_que(c, j, |x| !x.is_whitespace() && !signe_seul(x));
+        let Some(fin) = fin_du_mot(c, j, |x| !x.is_whitespace() && !signe_seul(x)) else {
+            return !annonce_toujours(c, j);
+        };
         if fin == j || annonce_toujours(c, j) {
             return false;
         }
@@ -376,14 +376,21 @@ fn signe_apres_des_mots(c: &[char], debut: usize) -> bool {
 /// Les [`MORCEAUX`] premiers morceaux qui commencent à `debut` (jusqu'au blanc suivant, sur la
 /// ligne) ressemblent-ils à un numéro ? L'un a un chiffre et au moins [`MORCEAU_MIN`] signes
 /// (lettres, chiffres, `-`) ; ou ils ont ensemble au moins [`CHIFFRES_MIN`] chiffres, de toute
-/// écriture. Un annonceur qui annonce toujours arrête le compte : la suite est à lui.
+/// écriture. Un annonceur qui annonce toujours arrête le compte : la suite est à lui. Un morceau sans
+/// fin ([`fin_du_mot`]) passe pour un numéro.
 fn ressemble_a_un_numero(c: &[char], debut: usize) -> bool {
     let (mut j, mut chiffres) = (debut, 0);
     for _ in 0..MORCEAUX {
-        let (fin, dedans, numero) = morceau(c, j);
-        if fin == j || annonce_toujours(c, j) {
+        if annonce_toujours(c, j) {
             break;
         }
+        let Some(fin) = fin_du_mot(c, j, |x| !x.is_whitespace()) else {
+            return true;
+        };
+        if fin == j {
+            break;
+        }
+        let (dedans, numero) = morceau(c, j, fin);
         if numero {
             return true;
         }
@@ -393,22 +400,26 @@ fn ressemble_a_un_numero(c: &[char], debut: usize) -> bool {
     chiffres >= CHIFFRES_MIN
 }
 
-/// Le morceau qui commence à `j`, jusqu'au blanc suivant : où il finit, combien il a de chiffres
+/// Où finit le mot qui commence à `j`, fait de ce que `dedans` accepte ; `None` s'il a plus de
+/// [`RELUES`] signes : le lire en entier à chaque annonceur (`n°n°n°…`) prendrait un temps qui croît
+/// comme le carré de la ligne.
+fn fin_du_mot(c: &[char], j: usize, dedans: impl Fn(char) -> bool) -> Option<usize> {
+    let lus = entre(c, j, c.len().min(j + RELUES + 1));
+    let fin = lus.iter().position(|x| !dedans(*x));
+    fin.or((lus.len() <= RELUES).then_some(lus.len())).map(|n| j + n)
+}
+
+/// Le morceau écrit de `j` à `fin` : combien il a de chiffres
 /// (de toute écriture), et s'il ressemble à lui seul à un numéro : un chiffre et au moins
 /// [`MORCEAU_MIN`] signes (lettres, chiffres, `-`). Un morceau qui contient une de nos marques à
 /// empreinte y ressemble toujours : sinon, une empreinte sans aucun chiffre (une sur 350 environ)
 /// changerait ce qui est caché autour d'elle, d'après le seul sel.
-fn morceau(c: &[char], j: usize) -> (usize, usize, bool) {
-    let fin = tant_que(c, j, |x| !x.is_whitespace());
+fn morceau(c: &[char], j: usize, fin: usize) -> (usize, bool) {
     let morceau = entre(c, j, fin);
     let chiffres = morceau.iter().filter(|x| x.is_numeric()).count();
     let signes = morceau.iter().filter(|x| lettre(**x) || **x == '-').count();
     let empreinte = (j..fin).any(|k| marques::a_empreinte(c, k));
-    (
-        fin,
-        chiffres,
-        empreinte || (chiffres > 0 && signes >= MORCEAU_MIN),
-    )
+    (chiffres, empreinte || (chiffres > 0 && signes >= MORCEAU_MIN))
 }
 
 /// Un annonceur qui annonce toujours (« série », « S/N ») est-il écrit à `j` ? Suivi d'un

@@ -208,7 +208,8 @@ fn un_vidage_d_octets_ne_traine_pas() {
 }
 
 /// Un début qui ne se lit qu'une fois, puis un signe répété jusqu'au bout : la fin d'un chemin d'Unix
-/// se cherche en une lecture, et chaque suite de séparateurs se regarde une fois.
+/// se cherche en une lecture, et chaque suite de séparateurs se regarde une fois. De même des mots
+/// annonceurs collés : aucun ne fait relire toute la ligne.
 #[test]
 fn un_chemin_sans_fin_ne_traine_pas() {
     let repete = |motif: &str, taille: usize| motif.repeat(taille / motif.len());
@@ -226,6 +227,18 @@ fn un_chemin_sans_fin_ne_traine_pas() {
         (moitie.as_str(), "\" "),
         (moitie.as_str(), ":1"),
         (moitie.as_str(), r"\b"),
+        ("/tmp/", "akey:"),
+        (r"D:\", "akey:"),
+        ("/home/a/", "akey:"),
+        ("/tmp/", "xserial:"),
+        (r"D:\", "xserial:"),
+        ("/home/a/", "xserial:"),
+        ("file:///data/", "a-serial-"),
+        ("file:///data/", "-n°a"),
+        ("file:///data/", "-clé.de.x"),
+        (r#"D:\x/{""#, "n°"),
+        ("nas-", "numéro-"),
+        ("", "n°"),
     ] {
         let texte = format!("{debut}{}", repete(motif, ENTREE_MAX - debut.len()));
         let depart = Instant::now();

@@ -22,7 +22,7 @@ pub use caches::{Caches, DossierDuProfil, NOMS_MAX, NomRefuse, Sel};
 pub use numeros::{ANNONCEURS, Annonceur, Colle};
 pub use plantage::{plantage, sans_citations};
 
-use crate::texte::{Morceau, avant, couper, depuis, entre, poser, reperer, reunir, separe, visibles};
+use crate::texte::{Morceau, RELUES, avant, couper, depuis, entre, poser, reperer, reunir, separe, visibles};
 
 /// Le message le plus long gardé, en caractères (coupé **après** le nettoyage) : la ligne la plus
 /// longue, qu'il ne peut pas dépasser.
@@ -168,9 +168,9 @@ fn tout_reperer(c: &[char], caches: &Caches, sel: &Sel) -> Vec<Morceau> {
 /// La première des deux exceptions à la garantie (l'autre : `reperer`, dans `src/texte.rs`, passe une
 /// marque que le texte d'origine écrivait déjà). Un mot qui annonce un numéro n'en annonce pas s'il
 /// n'est qu'un morceau d'un nom déjà repéré, le dossier d'un chemin complet (`D:\Série : accès
-/// refusé`, `/media/x/Clé : disque plein`), une adresse (`nas-serial.example.com : absent`) ou un
-/// identifiant d'appareil, et que rien derrière ce nom ne ressemble à un numéro. Sans elle, l'erreur ne
-/// se lirait plus. `trouves` : ce que les règles d'avant ont repéré.
+/// refusé`), une adresse (`nas-serial.example.com : absent`) ou un identifiant d'appareil, et que rien
+/// derrière ce nom ne ressemble à un numéro. Sans elle, l'erreur ne se lirait plus. `trouves` : ce que
+/// les règles d'avant ont repéré.
 fn morceau_d_un_nom(c: &[char], i: usize, numero: &Morceau, trouves: &[Morceau]) -> bool {
     let x = avant(c, i);
     let annonce = numero.debut > i && numero.neuf.starts_with('#');
@@ -181,13 +181,17 @@ fn morceau_d_un_nom(c: &[char], i: usize, numero: &Morceau, trouves: &[Morceau])
     let nom = trouves
         .get(..devant)
         .and_then(<[Morceau]>::last)
-        .filter(|m| m.fin > i);
+        // Plus loin de la fin du nom, chaque annonceur ferait relire toute la ligne.
+        .filter(|m| (1..=RELUES).contains(&m.fin.saturating_sub(i)));
     nom.is_some_and(|m| {
-        // Le serveur lui-même (`\\S/N AB12`) n'est le dossier de personne ; d'un chemin de Windows
-        // sans lecteur, rien ne dit où il finit. Un chemin d'Unix, lui, va jusqu'au `:` de la phrase.
-        let serveur = m.neuf == marques::RESEAU && entre(c, m.debut, i).iter().all(|x| separe(*x));
-        let sans_lecteur = m.neuf.ends_with(marques::CHEMIN) && !chemins::commence_d_unix(c, m.debut);
-        !serveur && !sans_lecteur && !numeros::annonce_un_numero(c, i, m.fin)
+        let devant = entre(c, m.debut, i);
+        // Le serveur lui-même (`\\S/N AB12`) n'est le dossier de personne ; d'un chemin sans lecteur,
+        // rien ne dit où il finit. Un chemin d'Unix avale la phrase qui le suit : l'annonceur peut en
+        // venir (`/home/x/{"key": "…"}`, `file:///data/x --api-key: …`).
+        let serveur = m.neuf == marques::RESEAU && devant.iter().all(|x| separe(*x));
+        let sans_lecteur = m.neuf.ends_with(marques::CHEMIN);
+        let phrase = devant.iter().any(|x| chemins::signe(*x)) || adresses::finie(c, m.debut, i);
+        !(serveur || sans_lecteur || phrase || numeros::annonce_un_numero(c, numero, m.fin))
     })
 }
 
