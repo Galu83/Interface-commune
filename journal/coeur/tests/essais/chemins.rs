@@ -434,6 +434,30 @@ fn un_chemin_d_unix_disparait_sous_chaque_racine() {
     ]);
 }
 
+/// Derrière un retour à la ligne écrit en toutes lettres (une erreur citée par Rust), une racine
+/// d'Unix commence un chemin, comme `/home`.
+#[test]
+fn un_chemin_d_unix_derriere_un_retour_cite_disparait() {
+    verifier(&[
+        (r"absent\n/tmp/zorglub/x", r"absent\n<chemin>"),
+        (r"absent\r/tmp/zorglub/x", r"absent\r<chemin>"),
+        (r"absent\t/tmp/zorglub/x", r"absent\t<chemin>"),
+        (r"absent\r\n/mnt/zorglub/x : lu", r"absent\r\n<chemin> : lu"),
+    ]);
+}
+
+/// Des barres doublées après la racine, ou plus loin : le même chemin.
+#[test]
+fn un_chemin_d_unix_aux_barres_doublees_disparait() {
+    verifier(&[
+        ("lu /tmp//zorglub/x", "lu <chemin>"),
+        ("lu /mnt///zorglub : lu", "lu <chemin> : lu"),
+        ("/run/media//zorglub/x : lu", "<chemin> : lu"),
+        ("/tmp/zorglub//x : lu", "<chemin> : lu"),
+    ]);
+    assert_eq!(propre("dossier /tmp// vide"), "dossier /tmp// vide");
+}
+
 /// Ce qui aide à comprendre une panne, et ne mène à personne, reste : une racine seule, un autre
 /// dossier du système, un mot qui commence pareil, une option de Windows, un mot collé devant.
 #[test]

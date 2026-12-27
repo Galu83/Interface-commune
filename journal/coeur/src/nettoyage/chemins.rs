@@ -222,7 +222,7 @@ fn fin_du_mot(c: &[char], i: usize) -> usize {
 fn relatif(c: &[char], i: usize) -> Option<usize> {
     let x = avant(c, i);
     // Un signe devant (`'/mnt/…`, `./tmp/…`) n'empêche pas une racine d'Unix ; un mot, si (`src/var/x`).
-    if a(c, i) == '/' && !lettre(x) && !separe(x) && sous_une_racine(c, i) {
+    if a(c, i) == '/' && debut_de_mot(c, i) && !separe(x) && sous_une_racine(c, i) {
         return Some(fin(c, i));
     }
     if de_chemin(x) || separe(x) {
@@ -262,7 +262,7 @@ fn dernier_dossier(c: &[char], i: usize, fin_lue: usize) -> usize {
 fn sous_une_racine(c: &[char], i: usize) -> bool {
     let racine = tant_que(c, i, separe);
     let dossier = RACINES.iter().find_map(|r| suit_mot(c, racine, r));
-    dossier.is_some_and(|apres| separe(a(c, apres)) && nom(c, apres + 1))
+    dossier.is_some_and(|apres| separe(a(c, apres)) && nom(c, tant_que(c, apres, separe)))
 }
 
 /// `HKCU\…` : la ruche reste (elle ne dit rien de personne), sa suite part.
