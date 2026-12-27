@@ -505,6 +505,11 @@ fn un_chemin_d_unix_aux_barres_echappees_disparait() {
 #[test]
 fn derriere_un_chemin_d_unix_un_annonceur_cache_ce_qui_le_suit() {
     verifier(&[
+        // L'écriture d'un lecteur dans un terminal d'Unix.
+        (
+            "/c/Users/exemple/x --api-key: zorgvouivresecret",
+            r"/c%USERPROFILE%\…: #*",
+        ),
         // Un signe ou un `«` a pu finir le nom, même si un dossier le suit.
         ("/home/zorglub/a|b/key: zorgvouivresecret", r"%USERPROFILE%\…: #*"),
         ("https://h/a|b/key: zorgvouivresecret", "<adresse>: #*"),
@@ -628,6 +633,10 @@ fn un_chemin_de_windows_aux_barres_d_unix_garde_ses_regles() {
 #[test]
 fn l_erreur_derriere_un_nom_de_windows_aux_barres_d_unix_se_lit() {
     verifier(&[
+        (
+            "lu C:/Users/exemple/Mon Dossier/Clé : disque plein",
+            r"lu %USERPROFILE%\… : disque plein",
+        ),
         // Sans lecteur, un profil écrit avec les barres de Windows en reste un.
         (
             r"\Users\exemple\Mon Dossier\Clé : disque plein",
@@ -997,10 +1006,23 @@ fn ce_qui_se_lit_encore_d_un_chemin_d_unix() {
     ]);
 }
 
+/// Un nom de plus de 1 024 signes n'est pas relu : la valeur derrière lui se cache.
+#[test]
+fn derriere_un_nom_trop_long_pour_etre_relu_la_valeur_part() {
+    let ligne = |k| format!(r"lu \\nas\{} b\Clé : disque plein", "a".repeat(k));
+    let devant = r"\\nas\ b\".len();
+    verifier(&[
+        (&ligne(1024 - devant), "lu <réseau> : disque plein"),
+        (&ligne(1025 - devant), "lu <réseau> : #*"),
+    ]);
+}
+
 /// La fin qui se lit encore d'un chemin d'Unix ou de son adresse, forme par forme (la même liste).
 #[test]
 fn la_fin_qui_se_lit_encore_d_un_chemin_d_unix() {
     verifier(&[
+        // « token » n'annonce pas un numéro.
+        ("/tmp/x --token: zorglub", "<chemin>: zorglub"),
         // Une adresse s'arrête à un blanc.
         (
             "file://localhost/run/media/zorglub/Mon Disque/x absent",

@@ -250,7 +250,8 @@ Dit franchement :
       adresse où un tel dossier ou un `|` s'écrit aussi (`https://…/home/x?key: refus`,
       `https://…/a|key: refus`) ;
     - derrière tout nom, si un blanc, `,`, `;` ou `(` précède ce mot (`D:\Ma Clé : disque plein`), si
-      l'erreur a un code (`D:\key : erreur 1920`), ou si le nom continue plus de 1 024 signes après lui ;
+      l'erreur a un code (`D:\key : erreur 1920`), ou si le nom continue plus de 1 024 signes après lui. Sans
+      lecteur, un nom de plus de 1 024 signes avant ce mot fait de même ;
     - derrière un mot annonceur, un mot sans blanc de plus de 1 024 signes passe pour un numéro : le lire en
       entier à chaque annonceur (`n°n°n°…`) prendrait un temps qui croît comme le carré de la ligne ;
   - une donnée derrière une marque que le texte d'origine écrivait déjà : la marque passe telle
@@ -271,6 +272,8 @@ Dit franchement :
   - le nom d'une machine que le logiciel n'a pas donné à cacher, seul ou avec un port
     (`zorglub:8080`, `qarvo.example`) ; le nom d'un dossier, d'un fichier ou d'un appareil seul ; un
     numéro de téléphone que rien n'annonce (aussi dans `journal/LISEZ-MOI.md`) ;
+  - un secret derrière un mot qui n'annonce pas un numéro : `--token: secret`, `--password: secret`, même
+    derrière un chemin (`/tmp/x --token: secret`) ; « key » et « clé » en annoncent un ;
   - un chemin relatif au dossier courant d'un lecteur (`C:Zorglub\plan.txt`) ;
   - derrière un chemin et ` : `, un dossier à un seul `\` (`C:\A : Zorglub\x`) : c'est la phrase
     qui reprend, et ce dossier est celui du cas d'au-dessus, que rien ne dit être un chemin ;

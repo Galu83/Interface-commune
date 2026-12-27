@@ -107,8 +107,8 @@ journal-commun = { git = "…", rev = "…" }
 C'est à chaque projet de ne jamais le noter : un nom de fichier ou de dossier seul (sans son chemin),
 un titre de fenêtre, le nom d'un réseau Wi-Fi ou d'un appareil qu'on ne lui a pas donné à cacher, un
 numéro de téléphone, une adresse écrite en octets, un nom collé à d'autres lettres (`bonjourzoe`),
-un texte de l'utilisateur, un mot de passe. Un chemin relatif dont chaque dossier, après le premier,
-commence par `n`, `r`, `t` ou `0` (`prive\notes\travail`) passe aussi : il ressemble à une erreur sur
+un texte de l'utilisateur, un mot de passe, un jeton (`--token: …`). Un chemin relatif dont
+chaque dossier, après le premier, commence par `n`, `r`, `t` ou `0` (`prive\notes\travail`) passe aussi : il ressemble à une erreur sur
 plusieurs lignes. D'un chemin sans lecteur, le dernier nom s'arrête à son premier blanc :
 `Documents\x\Mon plan.txt` devient `<chemin> plan.txt`.
 
