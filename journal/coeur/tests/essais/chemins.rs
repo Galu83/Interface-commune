@@ -628,6 +628,11 @@ fn un_chemin_de_windows_aux_barres_d_unix_garde_ses_regles() {
 #[test]
 fn l_erreur_derriere_un_nom_de_windows_aux_barres_d_unix_se_lit() {
     verifier(&[
+        // Sans lecteur, un profil écrit avec les barres de Windows en reste un.
+        (
+            r"\Users\exemple\Mon Dossier\Clé : disque plein",
+            r"%USERPROFILE%\… : disque plein",
+        ),
         (
             "%APPDATA%/Mon Dossier/Clé : disque plein",
             r"%APPDATA%\… : disque plein",
