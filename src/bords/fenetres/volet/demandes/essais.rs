@@ -390,11 +390,12 @@ fn un_clic_pendant_la_lecture_de_la_demande_ferme() {
     let liens = Liens::default();
     let (parti, fini) = (AtomicU32::new(0), AtomicU32::new(0));
     let guetter = |compteur: &AtomicU32, tour: u32| {
+        let depart = Instant::now();
         let mut lectures = 0_u32;
         while compteur.load(Ordering::Acquire) != tour {
             lectures = lectures.wrapping_add(1);
             if lectures.is_multiple_of(1000) {
-                assert!(demande.elapsed() < PATIENCE, "l'autre fil ne répond plus");
+                assert!(depart.elapsed() < PATIENCE, "l'autre fil ne répond plus");
                 std::thread::yield_now();
             }
             std::hint::spin_loop();

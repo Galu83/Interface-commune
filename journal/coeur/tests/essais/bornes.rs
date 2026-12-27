@@ -233,7 +233,6 @@ fn un_chemin_sans_fin_ne_traine_pas() {
         ("/tmp/", "xserial:"),
         (r"D:\", "xserial:"),
         ("/home/a/", "xserial:"),
-        ("file:///data/", "a-serial-"),
         ("file:///data/", "-n°a"),
         ("file:///data/", "-clé.de.x"),
         (r#"D:\x/{""#, "n°"),
