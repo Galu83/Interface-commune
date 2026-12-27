@@ -698,6 +698,8 @@ fn un_mot_ou_un_nom_sans_fin_se_cache() {
         ),
         (&format!("clé {} fin", mot(1025)), "clé #*"),
         (&format!("clé de {} : absente", mot(1025)), "clé #*"),
+        // « S/N » annonce toujours : la valeur est à lui, même sans fin.
+        (&format!("clé de S/N.{}", mot(1025)), "clé de S/N.#*"),
         (
             &format!(r"D:\Clé\{} : disque plein", mot(1020)),
             r"D:\… : disque plein",

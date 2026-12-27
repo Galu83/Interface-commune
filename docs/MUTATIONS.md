@@ -720,6 +720,39 @@ quarantaine de lettres (38 `?` puis `a`), 90 s pour une centaine (98 `?` puis `a
 10 fois plus lent. L'effet est un journal en retard ou troué, jamais une fenêtre figée : le nettoyage
 tourne sur le fil du journal.
 
+Après le seizième audit de suivi (chemins d'Unix, 27 décembre 2026), sur f4233b6 face à fe9b77c,
+graines 6673, 3049 et 8821 (chacune en quatre quarts), 12 000 000 de lignes : 1 639 582 mieux cachées,
+**155 moins bien**, aucune qui change au second nettoyage. Les 700 942 autres lignes changées ne laissent
+lire ni plus ni moins de mots privés. Sur 3 000 000 de phrases ordinaires sans donnée privée, 131 074
+s'écrivent autrement : dans les 144 regardées, c'est toujours `~/` seul, suivi d'un signe, qui devient
+`<chemin>`.
+
+Les 155 lignes viennent d'assemblages au hasard, et aucune cause n'est nouvelle : 36 ont un appareil
+collé à un dossier d'Unix (`\\?\hid#…/dev/disk/by-label/x --key: secret`) ; les autres, une seconde donnée
+derrière un premier secret, dans une forme que fe9b77c laissait déjà lire quand elle est seule (un secret
+derrière un chemin à lecteur, un dossier d'Unix ou un « S/N » collé à une lettre). fe9b77c la cachait par
+hasard, avec la valeur du premier secret. `docs/SECURITE.md` déclare ces formes.
+
+Mutations des lignes changées depuis fe9b77c, sur f4233b6 : 273 essayées, 1 ne compile pas, 259 vues
+(dont 1 trop lente), 13 non vues. Huit changeaient un résultat ; chacune a maintenant un essai, vu
+échouer avec elle : un signe au milieu d'un nom (`nettoyage.rs:200`), le `$` d'un partage ou un profil
+sans lecteur (`chemins.rs:158`), un lecteur derrière un mot (`chemins.rs:163`), la limite de 1 024 signes
+(`chemins.rs:165`, quatre fois), « S/N » suivi d'un mot sans fin (`numeros.rs:363`). Les cinq autres ne
+changent rien :
+
+- **`chemins.rs:123`, `+` en `*` dans `fin_d_unix`** : la recherche repart du dernier `/` lui-même, qui
+  n'est ni une lettre, ni un blanc, ni un signe de fin.
+- **`chemins.rs:127`, `>` en `>=` dans `fin_d_unix`** : le chemin commence par un signe, jamais derrière
+  un blanc à retirer.
+- **`chemins.rs:162`, `<` en `<=` dans `d_unix`** : `i` est la première lettre d'un mot annonceur, et une
+  lettre ne finit jamais un nom.
+- **`chemins.rs:240`, `>` en `>=` dans `variable`** : le séparateur derrière `%NOM%` est toujours pris.
+- **`chemins.rs:374`, `+` en `*` dans `derriere_une_variable`** : la recherche va plus loin, mais
+  `entre_pourcents` refuse déjà un nom trop long.
+
+Propriétés du journal, sur f4233b6 : 60 000 cas pour chacune, graines 15013, 70289 et 48611, toutes
+vertes.
+
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 
 Premier passage : 12 décembre 2026 (nuit), sur f336c78, 490 mutations (dont 41 dans
