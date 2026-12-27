@@ -136,6 +136,8 @@ impl Volet<'_> {
                 return SuiteDeLaDemande::Ignorer;
             }
         };
+        // Voulue de nouveau après une demande de fermeture pas encore lue : la dernière gagne.
+        self.liens.fermer.store(false, Ordering::Release);
         // Réduite, elle ne ferait aucune image : comme cachée.
         let visible = self
             .hwnd

@@ -136,7 +136,7 @@ pub(crate) fn aiguiller_le_clic(
 /// l'icône `icone`, et y montre tout de suite l'alerte du choix `alerte` (`crate::alerte`) ;
 /// `None` : le volet seul. Il ne se ferme jamais ainsi : déjà montré, il reste, et montre
 /// l'alerte. Noté ouvert mais pas montré par Windows (caché ou réduit), il est redemandé, comme au
-/// clic (C-146). Le petit menu montré laisse la place au volet.
+/// clic (C-146) ; en train de se fermer, aussi (A16-5). Le petit menu montré laisse la place au volet.
 pub(crate) fn ouvrir_le_volet(
     liens: &Liens,
     demandes: &Demandes,
@@ -149,7 +149,7 @@ pub(crate) fn ouvrir_le_volet(
     }
     liens.poser_alerte(alerte);
     // Réduit, il ne ferait aucune image : l'alerte ne se verrait pas, et rien ne le remontrerait.
-    if liens.ouvert() == Ouvert::Surface(Surface::Volet) && liens.montree_pour_windows() != Some(false) {
+    if liens.le_volet_reste() && liens.montree_pour_windows() != Some(false) {
         liens.redessiner();
         return Aiguillage::Rien;
     }
@@ -158,6 +158,13 @@ pub(crate) fn ouvrir_le_volet(
         return Aiguillage::Secours;
     }
     Aiguillage::Envoye
+}
+
+/// La surface montrée, et si sa fermeture a commencé : elle reste montrée le temps du fondu.
+#[derive(Default)]
+struct Montre {
+    quoi: Ouvert,
+    se_ferme: bool,
 }
 
 /// Ce que partagent le fil principal (l'icône), le fil des fenêtres et le logiciel.
@@ -169,7 +176,7 @@ pub struct Liens {
     pub egui_impossible: AtomicBool,
     /// Le contexte egui de la fenêtre ouverte (pour la redessiner).
     pub contexte: Mutex<Option<egui::Context>>,
-    ouvert: Mutex<Ouvert>,
+    montre: Mutex<Montre>,
     /// Le clic (volet ou petit menu) en train d'être ouvert : refait si la fenêtre est perdue
     /// avant de s'être montrée.
     en_cours: Mutex<Option<Demande>>,
@@ -204,7 +211,7 @@ impl Liens {
     /// Ce qui est ouvert : le volet ou le petit menu s'il est montré ; sinon les Paramètres
     /// s'ils sont ouverts.
     pub fn ouvert(&self) -> Ouvert {
-        let o = *verrou(&self.ouvert);
+        let o = verrou(&self.montre).quoi;
         if o == Ouvert::Rien && self.autres.ouverte(crate::parametres::CLE_FENETRE) {
             Ouvert::Parametres
         } else {
@@ -214,7 +221,25 @@ impl Liens {
 
     /// Retient ce qui est montré, pour [`Liens::ouvert`].
     pub fn mettre(&self, o: Ouvert) {
-        *verrou(&self.ouvert) = o;
+        *verrou(&self.montre) = Montre {
+            quoi: o,
+            se_ferme: false,
+        };
+    }
+
+    /// La surface montrée commence à se fermer (jusqu'au prochain [`Liens::mettre`]).
+    pub(super) fn noter_la_fermeture(&self) {
+        verrou(&self.montre).se_ferme = true;
+    }
+
+    /// Le volet est noté ouvert, et rien ne le ferme : ni une demande pas encore lue, ni un fondu
+    /// commencé. La demande se regarde d'abord : la fenêtre note le fondu avant de l'effacer.
+    fn le_volet_reste(&self) -> bool {
+        if self.fermer.load(Ordering::Acquire) {
+            return false;
+        }
+        let m = verrou(&self.montre);
+        m.quoi == Ouvert::Surface(Surface::Volet) && !m.se_ferme
     }
 
     /// La fenêtre du volet est préparée : le clic peut demander à Windows si elle est montrée.

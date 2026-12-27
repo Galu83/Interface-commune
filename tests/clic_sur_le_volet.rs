@@ -174,4 +174,5 @@ fn le_clic_lit_la_vraie_fenetre() {
     remontre_puis_ferme(&m);
 
     let _ = m.finir();
+    assert!(sourde::retiree(), "procédure de l'essai pas retirée");
 }

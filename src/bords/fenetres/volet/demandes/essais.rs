@@ -16,7 +16,9 @@ use crate::alerte;
 use crate::apparence::Apparence;
 use crate::bords::verrou::verrou;
 use crate::briques::Brique;
-use crate::fenetres::{Demande, GARDE_MAX, Garde, Liens, Ouvert, Reception, canal};
+use crate::fenetres::{
+    Aiguillage, Demande, GARDE_MAX, Garde, Liens, Ouvert, Reception, canal, envoyer_le_clic, ouvrir_le_volet,
+};
 use crate::theme::{ChoixWindows, Surface};
 use crate::{Communs, Etat, GenreEtat, Identite, Logiciel, Reglages, Valeur};
 
@@ -252,6 +254,69 @@ fn l_alerte_voulue_se_montre_dans_le_volet_rouvert() {
     assert!(alerte::montree(&ctx).is_none(), "pas encore dessinée");
     v.montrer_l_alerte_voulue(&ctx);
     assert_eq!(alerte::montree(&ctx).map(|m| m.cle).as_deref(), Some("bureau"));
+}
+
+/// C-123 (A16-5) : le logiciel redemande le volet pendant son fondu de fermeture : la demande part,
+/// et le volet se rouvre sur l'alerte.
+#[test]
+fn le_volet_redemande_pendant_sa_fermeture_se_rouvre() {
+    let (demandes, reception) = canal();
+    let (mut v, _) = volet(&reception, montree(Surface::Volet));
+    let ctx = egui::Context::default();
+    let icone = [10, 10, 42, 42];
+    v.effets = true;
+    v.liens.mettre(Ouvert::Surface(Surface::Volet));
+    v.commencer_fermeture(&ctx, None);
+    assert!(matches!(v.etape, Etape::Fermeture { .. }), "pas de fondu");
+    let a = ouvrir_le_volet(&v.liens, &demandes, icone, Some("bureau".into()), Instant::now());
+    assert_eq!(a, Aiguillage::Envoye);
+    v.lire(&ctx);
+    assert!(matches!(v.etape, Etape::MiseEnPlace { images: 0, .. }));
+    assert_eq!(v.liens.ouvert(), Ouvert::Surface(Surface::Volet));
+    assert!(!v.liens.fermer.load(Ordering::Acquire), "il se refermerait");
+    v.montrer_l_alerte_voulue(&ctx);
+    assert_eq!(alerte::montree(&ctx).map(|m| m.cle).as_deref(), Some("bureau"));
+    // Rouvert, il n'est plus en train de se fermer : rien de plus n'est demandé.
+    let a = ouvrir_le_volet(&v.liens, &demandes, icone, None, Instant::now());
+    assert_eq!(a, Aiguillage::Rien);
+}
+
+/// C-123 (A16-5) : pendant le fondu de fermeture, un clic sur l'icône ne demande toujours rien : il
+/// a fermé le volet, il ne le rouvre pas.
+#[test]
+fn un_clic_pendant_la_fermeture_ne_rouvre_pas() {
+    let (demandes, reception) = canal();
+    let (mut v, _) = volet(&reception, montree(Surface::Volet));
+    let ctx = egui::Context::default();
+    v.effets = true;
+    v.liens.mettre(Ouvert::Surface(Surface::Volet));
+    v.commencer_fermeture(&ctx, None);
+    assert!(matches!(v.etape, Etape::Fermeture { .. }), "pas de fondu");
+    let icone = [10, 10, 42, 42];
+    let a = envoyer_le_clic(&v.liens, &demandes, Surface::Volet, icone, None, Instant::now());
+    assert_eq!(a, Aiguillage::Rien);
+    assert!(matches!(reception.prendre(), Ok(None)), "le clic rouvre");
+}
+
+/// C-123 (A16-5) : le logiciel demande le volet juste après le clic qui le ferme, avant l'image qui
+/// lirait ce clic : la dernière demande gagne, il reste ouvert.
+#[test]
+fn le_volet_redemande_avant_sa_fermeture_reste() {
+    let (demandes, reception) = canal();
+    let mise_en_place = Etape::MiseEnPlace {
+        m: demandee(Surface::Volet),
+        images: 1,
+    };
+    let (mut v, _) = volet(&reception, mise_en_place);
+    let ctx = egui::Context::default();
+    v.liens.mettre(Ouvert::Surface(Surface::Volet));
+    v.liens.fermer_la_fenetre();
+    let icone = [10, 10, 42, 42];
+    let a = ouvrir_le_volet(&v.liens, &demandes, icone, Some("bureau".into()), Instant::now());
+    assert_eq!(a, Aiguillage::Envoye);
+    v.lire(&ctx);
+    assert!(matches!(v.etape, Etape::MiseEnPlace { images: 1, .. }));
+    assert!(!v.liens.fermer.load(Ordering::Acquire), "il se fermerait");
 }
 
 /// Une image entière de la fenêtre (`eframe::App::ui`), sans fenêtre Windows, avec un clic demandé

@@ -322,13 +322,14 @@ impl Volet<'_> {
     /// seulement si elle est nécessaire.
     pub(super) fn mettre_en_place(&mut self, ctx: &egui::Context, m: Montrer, images: u8) {
         let images = images.saturating_add(1);
-        if self.liens.fermer.swap(false, Ordering::AcqRel) {
+        if self.liens.fermer.load(Ordering::Acquire) {
             // Un nouveau clic sur l'icône avant même l'apparition : on n'ouvre pas. Noté au
             // journal (C-130) : sans cela, un clic « perdu » ne laissait aucune trace.
             let depuis = m.recue.elapsed();
             let phrase = phrase_ouverture_annulee(m.surface, images.saturating_sub(1), depuis);
             noter(&self.logiciel, phrase);
             self.cacher(ctx, m.surface);
+            self.liens.fermer.store(false, Ordering::Release);
             return;
         }
         let Some(h) = self.hwnd else {
@@ -433,6 +434,10 @@ impl Volet<'_> {
             Etape::Preparation(_) | Etape::Cachee | Etape::Fermeture { .. } => return,
         };
         self.veilleur.desactiver();
+        // Notée avant d'effacer la demande : le logiciel qui veut le volet voit l'une ou l'autre
+        // (`Liens::le_volet_reste`).
+        self.liens.noter_la_fermeture();
+        self.liens.fermer.store(false, Ordering::Release);
         self.etape = Etape::Fermeture {
             surface,
             debut: Instant::now(),
@@ -592,7 +597,7 @@ impl Volet<'_> {
             systeme::premier_plan(h);
         }
         let perdu = self.a_eu_le_focus && focus == Some(false);
-        let demande = self.liens.fermer.swap(false, Ordering::AcqRel);
+        let demande = self.liens.fermer.load(Ordering::Acquire);
         // Les premiers instants : un clic ou une touche ne choisit rien (Échap ferme quand
         // même).
         let mut garde = garde;
