@@ -12,6 +12,8 @@ const ID: usize = 1;
 
 /// La procédure s'est retirée de la fenêtre détruite. Un `assert!` écrit dans la procédure ne ferait
 /// rien échouer (`sans_panique` l'avale) : l'essai lit cette marque à la fin.
+// ÉTAT GLOBAL : posé par une procédure que Windows appelle, sans poignée vers l'essai ; un seul
+// essai dans ce programme.
 static RETIREE: AtomicBool = AtomicBool::new(false);
 
 /// La fenêtre rendue sourde a été détruite, et la procédure de l'essai retirée avec elle.
