@@ -216,6 +216,7 @@ fn un_chemin_sans_fin_ne_traine_pas() {
     let moitie = repete("/tmp/a", ENTREE_MAX / 2);
     let separateurs = format!(r"a\b{}", repete(r"/\", ENTREE_MAX / 2));
     let crochet = format!("{separateurs}[");
+    let barres = format!("//nas/a{}{} : ", "/".repeat(700), "'n°".repeat(100));
     for (debut, motif) in [
         (r"a\b", "/"),
         (r"a\b", "/\\"),
@@ -238,6 +239,7 @@ fn un_chemin_sans_fin_ne_traine_pas() {
         (r#"D:\x/{""#, "n°"),
         ("nas-", "numéro-"),
         ("", "n°"),
+        ("", barres.as_str()),
     ] {
         let texte = format!("{debut}{}", repete(motif, ENTREE_MAX - debut.len()));
         let depart = Instant::now();

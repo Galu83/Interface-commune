@@ -122,12 +122,21 @@ fn web(c: &[char], i: usize) -> Option<usize> {
 fn un_fichier_d_unix(c: &[char], i: usize) -> bool {
     let barre = i + usize::from(a(c, i) == '\\');
     let nom = barre + 1;
+    a(c, barre) == '/' && !separe(a(c, nom)) && !vide(a(c, nom)) && !un_nom_de_windows(c, nom)
+}
+
+/// L'adresse commencée à `debut` est-elle celle d'un fichier de Windows (`file:///C:/Users/exemple`) ?
+pub(super) fn un_fichier_de_windows(c: &[char], debut: usize) -> bool {
+    apres_le_protocole(c, debut).is_some_and(|d| un_nom_de_windows(c, tant_que(c, d, separe)))
+}
+
+/// Un lecteur, écrit ou en code, ou la marque d'un dossier du profil.
+fn un_nom_de_windows(c: &[char], nom: usize) -> bool {
     let code = a(c, nom).is_ascii_alphabetic() && suit_mot(c, nom + 1, "%3a").is_some();
     let marque = DossierDuProfil::TOUS
         .into_iter()
         .any(|d| ecrit(c, nom, d.marque()));
-    let de_windows = lecteur(c, nom) || code || marque;
-    a(c, barre) == '/' && !separe(a(c, nom)) && !vide(a(c, nom)) && !de_windows
+    lecteur(c, nom) || code || marque
 }
 
 /// Où finit une adresse Web : la ponctuation de la phrase n'en est pas.

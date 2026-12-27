@@ -619,6 +619,34 @@ fn un_chemin_de_windows_aux_barres_d_unix_garde_ses_regles() {
     ]);
 }
 
+/// L'erreur derrière un nom de Windows ou du réseau qui finit par un mot annonceur se lit encore, même
+/// écrit avec les barres d'Unix ou sous un partage caché.
+#[test]
+fn l_erreur_derriere_un_nom_de_windows_aux_barres_d_unix_se_lit() {
+    verifier(&[
+        (
+            "%APPDATA%/Mon Dossier/Clé : disque plein",
+            r"%APPDATA%\… : disque plein",
+        ),
+        (
+            "%APPDATA%/var/Mon Dossier/Clé : disque plein",
+            r"%APPDATA%\… : disque plein",
+        ),
+        (
+            "//nas/C$/Users/zorglub/Mon Dossier/Clé : disque plein",
+            "<réseau> : disque plein",
+        ),
+        (
+            "file:///C:/Users/exemple/my%20key : disque plein",
+            "<adresse> : disque plein",
+        ),
+        (
+            "file:///c%3A/Users/exemple/my%20key : disque plein",
+            "<adresse> : disque plein",
+        ),
+    ]);
+}
+
 /// La plus longue variable reconnue l'est encore devant une racine d'Unix.
 #[test]
 fn une_longue_variable_devant_une_racine_garde_ses_regles() {
@@ -997,6 +1025,20 @@ fn la_fin_qui_se_lit_encore_d_un_chemin_d_unix() {
         (
             r"/home/_zorglub | n°/x.txt\/Mon Disque: zorgvou12",
             r"%USERPROFILE%\…: zorgvou12",
+        ),
+        // Un `:` dans un dossier d'avant ne finit pas le nom : l'annonceur y est encore.
+        (
+            "/home/_zorglub/src/a.rs:12:5/api-key: zorgvouivresecret",
+            r"%USERPROFILE%\…: zorgvouivresecret",
+        ),
+        (
+            "/home/_zorglub/x::module/key: zorgvouivresecret",
+            r"%USERPROFILE%\…: zorgvouivresecret",
+        ),
+        // Un nom de Windows fini par un blanc, puis un dossier d'Unix : les règles de Windows prennent tout.
+        (
+            r"C:\x.txt vers /tmp/x --api-key: zorgvouivresecret",
+            r"C:\…: zorgvouivresecret",
         ),
         // Un dossier d'Unix collé à un appareil de Windows ou à une adresse IPv6 : le nom d'avant finit
         // au dernier mot, annonceur compris.

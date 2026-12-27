@@ -192,10 +192,13 @@ fn morceau_d_un_nom(c: &[char], i: usize, numero: &Morceau, trouves: &[Morceau])
         let serveur = m.neuf == marques::RESEAU && devant.iter().all(|x| separe(*x));
         let sans_lecteur = m.neuf.ends_with(marques::CHEMIN);
         let adresse = adresses::fin_sans_blanc(c, m.debut);
+        let unix = || {
+            !adresses::un_fichier_de_windows(c, m.debut)
+                && chemins::d_unix(c, m.debut, i, m.neuf == marques::ADRESSE)
+        };
         let phrase = devant.iter().any(|x| chemins::signe(*x))
             || adresse.is_some_and(|fin| fin <= i)
-            || (!chemins::dans_un_nom(devant)
-                && (adresse.is_some() || chemins::d_unix(c, m.debut, i, m.neuf == marques::ADRESSE)));
+            || (!chemins::dans_un_nom(devant) && (adresse.is_some() || unix()));
         let fin = adresse.map_or(m.fin, |fin| fin.min(m.fin));
         !(serveur || sans_lecteur || phrase || numeros::annonce_un_numero(c, numero, fin))
     })

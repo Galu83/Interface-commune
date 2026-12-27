@@ -138,7 +138,8 @@ contenir des blancs et presque tous les signes : sans ce ` : `, la phrase qui su
 Derrière lui, l'erreur se lit, sauf si le chemin contient un mot qui annonce un numéro (« Clé », « key »,
 « Série »…) et devient `<chemin>` (`/media/x/Clé : disque plein` devient `<chemin> : #numéro-…`,
 `Documents\x\Clé : …` aussi), ou si ce mot suit un blanc (`D:\Ma Clé : …`), ou si un chemin d'Unix
-a un blanc (`/home/nom/Mon Dossier/Clé : …`), ou si l'erreur a un code (`D:\key : erreur 1920`).
+a un blanc (`/home/nom/Mon Dossier/Clé : …`) ou un signe dans son dernier nom (`/home/nom/api+key : …`),
+ou si l'erreur a un code (`D:\key : erreur 1920`).
 
 **Ne jamais écrire un secret derrière un chemin ou une adresse.** Un mot annonceur collé à un nom à
 lecteur, à variable (`%ZORG%\…`), du réseau, d'un appareil, sous le profil ou à une adresse

@@ -217,10 +217,10 @@ Dit franchement :
       deux c'est ;
     - *la fin*, derrière `:` et un blanc, de deux assemblages où le mot annonceur n'annonce rien de plus :
       « n° » collé à un dossier (`/home/nom | n°/x.txt\/Mon Disque: numéro`), et « S/N » ou « série » devant une
-      parenthèse ou un crochet (le point suivant). Avant que le chemin d'Unix parte en entier, le second
-      nettoyage cachait parfois cette fin, par hasard ;
-  - derrière « S/N » ou « série », ce qui suit une parenthèse ou un crochet refermé : seul le dedans est pris
-    pour le numéro. `S/N (usb) : 4C53…` devient `S/N (#numéro-…) : 4C53…`, et `/tmp/x api-key S/N (usb) : 4C53…`
+      parenthèse ou un crochet (le point suivant). Avant que le chemin d'Unix parte en entier, un autre
+      mot annonceur de la ligne cachait parfois cette fin, par hasard ;
+  - derrière « S/N », « SN », « serial » ou « série », ce qui suit une parenthèse ou un crochet refermé : seul
+    le dedans est pris pour le numéro. `S/N (usb) : 4C53…` devient `S/N (#numéro-…) : 4C53…`, et `/tmp/x api-key S/N (usb) : 4C53…`
     devient `<chemin> : 4C53…`, même si un autre mot annonceur vient avant ;
   - derrière un nom déjà caché qui contient, collé à lui, le mot qui annonce un numéro : une valeur dont
     les trois premiers mots ne ressemblent pas à un numéro. Sans cela, l'erreur écrite là ne se lirait
@@ -228,9 +228,11 @@ Dit franchement :
     (`\\nas\x --api-key: secret`), sous le profil de Windows (`C:\Users\exemple\x --api-key: secret`), ou une
     adresse (`nas-serial.example.com : ABC`, `https://…/x?key: secret`), une variable
     (`%ZORG%\x --api-key: secret`), un appareil de Windows (`\Device\x\y --api-key: secret`) ou un appareil (`hid#zorg-serial: ABC`). Un chemin d'Unix, seulement si le mot
-    est dans le nom lui-même, sans blanc (`/home/nom/x/api-key: secret`, `file:///data/Clé: secret`) : derrière
-    un blanc ou un signe, la valeur se cache (`/home/nom/x --api-key: secret`). Elle se cache aussi derrière un
-    dossier d'Unix écrit après la fin d'un chemin de Windows ou du réseau
+    est dans le nom lui-même, sans blanc (`/home/nom/x/api-key: secret`, `file:///data/Clé: secret`), même si
+    un dossier d'avant a un `:` (`/home/nom/a.rs:12:5/api-key: secret`) : derrière un blanc ou un signe, la
+    valeur se cache (`/home/nom/x --api-key: secret`). Elle se lit derrière un dossier d'Unix que le chemin de
+    Windows écrit avant lui a pris (`C:\x.txt vers /tmp/x --api-key: secret`) ; elle ne se cache là que si
+    ce chemin s'arrête plus tôt, à un `:` et un chiffre
     (`C:\x.txt vers /run/user/1000/gvfs/mtp:host=[usb:001,007]/x --api-key: secret`). Elle se lit derrière un
     dossier d'Unix **collé** à un appareil (`\\?\hid#…/dev/disk/by-label/x --key: secret`) ou à une adresse IPv6
     (`2001:db8::77)~\/x\/y --api-key: secret`), et derrière un second nom de la ligne, même si un premier
@@ -242,7 +244,10 @@ Dit franchement :
     - derrière un chemin sans lecteur, de Windows ou d'Unix, caché en `<chemin>` : `Documents\x\Clé : disque plein`,
       `/media/x/Clé : disque plein`, `/var/lib/x/id.key : accès refusé`. Rien ne dit si le mot est un nom ou
       la phrase que le chemin a avalée ;
-    - derrière un chemin d'Unix, s'il a un blanc, où que ce soit (`/home/nom/Mon Dossier/Clé : disque plein`) ;
+    - derrière un chemin d'Unix, s'il a un blanc, où que ce soit (`/home/nom/Mon Dossier/Clé : disque plein`),
+      ou un signe dans son dernier nom (`/home/nom/api+key : refus`). Un nom du réseau dont le serveur
+      s'appelle comme un dossier d'Unix en est un (`//media/films/Mon Dossier/Clé : disque plein`), et une
+      adresse où un tel dossier s'écrit aussi (`https://…/home/x?key: refus`) ;
     - derrière tout nom, si un blanc, `,`, `;` ou `(` précède ce mot (`D:\Ma Clé : disque plein`), si
       l'erreur a un code (`D:\key : erreur 1920`), ou si le nom continue plus de 1 024 signes après lui ;
     - derrière un mot annonceur, un mot sans blanc de plus de 1 024 signes passe pour un numéro : le lire en
