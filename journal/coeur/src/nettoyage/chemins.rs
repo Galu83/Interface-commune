@@ -320,7 +320,7 @@ fn dernier_dossier(c: &[char], i: usize, fin_lue: usize) -> usize {
 
 /// Un chemin d'Unix commence-t-il en `i` ? Un signe devant (`'/mnt/…`, `./tmp/…`) ne l'empêche pas ; un
 /// mot, si (`src/var/x`), et une variable de Windows aussi (`%APPDATA%/var/x`).
-fn commence_d_unix(c: &[char], i: usize) -> bool {
+pub(super) fn commence_d_unix(c: &[char], i: usize) -> bool {
     debut_de_mot(c, i)
         && !separe(avant(c, i))
         && (chez_soi(c, i) || racine_d_unix(c, i))

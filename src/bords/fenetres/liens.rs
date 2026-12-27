@@ -104,8 +104,7 @@ pub(crate) fn aiguiller_le_clic(
     let phrase = phrase_du_clic(surface, brute, finale);
     let aiguillage = match finale {
         DecisionDuClic::Fermer => {
-            *verrou(&liens.clic_qui_ferme) = Some((clic, surface));
-            liens.fermer_la_fenetre();
+            liens.fermer_au_clic(surface, clic);
             Aiguillage::Rien
         }
         DecisionDuClic::Ignorer => Aiguillage::Rien,
@@ -186,7 +185,7 @@ pub struct Liens {
     pub(crate) ferme_a: Mutex<Option<(Instant, Surface)>>,
     /// Le dernier clic sur l'icône qui a demandé une fermeture, et de quelle surface : venu après une
     /// demande d'ouverture pas encore lue, il l'annule ([`Liens::lire_l_ouverture`]).
-    clic_qui_ferme: Mutex<Option<(Instant, Surface)>>,
+    pub(super) clic_qui_ferme: Mutex<Option<(Instant, Surface)>>,
     /// La fenêtre du volet et du petit menu, prête et cachée (0 : pas prête). Le fil
     /// principal la montre lui-même au clic, encore transparente, pour qu'elle se dessine
     /// tout de suite.
@@ -324,10 +323,22 @@ impl Liens {
         self.redessiner();
     }
 
+    /// Un clic sur l'icône, fait à `clic`, ferme `surface`. Noté et demandé d'un seul geste, le verrou
+    /// tenu : entre les deux, une demande plus ancienne lue par le fil des fenêtres l'effacerait.
+    pub(super) fn fermer_au_clic(&self, surface: Surface, clic: Instant) {
+        {
+            let mut dernier = verrou(&self.clic_qui_ferme);
+            *dernier = Some((clic, surface));
+            self.fermer.store(true, Ordering::Release);
+        }
+        self.redessiner();
+    }
+
     /// Une demande d'ouverture de `surface`, faite à `demande`, est lue. La dernière volonté gagne :
     /// elle efface la fermeture demandée avant elle, jamais celle d'un clic venu après (A16-5).
     pub(super) fn lire_l_ouverture(&self, surface: Surface, demande: Instant) {
-        let apres = verrou(&self.clic_qui_ferme).is_some_and(|(quand, s)| s == surface && quand > demande);
+        let dernier = verrou(&self.clic_qui_ferme);
+        let apres = dernier.is_some_and(|(quand, s)| s == surface && quand > demande);
         self.fermer.store(apres, Ordering::Release);
     }
 

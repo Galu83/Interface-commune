@@ -376,6 +376,46 @@ fn un_clic_venu_apres_la_demande_du_logiciel_ferme() {
     );
 }
 
+/// Le clic qui ferme et la lecture d'une demande plus ancienne, au même moment sur deux fils : quel
+/// que soit l'ordre, le clic ferme. Les deux fils se guettent sans dormir, avec un décalage qui
+/// change à chaque tour : sans le verrou tenu, de 7 à 331 clics se perdaient (trois passages).
+#[test]
+fn un_clic_pendant_la_lecture_de_la_demande_ferme() {
+    const TOURS: u32 = 200_000;
+    let demande = Instant::now();
+    let clic = demande + Duration::from_millis(5);
+    let liens = Liens::default();
+    let (parti, fini) = (AtomicU32::new(0), AtomicU32::new(0));
+    let guetter = |compteur: &AtomicU32, tour: u32| {
+        while compteur.load(Ordering::Acquire) != tour {
+            std::hint::spin_loop();
+        }
+    };
+    let decaler = |combien: u32| (0..combien).for_each(|_| std::hint::spin_loop());
+    let mut perdus = 0;
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            for tour in 1..=TOURS {
+                guetter(&parti, tour);
+                decaler(tour % 13);
+                liens.fermer_au_clic(Surface::Volet, clic);
+                fini.store(tour, Ordering::Release);
+            }
+        });
+        for tour in 1..=TOURS {
+            // Le clic du tour d'avant est oublié.
+            *verrou(&liens.clic_qui_ferme) = None;
+            liens.fermer.store(false, Ordering::Release);
+            parti.store(tour, Ordering::Release);
+            decaler(tour % 7);
+            liens.lire_l_ouverture(Surface::Volet, demande);
+            guetter(&fini, tour);
+            perdus += u32::from(!liens.fermer.load(Ordering::Acquire));
+        }
+    });
+    assert_eq!(perdus, 0, "clics perdus");
+}
+
 /// Une image entière de la fenêtre (`eframe::App::ui`), sans fenêtre Windows, avec un clic demandé
 /// sur l'interrupteur du volet ; à la première image, il n'existe pas encore.
 fn image_avec_clic(v: &mut Volet, ctx: &egui::Context, interrupteur: Option<NodeId>) -> Option<NodeId> {

@@ -175,7 +175,8 @@ Dit franchement :
     `Documents\x\Mon plan.txt` devient `<chemin> plan.txt` (rien ne dit où ce nom finit et où la phrase
     reprend ; un nom suivi d'un autre `\` part en entier) ;
   - **un chemin d'Unix**, dans les formes qui suivent, et elles seules à notre connaissance (figées par
-    `ce_qui_se_lit_encore_d_un_chemin_d_unix`, `journal/coeur/tests/essais/chemins.rs`) :
+    `ce_qui_se_lit_encore_d_un_chemin_d_unix`, `la_fin_qui_se_lit_encore_d_un_chemin_d_unix` et
+    `ce_qui_se_lit_encore_derriere_une_lettre_et_deux_points`, `journal/coeur/tests/essais/chemins.rs`) :
     - *en entier*, le dossier personnel écrit autrement que `~/` ou `/home/` : `~nom/x`, `$HOME/x`,
       `${HOME}/x`, `$(HOME)/x`, `%h/x`, `$XDG_RUNTIME_DIR/x` ;
     - *en entier*, un chemin relatif : `Documents/x`, `../x`, `./~/x` ;
@@ -209,9 +210,16 @@ Dit franchement :
       devient `{"chemin":"%USERPROFILE%\…"}`. Rien ne se lit de trop ; c'est l'erreur qui manque. Un chemin de
       Windows qui contient une racine d'Unix derrière un signe fait de même (`C:\Mes docs (a)/tmp/x:12 panne`
       devient `C:\…`) ;
+    - *la fin*, d'après les mêmes règles, d'un dossier d'Unix derrière une lettre seule et `:` :
+      `a:/tmp/x <Nom>/y` se lit comme sur le lecteur `a:` de Windows, et `-v /data/a:/home/nom/x 10:30:00 y`
+      (un dossier donné à un conteneur) devient `-v /data/%USERPROFILE%\…:30:00 y`. Rien ne dit lequel des
+      deux c'est ;
+  - à l'inverse, l'erreur derrière un chemin de Windows sans lecteur dont le dernier nom annonce un numéro :
+    `Documents\x\Clé : disque plein` devient `<chemin> : #numéro-…`. D'un chemin à lecteur, du réseau ou
+    d'Unix (`/media/x/Clé : disque plein`), elle se lit ;
   - un numéro derrière un nom déjà caché qui contient le mot qui l'annonce, s'il ne ressemble pas à un
-    numéro (`D:\Série : ABC`, `nas-serial.example.com : ABC`) : sans cela, l'erreur écrite là ne se
-    lirait plus ;
+    numéro (`D:\Série : ABC`, `/tmp/Série : ABC`, `nas-serial.example.com : ABC`) : sans cela, l'erreur
+    écrite là ne se lirait plus ;
   - une donnée derrière une marque que le texte d'origine écrivait déjà : la marque passe telle
     quelle, et rien ne commence dedans. Relire nos propres marques effacerait la phrase derrière un
     chemin déjà caché. Un logiciel n'écrit donc jamais lui-même une de nos marques

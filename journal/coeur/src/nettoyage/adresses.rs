@@ -77,10 +77,21 @@ fn web(c: &[char], i: usize) -> Option<usize> {
     } else {
         i
     };
-    let debut = deux_points + 3;
-    if entre(c, deux_points, debut) != [':', '/', '/'] || (deux_points == i && !lettre(avant(c, i))) {
+    if deux_points == i && !lettre(avant(c, i)) {
         return None;
     }
+    let apres = |signes: &str| {
+        let fin = deux_points + signes.len();
+        entre(c, deux_points, fin)
+            .iter()
+            .copied()
+            .eq(signes.chars())
+            .then_some(fin)
+    };
+    // Écrite `:\/\/` (le JSON de certains programmes), l'adresse d'un site est déjà celle d'un
+    // serveur du réseau.
+    let echappee = || apres(r":\/\/").filter(|debut| un_fichier_d_unix(c, *debut));
+    let debut = apres("://").or_else(echappee)?;
     let fin = fin_d_adresse(c, debut);
     let fin = if un_fichier_d_unix(c, debut) {
         fin.max(fin_d_unix(c, debut))
@@ -90,12 +101,14 @@ fn web(c: &[char], i: usize) -> Option<usize> {
     (fin > debut).then_some(fin)
 }
 
-/// Après `://`, un chemin d'Unix (`file:///data/Mon Disque/x`) : ses noms ont des blancs et des signes.
+/// Après `://`, un chemin d'Unix (`file:///data/Mon Disque/x`, ou `\/data\/x`) : ses noms ont des
+/// blancs et des signes.
 /// Un lecteur (`file:///C:/…`, `file:///c%3A/…`) et un serveur (`file:////nas/…`) sont de Windows.
 fn un_fichier_d_unix(c: &[char], i: usize) -> bool {
-    let nom = i + 1;
+    let barre = i + usize::from(a(c, i) == '\\');
+    let nom = barre + 1;
     let code = a(c, nom).is_ascii_alphabetic() && suit_mot(c, nom + 1, "%3a").is_some();
-    a(c, i) == '/' && !separe(a(c, nom)) && !vide(a(c, nom)) && !lecteur(c, nom) && !code
+    a(c, barre) == '/' && !separe(a(c, nom)) && !vide(a(c, nom)) && !lecteur(c, nom) && !code
 }
 
 /// Où finit une adresse Web : la ponctuation de la phrase n'en est pas.

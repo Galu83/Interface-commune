@@ -489,6 +489,35 @@ fn un_chemin_d_unix_aux_barres_echappees_disparait() {
         (r"~\/Capture 10:30:00 Vouivre.png : lu", "<chemin> : lu"),
         (r"~\/@zorglub", "<chemin>"),
         (r"a\b'\/tmp\/Capture 10:30:00 Vouivre.png", "<chemin>"),
+        (
+            r"file:\/\/\/data\/Mon Disque\/Capture 10:30:00 Vouivre.png",
+            "<adresse>",
+        ),
+        (r"file:\/\/\/@zorglub\/x : absent", "<adresse> : absent"),
+        // Un lecteur, un serveur et un site gardent leurs règles.
+        (r"file:\/\/\/C:\/a\/x.rs:12 panne", r"file:\/\/\/C:\…:12 panne"),
+        (r"https:\/\/exemple.example\/a panne", "https:<réseau>"),
+    ]);
+}
+
+/// Un mot qui annonce un numéro, dernier nom d'un chemin d'Unix, n'efface pas l'erreur ; un numéro
+/// derrière lui disparaît.
+#[test]
+fn l_erreur_derriere_un_chemin_d_unix_qui_finit_par_un_annonceur_se_lit() {
+    verifier(&[
+        ("/media/zorglub/Clé : disque plein", "<chemin> : disque plein"),
+        ("/media/zorglub/Clé USB : pleine", "<chemin> : pleine"),
+        ("/tmp/x-key: permission denied", "<chemin>: permission denied"),
+        ("/var/lib/x/id.key : accès refusé", "<chemin> : accès refusé"),
+        ("/tmp/serial : (os error 5)", "<chemin> : (os error 5)"),
+        ("~/key : refus", "<chemin> : refus"),
+        (r"\/tmp\/key : refus", "<réseau> : refus"),
+        ("/etc/NetworkManager/key : refus", "<chemin> : refus"),
+        ("/tmp/Série : AB12 3456", "<chemin> : #*"),
+        ("/tmp/Série : ABC", "<chemin> : ABC"),
+        ("/tmp/x, clé de produit : AB12 3456", "<chemin>"),
+        // D'un chemin de Windows sans lecteur, rien ne dit où il finit.
+        (r"Documents\x\Clé : disque plein", "<chemin> : #*"),
     ]);
 }
 
@@ -501,11 +530,22 @@ fn un_chemin_de_windows_aux_barres_d_unix_garde_ses_regles() {
         (r"C:\Mes docs/tmp/x:12 panne", r"C:\…:12 panne"),
         ("%APPDATA%/var/x:12:30 panne", r"%APPDATA%\…:12:30 panne"),
         (r"%APPDATA%\a/var/x:12:30 panne", r"%APPDATA%\…:12:30 panne"),
+        (r"\Users\zorglub\x:12 panne", r"%USERPROFILE%\…:12 panne"),
         ("//nas/partage/x:12 panne", "<réseau>:12 panne"),
         // Un pourcentage n'est pas une variable.
         ("100%/tmp/x <Zorglub>/y", "100%<chemin>"),
         ("a%, 100%/tmp/x <Zorglub>/y", "a%, 100%<chemin>"),
     ]);
+}
+
+/// La plus longue variable reconnue l'est encore devant une racine d'Unix.
+#[test]
+fn une_longue_variable_devant_une_racine_garde_ses_regles() {
+    let nom = "Z".repeat(64);
+    assert_eq!(
+        propre(&format!("%{nom}%/var/x:12:30 panne")),
+        format!(r"%{nom}%\…:12:30 panne")
+    );
 }
 
 /// Un dossier connu, de Windows ou du réseau, garde ses règles lui aussi.
@@ -756,6 +796,19 @@ fn un_chemin_aux_blancs_d_unicode_disparait() {
     ]);
 }
 
+/// Une lettre seule et `:` devant une racine d'Unix se lisent comme un lecteur de Windows, dont les
+/// règles arrêtent le chemin plus tôt (`docs/SECURITE.md`).
+#[test]
+fn ce_qui_se_lit_encore_derriere_une_lettre_et_deux_points() {
+    verifier(&[
+        (
+            "-v /data/a:/home/zorglub/x 10:30:00 Vouivre",
+            r"-v /data/%USERPROFILE%\…:30:00 Vouivre",
+        ),
+        ("a:/tmp/x <Zorglub>/y", r"a:\… <Zorglub>/y"),
+    ]);
+}
+
 /// Ce qui se lit encore d'un chemin d'Unix, forme par forme : la liste de `docs/SECURITE.md` (« Ce qui
 /// n'est pas couvert ») et de `journal/LISEZ-MOI.md`. Une forme qui change ici se change là-bas.
 #[test]
@@ -823,6 +876,13 @@ fn ce_qui_se_lit_encore_d_un_chemin_d_unix() {
         ("/tmp/ zorglub/x absent", "/tmp/ zorglub/x absent"),
         ("/home/ zorglub/x absent", "/home/ zorglub/x absent"),
         (r"'~\zorglub' absent", r"'~\zorglub' absent"),
+    ]);
+}
+
+/// La fin qui se lit encore d'un chemin d'Unix ou de son adresse, forme par forme (la même liste).
+#[test]
+fn la_fin_qui_se_lit_encore_d_un_chemin_d_unix() {
+    verifier(&[
         // Une adresse s'arrête à un blanc.
         (
             "file://localhost/run/media/zorglub/Mon Disque/x absent",

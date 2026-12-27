@@ -129,11 +129,14 @@ nettoyage du journal laisse lire ») :
 | `/tmp/Projet: x/y` ; une tabulation, un retour à la ligne ou ` (os error` dans un nom | ce qui suit |
 | `/tmp/Disque "x"` (`"`, `<`, `>`, `\|` ou `»` dans le dernier nom) | ce qui suit le signe |
 | `\tmp\x:12 y` (écrit avec des `\`), `//usr/share/x:12 y`, `a\b/tmp/x:12 y`, `%TEMP%/var/x:12 y` | ce qui suit le `:` et son chiffre, ou un `"`, `<`, `>`, `\|`, `»` |
+| `a:/tmp/x:12 y`, `-v /data/a:/home/nom/x:12 y` (une lettre seule et `:` devant : lue comme un lecteur) | la même chose |
 
 Un logiciel note donc le chemin complet que le système lui donne, jamais un chemin relatif ni une variable.
 
 **Écrire ` : ` juste derrière un chemin** (`ouverture de /tmp/x : accès refusé`). Un nom de dossier peut
 contenir des blancs et presque tous les signes : sans ce ` : `, la phrase qui suit part avec le chemin.
+Derrière lui, l'erreur se lit, sauf si le chemin n'a ni lecteur ni racine et finit par un mot qui annonce un
+numéro (`Documents\x\Clé : disque plein` devient `<chemin> : #numéro-…`).
 `GET /run/status 404` devient `GET <chemin>`, et `/tmp/x.rs:12:5: panne` devient `<chemin>: panne`, sans son
 numéro de ligne. Un guillemet n'y suffit pas : si un `/` vient plus loin, le chemin d'Unix va jusqu'à lui.
 `{"chemin":"/home/nom/x","erreur":"lecture/écriture refusée"}` devient `{"chemin":"%USERPROFILE%\…"}` : note
