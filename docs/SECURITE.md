@@ -169,8 +169,28 @@ Dit franchement :
   - une adresse IPv4 derrière un mot et son point (`objet.1.2.3.4`) ;
   - `//serveur` seul, sans partage : `//mot` est un commentaire ;
   - un dossier ou un fichier que rien ne dit être un chemin : un seul `\` et aucun autre dans la
-    phrase (`dossier\x`), un chemin d'Unix hors des dossiers connus (`/usr/x`, `/etc/x`), un chemin depuis la
-    racine dont le premier dossier a un blanc (`\Mon dossier\x`) ;
+    phrase (`dossier\x`, et `'~\dossier'` entre apostrophes), un chemin depuis la racine dont le premier
+    dossier a un blanc (`\Mon dossier\x`) ;
+  - **un chemin d'Unix**, dans les formes qui suivent, et elles seules à notre connaissance (figées par
+    `ce_qui_se_lit_encore_d_un_chemin_d_unix`, `journal/coeur/tests/essais/chemins.rs`) :
+    - *en entier*, le dossier personnel écrit autrement que `~/` ou `/home/` : `~nom/x`, `$HOME/x`,
+      `${HOME}/x` ;
+    - *en entier*, un chemin relatif : `Documents/x`, `../x`, `./~/x` ;
+    - *en entier*, un chemin hors des dossiers de `RACINES` : `/usr/x`, `/etc/x` (sauf
+      `/etc/NetworkManager`), `/dev/x` (sauf les noms de disques et d'appareils de `RACINES`), `/proc/x`,
+      `/sys/x`, et tout dossier posé à la racine du disque (`/donnees/x`), même s'il mène à un profil
+      (`/usr/home/nom`, `/System/Volumes/Data/Users/nom` d'un Mac) ;
+    - *en entier*, un chemin dont les `/` sont codés (`%2Fhome%2Fnom`), ou dont le premier dossier connu est
+      suivi d'un blanc (`/tmp/ x/y`, `/home/ x/y`) : c'est la phrase qui reprend ;
+    - *en entier*, un dossier connu collé à un mot : `mot/home/x`, `mot//tmp/x` ;
+    - *la fin*, derrière un blanc, d'une adresse qui n'a pas trois `/` :
+      `file://localhost/media/nom/Mon Disque/x` devient `<adresse> Disque/x` (`file:///…` part en entier) ;
+    - *la fin*, derrière ce qui finit la phrase, même dans un nom : `:` et un blanc (`/tmp/Projet: x/y`),
+      ` (os error`, une tabulation ou un retour à la ligne ;
+    - *la fin*, derrière un `"`, `<`, `>`, `|` ou `»` du **dernier** nom : `/tmp/Disque "x"` devient
+      `<chemin> "x"`. Suivi d'un `/` dans la même phrase, ce signe n'arrête rien ;
+    - *la fin*, derrière `:` et un chiffre, si le dossier d'Unix est écrit avec des `\` (`\tmp\x:12 y`) :
+      il suit les règles de Windows ;
   - un numéro derrière un nom déjà caché qui contient le mot qui l'annonce, s'il ne ressemble pas à un
     numéro (`D:\Série : ABC`, `nas-serial.example.com : ABC`) : sans cela, l'erreur écrite là ne se
     lirait plus ;
@@ -660,11 +680,18 @@ Les racines `/run`, `/tmp`, `/srv`, `/opt`, `/var` et `/private`, et les racines
   (`/tmp//…`) se lisaient. Corrigés en 437d348, un essai chacun.
 - **Trouvé par l'audit**, tout d'avant ce changement :
   1. *Moyen* (A16-1). Un signe permis dans un nom d'Unix (`:` devant un chiffre, `"`, `<`, `>`, `|`, `»`)
-     arrête le chemin, et sa suite se lit. *Ouvert.*
+     arrête le chemin, et sa suite se lit. *Corrigé selon nous* (`d36e904`) : un chemin d'Unix a sa propre fin,
+     `fin_d_unix`. Essais `un_chemin_d_unix_aux_signes_dans_un_nom_disparait` et
+     `une_racine_ecrite_a_l_envers_garde_les_regles_de_windows`.
   2. *Moyen* (A16-2). Un dossier au nom inhabituel (`/tmp/[Zorglub]/x`, `/home/_zorglub/x`) laisse lire le
      chemin entier ; d'autres écritures (`~zorglub/x`, `$HOME/…`, un chemin relatif à `/`, `file://localhost/…`
-     à espace) se lisent sans que ce soit écrit. *Ouvert.*
+     à espace) se lisent sans que ce soit écrit. *Corrigé selon nous* (`d36e904`) : le chemin entier part.
+     Essais `un_chemin_d_unix_au_nom_qui_commence_par_un_signe_disparait` et
+     `un_profil_d_unix_connu_disparait_entier`. Les autres écritures sont dites forme par forme dans « Ce que le
+     nettoyage du journal laisse lire », et figées par `ce_qui_se_lit_encore_d_un_chemin_d_unix`.
   3. *Mineurs* (A16-3, A16-4). `/dev/disk/by-…` et `/etc/NetworkManager/…` nomment un disque, un numéro de série
-     ou un réseau ; `a\b` suivi de `/` sans fin coûte comme le carré de la ligne. *Ouverts.*
+     ou un réseau ; `a\b` suivi de `/` sans fin coûte comme le carré de la ligne. *Corrigés selon nous*
+     (`d36e904`), essais `les_noms_des_disques_et_des_reseaux_d_unix_disparaissent` et
+     `un_chemin_sans_fin_ne_traine_pas`.
 - **Verdict de cette relecture** : pas à la hauteur. Aucune panique, et aucune fuite née de ce changement.
 - **Pas vu** : rien n'a tourné sous Linux ni sur un Mac ; les chemins y ont été donnés comme du texte.

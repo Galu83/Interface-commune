@@ -17,7 +17,8 @@
 ## Points ouverts
 
 - **Audits de suivi : « pas à la hauteur » sur 437d348** (n° 16, 27 déc., note 8,5 ; `docs/audits/SUIVI.md`) :
-  A15-1 est fermé ; cinq défauts d'avant ce diff, A16-1 à A16-5, à corriger, puis l'audit n° 17. Le dernier « à la
+  A15-1 est fermé ; cinq défauts d'avant ce diff, A16-1 à A16-5, corrigés selon nous (d36e904, cc26fb4) ; l'audit
+  n° 17 en juge. Le dernier « à la
   hauteur » : 61c50d4 (n° 15). **Versions publiques d'un logiciel Windows seul** : permises sur 61c50d4, e0b8119,
   0496eb5, b79493d, 9c259c4, 4ea380e, 6cbda06 et e77f8cb ; pas sur 437d348, fe61251, 9a349be, 922ff10 ni 539feb9.
   **Pour un logiciel qui tourne sous Linux ou sur un Mac : sur aucun commit** avant l'audit n° 17. Une version
@@ -27,8 +28,8 @@
   A15-1 sont fermés. KVMSoft relit le journal de sa première version avec la correction (« réduit en pleine mise
   en place », « ouverture abandonnée ») : c'est la seule preuve chez un utilisateur, avec la cause d'origine.
 - **Chemins d'Unix dans les rapports** (demande de KVMSoft, 27 déc.) : le nettoyage cache aussi `/run`
-  (clés USB, partages `gvfs`), `/tmp`, `/srv`, `/opt`, `/var` et `/private`, même derrière un signe. Des
-  chemins aux noms inhabituels se lisent encore, en entier ou en partie (A16-1, A16-2).
+  (clés USB, partages `gvfs`), `/tmp`, `/srv`, `/opt`, `/var` et `/private`, même derrière un signe ou avec un
+  nom inhabituel. Ce qui se lit encore est écrit forme par forme (`journal/LISEZ-MOI.md`).
 - **L'audit complet du 12 déc.** (cc3c646, 38 défauts) **et son audit de suivi** (0fece72,
   « pas à la hauteur » : 10 « en partie », 36 défauts nouveaux A12b, bloquant A12b-27 ;
   `docs/audits/2026-12-12-suivi.md`) : tout est corrigé, chaque défaut avec son commit dans

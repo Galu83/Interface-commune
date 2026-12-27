@@ -501,11 +501,11 @@ cinq défauts nouveaux, tous dans des chemins d'avant ce diff, aucun créé par 
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A16-1 | moyen, 5a | `journal/coeur` | la fin d'un chemin d'Unix est cherchée avec les règles de Windows : `"`, `<`, `>`, `\|`, `»`, et `:` devant un chiffre l'arrêtent, et la suite se lit ; non écrit | ouvert |
-| A16-2 | moyen, 5a | `journal/coeur` | un dossier au nom inhabituel sous une racine d'Unix ou `/home` (`[Zorglub]`, `@zorglub`, `_zorglub`) laisse lire le chemin entier ; `~nom/`, `$HOME/…`, un chemin relatif à `/`, `file://localhost/…` à espace : non écrits | ouvert |
-| A16-3 | mineur, 1 | `journal/coeur` | le commentaire de `RACINES` dit `/dev` et `/etc` pareils chez tout le monde : faux pour `/dev/disk/by-…` et `/etc/NetworkManager/…` | ouvert |
-| A16-4 | mineur, 5a | `journal/coeur` | `a\b` suivi d'une longue suite de `/` : le temps croît comme le carré (0,4 s au plus par ligne livrée) | ouvert |
-| A16-5 | mineur, 5a | racine | une ouverture demandée par le logiciel pendant le fondu de fermeture du volet (83 ms) est perdue, sans trace | ouvert |
+| A16-1 | moyen, 5a | `journal/coeur` | la fin d'un chemin d'Unix est cherchée avec les règles de Windows : `"`, `<`, `>`, `\|`, `»`, et `:` devant un chiffre l'arrêtent, et la suite se lit ; non écrit | corrigé selon nous : d36e904, `fin_d_unix` ; essais `un_chemin_d_unix_aux_signes_dans_un_nom_disparait`, `une_racine_ecrite_a_l_envers_garde_les_regles_de_windows` ; ce qui reste est écrit et figé (`ce_qui_se_lit_encore_d_un_chemin_d_unix`) |
+| A16-2 | moyen, 5a | `journal/coeur` | un dossier au nom inhabituel sous une racine d'Unix ou `/home` (`[Zorglub]`, `@zorglub`, `_zorglub`) laisse lire le chemin entier ; `~nom/`, `$HOME/…`, un chemin relatif à `/`, `file://localhost/…` à espace : non écrits | corrigé selon nous : d36e904 ; essais `un_chemin_d_unix_au_nom_qui_commence_par_un_signe_disparait`, `un_profil_d_unix_connu_disparait_entier` ; les autres formes écrites dans `docs/SECURITE.md` et `journal/LISEZ-MOI.md` |
+| A16-3 | mineur, 1 | `journal/coeur` | le commentaire de `RACINES` dit `/dev` et `/etc` pareils chez tout le monde : faux pour `/dev/disk/by-…` et `/etc/NetworkManager/…` | corrigé selon nous : d36e904, ces dossiers sont dans `RACINES` ; essai `les_noms_des_disques_et_des_reseaux_d_unix_disparaissent` |
+| A16-4 | mineur, 5a | `journal/coeur` | `a\b` suivi d'une longue suite de `/` : le temps croît comme le carré (0,4 s au plus par ligne livrée) | corrigé selon nous : d36e904 ; essai `un_chemin_sans_fin_ne_traine_pas` (11 s avant, 70 ms après, à 48 000 signes) |
+| A16-5 | mineur, 5a | racine | une ouverture demandée par le logiciel pendant le fondu de fermeture du volet (83 ms) est perdue, sans trace | corrigé selon nous : cc26fb4 ; essais `le_volet_redemande_pendant_sa_fermeture_se_rouvre`, `un_clic_pendant_la_fermeture_ne_rouvre_pas`, `le_volet_redemande_avant_sa_fermeture_reste` |
 
 Décisions de l'Atelier Master (27 déc.) :
 
@@ -522,5 +522,5 @@ Remarques, non notées : R-1 (une image dessinée entre la pose de l'alerte et l
 prendre, puis la réouverture la retirer ; quelques millisecondes, jamais observé), R-2 (écrire ` : ` après un
 chemin, à dire dans `journal/LISEZ-MOI.md`), R-3 (deux essais de plus, et des racines d'Unix dans les tirages au
 hasard), R-4 (`docs/COMPORTEMENTS.md` ne cite pas le nouvel essai de l'alerte ; des lignes de `docs/MUTATIONS.md` à
-rafraîchir), R-5 (l'`assert!` de `sourde.rs` ne peut pas faire échouer l'essai). R-3, R-4 et R-5 se font avec les
-corrections, sur demande de l'Atelier Master.
+rafraîchir), R-5 (l'`assert!` de `sourde.rs` ne peut pas faire échouer l'essai). R-2 à R-5 sont faites avec les corrections, sur
+demande de l'Atelier Master : R-3 et ses tirages en d36e904, R-5 en cc26fb4, R-2 et R-4 dans les documents.

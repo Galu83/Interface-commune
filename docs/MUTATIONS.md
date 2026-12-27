@@ -344,13 +344,13 @@ Lignes de f336c78.
   `fin_d_adresse`, la lettre d'avant est un `/` ou une lettre (même fin) ; un domaine vide ne
   donne rien dans `courriel` ; huit ou neuf groupes ne font jamais une forme connue dans
   `groupes` ; et un groupe n'y est jamais vide (voir plus bas).
-- **`nettoyage/chemins.rs:60` (5)** : le terme `du_lecteur` de `fin` ne change jamais l'arrêt
+- **`nettoyage/chemins.rs`, dans `fin` (5)** : le terme `du_lecteur` ne change jamais l'arrêt
   (voir plus bas).
-- **`nettoyage/chemins.rs:71`, `>` en `>=` (1)** : `fin` ne s'arrête jamais à son départ quand
+- **`nettoyage/chemins.rs`, `>` en `>=` à la fin de `fin` (1)** : `fin` ne s'arrête jamais à son départ quand
   la lettre d'avant est un blanc.
-- **`nettoyage/chemins.rs:96`, `>` en `<` (1)** : `n > 0` entraîne déjà l'autre condition (voir
+- **`nettoyage/chemins.rs`, `>` en `<` dans `remplace` (1)** : `n > 0` entraîne déjà l'autre condition (voir
   plus bas).
-- **`nettoyage/chemins.rs:116`, `>` en `>=` (1)** : à `fin == nom`, `%NOM%` serait remplacé
+- **`nettoyage/chemins.rs`, `>` en `>=` dans `variable` (1)** : à `fin == nom`, `%NOM%` serait remplacé
   par lui-même.
 - **`nettoyage/marques.rs:49`, la longueur de la marque d'un nom (2)** : reconnue un ou deux
   signes trop courte, la marque laisse `c>` ou `>`, qu'aucune règle ne prend ; et la valeur
@@ -370,7 +370,7 @@ Retiré à l'audit de suivi (A12b-30). La relance de `cargo mutants` sur les fon
 (`Repetitions::bilans`, `chemins::fin`, `chemins::remplace`, `adresses::groupes`,
 `mal_lu::unite`, `mal_lu::suit` : 93 mutations, dont 1 qui ne compile pas, 5 trop lentes) n'en
 laisse aucune non vue dans le code retiré. Restent non vues, toutes déjà dites plus haut ou
-de même sorte : `adresses.rs:187` (huit ou neuf groupes), `chemins.rs:71` (`>` en `>=`),
+de même sorte : `adresses.rs:187` (huit ou neuf groupes), `chemins.rs` (`>` en `>=` dans `fin`),
 `mal_lu.rs:38` et `:64` (`<` en `<=`, les bornes de vitesse d'avant, lignes 32 et 54), et
 `mal_lu.rs:47` (`==` en `!=`) : elle échange la lettre illisible comptée et celle qui ne l'est
 pas, et ne fait qu'admettre un `�` glissé de plus ; aucun essai ne fige un nom qui passe.
@@ -380,9 +380,9 @@ Ce qui a été retiré :
 
 - `repetitions.rs:135` : le `s.fois > 0 ||` du `retain` de `bilans` ne sert à rien. Une erreur
   comptée et muette depuis 6 h a forcément passé son échéance, et vient d'être remise à zéro.
-- `nettoyage/chemins.rs:60` : le terme `du_lecteur` de `fin`. Un lecteur exige un séparateur
+- `nettoyage/chemins.rs` : le terme `du_lecteur` de `fin`. Un lecteur exige un séparateur
   après son `:`, et ce séparateur suffit déjà à ne pas s'arrêter.
-- `nettoyage/chemins.rs:96` : dans `remplace`, `n > 0 ||` est inutile. Une suite qui ne commence
+- `nettoyage/chemins.rs` : dans `remplace`, `n > 0 ||` est inutile. Une suite qui ne commence
   pas par un séparateur a forcément autre chose qu'un séparateur.
 - `nettoyage/adresses.rs:190` : dans `groupes`, la garde `j == fin` ne sert à rien. La fonction
   n'est appelée que sur un chiffre hexadécimal, et ne continue que devant un autre.

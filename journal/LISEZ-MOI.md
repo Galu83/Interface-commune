@@ -111,6 +111,29 @@ un texte de l'utilisateur, un mot de passe. Un chemin relatif dont chaque dossie
 commence par `n`, `r`, `t` ou `0` (`prive\notes\travail`) passe aussi : il ressemble à une erreur sur
 plusieurs lignes.
 
+**D'un chemin d'Unix**, se lisent encore (la même liste, avec le détail : `docs/SECURITE.md`, « Ce que le
+nettoyage du journal laisse lire ») :
+
+| Écrit ainsi | Ce qui se lit |
+|---|---|
+| `~nom/x`, `$HOME/x`, `${HOME}/x` | tout |
+| `Documents/x`, `../x`, `./~/x` (un chemin relatif) | tout |
+| `/usr/x`, `/etc/x`, `/dev/x`, `/proc/x`, `/sys/x`, un dossier posé à la racine (`/donnees/x`) | tout, sauf les noms de disques, d'appareils et de réseaux |
+| `/usr/home/nom`, `/System/Volumes/Data/Users/nom` (un profil sous un autre dossier) | tout |
+| `mot/home/x`, `mot//tmp/x` (collé à un mot) | tout |
+| `%2Fhome%2Fnom` (des `/` codés) ; `/tmp/ x/y` (un nom qui commence par un blanc) | tout |
+| `file://localhost/media/nom/Mon Disque/x` | ce qui suit le premier blanc |
+| `/tmp/Projet: x/y` ; une tabulation, un retour à la ligne ou ` (os error` dans un nom | ce qui suit |
+| `/tmp/Disque "x"` (`"`, `<`, `>`, `\|` ou `»` dans le dernier nom) | ce qui suit le signe |
+| `\tmp\x:12 y` (écrit avec des `\`) | ce qui suit le `:` et son chiffre |
+
+Un logiciel note donc le chemin complet que le système lui donne, jamais un chemin relatif ni une variable.
+
+**Écrire ` : ` juste derrière un chemin** (`ouverture de /tmp/x : accès refusé`). Un nom de dossier peut
+contenir des blancs et presque tous les signes : sans ce ` : `, la phrase qui suit part avec le chemin.
+`GET /run/status 404` devient `GET <chemin>`, et `/tmp/x.rs:12:5: panne` devient `<chemin>: panne`, sans son
+numéro de ligne.
+
 ## Le cœur en deux mots
 
 - `nettoyer` rend un `Nettoye`, que lui seul sait fabriquer, et `composer` n'accepte que lui : une

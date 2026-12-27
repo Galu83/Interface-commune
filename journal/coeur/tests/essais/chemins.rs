@@ -678,3 +678,52 @@ fn un_chemin_aux_blancs_d_unicode_disparait() {
         ("lu ~\\Mon\u{202f}dossier\\x", "lu <chemin>"),
     ]);
 }
+
+/// Ce qui se lit encore d'un chemin d'Unix, forme par forme : la liste de `docs/SECURITE.md` (« Ce qui
+/// n'est pas couvert ») et de `journal/LISEZ-MOI.md`. Une forme qui change ici se change là-bas.
+#[test]
+fn ce_qui_se_lit_encore_d_un_chemin_d_unix() {
+    verifier(&[
+        // Aucune racine connue, ou collée à un mot : le chemin entier se lit.
+        ("~zorglub/x absent", "~zorglub/x absent"),
+        ("$HOME/Zorglub/x absent", "$HOME/Zorglub/x absent"),
+        ("${HOME}/Zorglub/x absent", "${HOME}/Zorglub/x absent"),
+        ("Documents/Zorglub/plan.txt lu", "Documents/Zorglub/plan.txt lu"),
+        ("../Zorglub/plan.txt lu", "../Zorglub/plan.txt lu"),
+        ("./~/zorglub lu", "./~/zorglub lu"),
+        ("/zorglub/x absent", "/zorglub/x absent"),
+        ("/etc/zorglub/x absent", "/etc/zorglub/x absent"),
+        ("/dev/zorglub absent", "/dev/zorglub absent"),
+        ("/usr/home/zorglub/x absent", "/usr/home/zorglub/x absent"),
+        (
+            "/System/Volumes/Data/Users/zorglub/x absent",
+            "/System/Volumes/Data/Users/zorglub/x absent",
+        ),
+        ("mot/home/zorglub/x absent", "mot/home/zorglub/x absent"),
+        ("mot//tmp/zorglub/x absent", "mot//tmp/zorglub/x absent"),
+        ("%2Fhome%2Fzorglub%2Fx absent", "%2Fhome%2Fzorglub%2Fx absent"),
+        ("/tmp/ zorglub/x absent", "/tmp/ zorglub/x absent"),
+        ("/home/ zorglub/x absent", "/home/ zorglub/x absent"),
+        (r"'~\zorglub' absent", r"'~\zorglub' absent"),
+        // Une adresse s'arrête à un blanc.
+        (
+            "file://localhost/run/media/zorglub/Mon Disque/x absent",
+            "<adresse> Disque/x absent",
+        ),
+        ("file:///run/media/zorglub/Mon Disque/x absent", "<adresse>"),
+        // Ce qui finit la phrase, dans un nom.
+        ("/tmp/Projet: Zorglub/x absent", "<chemin>: Zorglub/x absent"),
+        ("/tmp/a (os error Zorglub)/x", "<chemin> (os error Zorglub)/x"),
+        ("/tmp/a\tZorglub/x", "<chemin>\tZorglub/x"),
+        // Un signe de fin dans le dernier nom.
+        ("/tmp/Disque \"Zorglub\"", "<chemin> \"Zorglub\""),
+        ("/tmp/a<Zorglub", "<chemin><Zorglub"),
+        ("/tmp/a|Zorglub", "<chemin>|Zorglub"),
+        ("/tmp/» Zorglub", "<chemin>» Zorglub"),
+        // Ce que le chemin emporte avec lui.
+        ("GET /run/status 404", "GET <chemin>"),
+        ("/tmp/x.rs:12:5: panne", "<chemin>: panne"),
+        ("/tmp/x.rs:12:5 panne", "<chemin>"),
+        ("/tmp/a :panne", "<chemin>"),
+    ]);
+}
