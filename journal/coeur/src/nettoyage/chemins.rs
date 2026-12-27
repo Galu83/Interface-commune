@@ -11,10 +11,27 @@ use crate::texte::{
 
 /// Les dossiers d'Unix sous lesquels sont les fichiers de quelqu'un, à la racine : un disque ou un
 /// partage branché (`/run/media`, `/run/user/…/gvfs`), un serveur, un logiciel posé à part, un fichier
-/// provisoire (`private` : leur vraie place sur un Mac). `/dev`, `/etc`, `/proc`, `/sys` et `/usr` n'y
-/// sont pas : ils sont les mêmes chez tout le monde, et disent d'où vient une panne.
-const RACINES: [&str; 10] = [
-    "mnt", "media", "volumes", "root", "run", "tmp", "srv", "opt", "var", "private",
+/// provisoire (`private` : leur vraie place sur un Mac). De `/dev` et de `/etc`, seuls y sont les
+/// dossiers où un fichier porte le nom d'un disque, d'un appareil ou d'un réseau. Le reste, `/proc`,
+/// `/sys` et `/usr` n'y sont pas : ils disent d'où vient une panne, et presque jamais chez qui.
+const RACINES: [&str; 17] = [
+    "mnt",
+    "media",
+    "volumes",
+    "root",
+    "run",
+    "tmp",
+    "srv",
+    "opt",
+    "var",
+    "private",
+    "dev/disk",
+    "dev/mapper",
+    "dev/serial",
+    "dev/v4l",
+    "dev/snd/by-id",
+    "dev/input/by-id",
+    "etc/networkmanager",
 ];
 
 /// Les ruches du registre de Windows.
@@ -93,6 +110,32 @@ pub(super) fn fin(c: &[char], i: usize) -> usize {
     j
 }
 
+/// Où finit le chemin d'Unix qui commence en `i`. Là, tout signe peut être dans un nom : un `"` ou un
+/// `:` n'arrête rien tant qu'un `/` suit dans la phrase, qui finit à un `:` suivi d'un blanc. Dans le
+/// dernier nom, un signe de fin arrête ; avant la première lettre de ce nom, il en fait partie.
+fn fin_d_unix(c: &[char], i: usize) -> usize {
+    let dur = |j: &usize| match a(c, *j) {
+        ':' => vide(a(c, j + 1)),
+        ' ' => ecrit(c, *j, " (os error"),
+        x => x.is_control(),
+    };
+    let signe = |x| matches!(x, '"' | '<' | '>' | '|' | '»');
+    let bout = (i..c.len()).find(dur).unwrap_or(c.len());
+    let nom = (i..bout).rev().find(|j| a(c, *j) == '/').map_or(i, |j| j + 1);
+    let tete = tant_que(c, nom, |x| !lettre(x) && !vide(x));
+    let tete = if vide(a(c, tete)) { nom } else { tete };
+    let mut fin = (tete..bout).find(|j| signe(a(c, *j))).unwrap_or(bout);
+    while fin > i && avant(c, fin).is_whitespace() {
+        fin -= 1;
+    }
+    fin
+}
+
+/// Un blanc, ou la fin du texte.
+fn vide(x: char) -> bool {
+    x.is_whitespace() || x == '\0'
+}
+
 /// Où finit l'adresse IPv6 d'un serveur, écrite entre crochets à `i` (`[2001:db8::1]`).
 pub(super) fn entre_crochets(c: &[char], i: usize) -> Option<usize> {
     if a(c, i) != '[' {
@@ -110,13 +153,15 @@ pub(super) fn dossier_connu(c: &[char], i: usize, caches: &Caches) -> Option<(us
         if lettre(a(c, apres)) {
             return None; // un nom plus long qui commence pareil
         }
-        Some(remplace(c, apres, quoi.marque()))
+        let unix = a(c, debut) == '/' && !separe(a(c, debut + 1));
+        let fin = if unix { fin_d_unix(c, apres) } else { fin(c, apres) };
+        Some(remplace(c, apres, fin, quoi.marque()))
     })
 }
 
-/// Un chemin qui commence par `marque`, finie en `apres` : elle reste, sa suite devient `\…`.
-fn remplace(c: &[char], apres: usize, marque: &str) -> (usize, String) {
-    let fin = fin(c, apres);
+/// Un chemin qui commence par `marque`, finie en `apres`, et va jusqu'à `fin` : elle reste, sa suite
+/// devient `\…`.
+fn remplace(c: &[char], apres: usize, fin: usize, marque: &str) -> (usize, String) {
     let suite = entre(c, apres, fin);
     // Un dossier et un nom derrière (`…\Nom Prénom\x` quand le profil est `…\Nom` : c'en est
     // un autre).
@@ -151,13 +196,13 @@ pub(super) fn ici(c: &[char], i: usize) -> Option<Morceau> {
 /// `%NOM%\…` : la suite de la variable.
 fn variable(c: &[char], i: usize) -> Option<Morceau> {
     let nom = entre_pourcents(c, i).filter(|fin| separe(a(c, *fin)))?;
-    depuis(nom, Some(remplace(c, nom, ""))).filter(|m| m.fin > nom)
+    depuis(nom, Some(remplace(c, nom, fin(c, nom), ""))).filter(|m| m.fin > nom)
 }
 
 /// `X:\…`.
 fn du_lecteur(c: &[char], i: usize) -> Option<(usize, String)> {
     let nom = tant_que(c, i + 2, separe);
-    if let Some(u) = profil(c, nom) {
+    if let Some(u) = profil(c, nom, false) {
         return Some(u);
     }
     // Une racine seule (`D:\`), suivie de la phrase, ne dit rien.
@@ -167,14 +212,16 @@ fn du_lecteur(c: &[char], i: usize) -> Option<(usize, String)> {
 }
 
 /// `Users\<nom>` à `i` : le profil de quelqu'un, quel qu'il soit. Un nom peut contenir des
-/// espaces : sans dossier derrière lui, la phrase qui suit part avec.
-fn profil(c: &[char], i: usize) -> Option<(usize, String)> {
+/// espaces : sans dossier derrière lui, la phrase qui suit part avec. D'`unix` (`/home/…`), il
+/// commence par n'importe quel signe.
+fn profil(c: &[char], i: usize, unix: bool) -> Option<(usize, String)> {
     let apres = suit_mot(c, i, "users").or_else(|| suit_mot(c, i, "home"))?;
     let nom = tant_que(c, apres, separe);
-    if nom == apres || !lettre(a(c, nom)) {
+    let un_nom = if unix { !vide(a(c, nom)) } else { lettre(a(c, nom)) };
+    if nom == apres || !un_nom {
         return None;
     }
-    let fin = fin(c, nom);
+    let fin = if unix { fin_d_unix(c, nom) } else { fin(c, nom) };
     let suite = if c.get(nom..fin)?.iter().any(|x| separe(*x)) {
         SUITE
     } else {
@@ -192,11 +239,11 @@ fn sans_lecteur(c: &[char], i: usize) -> Option<(usize, String)> {
         return None;
     }
     let nom = tant_que(c, i, separe);
-    if let Some(p) = profil(c, nom) {
+    if let Some(p) = profil(c, nom, a(c, i) == '/') {
         return Some(p);
     }
     let apres = suit_mot(c, nom, "device").filter(|fin| separe(a(c, *fin)))?;
-    Some(remplace(c, apres, r"\Device")).filter(|(fin, _)| *fin > apres)
+    Some(remplace(c, apres, fin(c, apres), r"\Device")).filter(|(fin, _)| *fin > apres)
 }
 
 /// Ce qui peut faire un nom de dossier ou de fichier, sans blanc.
@@ -218,12 +265,12 @@ fn fin_du_mot(c: &[char], i: usize) -> usize {
     serveur.filter(|apres| separe(a(c, *apres))).map_or(fin, mot)
 }
 
-/// Un chemin qui ne part pas d'un lecteur : `~\…`, `/mnt/…`, ou un mot à deux `\` ou plus.
+/// Un chemin qui ne part pas d'un lecteur : `~/…`, `/mnt/…`, ou un mot à deux `\` ou plus.
 fn relatif(c: &[char], i: usize) -> Option<usize> {
     let x = avant(c, i);
-    // Un signe devant (`'/mnt/…`, `./tmp/…`) n'empêche pas une racine d'Unix ; un mot, si (`src/var/x`).
-    if a(c, i) == '/' && debut_de_mot(c, i) && !separe(x) && sous_une_racine(c, i) {
-        return Some(fin(c, i));
+    // Un signe devant (`'/mnt/…`, `./tmp/…`) n'empêche pas un chemin d'Unix ; un mot, si (`src/var/x`).
+    if debut_de_mot(c, i) && !separe(x) && (chez_soi(c, i) || a(c, i) == '/' && sous_une_racine(c, i)) {
+        return Some(fin_d_unix(c, i));
     }
     if de_chemin(x) || separe(x) {
         return None;
@@ -251,18 +298,41 @@ fn relatif(c: &[char], i: usize) -> Option<usize> {
 /// même derrière un blanc ou une virgule (`a\b c, d\e`) : dans le doute, la phrase qui suit part
 /// avec. Sans rien d'un chemin derrière lui, il s'arrête où il est.
 fn dernier_dossier(c: &[char], i: usize, fin_lue: usize) -> usize {
+    if !entre(c, i, fin_lue).contains(&'\\') {
+        return fin_lue;
+    }
     let bout = fin(c, fin_lue);
-    let d_unix = || (i..fin_lue).any(|j| a(c, j) == '/' && sous_une_racine(c, j));
-    let continue_plus_loin = || separateurs(c, fin_lue, bout) > 0 || d_unix();
-    let suite = entre(c, i, fin_lue).contains(&'\\') && continue_plus_loin();
-    if suite { bout } else { fin_lue }
+    // Une suite de séparateurs se regarde une fois, à son début : une ligne peut en être pleine.
+    let d_unix = |j: usize| {
+        let debut = separe(a(c, j)) && !separe(avant(c, j));
+        debut && entre(c, j, tant_que(c, j, separe)).contains(&'/') && sous_une_racine(c, j)
+    };
+    if (i..fin_lue).any(d_unix) {
+        bout.max(fin_d_unix(c, i))
+    } else if separateurs(c, fin_lue, bout) > 0 {
+        bout
+    } else {
+        fin_lue
+    }
 }
 
-/// `/mnt/…` et les autres [`RACINES`] d'Unix.
+/// `~/…` : le dossier personnel d'Unix ; le nom derrière commence par n'importe quel signe.
+fn chez_soi(c: &[char], i: usize) -> bool {
+    a(c, i) == '~' && a(c, i + 1) == '/' && !vide(a(c, tant_que(c, i + 1, separe)))
+}
+
+/// `/mnt/…` et les autres [`RACINES`] d'Unix : le nom derrière commence par n'importe quel signe.
 fn sous_une_racine(c: &[char], i: usize) -> bool {
-    let racine = tant_que(c, i, separe);
-    let dossier = RACINES.iter().find_map(|r| suit_mot(c, racine, r));
-    dossier.is_some_and(|apres| separe(a(c, apres)) && nom(c, tant_que(c, apres, separe)))
+    let debut = tant_que(c, i, separe);
+    let dossier = |j, nom: &str| {
+        let apres = suit_mot(c, j, nom)?;
+        separe(a(c, apres)).then(|| tant_que(c, apres, separe))
+    };
+    let racine = |r: &str| r.split('/').try_fold(debut, dossier);
+    RACINES
+        .iter()
+        .find_map(|r| racine(r))
+        .is_some_and(|nom| !vide(a(c, nom)))
 }
 
 /// `HKCU\…` : la ruche reste (elle ne dit rien de personne), sa suite part.
@@ -297,6 +367,8 @@ pub(super) fn dans_la_phrase(c: &[char], mot: usize) -> usize {
 /// retour à la ligne cité par Rust) n'en est un que si son mot en a un vrai.
 fn separateurs(c: &[char], debut: usize, fin: usize) -> usize {
     let (mut total, mut vrais, mut douteux) = (0, 0, 0);
+    // Une suite de séparateurs (`/\/\…`) et ce qui la suit se lisent une fois, à son premier `\`.
+    let (mut apres, mut devant_un_nom) = (0, false);
     for j in debut..=fin {
         if j == fin || blanc_de_ligne(a(c, j)) {
             total += if vrais > 0 { vrais + douteux } else { 0 };
@@ -305,8 +377,11 @@ fn separateurs(c: &[char], debut: usize, fin: usize) -> usize {
         if j == fin || a(c, j) != '\\' || avant(c, j) == '\\' || mal_lu::echappee_ici(c, j) {
             continue;
         }
-        let apres = tant_que(c, j, separe);
-        if !nom(c, apres) && entre_crochets(c, apres).is_none() && !devant_un_prefixe(c, j, apres) {
+        if apres <= j {
+            apres = tant_que(c, j, separe);
+            devant_un_nom = nom(c, apres) || entre_crochets(c, apres).is_some();
+        }
+        if !devant_un_nom && !devant_un_prefixe(c, j, apres) {
             continue;
         }
         if apres == j + 1 && matches!(a(c, apres), 'n' | 'r' | 't' | '0') {
@@ -321,9 +396,12 @@ fn separateurs(c: &[char], debut: usize, fin: usize) -> usize {
 /// Les séparateurs de `debut` à `fin`, collés derrière un mot, sont-ils aussi ceux d'un préfixe
 /// (`a\b\\?\C:\x`) ?
 fn devant_un_prefixe(c: &[char], debut: usize, fin: usize) -> bool {
+    if !de_chemin(avant(c, debut)) {
+        return false;
+    }
     let signes = tant_que(c, fin, |x| x == '?');
     let prefixe = signes == fin + 2 || (signes == fin + 1 && fin >= debut + 2);
-    prefixe && separe(a(c, signes)) && de_chemin(avant(c, debut))
+    prefixe && separe(a(c, signes))
 }
 
 /// Où finit `%NOM%` à `i`.

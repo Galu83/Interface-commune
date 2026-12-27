@@ -129,6 +129,17 @@ const PIEGES: &[&str] = &[
     r"C:\Users\exemple ",
     r"\Users\",
     "/home/",
+    "/home/\"",
+    "~/",
+    "~/a\"",
+    "/tmp/[",
+    "/tmp/a\"",
+    "/tmp/a<",
+    "/tmp/a:1",
+    "/tmp/a: ",
+    "/dev/",
+    "/dev/disk/",
+    r"a\b/tmp/x ",
     "<nom#",
     "#a1b2c3",
     "#numéro-a1b2c3",
@@ -188,7 +199,40 @@ fn un_vidage_d_octets_ne_traine_pas() {
     }
 }
 
-/// La borne de [`un_vidage_d_octets_ne_traine_pas`], en secondes.
+/// Un début qui ne se lit qu'une fois, puis un signe répété jusqu'au bout : la fin d'un chemin d'Unix
+/// se cherche en une lecture, et chaque suite de séparateurs se regarde une fois.
+#[test]
+fn un_chemin_sans_fin_ne_traine_pas() {
+    let repete = |motif: &str, taille: usize| motif.repeat(taille / motif.len());
+    let moitie = repete("/tmp/a", ENTREE_MAX / 2);
+    let separateurs = format!(r"a\b{}", repete(r"/\", ENTREE_MAX / 2));
+    let crochet = format!("{separateurs}[");
+    for (debut, motif) in [
+        (r"a\b", "/"),
+        (r"a\b", "/\\"),
+        (r"a\b/tmp/x", "/"),
+        ("/tmp", "/"),
+        ("~", "/"),
+        (separateurs.as_str(), "?"),
+        (crochet.as_str(), "a"),
+        (moitie.as_str(), "\" "),
+        (moitie.as_str(), ":1"),
+        (moitie.as_str(), r"\b"),
+    ] {
+        let texte = format!("{debut}{}", repete(motif, ENTREE_MAX - debut.len()));
+        let depart = Instant::now();
+        let _ = propre(&texte);
+        let duree = depart.elapsed();
+        let debut: String = debut.chars().take(12).collect();
+        assert!(
+            duree < Duration::from_secs(VIDAGE_MAX),
+            "{debut}…{motif:?} : {duree:?}"
+        );
+    }
+}
+
+/// La borne de [`un_vidage_d_octets_ne_traine_pas`] et de [`un_chemin_sans_fin_ne_traine_pas`], en
+/// secondes.
 const VIDAGE_MAX: u64 = 2;
 
 #[test]

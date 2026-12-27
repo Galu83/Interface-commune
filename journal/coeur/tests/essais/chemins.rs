@@ -434,6 +434,111 @@ fn un_chemin_d_unix_disparait_sous_chaque_racine() {
     ]);
 }
 
+/// Un nom d'Unix peut contenir `:`, un guillemet, `<`, `>` ou `|` (audit n° 16, A16-1) : le chemin ne
+/// s'arrête qu'à un `:` suivi d'un blanc, ou à un signe derrière lequel aucun `/` ne suit.
+#[test]
+fn un_chemin_d_unix_aux_signes_dans_un_nom_disparait() {
+    verifier(&[
+        (
+            "/run/user/1000/gvfs/mtp:host=[usb:001,007]/Zorglub/x.jpg : absent",
+            "<chemin> : absent",
+        ),
+        ("/run/media/zorglub/Capture 10:30:00 Vouivre.png", "<chemin>"),
+        (
+            "/run/user/1000/gvfs/sftp:host=nas-zorglub:2222,user=vouivre/x",
+            "<chemin>",
+        ),
+        ("\"/tmp/Disque \\\"Zorglub\\\"/x\"", "\"<chemin>\""),
+        ("/tmp/a | Zorglub/x", "<chemin>"),
+        ("/tmp/a <Zorglub>/x : lu", "<chemin> : lu"),
+        ("/tmp/<Zorglub>", "<chemin>>"),
+        ("/tmp/<<Zorglub/x\" lu", "<chemin>\" lu"),
+        ("/home/zorglub/Capture 10:30:00 Vouivre.png", r"%USERPROFILE%\…"),
+        ("/Users/zorglub/a \"Vouivre\"/x : lu", r"%USERPROFILE%\… : lu"),
+        ("~/Capture 10:30:00 Vouivre.png", "<chemin>"),
+        // Un chemin d'Unix commencé au milieu d'un autre.
+        (r"a\b/tmp/Capture 10:30:00 Vouivre.png", "<chemin>"),
+        // La panne reste.
+        (
+            "/tmp/x : Connection refused (os error 111)",
+            "<chemin> : Connection refused (os error 111)",
+        ),
+        ("/tmp/zorglub: I/O error", "<chemin>: I/O error"),
+        ("/tmp/zorglub:", "<chemin>:"),
+        ("\"/tmp/zorglub\" : I/O error", "\"<chemin>\" : I/O error"),
+        ("dossier \"/tmp/\" plein", "dossier \"<chemin>\" plein"),
+    ]);
+}
+
+/// Un dossier du profil donné par le logiciel, à la façon d'Unix : sa suite part entière aussi.
+#[test]
+fn un_profil_d_unix_connu_disparait_entier() {
+    use journal_commun_coeur::Caches;
+    use journal_commun_coeur::nettoyage::DossierDuProfil;
+    let mut c = Caches::default();
+    c.dossier("/comptes/zorglub", DossierDuProfil::Profil);
+    for (dit, attendu) in [
+        (
+            "lu /comptes/zorglub/Capture 10:30:00 Vouivre.png : absent",
+            r"lu %USERPROFILE%\… : absent",
+        ),
+        (
+            "lu /comptes/zorglub/a \"Vouivre\"/x : absent",
+            r"lu %USERPROFILE%\… : absent",
+        ),
+        ("\"/comptes/zorglub\", vide", "\"%USERPROFILE%\", vide"),
+    ] {
+        let lu = journal_commun_coeur::nettoyer(dit, &c, &super::sel());
+        assert_eq!(lu.texte(), attendu, "{dit:?}");
+    }
+}
+
+/// Le premier nom sous une racine peut commencer par n'importe quel signe (audit n° 16, A16-2).
+#[test]
+fn un_chemin_d_unix_au_nom_qui_commence_par_un_signe_disparait() {
+    verifier(&[
+        ("/tmp/[Zorglub]/x", "<chemin>"),
+        ("/srv/(Zorglub)/x : lu", "<chemin> : lu"),
+        ("/opt/@zorglub/x", "<chemin>"),
+        ("/tmp/#zorglub/x", "<chemin>"),
+        ("/tmp/'Zorglub'/x", "<chemin>"),
+        ("/home/_zorglub/x", r"%USERPROFILE%\…"),
+        ("/home/.ecryptfs/zorglub/x", r"%USERPROFILE%\…"),
+        ("/home/[zorglub]", "%USERPROFILE%"),
+        ("~/[Zorglub]/x", "<chemin>"),
+        ("'~/Zorglub'", "'<chemin>"),
+        // Plusieurs signes, dont un de fin, avant la première lettre du dernier nom.
+        ("/tmp/(»Zorglub", "<chemin>"),
+    ]);
+}
+
+/// Sous `/dev` et `/etc`, ce qui porte le nom ou le numéro d'un disque, d'un appareil ou d'un réseau
+/// (audit n° 16, A16-3).
+#[test]
+fn les_noms_des_disques_et_des_reseaux_d_unix_disparaissent() {
+    verifier(&[
+        ("/dev/disk/by-label/Zorglub : absent", "<chemin> : absent"),
+        ("/dev/disk/by-id/usb-Zorglub_ZB12-0:0", "<chemin>"),
+        ("/dev//disk/by-label/Zorglub", "<chemin>"),
+        ("/dev/mapper/zorglub-home : absent", "<chemin> : absent"),
+        ("/dev/serial/by-id/usb-Zorglub_ZB12", "<chemin>"),
+        ("/dev/v4l/by-id/usb-Zorglub_ZB12", "<chemin>"),
+        ("/dev/snd/by-id/usb-Zorglub_ZB12", "<chemin>"),
+        ("/dev/input/by-id/usb-Zorglub_ZB12-kbd refusé", "<chemin>"),
+        (
+            "/etc/NetworkManager/system-connections/Zorglub.nmconnection : refusé",
+            "<chemin> : refusé",
+        ),
+    ]);
+}
+
+/// Écrits avec des `\`, les mêmes dossiers sont ceux d'un chemin de Windows : un `:` et un chiffre y
+/// finissent le chemin.
+#[test]
+fn une_racine_ecrite_a_l_envers_garde_les_regles_de_windows() {
+    verifier(&[(r"\tmp\zorglub:12 absent", "<chemin>:12 absent")]);
+}
+
 /// Derrière un retour à la ligne écrit en toutes lettres (une erreur citée par Rust), une racine
 /// d'Unix commence un chemin, comme `/home`.
 #[test]
@@ -469,6 +574,12 @@ fn les_autres_dossiers_d_unix_restent() {
         "/usr/lib/x86_64-linux-gnu/libinventee.so.1 absent, /etc/os-release lu",
         "/variable/x, /options/y, /runtime/z, /tmpfs/a",
         "schtasks /run /tn, start/run/stop, src/var/x",
+        // Une racine derrière un mot, sans `/` devant elle, n'en est pas une.
+        "var/run/x.pid absent",
+        "mot//tmp/zorglub/x absent",
+        "1/2, 10/tmp, /api/v1/run/x, erreur/tmp/zorglub",
+        "/dev/disk0s1, /dev/disk plein, /devdisk/x, /dev/input/mice",
+        "/etc/hosts, /etcnetworkmanager/x",
     ] {
         assert_eq!(propre(ligne), ligne);
     }

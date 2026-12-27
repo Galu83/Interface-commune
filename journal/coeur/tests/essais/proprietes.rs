@@ -23,7 +23,7 @@ const DECLENCHEURS: [(&str, &[&str]); 6] = [
 ];
 
 /// D'autres morceaux, que les règles reconnaissent en partie.
-const MOTS: [&str; 35] = [
+const MOTS: [&str; 46] = [
     "exemple",
     "POSTE",
     "poste-invente",
@@ -44,6 +44,17 @@ const MOTS: [&str; 35] = [
     "www.",
     "http",
     "home",
+    "/home/",
+    "/tmp/",
+    "/run/media/",
+    "/dev/disk/",
+    "/etc/NetworkManager/",
+    "~/",
+    "var",
+    "opt",
+    "dev",
+    "disk",
+    " : ",
     "device",
     "unc",
     "usb",
@@ -124,6 +135,10 @@ fn valeur_au_hasard() -> impl Strategy<Value = String> {
     let milieu = prop::collection::vec(prop_oneof![LETTRE_DE_VALEUR, blancs(1..3), signe], 0..24);
     (LETTRE_DE_VALEUR, milieu, LETTRE_DE_VALEUR).prop_map(|(a, m, b)| format!("{a}{}{b}", m.concat()))
 }
+
+/// Les signes autour du nom d'un dossier d'Unix : tous, sauf un blanc (derrière un `:`, il finit la
+/// phrase).
+const SIGNES_D_UN_NOM: &str = "[-_.,;:!?#%&@$+=~^°'\"`«»<>|()\\[\\]{}\\\\]{0,3}";
 
 /// Ce qui n'est ni une lettre, ni un chiffre, ni un accent.
 const PAS_UNE_LETTRE: &str = "[^\\p{L}\\p{N}\\p{M}]{0,6}";
@@ -209,7 +224,8 @@ proptest! {
         debut in prop::sample::select(vec![
             r"C:\", "d:/", r"C:\\", r"\\?\C:\", r"C:\Users\exemple\", "c:/users/EXEMPLE/", concat!(r"D:\Users", r"\autre\"),
             r"\\serveur\partage\", r"\\?\UNC\serveur\p\", r"%APPDATA%\", "/home/autre/",
-            r"D:\Comptes\Helene Inventee\",
+            r"D:\Comptes\Helene Inventee\", "/home/_autre/", "/tmp/", "/srv/[autre]/", "~/", "/run/media/autre/",
+            "/dev/disk/by-label/", "/etc/NetworkManager/system-connections/",
         ]),
         secret in "qz[a-z]{4,10}( qz[a-z]{3,6}){0,2}",
         avant in prop::sample::select(vec!["", "lu ", "« ", "\"", "(", "=", ": ", "[x] ", "'", "\n"]),
@@ -222,6 +238,30 @@ proptest! {
         let bas = lu.to_lowercase();
         let parti = ["qz", "autre", "serveur", "exemple", "helene"].iter().all(|s| !bas.contains(s));
         prop_assert!(parti, "{:?} → {:?}", texte, lu);
+    }
+
+    /// Sous une racine d'Unix, un nom de dossier peut contenir n'importe quel signe : rien n'en reste,
+    /// et la panne écrite derrière ` : ` se lit.
+    #[test]
+    fn un_chemin_d_unix_aux_noms_libres_ne_survit_pas(
+        racine in prop::sample::select(vec![
+            "/home/", "/Users/", "/c/Users/", "~/", "/mnt/", "/media/", "/Volumes/", "/root/", "/run/media/",
+            "/tmp/", "/srv/", "/opt/", "/var/", "/private/", "/dev/disk/by-label/", "/dev/mapper/", "/dev/serial/",
+            "/dev/v4l/", "/dev/snd/by-id/", "/dev/input/by-id/", "/etc/NetworkManager/", "/dev//disk/", "/tmp//",
+        ]),
+        dossiers in prop::collection::vec((SIGNES_D_UN_NOM, "qz[abd-hjlmo-rt-z]{4,8}", SIGNES_D_UN_NOM), 0..4),
+        // Sans `c`, `i`, `k`, `n`, `s` : pas de mot annonceur (« key : »), dont la panne serait la valeur.
+        dernier in ("[-_.({\\[\"<>|»:]{0,2}", "qz[abd-hjlmo-rt-z]{4,8}( qz[abd-hjlmo-rt-z]{3,6})?"),
+        avant in prop::sample::select(vec!["", "lu ", "« ", "\"", "(", "=", ": ", "[x] ", "'", "\n"]),
+        panne in prop::sample::select(vec!["", "\"", " : panne", "\" : panne", " (os error 5)", ":12:5 : panne"]),
+    ) {
+        let dossiers: String = dossiers.iter().map(|(a, nom, b)| format!("{a}{nom}{b}/")).collect();
+        let texte = format!("{avant}{racine}{dossiers}{}{}{panne}", dernier.0, dernier.1);
+        let lu = propre(&texte);
+        prop_assert!(!lu.to_lowercase().contains("qz"), "{:?} → {:?}", texte, lu);
+        let visible = panne.find([' ']).map_or("", |n| &panne[n..]);
+        prop_assert!(lu.ends_with(visible), "{:?} → {:?}", texte, lu);
+        prop_assert_eq!(propre(&lu), lu);
     }
 
     /// Une adresse ne survit pas.
