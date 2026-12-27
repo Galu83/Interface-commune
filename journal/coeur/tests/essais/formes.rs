@@ -118,6 +118,14 @@ pub const SEULES: &[Donnee] = &[
     ("\\\\?\\C:\\Zorglub\\plan.txt", &["zorglub", "plan"]),
     ("Documents\\Zorglub Mon\\plan.txt", &["zorglub", "plan"]),
     ("HKCU\\Software\\Zorglub", &["zorglub"]),
+    (
+        "/run/media/zorglub/Mon Disque/plan.txt",
+        &["zorglub", "disque", "plan"],
+    ),
+    (
+        "/run/user/1000/gvfs/smb-share:server=zorglub,share=commun/plan.txt",
+        &["zorglub", "commun", "plan"],
+    ),
     ("Hélène Inventée", &["hélène", "inventée"]),
     ("helene_inventee", &["helene", "inventee"]),
     ("Hélène  Inventée, lu", &["hélène", "inventée"]),

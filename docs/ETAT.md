@@ -26,6 +26,9 @@
   par le logiciel ne regardait pas Windows), est corrigé selon nous : le prochain audit le juge.
   KVMSoft relit le journal de sa première version avec la correction (« réduit en pleine mise en place »,
   « ouverture abandonnée ») : c'est la seule preuve chez un utilisateur, avec la cause d'origine.
+- **Chemins d'Unix dans les rapports** (demande de KVMSoft, 27 déc.) : le nettoyage cache aussi `/run`
+  (clés USB, partages `gvfs`), `/tmp`, `/srv`, `/opt`, `/var` et `/private`, même derrière un signe.
+  Une version publique qui le prend attend l'audit n° 16.
 - **L'audit complet du 12 déc.** (cc3c646, 38 défauts) **et son audit de suivi** (0fece72,
   « pas à la hauteur » : 10 « en partie », 36 défauts nouveaux A12b, bloquant A12b-27 ;
   `docs/audits/2026-12-12-suivi.md`) : tout est corrigé, chaque défaut avec son commit dans

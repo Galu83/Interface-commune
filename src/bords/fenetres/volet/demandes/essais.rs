@@ -239,6 +239,21 @@ fn une_demande_pour_la_surface_deja_montree_n_est_plus_ignoree() {
     journal_avec(&journal, "cachée ou réduite pour Windows : rouvert");
 }
 
+/// C-146, C-123 : le logiciel veut une alerte alors que le volet, dit montré, est caché pour Windows :
+/// il est rouvert, et l'alerte s'y montre. Le cacher pour le rouvrir ne la perd pas.
+#[test]
+fn l_alerte_voulue_se_montre_dans_le_volet_rouvert() {
+    let (_demandes, reception) = canal();
+    let (mut v, journal) = volet(&reception, montree(Surface::Volet));
+    let ctx = egui::Context::default();
+    v.liens.poser_alerte(Some("bureau".into()));
+    v.recevoir(&ctx, clic(Surface::Volet));
+    journal_avec(&journal, "cachée ou réduite pour Windows : rouvert");
+    assert!(alerte::montree(&ctx).is_none(), "pas encore dessinée");
+    v.montrer_l_alerte_voulue(&ctx);
+    assert_eq!(alerte::montree(&ctx).map(|m| m.cle).as_deref(), Some("bureau"));
+}
+
 /// Une image entière de la fenêtre (`eframe::App::ui`), sans fenêtre Windows, avec un clic demandé
 /// sur l'interrupteur du volet ; à la première image, il n'existe pas encore.
 fn image_avec_clic(v: &mut Volet, ctx: &egui::Context, interrupteur: Option<NodeId>) -> Option<NodeId> {

@@ -9,8 +9,13 @@ use crate::texte::{
     suit_mot, tant_que,
 };
 
-/// Les dossiers d'Unix sous lesquels sont les fichiers de quelqu'un, à la racine.
-const RACINES: [&str; 4] = ["mnt", "media", "volumes", "root"];
+/// Les dossiers d'Unix sous lesquels sont les fichiers de quelqu'un, à la racine : un disque ou un
+/// partage branché (`/run/media`, `/run/user/…/gvfs`), un serveur, un logiciel posé à part, un fichier
+/// provisoire (`private` : leur vraie place sur un Mac). `/dev`, `/etc`, `/proc`, `/sys` et `/usr` n'y
+/// sont pas : ils sont les mêmes chez tout le monde, et disent d'où vient une panne.
+const RACINES: [&str; 10] = [
+    "mnt", "media", "volumes", "root", "run", "tmp", "srv", "opt", "var", "private",
+];
 
 /// Les ruches du registre de Windows.
 const RUCHES: [&str; 10] = [
@@ -216,15 +221,15 @@ fn fin_du_mot(c: &[char], i: usize) -> usize {
 /// Un chemin qui ne part pas d'un lecteur : `~\…`, `/mnt/…`, ou un mot à deux `\` ou plus.
 fn relatif(c: &[char], i: usize) -> Option<usize> {
     let x = avant(c, i);
+    // Un signe devant (`'/mnt/…`, `./tmp/…`) n'empêche pas une racine d'Unix ; un mot, si (`src/var/x`).
+    if a(c, i) == '/' && !lettre(x) && !separe(x) && sous_une_racine(c, i) {
+        return Some(fin(c, i));
+    }
     if de_chemin(x) || separe(x) {
         return None;
     }
-    match a(c, i) {
-        '~' if separe(a(c, i + 1)) && nom(c, tant_que(c, i, |x| x == '~' || separe(x))) => {
-            return Some(fin(c, i));
-        }
-        '/' if sous_une_racine(c, i) => return Some(fin(c, i)),
-        _ => {}
+    if a(c, i) == '~' && separe(a(c, i + 1)) && nom(c, tant_que(c, i, |x| x == '~' || separe(x))) {
+        return Some(fin(c, i));
     }
     // Un signe collé devant (`'Documents…`, `-x`, `/x`) part avec le chemin.
     let mot = fin_du_mot(c, i);

@@ -43,7 +43,10 @@ Chacun, sur une branche à lui (l'ordre Vocalis, KVMSoft, PowerPeek n'est plus d
   derrière un chemin a sa marque (`D:\x.txt, série : …` devient `D:\… : #numéro-…`) ; la phrase
   derrière un chemin sans lecteur ou `\\serveur\partage` part si elle contient un autre `\` ; un mot
   qui annonce cache son champ même quand une adresse s'y trouve (`clé absente, adresse …`). Se
-  cachent aussi `..\\x`, `a\b/c` et `50%\a\b`, lisibles avant.
+  cachent aussi `..\\x`, `a\b/c` et `50%\a\b`, lisibles avant. Depuis le 27 déc., se cachent aussi les
+  chemins d'Unix sous `/run`, `/tmp`, `/srv`, `/opt`, `/var` et `/private`, et ceux de toutes les racines
+  derrière un signe (`'/mnt/x`) : un essai qui lisait un tel chemin dans le journal change. L'erreur
+  derrière ` : ` se lit toujours ; `/dev`, `/etc`, `/proc`, `/sys` et `/usr` aussi.
 
 **En revenir** : remettre l'ancien `rev` et défaire les lignes du tableau (annuler le commit du
 logiciel suffit). Aucun fichier du logiciel n'est à reconvertir.

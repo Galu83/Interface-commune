@@ -169,7 +169,7 @@ Dit franchement :
   - une adresse IPv4 derrière un mot et son point (`objet.1.2.3.4`) ;
   - `//serveur` seul, sans partage : `//mot` est un commentaire ;
   - un dossier ou un fichier que rien ne dit être un chemin : un seul `\` et aucun autre dans la
-    phrase (`dossier\x`), un chemin d'Unix hors des dossiers connus (`/srv/x`), un chemin depuis la
+    phrase (`dossier\x`), un chemin d'Unix hors des dossiers connus (`/usr/x`, `/etc/x`), un chemin depuis la
     racine dont le premier dossier a un blanc (`\Mon dossier\x`) ;
   - un numéro derrière un nom déjà caché qui contient le mot qui l'annonce, s'il ne ressemble pas à un
     numéro (`D:\Série : ABC`, `nas-serial.example.com : ABC`) : sans cela, l'erreur écrite là ne se

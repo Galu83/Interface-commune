@@ -403,6 +403,53 @@ fn un_chemin_sans_lecteur_disparait_aussi() {
     ]);
 }
 
+/// Les dossiers d'Unix où vivent les fichiers de quelqu'un : une clé USB (`/run/media/<compte>`), un
+/// partage du réseau (`gvfs`, avec son serveur), un fichier provisoire, un serveur, un logiciel posé à
+/// part, le dossier personnel de certains systèmes (`/var/home`).
+#[test]
+fn un_chemin_d_unix_disparait_sous_chaque_racine() {
+    verifier(&[
+        ("lu /run/media/zorglub/Vouivre/secret.txt", "lu <chemin>"),
+        (
+            "/run/user/1000/gvfs/smb-share:server=nas-zorglub,share=commun/Mes photos/x.jpg : absent",
+            "<chemin> : absent",
+        ),
+        (
+            "lu /run/user/1000/gvfs/sftp:host=nas-zorglub,user=vouivre/x (os error 5)",
+            "lu <chemin> (os error 5)",
+        ),
+        ("lu \"/tmp/zorglub/lettre.txt\", vide", "lu \"<chemin>\", vide"),
+        ("/srv/commun/Vouivre/x : lu", "<chemin> : lu"),
+        ("(/opt/zorglub/plan.txt)", "(<chemin>"),
+        ("/var/home/zorglub/x: No such file", "<chemin>: No such file"),
+        ("/media/zorglub/Vouivre : lu", "<chemin> : lu"),
+        ("/root/zorglub : lu", "<chemin> : lu"),
+        ("/Volumes/Vouivre/x : lu", "<chemin> : lu"),
+        // Les mêmes dossiers, à leur vraie place sur un Mac.
+        ("/private/var/folders/zq/zorglub/T/x : lu", "<chemin> : lu"),
+        // Entre apostrophes, derrière un signe : la racine commence quand même un chemin.
+        ("lu '/run/media/zorglub/x': absent", "lu '<chemin>: absent"),
+        ("--dossier=/tmp/zorglub", "--dossier=<chemin>"),
+        ("lu ./tmp/zorglub", "lu .<chemin>"),
+    ]);
+}
+
+/// Ce qui aide à comprendre une panne, et ne mène à personne, reste : une racine seule, un autre
+/// dossier du système, un mot qui commence pareil, une option de Windows, un mot collé devant.
+#[test]
+fn les_autres_dossiers_d_unix_restent() {
+    for ligne in [
+        "/run, /tmp/ et /var : pleins",
+        "/dev/input/event3 refusé, /dev/uinput absent",
+        "/proc/cpuinfo, /sys/class/power_supply/BAT0/capacity",
+        "/usr/lib/x86_64-linux-gnu/libinventee.so.1 absent, /etc/os-release lu",
+        "/variable/x, /options/y, /runtime/z, /tmpfs/a",
+        "schtasks /run /tn, start/run/stop, src/var/x",
+    ] {
+        assert_eq!(propre(ligne), ligne);
+    }
+}
+
 /// Une erreur citée sur plusieurs lignes : `\n` n'y sépare pas des dossiers, sauf dans un vrai chemin.
 #[test]
 fn une_erreur_sur_plusieurs_lignes_reste_entiere() {
