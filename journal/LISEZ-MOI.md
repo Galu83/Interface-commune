@@ -109,30 +109,35 @@ un titre de fenêtre, le nom d'un réseau Wi-Fi ou d'un appareil qu'on ne lui a 
 numéro de téléphone, une adresse écrite en octets, un nom collé à d'autres lettres (`bonjourzoe`),
 un texte de l'utilisateur, un mot de passe. Un chemin relatif dont chaque dossier, après le premier,
 commence par `n`, `r`, `t` ou `0` (`prive\notes\travail`) passe aussi : il ressemble à une erreur sur
-plusieurs lignes.
+plusieurs lignes. D'un chemin sans lecteur, le dernier nom s'arrête à son premier blanc :
+`Documents\x\Mon plan.txt` devient `<chemin> plan.txt`.
 
 **D'un chemin d'Unix**, se lisent encore (la même liste, avec le détail : `docs/SECURITE.md`, « Ce que le
 nettoyage du journal laisse lire ») :
 
 | Écrit ainsi | Ce qui se lit |
 |---|---|
-| `~nom/x`, `$HOME/x`, `${HOME}/x` | tout |
+| `~nom/x`, `$HOME/x`, `${HOME}/x`, `$(HOME)/x`, `%h/x`, `$XDG_RUNTIME_DIR/x` | tout |
 | `Documents/x`, `../x`, `./~/x` (un chemin relatif) | tout |
-| `/usr/x`, `/etc/x`, `/dev/x`, `/proc/x`, `/sys/x`, un dossier posé à la racine (`/donnees/x`) | tout, sauf les noms de disques, d'appareils et de réseaux |
+| `/usr/x`, `/etc/x`, `/dev/x`, `/proc/x`, `/sys/x`, un dossier posé à la racine (`/donnees/x`) | tout, sauf sous `/dev/disk`, `/dev/mapper`, `/dev/serial`, `/dev/v4l`, `/dev/snd/by-id`, `/dev/input/by-id` et `/etc/NetworkManager` |
+| `/dev/vg-nom/x`, `/dev/cu.nom`, `/etc/wireguard/nom.conf`, `/etc/wpa_supplicant/x`, `/etc/cups/ppd/nom.ppd` | tout, donc le nom du disque, de l'appareil ou du réseau |
+| `run-media-nom-Disque.mount`, `dev-disk-by\x2dlabel-Disque.device`, `Macintosh HD:Users:nom:x`, `mtp:host=Telephone_de_nom` (aucun `/`) | tout |
 | `/usr/home/nom`, `/System/Volumes/Data/Users/nom` (un profil sous un autre dossier) | tout |
-| `mot/home/x`, `mot//tmp/x` (collé à un mot) | tout |
+| `mot/home/x`, `mot//tmp/x`, `-I/home/x`, `-L/tmp/x`, `[32m/home/x` (collé à une lettre ou à un chiffre) | tout |
 | `%2Fhome%2Fnom` (des `/` codés) ; `/tmp/ x/y` (un nom qui commence par un blanc) | tout |
 | `file://localhost/media/nom/Mon Disque/x` | ce qui suit le premier blanc |
 | `/tmp/Projet: x/y` ; une tabulation, un retour à la ligne ou ` (os error` dans un nom | ce qui suit |
 | `/tmp/Disque "x"` (`"`, `<`, `>`, `\|` ou `»` dans le dernier nom) | ce qui suit le signe |
-| `\tmp\x:12 y` (écrit avec des `\`) | ce qui suit le `:` et son chiffre |
+| `\tmp\x:12 y` (écrit avec des `\`), `//usr/share/x:12 y`, `a\b/tmp/x:12 y`, `%TEMP%/var/x:12 y` | ce qui suit le `:` et son chiffre, ou un `"`, `<`, `>`, `\|`, `»` |
 
 Un logiciel note donc le chemin complet que le système lui donne, jamais un chemin relatif ni une variable.
 
 **Écrire ` : ` juste derrière un chemin** (`ouverture de /tmp/x : accès refusé`). Un nom de dossier peut
 contenir des blancs et presque tous les signes : sans ce ` : `, la phrase qui suit part avec le chemin.
 `GET /run/status 404` devient `GET <chemin>`, et `/tmp/x.rs:12:5: panne` devient `<chemin>: panne`, sans son
-numéro de ligne.
+numéro de ligne. Un guillemet n'y suffit pas : si un `/` vient plus loin, le chemin d'Unix va jusqu'à lui.
+`{"chemin":"/home/nom/x","erreur":"lecture/écriture refusée"}` devient `{"chemin":"%USERPROFILE%\…"}` : note
+l'erreur avant le chemin, ou sur sa propre ligne.
 
 ## Le cœur en deux mots
 

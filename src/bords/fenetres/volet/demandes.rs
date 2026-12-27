@@ -1,8 +1,6 @@
 //! Ce que la fenêtre du volet fait des demandes reçues (un clic sur l'icône, les Paramètres, la
 //! fin du logiciel) : les lire, montrer la surface voulue, ouvrir les Paramètres ou se fermer.
 
-use std::sync::atomic::Ordering;
-
 use eframe::egui::{self, ViewportCommand};
 
 use super::fenetre::Volet;
@@ -56,13 +54,18 @@ impl Volet<'_> {
 
     pub(super) fn recevoir(&mut self, ctx: &egui::Context, d: Demande) {
         let mut suite = suite(&d, self.montree());
+        let montrer = Montrer::de(&d);
         if suite == SuiteDeLaDemande::Ignorer {
+            // Voulue de nouveau après une demande de fermeture pas encore lue : la dernière gagne.
+            if let Some(m) = montrer {
+                self.liens.lire_l_ouverture(m.surface, m.clic);
+            }
             suite = self.deja_montree(ctx);
         }
         match suite {
             SuiteDeLaDemande::Ignorer => {}
             SuiteDeLaDemande::Montrer(s) => {
-                let Some(m) = Montrer::de(&d) else { return };
+                let Some(m) = montrer else { return };
                 // Une autre surface montrée, ou en train de se fermer : cachée tout de suite.
                 self.cacher_tout_de_suite(ctx);
                 if self.sortie_voulue.is_some() {
@@ -71,7 +74,7 @@ impl Volet<'_> {
                     return;
                 }
                 let liens = &self.liens;
-                liens.fermer.store(false, Ordering::Release);
+                liens.lire_l_ouverture(s, m.clic);
                 liens.mettre(Ouvert::Surface(s));
                 self.a_eu_le_focus = false;
                 self.focus_redemande = false;
@@ -136,8 +139,6 @@ impl Volet<'_> {
                 return SuiteDeLaDemande::Ignorer;
             }
         };
-        // Voulue de nouveau après une demande de fermeture pas encore lue : la dernière gagne.
-        self.liens.fermer.store(false, Ordering::Release);
         // Réduite, elle ne ferait aucune image : comme cachée.
         let visible = self
             .hwnd

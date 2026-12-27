@@ -388,6 +388,8 @@ fn un_chemin_sans_lecteur_disparait_aussi() {
         ("lu ~/privé/lettre.pdf : vide", "lu <chemin> : vide"),
         ("/mnt/c/privé/x : lu", "<chemin> : lu"),
         ("lu (/mnt/d)", "lu (<chemin>"),
+        // Le dernier nom s'arrête à son premier blanc (écrit dans `docs/SECURITE.md`).
+        (r"Documents\a\Mon plan.txt", "<chemin> plan.txt"),
         // Un seul séparateur, rien d'un chemin, une marque.
         (r"oui\non, a\b", r"oui\non, a\b"),
         (r#"{\"x\":\"y\"}"#, r#"{\"x\":\"y\"}"#),
@@ -456,8 +458,9 @@ fn un_chemin_d_unix_aux_signes_dans_un_nom_disparait() {
         ("/home/zorglub/Capture 10:30:00 Vouivre.png", r"%USERPROFILE%\…"),
         ("/Users/zorglub/a \"Vouivre\"/x : lu", r"%USERPROFILE%\… : lu"),
         ("~/Capture 10:30:00 Vouivre.png", "<chemin>"),
-        // Un chemin d'Unix commencé au milieu d'un autre.
-        (r"a\b/tmp/Capture 10:30:00 Vouivre.png", "<chemin>"),
+        // Un chemin d'Unix commencé au milieu d'un autre, derrière un signe.
+        (r"a\b'/tmp/Capture 10:30:00 Vouivre.png", "<chemin>"),
+        (r"a\b'~/Capture 10:30:00 Vouivre.png", "<chemin>"),
         // La panne reste.
         (
             "/tmp/x : Connection refused (os error 111)",
@@ -467,6 +470,80 @@ fn un_chemin_d_unix_aux_signes_dans_un_nom_disparait() {
         ("/tmp/zorglub:", "<chemin>:"),
         ("\"/tmp/zorglub\" : I/O error", "\"<chemin>\" : I/O error"),
         ("dossier \"/tmp/\" plein", "dossier \"<chemin>\" plein"),
+    ]);
+}
+
+/// Le JSON de certains programmes écrit `\/` pour `/` : le même chemin. La règle du réseau, qui y voit
+/// un serveur, peut y mettre sa marque.
+#[test]
+fn un_chemin_d_unix_aux_barres_echappees_disparait() {
+    verifier(&[
+        (
+            r#"{"chemin":"\/tmp\/a <Zorglub>\/x"}"#,
+            r#"{"chemin":"<réseau>"}"#,
+        ),
+        (r"\/tmp\/@zorglub : absent", "<réseau> : absent"),
+        (r#"\/media\/zorglub\/Disque \"Vouivre\"\/x : lu"#, "<réseau> : lu"),
+        (r"\/Users\/zorglub\/Capture 10:30:00 Vouivre.png", "<réseau>"),
+        (r"\/dev\/disk\/by-label\/Zorglub : absent", "<réseau> : absent"),
+        (r"~\/Capture 10:30:00 Vouivre.png : lu", "<chemin> : lu"),
+        (r"~\/@zorglub", "<chemin>"),
+        (r"a\b'\/tmp\/Capture 10:30:00 Vouivre.png", "<chemin>"),
+    ]);
+}
+
+/// Un chemin de Windows écrit avec des `/`, tout ou en partie, garde ses règles : un `:` suivi d'un
+/// chiffre y est un numéro de ligne.
+#[test]
+fn un_chemin_de_windows_aux_barres_d_unix_garde_ses_regles() {
+    verifier(&[
+        (r"src\app/run/mod.rs:12:5 erreur", "<chemin>:12:5 erreur"),
+        (r"C:\Mes docs/tmp/x:12 panne", r"C:\…:12 panne"),
+        ("%APPDATA%/var/x:12:30 panne", r"%APPDATA%\…:12:30 panne"),
+        (r"%APPDATA%\a/var/x:12:30 panne", r"%APPDATA%\…:12:30 panne"),
+        ("//nas/partage/x:12 panne", "<réseau>:12 panne"),
+        // Un pourcentage n'est pas une variable.
+        ("100%/tmp/x <Zorglub>/y", "100%<chemin>"),
+        ("a%, 100%/tmp/x <Zorglub>/y", "a%, 100%<chemin>"),
+    ]);
+}
+
+/// Un dossier connu, de Windows ou du réseau, garde ses règles lui aussi.
+#[test]
+fn un_dossier_connu_de_windows_garde_ses_regles() {
+    use journal_commun_coeur::Caches;
+    use journal_commun_coeur::nettoyage::DossierDuProfil;
+    let mut c = Caches::default();
+    c.dossier(r"C:\Comptes\zorglub", DossierDuProfil::Profil);
+    c.dossier("//nas/zorglub", DossierDuProfil::Itinerant);
+    c.dossier("/foyer/zorglub", DossierDuProfil::Local);
+    for (dit, attendu) in [
+        (r"C:\Comptes\zorglub\x:12 panne", r"%USERPROFILE%\…:12 panne"),
+        ("C:/Comptes/zorglub/x:12 panne", r"%USERPROFILE%\…:12 panne"),
+        ("//nas/zorglub/x:12 panne", "<réseau>:12 panne"),
+        ("/foyer/zorglub/x:12 Vouivre : lu", r"%LOCALAPPDATA%\… : lu"),
+        (r"\/foyer\/zorglub\/x:12 Vouivre : lu", "<réseau> : lu"),
+    ] {
+        let lu = journal_commun_coeur::nettoyer(dit, &c, &super::sel());
+        assert_eq!(lu.texte(), attendu, "{dit:?}");
+    }
+}
+
+/// L'adresse d'un fichier d'Unix part entière, sous n'importe quel dossier ; celle d'un fichier de
+/// Windows ou d'un serveur s'arrête comme une adresse Web.
+#[test]
+fn l_adresse_d_un_fichier_d_unix_disparait() {
+    verifier(&[
+        ("file:///data/Mon Disque/x : absent", "<adresse> : absent"),
+        ("file:///System/a <Zorglub>/x", "<adresse>"),
+        ("file:///@zorglub/Mon Disque/x", "<adresse>"),
+        ("trash:///Mon Disque Zorglub, x : absent", "<adresse> : absent"),
+        ("\"file:///data/Zorglub\", vide", "\"<adresse>\", vide"),
+        ("file:///C:/a/x.rs:12 panne", "<adresse> panne"),
+        ("file:///c%3A/a/x.rs panne", "<adresse> panne"),
+        ("file:////nas/a/x panne", "<adresse> panne"),
+        ("file:/// panne", "<adresse> panne"),
+        ("https://exemple.example/a panne", "<adresse> panne"),
     ]);
 }
 
@@ -688,6 +765,12 @@ fn ce_qui_se_lit_encore_d_un_chemin_d_unix() {
         ("~zorglub/x absent", "~zorglub/x absent"),
         ("$HOME/Zorglub/x absent", "$HOME/Zorglub/x absent"),
         ("${HOME}/Zorglub/x absent", "${HOME}/Zorglub/x absent"),
+        ("$(HOME)/Zorglub/x absent", "$(HOME)/Zorglub/x absent"),
+        ("%h/Zorglub/x absent", "%h/Zorglub/x absent"),
+        (
+            "$XDG_RUNTIME_DIR/Zorglub absent",
+            "$XDG_RUNTIME_DIR/Zorglub absent",
+        ),
         ("Documents/Zorglub/plan.txt lu", "Documents/Zorglub/plan.txt lu"),
         ("../Zorglub/plan.txt lu", "../Zorglub/plan.txt lu"),
         ("./~/zorglub lu", "./~/zorglub lu"),
@@ -699,6 +782,41 @@ fn ce_qui_se_lit_encore_d_un_chemin_d_unix() {
             "/System/Volumes/Data/Users/zorglub/x absent",
             "/System/Volumes/Data/Users/zorglub/x absent",
         ),
+        // Le nom d'un disque, d'un appareil ou d'un réseau, hors des racines.
+        ("/dev/vg-zorglub/racine absent", "/dev/vg-zorglub/racine absent"),
+        ("/dev/cu.Zorglub absent", "/dev/cu.Zorglub absent"),
+        (
+            "/etc/wireguard/zorglub.conf absent",
+            "/etc/wireguard/zorglub.conf absent",
+        ),
+        (
+            "/etc/wpa_supplicant/zorglub.conf absent",
+            "/etc/wpa_supplicant/zorglub.conf absent",
+        ),
+        (
+            "/etc/cups/ppd/Zorglub.ppd absent",
+            "/etc/cups/ppd/Zorglub.ppd absent",
+        ),
+        // Aucun `/`.
+        (
+            "run-media-zorglub-Vouivre.mount absent",
+            "run-media-zorglub-Vouivre.mount absent",
+        ),
+        (
+            r"dev-disk-by\x2dlabel-Zorglub.device absent",
+            r"dev-disk-by\x2dlabel-Zorglub.device absent",
+        ),
+        (
+            "Macintosh HD:Users:zorglub:x absent",
+            "Macintosh HD:Users:zorglub:x absent",
+        ),
+        (
+            "mtp:host=Telephone_de_Zorglub absent",
+            "mtp:host=Telephone_de_Zorglub absent",
+        ),
+        ("-I/home/zorglub/x", "-I/home/zorglub/x"),
+        ("-L/tmp/zorglub/x", "-L/tmp/zorglub/x"),
+        ("[32m/home/zorglub/x", "[32m/home/zorglub/x"),
         ("mot/home/zorglub/x absent", "mot/home/zorglub/x absent"),
         ("mot//tmp/zorglub/x absent", "mot//tmp/zorglub/x absent"),
         ("%2Fhome%2Fzorglub%2Fx absent", "%2Fhome%2Fzorglub%2Fx absent"),
@@ -720,7 +838,19 @@ fn ce_qui_se_lit_encore_d_un_chemin_d_unix() {
         ("/tmp/a<Zorglub", "<chemin><Zorglub"),
         ("/tmp/a|Zorglub", "<chemin>|Zorglub"),
         ("/tmp/» Zorglub", "<chemin>» Zorglub"),
+        // Les règles de Windows : un `:` et un chiffre, un signe.
+        (r"\tmp\a:30 Zorglub", "<chemin>:30 Zorglub"),
+        (r"\tmp\a\Mon Zorglub.txt", "<chemin> Zorglub.txt"),
+        (r"\tmp\a <Zorglub>\x", r"<chemin> <Zorglub>\x"),
+        ("//usr/share/x 10:30:00 Zorglub", "<réseau>:30:00 Zorglub"),
+        (r"a\b/tmp/x 10:30:00 Zorglub", "<chemin>:30:00 Zorglub"),
+        ("%TEMP%/var/x 10:30:00 Zorglub", r"%TEMP%\…:30:00 Zorglub"),
         // Ce que le chemin emporte avec lui.
+        (
+            r#"{"chemin":"/home/zorglub/x","erreur":"lecture/écriture refusée"}"#,
+            r#"{"chemin":"%USERPROFILE%\…"}"#,
+        ),
+        (r"C:\Mes docs (a)/tmp/x:12 panne", r"C:\…"),
         ("GET /run/status 404", "GET <chemin>"),
         ("/tmp/x.rs:12:5: panne", "<chemin>: panne"),
         ("/tmp/x.rs:12:5 panne", "<chemin>"),

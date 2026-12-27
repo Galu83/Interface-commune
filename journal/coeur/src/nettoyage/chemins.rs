@@ -113,7 +113,7 @@ pub(super) fn fin(c: &[char], i: usize) -> usize {
 /// Où finit le chemin d'Unix qui commence en `i`. Là, tout signe peut être dans un nom : un `"` ou un
 /// `:` n'arrête rien tant qu'un `/` suit dans la phrase, qui finit à un `:` suivi d'un blanc. Dans le
 /// dernier nom, un signe de fin arrête ; avant la première lettre de ce nom, il en fait partie.
-fn fin_d_unix(c: &[char], i: usize) -> usize {
+pub(super) fn fin_d_unix(c: &[char], i: usize) -> usize {
     let dur = |j: &usize| match a(c, *j) {
         ':' => vide(a(c, j + 1)),
         ' ' => ecrit(c, *j, " (os error"),
@@ -132,8 +132,15 @@ fn fin_d_unix(c: &[char], i: usize) -> usize {
 }
 
 /// Un blanc, ou la fin du texte.
-fn vide(x: char) -> bool {
+pub(super) fn vide(x: char) -> bool {
     x.is_whitespace() || x == '\0'
+}
+
+/// Les `/` de la suite de séparateurs qui commence en `i`. Un chemin d'Unix en a un, même écrit `\/`
+/// (le JSON de certains programmes) ; un chemin de Windows n'en a pas, ou deux (`//nas/partage`).
+fn barres(c: &[char], i: usize) -> usize {
+    let suite = entre(c, i, tant_que(c, i, separe));
+    suite.iter().filter(|x| **x == '/').count()
 }
 
 /// Où finit l'adresse IPv6 d'un serveur, écrite entre crochets à `i` (`[2001:db8::1]`).
@@ -153,7 +160,8 @@ pub(super) fn dossier_connu(c: &[char], i: usize, caches: &Caches) -> Option<(us
         if lettre(a(c, apres)) {
             return None; // un nom plus long qui commence pareil
         }
-        let unix = a(c, debut) == '/' && !separe(a(c, debut + 1));
+        // Le second `/` de `//nas/partage` n'en commence pas un.
+        let unix = barres(c, debut) == 1 && !separe(avant(c, debut));
         let fin = if unix { fin_d_unix(c, apres) } else { fin(c, apres) };
         Some(remplace(c, apres, fin, quoi.marque()))
     })
@@ -239,7 +247,7 @@ fn sans_lecteur(c: &[char], i: usize) -> Option<(usize, String)> {
         return None;
     }
     let nom = tant_que(c, i, separe);
-    if let Some(p) = profil(c, nom, a(c, i) == '/') {
+    if let Some(p) = profil(c, nom, barres(c, i) > 0) {
         return Some(p);
     }
     let apres = suit_mot(c, nom, "device").filter(|fin| separe(a(c, *fin)))?;
@@ -268,8 +276,7 @@ fn fin_du_mot(c: &[char], i: usize) -> usize {
 /// Un chemin qui ne part pas d'un lecteur : `~/…`, `/mnt/…`, ou un mot à deux `\` ou plus.
 fn relatif(c: &[char], i: usize) -> Option<usize> {
     let x = avant(c, i);
-    // Un signe devant (`'/mnt/…`, `./tmp/…`) n'empêche pas un chemin d'Unix ; un mot, si (`src/var/x`).
-    if debut_de_mot(c, i) && !separe(x) && (chez_soi(c, i) || a(c, i) == '/' && sous_une_racine(c, i)) {
+    if commence_d_unix(c, i) {
         return Some(fin_d_unix(c, i));
     }
     if de_chemin(x) || separe(x) {
@@ -302,23 +309,40 @@ fn dernier_dossier(c: &[char], i: usize, fin_lue: usize) -> usize {
         return fin_lue;
     }
     let bout = fin(c, fin_lue);
-    // Une suite de séparateurs se regarde une fois, à son début : une ligne peut en être pleine.
-    let d_unix = |j: usize| {
-        let debut = separe(a(c, j)) && !separe(avant(c, j));
-        debut && entre(c, j, tant_que(c, j, separe)).contains(&'/') && sous_une_racine(c, j)
-    };
-    if (i..fin_lue).any(d_unix) {
+    if (i..fin_lue).any(|j| commence_d_unix(c, j)) {
         bout.max(fin_d_unix(c, i))
-    } else if separateurs(c, fin_lue, bout) > 0 {
+    } else if (i..fin_lue).any(|j| racine_d_unix(c, j)) || separateurs(c, fin_lue, bout) > 0 {
         bout
     } else {
         fin_lue
     }
 }
 
+/// Un chemin d'Unix commence-t-il en `i` ? Un signe devant (`'/mnt/…`, `./tmp/…`) ne l'empêche pas ; un
+/// mot, si (`src/var/x`), et une variable de Windows aussi (`%APPDATA%/var/x`).
+fn commence_d_unix(c: &[char], i: usize) -> bool {
+    debut_de_mot(c, i)
+        && !separe(avant(c, i))
+        && (chez_soi(c, i) || racine_d_unix(c, i))
+        && !derriere_une_variable(c, i)
+}
+
+/// `/mnt/…`, au début d'une suite de séparateurs : elle se regarde une fois, une ligne peut en être
+/// pleine.
+fn racine_d_unix(c: &[char], i: usize) -> bool {
+    separe(a(c, i)) && !separe(avant(c, i)) && barres(c, i) > 0 && sous_une_racine(c, i)
+}
+
+/// `%NOM%` finit-il en `i` ?
+fn derriere_une_variable(c: &[char], i: usize) -> bool {
+    let debut = i.saturating_sub(VARIABLE_MAX + 2);
+    let ouvrant = || (debut..i.saturating_sub(1)).rev().find(|j| a(c, *j) == '%');
+    avant(c, i) == '%' && ouvrant().and_then(|j| entre_pourcents(c, j)) == Some(i)
+}
+
 /// `~/…` : le dossier personnel d'Unix ; le nom derrière commence par n'importe quel signe.
 fn chez_soi(c: &[char], i: usize) -> bool {
-    a(c, i) == '~' && a(c, i + 1) == '/' && !vide(a(c, tant_que(c, i + 1, separe)))
+    a(c, i) == '~' && barres(c, i + 1) > 0 && !vide(a(c, tant_que(c, i + 1, separe)))
 }
 
 /// `/mnt/…` et les autres [`RACINES`] d'Unix : le nom derrière commence par n'importe quel signe.

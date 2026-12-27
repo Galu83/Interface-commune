@@ -171,26 +171,44 @@ Dit franchement :
   - un dossier ou un fichier que rien ne dit être un chemin : un seul `\` et aucun autre dans la
     phrase (`dossier\x`, et `'~\dossier'` entre apostrophes), un chemin depuis la racine dont le premier
     dossier a un blanc (`\Mon dossier\x`) ;
+  - la fin du **dernier** nom d'un chemin de Windows sans lecteur, derrière son premier blanc :
+    `Documents\x\Mon plan.txt` devient `<chemin> plan.txt` (rien ne dit où ce nom finit et où la phrase
+    reprend ; un nom suivi d'un autre `\` part en entier) ;
   - **un chemin d'Unix**, dans les formes qui suivent, et elles seules à notre connaissance (figées par
     `ce_qui_se_lit_encore_d_un_chemin_d_unix`, `journal/coeur/tests/essais/chemins.rs`) :
     - *en entier*, le dossier personnel écrit autrement que `~/` ou `/home/` : `~nom/x`, `$HOME/x`,
-      `${HOME}/x` ;
+      `${HOME}/x`, `$(HOME)/x`, `%h/x`, `$XDG_RUNTIME_DIR/x` ;
     - *en entier*, un chemin relatif : `Documents/x`, `../x`, `./~/x` ;
     - *en entier*, un chemin hors des dossiers de `RACINES` : `/usr/x`, `/etc/x` (sauf
-      `/etc/NetworkManager`), `/dev/x` (sauf les noms de disques et d'appareils de `RACINES`), `/proc/x`,
-      `/sys/x`, et tout dossier posé à la racine du disque (`/donnees/x`), même s'il mène à un profil
-      (`/usr/home/nom`, `/System/Volumes/Data/Users/nom` d'un Mac) ;
+      `/etc/NetworkManager`), `/dev/x` (sauf les dossiers de `RACINES` : `/dev/disk/by-…`,
+      `/dev/mapper`…), `/proc/x`, `/sys/x`, et tout dossier posé à la racine du disque (`/donnees/x`), même s'il mène à un profil
+      (`/usr/home/nom`, `/System/Volumes/Data/Users/nom` d'un Mac), et même s'il porte le nom d'un
+      disque, d'un appareil ou d'un réseau : `/dev/vg-nom/x`, `/dev/cu.nom`, `/etc/wireguard/nom.conf`,
+      `/etc/wpa_supplicant/x`, `/etc/cups/ppd/nom.ppd` ;
+    - *en entier*, un chemin écrit sans aucun `/` : une unité de systemd
+      (`run-media-nom-Disque.mount`, `dev-disk-by\x2dlabel-Disque.device`), l'écriture à deux-points d'un Mac
+      (`Macintosh HD:Users:nom:x`), le nom d'un partage seul (`mtp:host=Telephone_de_nom`) ;
     - *en entier*, un chemin dont les `/` sont codés (`%2Fhome%2Fnom`), ou dont le premier dossier connu est
       suivi d'un blanc (`/tmp/ x/y`, `/home/ x/y`) : c'est la phrase qui reprend ;
-    - *en entier*, un dossier connu collé à un mot : `mot/home/x`, `mot//tmp/x` ;
+    - *en entier*, un dossier connu collé à une lettre ou à un chiffre : `mot/home/x`, `mot//tmp/x`,
+      `-I/home/x`, `-L/tmp/x`, ou la couleur d'un terminal (`[32m/home/x`) ;
     - *la fin*, derrière un blanc, d'une adresse qui n'a pas trois `/` :
-      `file://localhost/media/nom/Mon Disque/x` devient `<adresse> Disque/x` (`file:///…` part en entier) ;
+      `file://localhost/media/nom/Mon Disque/x` devient `<adresse> Disque/x` (`file:///media/nom/Mon Disque/x`
+      part en entier, sous tout dossier) ;
     - *la fin*, derrière ce qui finit la phrase, même dans un nom : `:` et un blanc (`/tmp/Projet: x/y`),
       ` (os error`, une tabulation ou un retour à la ligne ;
     - *la fin*, derrière un `"`, `<`, `>`, `|` ou `»` du **dernier** nom : `/tmp/Disque "x"` devient
       `<chemin> "x"`. Suivi d'un `/` dans la même phrase, ce signe n'arrête rien ;
-    - *la fin*, derrière `:` et un chiffre, si le dossier d'Unix est écrit avec des `\` (`\tmp\x:12 y`) :
-      il suit les règles de Windows ;
+    - *la fin*, derrière `:` et un chiffre, `"`, `<`, `>`, `|` ou `»`, d'un chemin qui suit les règles de
+      Windows : un dossier d'Unix écrit avec des `\` seuls (`\tmp\x:12 y`, et le blanc de son dernier nom ; `\/tmp\/x`, l'écriture du JSON,
+      part en entier), un chemin qui commence par deux `/` hors de `RACINES` (`//usr/share/x 10:30:00 y`),
+      une racine d'Unix collée à un mot dans un chemin de Windows (`a\b/tmp/x 10:30:00 y`) ou derrière une
+      variable de Windows (`%TEMP%/var/x 10:30:00 y`) ;
+    - à l'inverse, **un chemin d'Unix emporte la phrase qui le suit** jusqu'à un `:` et un blanc, dès qu'un `/`
+      vient plus loin, même derrière un guillemet : `{"chemin":"/home/nom/x","erreur":"lecture/écriture"}`
+      devient `{"chemin":"%USERPROFILE%\…"}`. Rien ne se lit de trop ; c'est l'erreur qui manque. Un chemin de
+      Windows qui contient une racine d'Unix derrière un signe fait de même (`C:\Mes docs (a)/tmp/x:12 panne`
+      devient `C:\…`) ;
   - un numéro derrière un nom déjà caché qui contient le mot qui l'annonce, s'il ne ressemble pas à un
     numéro (`D:\Série : ABC`, `nas-serial.example.com : ABC`) : sans cela, l'erreur écrite là ne se
     lirait plus ;

@@ -319,6 +319,63 @@ fn le_volet_redemande_avant_sa_fermeture_reste() {
     assert!(!v.liens.fermer.load(Ordering::Acquire), "il se fermerait");
 }
 
+/// C-123 (A16-5) : le logiciel demande le volet, puis un clic sur l'icône le ferme avant que la
+/// demande soit lue : la dernière volonté gagne, il ne se rouvre pas et ne reste pas.
+#[test]
+fn un_clic_venu_apres_la_demande_du_logiciel_ferme() {
+    let icone = [10, 10, 42, 42];
+    let ctx = egui::Context::default();
+    let demande_puis_clic = |v: &Volet, demandes: &crate::fenetres::Demandes| {
+        let demande = Instant::now();
+        let a = ouvrir_le_volet(&v.liens, demandes, icone, None, demande);
+        assert_eq!(a, Aiguillage::Envoye);
+        let clic = demande + Duration::from_millis(5);
+        let a = envoyer_le_clic(&v.liens, demandes, Surface::Volet, icone, None, clic);
+        assert_eq!(a, Aiguillage::Rien);
+        clic
+    };
+
+    // Montré ; un premier clic le ferme, le logiciel le redemande, un second clic le ferme.
+    let (demandes, reception) = canal();
+    let (mut v, _) = volet(&reception, montree(Surface::Volet));
+    v.liens.mettre(Ouvert::Surface(Surface::Volet));
+    v.liens.fermer_la_fenetre();
+    demande_puis_clic(&v, &demandes);
+    // La lecture, sans la suite (la fenêtre de l'essai n'existe pas pour Windows).
+    v.lire(&ctx);
+    assert!(v.liens.fermer.load(Ordering::Acquire), "le second clic est perdu");
+
+    // Pendant le fondu : l'ouverture demandée est annulée par le clic.
+    let (demandes, reception) = canal();
+    let (mut v, _) = volet(&reception, montree(Surface::Volet));
+    v.effets = true;
+    v.liens.mettre(Ouvert::Surface(Surface::Volet));
+    v.commencer_fermeture(&ctx, None);
+    assert!(matches!(v.etape, Etape::Fermeture { .. }), "pas de fondu");
+    let clic = demande_puis_clic(&v, &demandes);
+    v.lire(&ctx);
+    assert!(
+        v.liens.fermer.load(Ordering::Acquire),
+        "le clic du fondu est perdu"
+    );
+
+    // Une demande faite après ce clic le rouvre ; l'autre surface aussi, quel que soit l'ordre.
+    v.liens
+        .lire_l_ouverture(Surface::Volet, clic + Duration::from_millis(5));
+    assert!(!v.liens.fermer.load(Ordering::Acquire), "un vieux clic ferme");
+    v.liens.lire_l_ouverture(Surface::Volet, clic);
+    assert!(
+        !v.liens.fermer.load(Ordering::Acquire),
+        "le clic même qui ouvre ferme"
+    );
+    v.liens
+        .lire_l_ouverture(Surface::Menu, clic - Duration::from_millis(5));
+    assert!(
+        !v.liens.fermer.load(Ordering::Acquire),
+        "le clic du volet ferme le menu"
+    );
+}
+
 /// Une image entière de la fenêtre (`eframe::App::ui`), sans fenêtre Windows, avec un clic demandé
 /// sur l'interrupteur du volet ; à la première image, il n'existe pas encore.
 fn image_avec_clic(v: &mut Volet, ctx: &egui::Context, interrupteur: Option<NodeId>) -> Option<NodeId> {

@@ -1,8 +1,9 @@
 //! Les adresses : Web, courriel, IPv4, IPv6, matérielles (réseau et Bluetooth). Toutes
 //! deviennent `<adresse>`.
 
+use super::chemins::{fin_d_unix, lecteur, vide};
 use super::marques::ADRESSE;
-use crate::texte::{a, avant, blanc_de_ligne, entre, lettre, tant_que};
+use crate::texte::{a, avant, blanc_de_ligne, entre, lettre, separe, suit_mot, tant_que};
 
 /// Le nom le plus long d'un protocole (`https`) cherché devant `://`.
 const PROTOCOLE_MAX: usize = 32;
@@ -81,7 +82,20 @@ fn web(c: &[char], i: usize) -> Option<usize> {
         return None;
     }
     let fin = fin_d_adresse(c, debut);
+    let fin = if un_fichier_d_unix(c, debut) {
+        fin.max(fin_d_unix(c, debut))
+    } else {
+        fin
+    };
     (fin > debut).then_some(fin)
+}
+
+/// Après `://`, un chemin d'Unix (`file:///data/Mon Disque/x`) : ses noms ont des blancs et des signes.
+/// Un lecteur (`file:///C:/…`, `file:///c%3A/…`) et un serveur (`file:////nas/…`) sont de Windows.
+fn un_fichier_d_unix(c: &[char], i: usize) -> bool {
+    let nom = i + 1;
+    let code = a(c, nom).is_ascii_alphabetic() && suit_mot(c, nom + 1, "%3a").is_some();
+    a(c, i) == '/' && !separe(a(c, nom)) && !vide(a(c, nom)) && !lecteur(c, nom) && !code
 }
 
 /// Où finit une adresse Web : la ponctuation de la phrase n'en est pas.

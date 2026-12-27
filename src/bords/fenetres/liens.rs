@@ -104,6 +104,7 @@ pub(crate) fn aiguiller_le_clic(
     let phrase = phrase_du_clic(surface, brute, finale);
     let aiguillage = match finale {
         DecisionDuClic::Fermer => {
+            *verrou(&liens.clic_qui_ferme) = Some((clic, surface));
             liens.fermer_la_fenetre();
             Aiguillage::Rien
         }
@@ -183,6 +184,9 @@ pub struct Liens {
     /// Quand le volet ou le petit menu s'est fermé, et lequel (un clic sur l'icône qui vient
     /// de le fermer, par la perte du focus, ne le rouvre pas).
     pub(crate) ferme_a: Mutex<Option<(Instant, Surface)>>,
+    /// Le dernier clic sur l'icône qui a demandé une fermeture, et de quelle surface : venu après une
+    /// demande d'ouverture pas encore lue, il l'annule ([`Liens::lire_l_ouverture`]).
+    clic_qui_ferme: Mutex<Option<(Instant, Surface)>>,
     /// La fenêtre du volet et du petit menu, prête et cachée (0 : pas prête). Le fil
     /// principal la montre lui-même au clic, encore transparente, pour qu'elle se dessine
     /// tout de suite.
@@ -318,6 +322,13 @@ impl Liens {
     pub fn fermer_la_fenetre(&self) {
         self.fermer.store(true, Ordering::Release);
         self.redessiner();
+    }
+
+    /// Une demande d'ouverture de `surface`, faite à `demande`, est lue. La dernière volonté gagne :
+    /// elle efface la fermeture demandée avant elle, jamais celle d'un clic venu après (A16-5).
+    pub(super) fn lire_l_ouverture(&self, surface: Surface, demande: Instant) {
+        let apres = verrou(&self.clic_qui_ferme).is_some_and(|(quand, s)| s == surface && quand > demande);
+        self.fermer.store(apres, Ordering::Release);
     }
 
     /// Les Paramètres ouverts passent devant.

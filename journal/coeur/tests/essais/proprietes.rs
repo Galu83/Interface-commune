@@ -23,7 +23,7 @@ const DECLENCHEURS: [(&str, &[&str]); 6] = [
 ];
 
 /// D'autres morceaux, que les règles reconnaissent en partie.
-const MOTS: [&str; 46] = [
+const MOTS: [&str; 48] = [
     "exemple",
     "POSTE",
     "poste-invente",
@@ -50,6 +50,8 @@ const MOTS: [&str; 46] = [
     "/dev/disk/",
     "/etc/NetworkManager/",
     "~/",
+    r"\/tmp\/",
+    "file:///",
     "var",
     "opt",
     "dev",
