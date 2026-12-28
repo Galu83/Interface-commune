@@ -140,7 +140,25 @@ fn un_groupe_jamais_referme_part_jusqu_au_bout() {
         ("\"SN\", (4C53, (0001) ; zorglub\nfin", "\"SN\", (#*\nfin"),
         (r#""--token", ["ab", "cd : zorglub"#, r##""--token", [#*"##),
         ("\"serial\", (4C53, serial\nzorglub", "\"serial\", (#* serial\n#*"),
+        // La fin d'un autre mot (`xserial`) n'arrête pas le groupe.
+        ("\"serial\", (4C53 xserial\nzorglub", "\"serial\", (#*\n#*"),
         ("\"--token\", [\"ab\", --token:\nzorglub", "\"--token\", [#*\n#*"),
+    ]);
+}
+
+/// Un `|`, un tiret long, une flèche, ce qui referme la liste ou une fin de ligne finit la valeur : ce qui
+/// suit se lit, même un nombre.
+#[test]
+fn ce_qui_suit_un_groupe_referme_se_lit() {
+    verifier(&[
+        (r#""SN", (usb) | erreur 1234"#, r##""SN", (#*) | erreur 1234"##),
+        (r#""SN", (usb) – disque plein"#, r##""SN", (#*) – disque plein"##),
+        (r#""SN", (usb) — disque plein"#, r##""SN", (#*) — disque plein"##),
+        (r#""SN", (usb) → disque plein"#, r##""SN", (#*) → disque plein"##),
+        (r#"<"SN", (usb)>; reste"#, r##"<"SN", (#*)>; reste"##),
+        (r#"«"SN", (usb)»; reste"#, r##"«"SN", (#*)»; reste"##),
+        (r#"“"SN", (usb)”; reste"#, r##"“"SN", (#*)”; reste"##),
+        ("\"SN\", (usb) :\nerreur 1234", "\"SN\", (#*) :\nerreur 1234"),
     ]);
 }
 
@@ -162,6 +180,7 @@ fn la_suite_d_un_groupe_part_avec_lui() {
         ("(usb) \"4C53\"", &["4C53"]),
         ("(usb) \"zorglub\"", &["zorglub"]),
         ("(usb)'zorglub'", &["zorglub"]),
+        ("(usb) \"; 4C530001234", &["4C530001234"]),
         ("[usb] `zorglub`) : fin", &["zorglub"]),
         ("(usb) (zorglub)", &["zorglub"]),
         ("(usb) : 4C530001234", &["4C530001234"]),
@@ -249,6 +268,16 @@ fn ce_qui_se_lit_encore_pres_d_un_groupe() {
         r#"["--token=", "zorglub"]"#,
         r#"["Numéro de série :", "4C53zorglub"]"#,
         r#""SN", (usb) : voir le zorglub"#,
+        // Derrière un guillemet typographique vide, avec ou sans virgule.
+        r#""SN", «» 4C53zorglub"#,
+        r#""SN", “” 4C53zorglub"#,
+        r#""--token", «» zorglub"#,
+        "SN: «» 4C53zorglub",
+        "SN “” 4C53zorglub",
+        // Coupé par un `;` : un chemin a pris le premier mot annonceur, et le second s'arrête là.
+        r#"D:\\Clé ("clé", "n° 4C53; zorglub")"#,
+        // Un second mot annonceur, suivi d'un groupe vide.
+        "'SN', S.N.() 4C53zorglub",
     ] {
         let lu = propre(forme);
         assert!(lu.contains("zorglub"), "{forme:?} se cache : {lu:?}");

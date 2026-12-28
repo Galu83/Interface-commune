@@ -38,8 +38,9 @@ trois blocs du bord (ils touchent à Windows ou au disque).
 - **Entrées / sorties** : un message, les noms à cacher et le sel → le message nettoyé.
 - **Touche le système ?** : non.
 - **Test sans matériel** : un tableau de lignes inventées, et des lignes tirées au hasard (« rien
-  de ce qui devait disparaître ne survit », « nettoyer deux fois ne change plus rien », « aucune
-  ligne ne fait planter ni traîner »).
+  de ce qui devait disparaître ne survit », « nettoyer deux fois ne change plus rien », sauf de
+  rares lignes dites dans `docs/SECURITE.md`, « Ce qui n'est pas couvert », « aucune ligne ne fait
+  planter ni traîner »).
 
 Il retire d'abord les lettres qu'on ne voit pas (elles couperaient un nom en deux). Puis **il repère
 tout, et remplace ensuite, en une fois** :

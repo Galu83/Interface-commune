@@ -66,6 +66,8 @@ fn ce_qui_reste_autour_du_secret_d_une_option() {
         ("app --password \"zorg lub\" fin", "app --password \"#*\" fin"),
         ("app --token 'zorg;lub' fin", "app --token '#*' fin"),
         ("app --token:\nzorglub", "app --token:\n#*"),
+        // Ce qui ferme, collé au nom, reste.
+        ("(--token) zorglub", "(--token) #*"),
         // Un mot qui annonce toujours le fait aussi en option.
         ("app --serial\nzorglub", "app --serial\n#*"),
         ("app -key()4C530001234", "app -key#*"),
@@ -95,6 +97,31 @@ fn ce_qui_reste_autour_du_secret_d_une_option() {
             "<chemin>: #*",
         ),
     ]);
+}
+
+/// Chaque signe que `docs/SECURITE.md` cite peut précéder le nom d'une option, fermé ou non derrière lui.
+#[test]
+fn une_option_se_reconnait_derriere_chaque_signe_annonce() {
+    for (devant, derriere) in [
+        ("\"", "\""),
+        ("'", "'"),
+        ("`", "`"),
+        ("(", ")"),
+        ("[", "]"),
+        ("{", ""),
+        (",", ""),
+        (";", ""),
+        ("=", ""),
+        ("|", ""),
+    ] {
+        for forme in [
+            format!("{devant}--token zorglub"),
+            format!("{devant}--token{derriere} zorglub"),
+            format!("app {devant}--token{derriere}: zorglub"),
+        ] {
+            rien_ne_reste(&forme, &["zorglub"]);
+        }
+    }
 }
 
 /// Un mot annonceur derrière un tiret n'est une option que si un blanc, ou ce qui ouvre une valeur,
@@ -196,6 +223,9 @@ fn la_virgule_d_une_liste_annonce_la_valeur_qui_suit() {
             r##"["--serial", "#*", "--verbose"]"##,
         ),
         ("SN, port 4", "SN, port 4"),
+        // Détachée du mot par un blanc, la virgule part avec la valeur.
+        ("SN , 4C530001234", "SN #*"),
+        ("SN ,(;", "SN #*;"),
     ]);
 }
 
@@ -292,6 +322,8 @@ fn ce_qui_se_lit_encore_pres_d_une_option() {
         "--password=[ab] zorglub",
         "--serial (usb) : zorglub",
         "--token&zorglub",
+        "{--token} zorglub",
+        "--token=“” zorglub",
         "--token%20zorglub",
         r#"{"key":"--token","value":"zorglub"}"#,
     ] {

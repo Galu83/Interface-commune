@@ -107,7 +107,8 @@ pub fn plantage_seul(fichier: &str, ligne: u32) -> Nettoye {
 }
 
 /// Le message nettoyé : `caches` dit les dossiers et les noms de ce PC à remplacer, `sel` entre
-/// dans les empreintes. Nettoyer un message déjà nettoyé ne change plus rien.
+/// dans les empreintes. Nettoyer un message déjà nettoyé ne change plus rien, sauf de rares lignes
+/// (`docs/SECURITE.md`, « Ce qui n'est pas couvert ») : une empreinte y change, rien ne se lit.
 pub fn nettoyer(texte: &str, caches: &Caches, sel: &Sel) -> Nettoye {
     let mut propre = visibles(texte);
     for _ in 0..PASSAGES {

@@ -707,3 +707,21 @@ fn un_mot_ou_un_nom_sans_fin_se_cache() {
         (&format!(r"D:\Clé\{} : disque plein", mot(1021)), r"D:\…"),
     ]);
 }
+
+/// Ce qui change encore au second nettoyage, comme `docs/SECURITE.md` le dit : le code seul change, rien
+/// ne se lit. Une forme corrigée un jour se retire des deux.
+#[test]
+fn ce_qui_change_encore_au_second_nettoyage() {
+    for ligne in [
+        r#"S/N:\4C53" série""#,
+        r#"S/N:\n4C53" série""#,
+        r#"S/N:\zorglub" série""#,
+    ] {
+        let une = propre(ligne);
+        let deux = propre(&une);
+        assert_ne!(une, deux, "corrigé : à retirer d'ici et du document");
+        assert_eq!(sans_codes(&une), r"S/N:\#*");
+        assert_eq!(sans_codes(&deux), r"S/N:\#*");
+        assert_eq!(propre(&deux), deux);
+    }
+}
