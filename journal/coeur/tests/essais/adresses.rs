@@ -57,6 +57,7 @@ fn un_courriel_disparait() {
         ("<a@b.cd.efg>", "<<adresse>>"),
         ("he\u{301}le\u{300}ne@example.com", "<adresse>"),
         ("nom@poste", "<adresse>"),
+        ("nom@mon-poste", "<adresse>"),
         // Un nom qui a l'air d'un serveur, et un mot annonceur dedans : l'adresse emporte tout.
         (r"Serno.-d.LU\to", "<adresse>"),
         ("s n.-à.eU D", "s <adresse>"),

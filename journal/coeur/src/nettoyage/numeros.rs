@@ -240,10 +240,11 @@ pub(super) struct Valeur {
 fn valeur_annoncee(c: &[char], i: usize) -> Option<Valeur> {
     let option = option(c, i);
     let a_l_option = option.and_then(|cle| valeur_d_une_option(c, cle));
-    // Un groupe derrière une option part en entier, même derrière un mot ordinaire (`"--api-key", (…)`).
-    // Sinon, le mot se lit d'abord comme sans tiret : à chaque passage, une option ne cache pas moins que
-    // lui. Sur le résultat entier, une exception : la marque d'un autre mot peut le faire annoncer au second
-    // passage, quand l'option a déjà pris sa valeur au premier (`docs/DECISIONS.md`, n° 31).
+    // Un groupe derrière une option part en entier, même derrière un mot ordinaire (`"--api-key", (…)`) ;
+    // ce qui le suit se lit alors, même si le mot sans tiret le cachait. Sinon, le mot se lit d'abord comme
+    // sans tiret : à ce passage, une option ne cache pas moins que lui. Au suivant, la marque d'un autre mot
+    // peut faire annoncer ce mot, ou celui que l'option a déjà pris pour valeur (`--cle number`) : les deux
+    // exceptions sont dans `docs/DECISIONS.md`, n° 31.
     let valeur = a_l_option
         .filter(|valeur| valeur.groupe)
         .or_else(|| valeur_d_un_annonceur(c, i))

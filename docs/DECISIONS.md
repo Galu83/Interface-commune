@@ -504,17 +504,24 @@ par `verifier-branche`.
     - L'exception du nom caché (`morceau_d_un_nom`) se demande avant de lire la valeur jusqu'au bout, et ne
       regarde que `RELUES` signes : le temps croissait comme le carré d'une ligne faite de noms courts à
       mot annonceur. Le prix : une erreur de plus de 1 024 signes sans `:` ni `=`, derrière un tel nom, part.
-    - À chaque passage, une option ne cache pas moins que le même mot sans tiret : il se lit d'abord comme
-      lui, et `valeur_d_une_option` ne fait qu'ajouter. Dans l'ordre inverse, `--numero (555) 000-0000` laissait
-      lire la fin. **Une exception, sur le résultat entier** (28 déc., audit n° 19, A19-3) : le mot sans tiret
-      n'annonce rien au premier passage, et la marque d'un autre mot de la ligne le fait annoncer au suivant ;
-      l'option, elle, a déjà pris une valeur au premier. `app cle number`, puis `zorglub --serial x` à la
-      ligne : la seconde ligne part en entier ; derrière `--cle`, `zorglub` se lit. De même sur une seule ligne :
-      `--cle "ab" zorglubserial--token`. Seul se lit ce qui vient après la valeur de l'option, jamais la
-      valeur. Le nettoyage ne change pas : sans l'autre mot, `zorglub` se lit des deux côtés, et c'est une
-      limite écrite. Un essai compare les deux au hasard, hors de cette exception
-      (`une_option_ne_cache_jamais_moins_que_le_mot`) ; un essai fixe la montre
-      (`une_option_a_deja_sa_valeur_quand_une_marque_fait_annoncer_le_mot`).
+    - Une option ne cache pas moins que le même mot sans tiret : il se lit d'abord comme lui, et
+      `valeur_d_une_option` ne fait qu'ajouter. Dans l'ordre inverse, `--numero (555) 000-0000` laissait
+      lire la fin. **Deux exceptions** (28 déc., audits n° 19, A19-3, et n° 20, A20-1) ; dans les deux, seul se
+      lit ce qui vient après la valeur de l'option, jamais la valeur :
+      - *dès le premier passage*, un groupe derrière la virgule d'une liste : il passe avant la lecture du mot
+        seul (plus bas). `app "cle", (4C530001234) : zorglub` part en entier ; derrière `"--cle"`, seul le
+        groupe part, et `zorglub` se lit, comme derrière `"SN"`. Avant (852a269), il partait ;
+      - *au second passage*, la marque d'un autre mot de la ligne fait annoncer un mot qui n'annonçait rien au
+        premier, alors que l'option a déjà pris sa valeur. `app cle number`, puis `zorglub --serial x` à la
+        ligne : la marque de `--serial` fait annoncer `number`, seul au bout de sa ligne, et la seconde
+        ligne part. Derrière `--cle`, ou toute option (`--token number`), `number` est la valeur, il est
+        déjà caché, et `zorglub` se lit. Dans `cle "ab" zorglubserial--token`, c'est `cle` lui-même qui annonce au
+        second passage. Le nettoyage ne change pas : sans l'autre mot, `zorglub` se lit des deux côtés, et
+        c'est une limite écrite.
+      Un essai compare les deux au hasard, hors de ces exceptions
+      (`une_option_ne_cache_jamais_moins_que_le_mot`) ; deux essais fixes les montrent
+      (`une_option_laisse_lire_ce_qui_suit_son_groupe`,
+      `une_option_a_deja_sa_valeur_quand_une_marque_fait_annoncer_le_mot`).
     - Un mot annonceur écrit dans le secret d'une option ne le coupe pas, sauf s'il annonce la ligne
       d'après : derrière un chemin,
       `morceau_d_un_nom` pourrait l'écarter, et la fin du secret se lirait

@@ -360,10 +360,27 @@ fn ce_qui_se_lit_encore_pres_d_une_option() {
     }
 }
 
-/// La seule fois où une option laisse lire ce que le même mot sans tiret cache (`docs/DECISIONS.md`,
-/// n° 31). Le mot sans tiret n'annonce rien non plus : c'est la marque d'un autre mot (`--serial x`), posée
-/// au premier passage, qui le fait annoncer au second. L'option, elle, a déjà pris sa valeur. Sans cet
-/// autre mot, les deux lignes se lisent.
+/// Une des deux fois où une option laisse lire ce que le même mot sans tiret cache (`docs/DECISIONS.md`,
+/// n° 31) : elle prend le groupe donné derrière la virgule d'une liste, et lui seul, dès le premier
+/// passage. Le mot ordinaire, lui, pèse toute la suite. Un mot qui annonce toujours fait comme l'option.
+#[test]
+fn une_option_laisse_lire_ce_qui_suit_son_groupe() {
+    verifier(&[
+        ("app \"cle\", (4C530001234) : zorglub", "app \"cle#*"),
+        (
+            "app \"--cle\", (4C530001234) : zorglub",
+            "app \"--cle\", (#*) : zorglub",
+        ),
+        (
+            "app \"SN\", (4C530001234) : zorglub",
+            "app \"SN\", (#*) : zorglub",
+        ),
+    ]);
+}
+
+/// L'autre fois. Au premier passage, `zorglub` se lit aussi sans tiret : c'est la marque d'un autre mot
+/// (`--serial x`) qui fait annoncer, au second, `cle`, ou `number` seul au bout de sa ligne. L'option, elle,
+/// a déjà pris sa valeur, `number` compris. Sans cet autre mot, les deux lignes se lisent.
 #[test]
 fn une_option_a_deja_sa_valeur_quand_une_marque_fait_annoncer_le_mot() {
     verifier(&[
@@ -371,6 +388,12 @@ fn une_option_a_deja_sa_valeur_quand_une_marque_fait_annoncer_le_mot() {
         (
             "app --cle number\nzorglub --serial x",
             "app --cle #*\nzorglub --serial #*",
+        ),
+        // C'est `number` qui annonce, pas `cle` : sans lui, ou derrière une autre option, rien ne change.
+        ("app number\nzorglub --serial x", "app number\n#*"),
+        (
+            "app --token number\nzorglub --serial x",
+            "app --token #*\nzorglub --serial #*",
         ),
         ("app cle number\nzorglub", "app cle number\nzorglub"),
         ("app --cle number\nzorglub", "app --cle #*\nzorglub"),

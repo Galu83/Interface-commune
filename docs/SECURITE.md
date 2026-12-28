@@ -357,17 +357,22 @@ Dit franchement :
       derrière la virgule d'une liste, `"--token", () secret`, `"--token", {} secret`, `"--token", «» secret`) ;
       de même la suite d'une
       parenthèse, d'un crochet ou d'un guillemet refermé (`--password=(ab) secret`, `--serial (usb) : secret`) ;
-    - dans deux de ces cas (la ligne suivante, la suite d'une valeur refermée), parfois plus que derrière
-      le même mot sans tiret : derrière `cle "ab" zorglubserial--token`, tout part ;
-      `--cle "ab" zorglubserial--token` laisse lire `zorglub`. De même `--cle number`, puis
-      `zorglub --serial x` à la ligne. Sans tiret, `cle` n'annonce rien au premier passage : c'est la
-      marque posée derrière un autre mot (`--token`, `--serial`) qui le fait annoncer au second. L'option,
-      elle, a déjà pris sa valeur, `"ab"` ou `number`. Seul se lit ce qui vient après cette valeur, jamais
-      la valeur elle-même. Avant ce changement (852a269), `zorglub` partait dans ces deux exemples, par ce
-      seul hasard ; mais la valeur, elle, se lisait dans le second (`number`), et dans
-      `--cle "ab" zorglub`, sans autre mot
-      (`une_option_a_deja_sa_valeur_quand_une_marque_fait_annoncer_le_mot`,
-      `journal/coeur/tests/essais/options.rs` ; audit n° 19, A19-3) ;
+    - dans trois de ces cas, parfois plus que derrière le même mot sans tiret. Seul se lit ce qui vient
+      après la valeur de l'option, jamais la valeur elle-même (`journal/coeur/tests/essais/options.rs`) :
+      - ce qui suit un groupe derrière la virgule d'une liste : derrière `"cle", (4C530001234) : zorglub`,
+        tout part ; `"--cle", (4C530001234) : zorglub` laisse lire `zorglub`, que 852a269 cachait. L'option
+        prend le groupe, et lui seul, comme le fait `"SN"` (`une_option_laisse_lire_ce_qui_suit_son_groupe` ;
+        audit n° 20, A20-1) ;
+      - la suite d'une valeur refermée : derrière `cle "ab" zorglubserial--token`, tout part ;
+        `--cle "ab" zorglubserial--token` laisse lire `zorglub`. Sans tiret, `cle` n'annonce rien au premier
+        passage ; la marque posée derrière `--token` le fait annoncer au second. L'option, elle, a déjà pris
+        `"ab"` ;
+      - la ligne suivante : `cle number`, puis `zorglub --serial x` à la ligne. La marque posée derrière
+        `--serial` y fait annoncer `number` (et non `cle`) au second passage. Derrière `--cle`, comme derrière
+        toute option (`--token number`), `number` est la valeur et il est déjà caché : `zorglub` se lit.
+      Dans les deux derniers exemples, `zorglub` partait avant ce changement (852a269), par ce seul hasard ;
+      mais la valeur, elle, se lisait dans `--cle number`, et dans `--cle "ab" zorglub`, sans autre mot
+      (`une_option_a_deja_sa_valeur_quand_une_marque_fait_annoncer_le_mot` ; audit n° 19, A19-3) ;
   - un numéro à la ligne suivante, si le mot est entre guillemets droits sans signe (`"SN"`, puis `4C53…`), ou si
     la première ligne finit par une ouverture, un second signe ou `;` (`S/N (`, `S/N: "`, `S/N = :`, `S/N;`) ;
   - à l'inverse, l'erreur derrière un groupe part si aucun signe ne l'en sépare
