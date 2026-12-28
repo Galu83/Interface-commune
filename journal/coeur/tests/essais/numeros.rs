@@ -729,3 +729,52 @@ fn ce_qui_change_encore_au_second_nettoyage() {
         assert_eq!(propre(&deux), deux);
     }
 }
+
+/// Un signe collé derrière le mot annonceur, qui ne le ferme pas et n'annonce rien, laisse lire la suite,
+/// comme `docs/SECURITE.md` le dit : tous les signes du clavier sont essayés, un signe corrigé un jour se
+/// retire des deux.
+#[test]
+fn ce_qui_se_lit_encore_derriere_un_signe_colle() {
+    const AU_CLAVIER: &str = "!$%&*+,/;?@^|}~";
+    let clavier = ('!'..='~').filter(char::is_ascii_punctuation);
+    for signe in clavier.chain("…•·–—™".chars()) {
+        let se_lit = !signe.is_ascii() || AU_CLAVIER.contains(signe);
+        for nom in ["serial", "numéro", "SN", "S/N", "api-key", "--token"] {
+            for suite in [" ", ": ", " : ", "=", ""] {
+                // Collé des deux côtés, `@` fait une adresse électronique, cachée.
+                if signe == '@' && suite.is_empty() {
+                    continue;
+                }
+                let texte = format!("vu {nom}{signe}{suite}4C530001234");
+                let lu = propre(&texte);
+                assert_eq!(lu.contains("4C530001234"), se_lit, "{texte:?} : {lu:?}");
+            }
+        }
+    }
+    for forme in [
+        "{serial} 4C53zorglub",
+        "{serial}: 4C53zorglub",
+        "{numéro}: 4C53zorglub",
+        "${SN}=4C53zorglub",
+        "**Serial**: 4C53zorglub",
+        "|serial|4C53zorglub|",
+        "**--token**: zorglub",
+        // `;` et `|` finissent un champ, même sans être collés.
+        "| Serial | 4C53zorglub |",
+        "S/N: | 4C53zorglub",
+        "S/N: ; 4C53zorglub",
+        "--token | zorglub",
+    ] {
+        let lu = propre(forme);
+        assert!(lu.contains("zorglub"), "{forme:?} se cache : {lu:?}");
+    }
+    for forme in [
+        r#"{"serial"}: 4C53zorglub"#,
+        "{serial: 4C53zorglub}",
+        "(serial): 4C53zorglub",
+        "<serial> 4C53zorglub",
+        "**Serial:** 4C53zorglub",
+    ] {
+        rien_ne_reste(forme, &["zorglub"]);
+    }
+}

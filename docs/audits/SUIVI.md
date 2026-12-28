@@ -572,7 +572,10 @@ Décisions de l'Atelier Master (28 déc.) :
 - ne pas intégrer la branche avant un audit n° 19, limité au diff depuis e71a14d ;
 - A18-2 s'écrit comme limite dans cette branche ; `«»` et `“”` vides se comporteront comme `""` dans le chantier
   suivant, avec `["SN:", "…"]` et les noms entre guillemets typographiques ;
-- les autres points jugés par l'audit (a2, a3, b à g) sont acceptés comme limites.
+- les autres points jugés par l'audit (a2, a3, b à g) sont acceptés comme limites ;
+- un écart connu s'écrit avant l'audit n° 19 : un mot annonceur ou une option collés à un signe qui n'annonce rien
+  (`{serial}: 4C53…`, `**Serial**: 4C53…`), et ce qui suit un `;` ou un `|`, se lisent. `main` (852a269) fait de même
+  pour les mots annonceurs ; le code se corrige au chantier suivant.
 
 Remarques, non notées : R-1 (aucune mesure de mutation de `groupes.rs` ni des lignes changées), R-2 (sept fautes non
 vues, surtout « cache trop »), R-3 (citer deux exemples dans `docs/SECURITE.md`), R-4 (`["SN:", "…"]` en premier
