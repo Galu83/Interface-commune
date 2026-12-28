@@ -55,6 +55,15 @@ fn un_numero_en_groupe_part_en_entier() {
         ),
         (r#""--token", (;zorglub), 3"#, r##""--token", (#*), 3"##),
         (r#""--token", [[52, 67], [83, 91]]"#, r##""--token", [#*]"##),
+        // Le mot d'une option peut être ordinaire (« key ») et son groupe ressembler à un numéro.
+        (
+            r#""--api-key", ("4C530001", "x; zorglub") : disque plein"#,
+            r##""--api-key", (#*) : disque plein"##,
+        ),
+        (
+            r#"["--license-key", ["4C53-0001 | zorglub"], "--port", "8080"]"#,
+            r##"["--license-key", [#*], "--port", "8080"]"##,
+        ),
     ]);
 }
 
@@ -82,6 +91,28 @@ fn un_signe_fermant_entre_guillemets_ne_ferme_pas_le_groupe() {
         (
             r#""SN", ('4C53', de l'usb, b'0),1') : disque plein"#,
             r##""SN", (#*) : disque plein"##,
+        ),
+        (
+            "\"SN\", (‘4C53), l’usb), 0001’, ‹2),34›, „5),6“, ‚7),8‘) : disque plein",
+            "\"SN\", (#*) : disque plein",
+        ),
+        (
+            r#""SN", (rb'4C53), 1', '0001') : disque plein"#,
+            r##""SN", (#*) : disque plein"##,
+        ),
+        // Le `n` de `\n` n'est pas une lettre devant une apostrophe.
+        (
+            r#""SN", (\n'4C53), 1',\n'0001') : disque plein"#,
+            r##""SN", (#*) : disque plein"##,
+        ),
+        // Dans un texte cité, l'antislash de Rust (`'\''`) est doublé, pas l'apostrophe.
+        (
+            r#"\"SN\", ['4', '\\'', ']', '0001'] : disque plein"#,
+            r##"\"SN\", [#*] : disque plein"##,
+        ),
+        (
+            r#"\"SN\", ['4C53\\\\', '0001'] : disque plein"#,
+            r##"\"SN\", [#*] : disque plein"##,
         ),
         // Un fermant d'une autre sorte ne ferme rien.
         (
@@ -113,6 +144,11 @@ fn la_suite_d_un_groupe_part_avec_lui() {
         ("(usb) zorglub", &["zorglub"]),
         ("(4C53) 0001234", &["4C53", "0001234"]),
         ("(usb)-4C53", &["4C53"]),
+        ("(usb) -zorglub", &["zorglub"]),
+        ("(usb)\\zorglub", &["zorglub"]),
+        ("(usb)\\ zorglub", &["zorglub"]),
+        ("(usb) \\\"zorglub\\\"", &["zorglub"]),
+        ("(usb) : disque 4C530001234", &["4C530001234"]),
         // Un guillemet qui ouvre un texte ne referme pas la liste.
         ("(usb) \"4C53\"", &["4C53"]),
         ("(usb) \"zorglub\"", &["zorglub"]),
@@ -129,8 +165,26 @@ fn la_suite_d_un_groupe_part_avec_lui() {
         rien_ne_reste(&format!("\"serial\", {suite}"), secrets);
     }
     rien_ne_reste("(\"serial\", (usb)) 4C530001234", &["4C530001234"]);
+    let loin = format!("\"serial\", (usb)) :{}4C530001234", " ".repeat(200));
+    rien_ne_reste(&loin, &["4C530001234"]);
     // Le prix : sans rien pour la séparer du groupe, l'erreur part avec lui.
     verifier(&[(r#""SN", ('4C53') disque plein"#, r##""SN", (#*"##)]);
+}
+
+/// Une marque déjà posée derrière un groupe n'est pas la suite du numéro, et un guillemet cité referme la
+/// liste citée.
+#[test]
+fn une_marque_ou_un_guillemet_cite_derriere_un_groupe() {
+    verifier(&[
+        (
+            r##""serial", (4C53) : voir #numéro-1a2b3c, disque plein"##,
+            r##""serial", (#*) : voir #*, disque plein"##,
+        ),
+        (
+            r#"app \"'serial', (4C53)\" disque plein"#,
+            r##"app \"'serial', (#*)\" disque plein"##,
+        ),
+    ]);
 }
 
 /// Un groupe vide suivi d'un groupe d'une autre sorte part avec lui jusqu'au bout de la ligne : arrêté au
@@ -161,6 +215,10 @@ fn ce_qui_se_lit_encore_pres_d_un_groupe() {
         r#""serial", (usb) : zorglub"#,
         r#""--token", () zorglub"#,
         r#"("x-api-key", "zorglub")"#,
+        r#"["SN:", "zorglub"]"#,
+        r#"["serial=", ("4C53", "zorglub")]"#,
+        r#"["--token=", "zorglub"]"#,
+        r#""SN", (usb) : voir le zorglub"#,
     ] {
         let lu = propre(forme);
         assert!(lu.contains("zorglub"), "{forme:?} se cache : {lu:?}");
@@ -201,7 +259,9 @@ proptest! {
     /// Rien d'un groupe ne se lit, et ce qui suit se lit toujours ; le second nettoyage ne change rien.
     #[test]
     fn un_groupe_au_hasard_ne_survit_pas(
-        nom in prop::sample::select(vec!["\"SN\"", "'serial'", "`série`", "\"--token\"", "\"--serial\""]),
+        nom in prop::sample::select(vec![
+            "\"SN\"", "'serial'", "`série`", "\"--token\"", "\"--serial\"", "\"--api-key\"", "'--key'",
+        ]),
         virgule in prop::sample::select(vec![",", ", ", " , ", ",\t"]),
         dedans in groupe(),
         (ouvre, ferme) in prop::sample::select(vec![("(", ")"), ("[", "]"), ("{", "}"), ("Some(", ")")]),

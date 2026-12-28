@@ -512,11 +512,14 @@ par `verifier-branche`.
       annonce la ligne d'après, il coupe encore, et le signe reste.
     - Derrière un nom entre guillemets, la virgule d'une liste vaut un signe pour tout mot qui annonce toujours,
       en option ou non (`"--serial", "…"`, `"SN", "…"`). Sans guillemet, elle sépare une énumération. Une
-      valeur entre guillemets finit à son guillemet. Un groupe (`(…)`, `[…]`, `{…}`, `Some(…)`) part en
+      valeur entre guillemets finit à son guillemet, sauf si elle s'ouvre par un groupe (`"(4C53"`), qui
+      part alors jusqu'à ce qui le referme. Un groupe (`(…)`, `[…]`, `{…}`, `Some(…)`) part en
       entier, jusqu'à ce qui le referme, morceaux entre guillemets et groupes imbriqués compris
       (`"SN", ('4C53', '0001')`, `"serial", [[52, 67], [83, 91]]`) : `groupes::bout`. Un signe fermant écrit
       entre guillemets ne le ferme pas ; ni `;`, ni `|`, ni un autre mot annonceur ne le coupent, sauf celui
-      qui annonce la ligne d'après. Un groupe jamais refermé part jusqu'au bout de la ligne.
+      qui annonce la ligne d'après. Un groupe jamais refermé part jusqu'au bout de la ligne. Derrière une
+      option, le groupe passe avant la lecture du mot seul (`"--api-key", ("4C53…", "x; …")`) : « key » est un
+      mot ordinaire, et sa valeur s'arrêtait au `;`.
     - Ce qui suit un groupe refermé se lit si quelque chose l'en sépare : la fin de la ligne, `;`, `|`, une
       virgule qui n'ouvre pas un autre groupe, un signe ou ce qui referme la liste, puis un texte qui ne
       ressemble pas à un numéro (`: disque plein`). Sinon (`(usb) 4C53…`, `(usb) : 4C53…`, `[] …`), tout

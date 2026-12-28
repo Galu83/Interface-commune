@@ -12,10 +12,20 @@ const GROUPES: [(char, char); 3] = [('(', ')'), ('[', ']'), ('{', '}')];
 pub(super) const ENVELOPPES: [&str; 3] = ["some(", "ok(", "err("];
 
 /// Les guillemets, et ce qui les ferme : un signe fermant écrit entre eux ne ferme pas le groupe.
-const GUILLEMETS: [(char, char); 5] = [('"', '"'), ('\'', '\''), ('`', '`'), ('«', '»'), ('“', '”')];
+const GUILLEMETS: [(char, char); 9] = [
+    ('"', '"'),
+    ('\'', '\''),
+    ('`', '`'),
+    ('«', '»'),
+    ('“', '”'),
+    ('‘', '’'),
+    ('‹', '›'),
+    ('„', '“'),
+    ('‚', '‘'),
+];
 
 /// Ce qui peut refermer ce qui entoure la liste elle-même (`("serial", (…))`, `[("SN", […])]`).
-const DEHORS: &str = ")]}>\"'`»”\\";
+const DEHORS: &str = ")]}>\"'`»”";
 
 /// Ce qui commence le texte écrit derrière une valeur, et qui peut aussi en annoncer la suite.
 const TIRETS: &str = ":=-–—→.";
@@ -42,6 +52,7 @@ pub(super) fn bout(
     numero: impl Fn(&[char], usize) -> bool,
 ) -> usize {
     let (mut fin, mut a_fermer, mut guillemet) = (debut, vec![ferme], None);
+    let unite = unite(c, debut);
     // Un groupe sans une lettre (`()`, `[]`) n'est pas la valeur : elle est derrière lui.
     let mut plein = false;
     while fin < max
@@ -56,7 +67,7 @@ pub(super) fn bout(
         }
         plein |= lettre(x);
         if let Some(ouvert) = guillemet {
-            if ferme_le_guillemet(c, fin, ouvert) {
+            if ferme_le_guillemet(c, fin, ouvert, unite) {
                 guillemet = None;
             }
         } else if let Some(ouvert) = guillemet_ouvert(c, fin) {
@@ -75,24 +86,37 @@ pub(super) fn bout(
     fin
 }
 
-/// Le guillemet ouvert à `i` : ce qui le fermera, et combien d'antislashs le précèdent (un texte cité
-/// dans un texte cité). Une apostrophe entre deux lettres (`l'erreur`) n'ouvre rien, sauf derrière la
-/// lettre seule que Rust et Python écrivent devant un texte (`b'…'`).
-fn guillemet_ouvert(c: &[char], i: usize) -> Option<(char, usize)> {
-    let (_, ferme) = GUILLEMETS.iter().find(|(ouvre, _)| *ouvre == a(c, i))?;
-    let lettre_seule = i > 0 && !lettre(avant(c, i - 1)) && "bBrRuUfF".contains(avant(c, i));
-    (!apostrophe(c, i) || lettre_seule).then(|| (*ferme, antislashs(c, i)))
+/// Par combien d'antislashs s'écrit un seul, dans le texte où commence ce groupe : un, ou deux si ce texte
+/// est cité (`\"SN\", ('\\'')`), comme le montre le guillemet qui ferme le nom, juste devant le groupe.
+fn unite(c: &[char], debut: usize) -> usize {
+    (debut.saturating_sub(LUES)..debut)
+        .rev()
+        .find(|j| GUILLEMETS.iter().any(|(_, ferme)| *ferme == a(c, *j)))
+        .map_or(1, |j| antislashs(c, j) + 1)
 }
 
-/// Une apostrophe entre deux lettres.
+/// Le guillemet ouvert à `i` : ce qui le fermera, et combien d'antislashs le précèdent (un texte cité
+/// dans un texte cité). Une apostrophe entre deux lettres (`l'erreur`) n'ouvre rien, sauf derrière la ou
+/// les deux lettres que Rust et Python écrivent devant un texte (`b'…'`, `rb'…'`).
+fn guillemet_ouvert(c: &[char], i: usize) -> Option<(char, usize)> {
+    let (_, ferme) = GUILLEMETS.iter().find(|(ouvre, _)| *ouvre == a(c, i))?;
+    let prefixe =
+        |n: usize| i >= n && !lettre(avant(c, i - n)) && (i - n..i).all(|j| "bBrRuUfF".contains(a(c, j)));
+    (!apostrophe(c, i) || prefixe(1) || prefixe(2)).then(|| (*ferme, antislashs(c, i)))
+}
+
+/// Une apostrophe entre deux lettres. Le `n` d'une fin de ligne écrite `\n` n'en est pas une.
 fn apostrophe(c: &[char], i: usize) -> bool {
-    a(c, i) == '\'' && lettre(avant(c, i)) && lettre(a(c, i + 1))
+    let echappee = "nrt".contains(avant(c, i)) && i > 0 && avant(c, i - 1) == '\\';
+    "'’".contains(a(c, i)) && lettre(avant(c, i)) && !echappee && lettre(a(c, i + 1))
 }
 
 /// Le signe écrit à `i` ferme-t-il ce guillemet ? Un guillemet cité (`\"` dans `"…"`, `\\\"` dans
-/// `\"…\"`) a plus d'antislashs devant lui ; des antislashs cités vont par deux.
-fn ferme_le_guillemet(c: &[char], i: usize, (ferme, devant): (char, usize)) -> bool {
-    a(c, i) == ferme && !apostrophe(c, i) && antislashs(c, i) % (2 * (devant + 1)) == devant
+/// `\"…\"`) a plus d'antislashs devant lui ; des antislashs cités vont par deux, chacun écrit avec
+/// `unite` antislashs ([`unite`]).
+fn ferme_le_guillemet(c: &[char], i: usize, (ferme, devant): (char, usize), unite: usize) -> bool {
+    let tour = 2 * unite.max(devant + 1);
+    a(c, i) == ferme && !apostrophe(c, i) && antislashs(c, i) % tour == devant
 }
 
 /// Combien d'antislashs précèdent `i`.
@@ -120,15 +144,19 @@ fn finit_la_valeur(c: &[char], i: usize, numero: &impl Fn(&[char], usize) -> boo
 }
 
 /// Où finit ce qui, écrit à `i`, referme la liste et ce qui l'entoure. Un guillemet n'en est que collé à
-/// ce qui le précède et loin de ce qui le suit : sinon, il ouvre un texte (`(usb) "4C53"`).
+/// ce qui le précède et loin de ce qui le suit : sinon, il ouvre un texte (`(usb) "4C53"`). Des
+/// antislashs n'en sont que devant un tel guillemet (`\"`).
 fn referme(c: &[char], i: usize) -> usize {
     let mut fin = i;
-    while let Some(&x) = c.get(fin) {
-        let ouvre = "\"'`".contains(x) && (blanc_de_ligne(avant(c, fin)) || lettre(a(c, fin + 1)));
-        if !(blanc_de_ligne(x) || DEHORS.contains(x)) || ouvre {
+    while fin < c.len() {
+        let signe = tant_que(c, fin, |x| x == '\\');
+        let x = a(c, signe);
+        let droit = "\"'`".contains(x);
+        let ouvre = droit && (blanc_de_ligne(avant(c, fin)) || lettre(a(c, signe + 1)));
+        if !(blanc_de_ligne(x) || DEHORS.contains(x)) || ouvre || (signe > fin && !droit) {
             break;
         }
-        fin += 1;
+        fin = signe + 1;
     }
     fin
 }
@@ -136,9 +164,11 @@ fn referme(c: &[char], i: usize) -> usize {
 /// Combien de lettres, derrière un groupe, disent si la suite est un numéro.
 const LUES: usize = 64;
 
-/// Les [`LUES`] lettres écrites à `i` ressemblent-elles à un numéro ? Une marque déjà posée n'en est
-/// pas un, et arrête la lecture : le second nettoyage lirait sinon autre chose que le premier.
+/// Les [`LUES`] lettres écrites à `i`, blancs et signes passés, ressemblent-elles à un numéro ? Une
+/// marque déjà posée n'en est pas un, et arrête la lecture : le second nettoyage lirait sinon autre
+/// chose que le premier.
 fn suivi_d_un_numero(c: &[char], i: usize, numero: impl Fn(&[char], usize) -> bool) -> bool {
+    let i = tant_que(c, i, |x| blanc_de_ligne(x) || TIRETS.contains(x));
     let borne = c.len().min(i + LUES);
     let fin = (i..borne)
         .find(|j| {

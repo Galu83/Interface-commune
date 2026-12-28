@@ -234,9 +234,14 @@ pub(super) struct Valeur {
 
 /// La valeur qu'annonce le mot écrit à `i`, s'il en annonce une.
 fn valeur_annoncee(c: &[char], i: usize) -> Option<Valeur> {
-    // Le mot se lit d'abord comme sans tiret : une option ne cache jamais moins que lui.
     let option = option(c, i);
-    let valeur = valeur_d_un_annonceur(c, i).or_else(|| valeur_d_une_option(c, option?))?;
+    let a_l_option = option.and_then(|cle| valeur_d_une_option(c, cle));
+    // Un groupe derrière une option part en entier, même derrière un mot ordinaire (`"--api-key", (…)`).
+    // Sinon, le mot se lit d'abord comme sans tiret : une option ne cache jamais moins que lui.
+    let valeur = a_l_option
+        .filter(|valeur| valeur.groupe)
+        .or_else(|| valeur_d_un_annonceur(c, i))
+        .or(a_l_option)?;
     Some(Valeur {
         d_une_option: option.is_some(),
         ..valeur
