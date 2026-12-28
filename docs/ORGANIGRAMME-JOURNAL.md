@@ -49,13 +49,15 @@ tout, et remplace ensuite, en une fois** :
 
 Donc **tout ce qu'une règle reconnaît est caché**, quoi que trouvent les autres : aucune ne peut
 découvrir la fin d'une donnée qu'une autre aurait entamée. Le texte obtenu repasse par les règles
-jusqu'à ce que rien ne change (4 passages au plus) : cela ne peut que cacher davantage. Deux
+jusqu'à ce que rien ne change (4 passages au plus) : cela ne peut que cacher davantage. Trois
 exceptions : un mot qui annonce un numéro, quand il n'est qu'un morceau d'un nom déjà repéré
-(`D:\Série : accès refusé`), laisse lire l'erreur qui suit, sauf si elle ressemble à un numéro ; et
+(`D:\Série : accès refusé`), laisse lire l'erreur qui suit, sauf si elle ressemble à un numéro ;
 rien ne commence dans une marque que le texte d'origine écrivait déjà (`C:\… Zorglub\x`,
 `#numéro-1a2b3c\Zorglub\x` et, en partie, une donnée collée à un dossier du profil,
 `%USERPROFILE%zorglub@example.com`, restent lisibles : un logiciel n'écrit pas lui-même nos marques ; les
-trois cas, en entier : `docs/SECURITE.md`, « Ce qui n'est pas couvert »).
+trois cas, en entier : `docs/SECURITE.md`, « Ce qui n'est pas couvert ») ; et
+la fin d'une donnée qui commence dans une autre de la même sorte, à plus de 1 024 lettres de la fin de
+celle-ci (`RELUES`), reste lisible.
 **Puis** seulement la ligne trop longue est coupée.
 
 | Reconnu | Devient | Vient de |

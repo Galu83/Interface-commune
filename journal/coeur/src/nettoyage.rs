@@ -165,8 +165,9 @@ fn tout_reperer(c: &[char], caches: &Caches, sel: &Sel) -> Vec<Morceau> {
     })
 }
 
-/// La première des deux exceptions à la garantie (l'autre : `reperer`, dans `src/texte.rs`, passe une
-/// marque que le texte d'origine écrivait déjà). Un mot qui annonce un numéro n'en annonce pas s'il
+/// La première des trois exceptions à la garantie (les deux autres : `reperer`, dans `src/texte.rs`,
+/// passe une marque que le texte d'origine écrivait déjà, et ne relit que les `RELUES` dernières
+/// lettres d'un morceau). Un mot qui annonce un numéro n'en annonce pas s'il
 /// n'est qu'un morceau d'un nom déjà repéré, le dossier d'un chemin complet (`D:\Série : accès
 /// refusé`), une adresse (`nas-serial.example.com : absent`) ou un identifiant d'appareil, et que rien
 /// derrière ce nom ne ressemble à un numéro. Sans elle, l'erreur ne se lirait plus. `trouves` : ce que

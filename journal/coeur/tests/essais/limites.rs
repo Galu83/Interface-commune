@@ -1,6 +1,7 @@
 //! Les chemins d'Unix qui se lisent encore sont écrits deux fois : en détail dans `docs/SECURITE.md`,
 //! en tableau dans `journal/LISEZ-MOI.md`. Une forme ajoutée d'un seul côté laisserait croire à un
-//! projet qu'elle est cachée.
+//! projet qu'elle est cachée. L'essai compare les formes seules : ni ce qui en reste (tout ou la fin),
+//! ni ce que le nettoyage en fait vraiment (`chemins.rs`).
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -8,10 +9,9 @@ use std::path::Path;
 
 /// Ce que les points de `docs/SECURITE.md` citent sans que ce soit une forme qui se lit : ce qui part
 /// en entier, le résultat d'un nettoyage, un signe, un nom du code.
-const PAS_UNE_FORME: [&str; 19] = [
+const PAS_UNE_FORME: [&str; 12] = [
     "~/",
     "/home/",
-    "/",
     "/etc/NetworkManager",
     "/dev/disk/by-…",
     "/dev/mapper",
@@ -21,14 +21,11 @@ const PAS_UNE_FORME: [&str; 19] = [
     "<chemin> \"x\"",
     r"-v /data/%USERPROFILE%\…:30:00 y",
     "RACINES",
-    r"\",
-    ":",
     "a:",
-    "\"",
-    "<",
-    ">",
-    "|",
 ];
+
+/// Les signes que les deux listes citent seuls.
+const SIGNES: [&str; 7] = ["/", r"\", ":", "\"", "<", ">", "|"];
 
 /// Le morceau de `texte` entre `debut` (compris) et `fin`.
 fn entre<'a>(texte: &'a str, debut: &str, fin: &str) -> &'a str {
@@ -56,9 +53,17 @@ fn les_deux_listes_des_chemins_d_unix_qui_se_lisent_sont_la_meme() {
         "\n  - derrière « S/N »",
     )
     .split("\n    - ")
-    .filter(|point| point.starts_with("*en entier*") || point.starts_with("*la fin*"))
+    .skip(1)
+    // Le point « à l'inverse » dit ce qui se cache.
+    .filter(|point| !point.starts_with("à l'inverse"))
+    .inspect(|point| {
+        assert!(
+            point.starts_with("*en entier*") || point.starts_with("*la fin*"),
+            "un point de SECURITE.md au début inconnu : {point}"
+        );
+    })
     .flat_map(formes)
-    .filter(|f| !PAS_UNE_FORME.contains(&f.trim()))
+    .filter(|f| !PAS_UNE_FORME.contains(&f.trim()) && !SIGNES.contains(&f.trim()))
     .collect();
 
     let lisez_moi = lire("journal/LISEZ-MOI.md");
@@ -67,7 +72,7 @@ fn les_deux_listes_des_chemins_d_unix_qui_se_lisent_sont_la_meme() {
         .skip(2)
         // La première colonne ; `\|` est un signe, pas la fin d'une colonne.
         .flat_map(|ligne| formes(ligne[1..].split(" | ").next().unwrap()).collect::<Vec<_>>())
-        .filter(|f| !PAS_UNE_FORME.contains(&f.trim()))
+        .filter(|f| !SIGNES.contains(&f.trim()))
         .collect();
 
     assert!(
