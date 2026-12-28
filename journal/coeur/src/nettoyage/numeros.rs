@@ -43,7 +43,9 @@ pub struct Annonceur {
     pub colle: Colle,
     /// N'annonce-t-il une valeur que suivi d'un signe (`clé : …`), de `MOTS_MAX` mots au plus
     /// puis d'un signe (`clé de produit : …`), ou d'un blanc et de morceaux qui ressemblent à un
-    /// numéro (`clé USB 4C4C-4544`, voir `ressemble_a_un_numero`) ? Sans cela, c'est un mot
+    /// numéro (`clé USB 4C4C-4544`, voir `ressemble_a_un_numero`) ? Ces morceaux peuvent aussi être
+    /// derrière le `}` ou les `*` qui le ferment (`numéro* 4C53…`), ou dans la case suivante
+    /// (`clé|4C53…`) : voir `entourage.rs`. Sans cela, c'est un mot
     /// ordinaire (« la clé USB », « le numéro 3 sur 12 »). Sinon, il annonce tout ce qui le suit,
     /// pourvu que le signe derrière lui soit permis (`DERRIERE_LA_CLE` : `SN, ABC` se lit), et s'il
     /// est suivi d'une de ses `SUITES` (« serialNumber », « série n° »), ce qui suit celle-ci. Un
@@ -118,6 +120,8 @@ const DEVANT_UNE_OPTION: &str = "\"'`([{,;=|*";
 /// [`SEPARE_LA_VALEUR`]), un guillemet ou une parenthèse qui ferme le mot. Derrière une virgule, il
 /// n'annonce rien (`SN, n° 4`), sauf entre guillemets ([`virgule_d_une_liste`]) ou s'il finit par un
 /// point ; derrière un chiffre collé, seulement si le morceau ressemble à un numéro ([`cle_valable`]).
+/// `|`, `}` et `*` n'y sont pas : ils n'annoncent que si une valeur les suit, et passent par
+/// `entourage.rs` ([`valeur_d_une_case`], [`ferme_par_une_paire`]).
 const DERRIERE_LA_CLE: &str = "_-.:=#>→\\\"'([{<«“‘‹„‚`”»’›)]";
 
 /// Ce qui, juste derrière un mot annonceur, vaut un blanc : un point, un tiret, un souligné, ou
@@ -429,10 +433,10 @@ fn ligne_suivante(c: &[char], apres: usize, sans_signe: bool) -> Option<Valeur> 
 /// ([`ressemble_a_un_numero`]). Une lettre collée aussi, derrière un annonceur écrit avec un
 /// signe ([`apres_la_cle`]). `n°12345678`, `n°06 12 34 56 78`, `Serial7XYZ1234`, `N°ABC123`
 /// annoncent ; `n°2`, `page n°3 sur 12`, `serial0`, `key1`, `N°ABC` restent lisibles. Un mot
-/// qui finit par un point (« S.N. », « Ser. No. ») annonce quoi qui le suive (sauf `;` ou `|`, qui
-/// finissent le champ) : son point vaut
-/// un point juste derrière l'annonceur ([`finit_par_un_point`]). Quand plusieurs mots de la
-/// table sont écrits à `i`, le premier qui annonce l'emporte.
+/// qui finit par un point (« S.N. », « Ser. No. ») annonce quoi qui le suive (sauf `;`, qui finit le
+/// champ) : son point vaut un point juste derrière l'annonceur ([`finit_par_un_point`]). Un mot suivi
+/// de `|`, de `}` ou de `*` annonce si une valeur vient derrière eux (`entourage.rs`). Quand plusieurs
+/// mots de la table sont écrits à `i`, le premier qui annonce l'emporte.
 fn cle_valable(c: &[char], i: usize) -> Option<(usize, Annonceur)> {
     apres_la_cle(c, i).find(|(cle, annonceur)| {
         finit_par_un_point(annonceur)
@@ -444,8 +448,8 @@ fn cle_valable(c: &[char], i: usize) -> Option<(usize, Annonceur)> {
 
 /// Le mot de l'annonceur finit-il par un point (« S.N. », « Ser. No. », donc aussi « SN. ») ? Ce
 /// point vaut un point juste derrière un annonceur qui annonce toujours : ce qui le suit, collé
-/// ou non, est caché (`S.N.ABCDEFGH`, `S.N.123`, comme `S.N. ABCDEFGH`), sauf derrière `;` ou `|`, qui
-/// finissent le champ.
+/// ou non, est caché (`S.N.ABCDEFGH`, `S.N.123`, comme `S.N. ABCDEFGH`), sauf derrière `;`, qui finit le
+/// champ. Derrière `|`, c'est la case suivante qui se cache (`S.N.|ABCDEFGH`, `entourage.rs`).
 fn finit_par_un_point(annonceur: &Annonceur) -> bool {
     annonceur.mot.ends_with('.')
 }

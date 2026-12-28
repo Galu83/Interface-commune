@@ -13,6 +13,11 @@ fn un_mot_entre_deux_signes_annonce_sa_valeur() {
         ("**serial** zorglub vu", "**serial** #*"),
         ("*serial*: 4C53zorglub", "*serial*: #*"),
         ("vu serial* 4C53zorglub", "vu serial* #*"),
+        ("numéro* 4C530001234", "numéro* #*"),
+        // Un signe qui n'a pas d'annonce derrière lui ne ferme pas le mot : il part avec la valeur.
+        ("Serial *zorglub", "Serial #*"),
+        ("SN.*zorglub", "SN.#*"),
+        ("serial }zorglub", "serial #*"),
         ("**[Serial]**: 4C53zorglub", "**[Serial]**: #*"),
         ("**--token**: zorglub", "**--token**: #*"),
         ("**--token:** zorglub", "**--token:#*"),
@@ -27,7 +32,8 @@ fn un_mot_entre_deux_signes_annonce_sa_valeur() {
     ]);
 }
 
-/// Un tableau : la case qui suit celle du mot, et elle seule, même si ce n'est pas sa valeur.
+/// Un tableau : la case qui suit celle du mot, même si ce n'est pas sa valeur. Les cases d'après restent,
+/// si un blanc les sépare d'elle ; collées, elles partent avec elle.
 #[test]
 fn la_case_qui_suit_le_mot_se_cache() {
     verifier(&[
@@ -49,9 +55,18 @@ fn la_case_qui_suit_le_mot_se_cache() {
         ("| `--token` | zorglub |", "| `--token` | #* |"),
         // Sans bordure devant, ou derrière un signe.
         ("Serial | 4C53zorglub", "Serial | #*"),
+        ("S.N.|zorglub", "S.N.|#*"),
+        ("clé|4C530001234", "clé|#*"),
         ("S/N: | 4C53zorglub", "S/N: | #*"),
         ("--token | zorglub", "--token | #*"),
         (r#""serial",|4C53zorglub"#, r#""serial",|#*"#),
+        // Des cases collées.
+        ("INFO|serial|port ouvert|COM3", "INFO|serial|#*"),
+        // Un mot ordinaire avec son signe, ou son tiret, ne se pèse pas.
+        ("| Clé : | absente |", "| Clé : | #* |"),
+        ("| --key | usb |", "| --key | #* |"),
+        // Un autre mot annonceur dans la case garde son nom.
+        ("| Serial | Clé: x |", "| Serial | Clé: #* |"),
     ]);
 }
 
@@ -74,6 +89,10 @@ fn une_liste_dont_le_nom_porte_son_signe_cache_sa_valeur() {
             r##"["SN: ", "#*"], "disque plein""##,
         ),
         (r#"["SN:", 4C53zorglub]"#, r##"["SN:", #*"##),
+        // La virgule n'est pas une valeur : la case qui la suit se cache.
+        (r#"["SN:",|zorglub"#, r#"["SN:",|#*"#),
+        (r#""SN:",|4C530001234|"#, r#""SN:",|#*|"#),
+        (r#""clé:", | 4C530001234"#, r#""clé:", | #*"#),
         // Un groupe part jusqu'au bout du champ.
         (r#"["serial=", ("4C53", "zorglub")]"#, r##"["serial=", ("#*"##),
     ]);
@@ -116,6 +135,7 @@ fn un_signe_de_la_valeur_part_avec_elle() {
 fn ce_qui_n_annonce_rien_se_lit() {
     for (forme, lisible) in [
         ("| clé | usb branchée |", "usb branchée"),
+        ("| clé | usb | 4C530001234 |", "usb"),
         ("{clé} usb absente", "usb absente"),
         ("**clé** usb absente", "usb absente"),
         ("<SERIENNUMMER>T</SERIENNUMMER> | suite intacte", "suite intacte"),
@@ -141,6 +161,8 @@ fn ce_qui_se_lit_encore_dans_un_tableau_ou_une_liste() {
         "«SN», \"4C53zorglub\"",
         "“SN”, “4C53zorglub”",
         r#"["SN:", "4C53", "zorglub"]"#,
+        // Un `;` finit le champ, même derrière la virgule de la liste.
+        r#"["SN:",;zorglub"#,
         "| Serial | 4C53 | zorglub |",
         "| Serial | | 4C53zorglub |",
         "| Serial / Nom | 4C53zorglub |",

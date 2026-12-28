@@ -198,8 +198,9 @@ proptest! {
     fn nettoyer_deux_fois_ne_change_rien(texte in piege()) {
         let une = propre(&texte);
         let deux = propre(&une);
-        // La seule exception (`ce_qui_change_encore_au_second_nettoyage`) : derrière « S/N:\ », l'empreinte
-        // change une fois, et elle seule.
+        // La seule exception admise ici (`ce_qui_change_encore_au_second_nettoyage`) : derrière « S/N:\ »,
+        // l'empreinte change une fois, et elle seule. Quelques lignes sur un million changent autrement, en
+        // cachant davantage (`docs/SECURITE.md`) : si le hasard en tire une, l'essai échoue sur un code juste.
         if deux != une && sans_codes(&une).to_lowercase().contains(r"s/n:\#*") {
             prop_assert_eq!(sans_codes(&deux), sans_codes(&une));
             prop_assert_eq!(propre(&deux), deux);

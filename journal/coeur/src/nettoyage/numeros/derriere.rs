@@ -44,9 +44,11 @@ impl Derriere {
     }
 
     /// La valeur écrite dans la case suivante ([`valeur_d_une_case`]), sauf si une valeur la précède et
-    /// la prend avec elle : `S/N: -|4C53…` est une seule valeur, le `|` y est collé.
+    /// la prend avec elle : `S/N: -|4C53…` est une seule valeur, le `|` y est collé. La virgule d'une liste
+    /// n'en est pas une (`["SN:",|4C53…`).
     pub(super) fn case(&self, c: &[char], debut: usize, pese: bool) -> Option<Valeur> {
-        let deja = self.signe.is_some_and(|s| !";|".contains(a(c, valeur(c, s).0)));
+        let deja = self.signe_et_virgule.is_none()
+            && self.signe.is_some_and(|s| !";|".contains(a(c, valeur(c, s).0)));
         valeur_d_une_case(c, debut, pese).filter(|case| !deja || avant(c, case.debut) != '|')
     }
 
