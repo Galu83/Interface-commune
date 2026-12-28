@@ -69,6 +69,10 @@ fn une_liste_dont_le_nom_porte_son_signe_cache_sa_valeur() {
             r#"("SN:", "4C53zorglub"), "disque plein""#,
             r##"("SN:", "#*"), "disque plein""##,
         ),
+        (
+            r#"["SN: ", "4C53zorglub"], "disque plein""#,
+            r##"["SN: ", "#*"], "disque plein""##,
+        ),
         (r#"["SN:", 4C53zorglub]"#, r##"["SN:", #*"##),
         // Un groupe part jusqu'au bout du champ.
         (r#"["serial=", ("4C53", "zorglub")]"#, r##"["serial=", ("#*"##),
@@ -93,13 +97,17 @@ fn des_guillemets_vides_n_arretent_pas_la_valeur() {
 fn un_signe_de_la_valeur_part_avec_elle() {
     for forme in [
         "S/N ** .;4C53zorglub",
+        "S/N ** \"4C53\" zorglub",
         "SN **;4C53zorglub",
         "S/N: -|4C53zorglub",
         "S/N: -|serial 4C53zorglub",
         "S/N: -|usb zorglub",
+        // La case qui suit est vide.
+        "key. zorglub›série{ |",
     ] {
         rien_ne_reste(forme, &["zorglub"]);
     }
+    verifier(&[("S/N: -|4C53zorglub", "S/N: #*"), ("S/N:|4C53zorglub", "S/N:|#*")]);
 }
 
 /// Ce que ces formes ne cachent pas : un mot ordinaire dont la suite ne ressemble pas à un numéro, une

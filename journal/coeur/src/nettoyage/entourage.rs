@@ -13,17 +13,13 @@ pub(super) fn ferme_le_mot(c: &[char], j: usize, fermants: &str) -> usize {
 
 /// Où commence la case qui suit celle où un mot annonceur finit à `j` (`| Serial | 4C53… |`), si plus rien
 /// n'y suit le mot, que des signes. Le `|` qui ouvrirait la sienne n'est pas cherché devant, comme l'ouvrant
-/// de [`ferme_le_mot`]. Derrière la dernière case de la ligne, il n'y en a pas : le mot est le titre d'une
-/// colonne, ou seul dans sa case. `<`, `>`, `/` et `\` n'y sont pas de simples signes : une balise ou un
-/// chemin.
+/// de [`ferme_le_mot`]. `<`, `>`, `/` et `\` n'y sont pas de simples signes : une balise ou un chemin.
 pub(super) fn case_suivante(c: &[char], j: usize) -> Option<usize> {
     let bord = tant_que(c, j, |x| !lettre(x) && !";|<>/\\".contains(x) && !fin_de_ligne(x));
     if a(c, bord) != '|' {
         return None;
     }
-    let case = tant_que(c, bord, |x| x == '|');
-    let ecrit = tant_que(c, case, blanc_de_ligne);
-    (ecrit < c.len() && !fin_de_ligne(a(c, ecrit))).then_some(case)
+    Some(tant_que(c, bord, |x| x == '|'))
 }
 
 /// Une fin de ligne.

@@ -771,6 +771,33 @@ changent rien :
 - **`numeros.rs:583` et `588` (trois fois) dans `fin_du_champ`** : seule une valeur vide change, et `champ` l'écarte
   dans les deux cas.
 
+Après le vingtième audit de suivi (ce qui entoure un mot : `**Serial**`, `| Serial | … |`, `["SN:", "…"]`, `«»`,
+28 décembre 2026), le nettoyage de 083e059 face à celui de a66359f, graines 9011 à 9014, 20 000 000 de lignes
+d'essai : 218 744 mieux cachées, **144 moins bien**, aucune qui change au second nettoyage. Avec les formes des
+essais, graines 21001 à 21004, 2 000 000 de lignes : 16 015 mieux, **2 moins bien**, aucune qui change au second
+nettoyage. Les lignes moins bien cachées sont des assemblages au hasard, de deux sortes :
+
+- un mot annonceur neuf (il a sa paire de signes ou son `|`) coupe le champ d'un mot d'avant : ce qui se trouve
+  entre les deux se lit, comme derrière un annonceur avec un signe ;
+- a66359f ne cachait un mot privé que par chance, avec la marque d'un mot voisin ou la règle d'un chemin
+  (`%NOM%/clé…`).
+
+Sur 1 000 000 de phrases ordinaires pleines de mots annonceurs, graines 22001 à 22004, environ 9,8 % s'écrivent
+autrement : un excès de masquage voulu (`série* 2 - fini` se cache comme `série) 2 - fini`).
+
+Mutations des lignes changées depuis a66359f, sur 083e059 : 121 essayées, 8 ne compilent pas, 105 vues (dont 6 trop
+lentes), 8 non vues. Deux étaient dans une condition de `case_suivante` qui ne servait à rien, ôtée : sur
+20 000 000 de lignes, graines 44001 à 44004, rien ne change sans elle. Cinq changeaient un résultat ; chacune a
+maintenant un essai, et les lignes relancées avec lui les voient : un blanc entre le signe et le guillemet (`"SN: "`,
+`liste_derriere_un_signe`), un guillemet qui ne ferme pas la valeur derrière une paire (`numeros.rs:285`), le `|` collé
+dans une valeur commencée (`Derriere::case`, deux fois), une case vide (`valeur_d_une_case`). La dernière ne change
+rien :
+
+- **`derriere.rs:87`, `>` en `>=` dans `ferme_par_une_paire`** : sans paire, la réponse devient la fin des fermants
+  ordinaires, celle que les appels prennent déjà quand il n'y en a pas.
+
+Propriétés du journal, sur 083e059 : dix, 5 000 000 de cas chacune, toutes vertes.
+
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 
 Premier passage : 12 décembre 2026 (nuit), sur f336c78, 490 mutations (dont 41 dans

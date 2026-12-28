@@ -64,7 +64,8 @@ impl Derriere {
 }
 
 /// La valeur écrite dans la case qui suit celle où le mot finit à `j` ([`case_suivante`]) : toute la case.
-/// Celle d'un mot ordinaire sans signe se `pese`, sans lire les cases suivantes.
+/// Celle d'un mot ordinaire sans signe se `pese`, sans lire les cases suivantes. Derrière la dernière case de
+/// la ligne, il n'y en a pas : le mot est le titre d'une colonne, ou seul dans sa case.
 pub(super) fn valeur_d_une_case(c: &[char], j: usize, pese: bool) -> Option<Valeur> {
     let valeur = Valeur {
         debut: valeur(c, case_suivante(c, j)?).0,
