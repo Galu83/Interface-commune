@@ -673,11 +673,11 @@ publique sur aa69836 ne changent pas.
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A21-1 | mineur, 1 | `journal/coeur` | quatre commentaires de `numeros.rs` que le code neuf a rendus faux (`S.N.\|zorglub`, `numéro* 4C53…` se cachent) | corrigé selon nous, commit 301f3e6 |
-| A21-2 | mineur, 6 | `journal/coeur` | la garantie de `docs/SECURITE.md` et `docs/ORGANIGRAMME-JOURNAL.md` ignorent `}`, `*`, le tableau, `["SN:", …]` et les fichiers neufs | corrigé selon nous, dans le commit qui inscrit cet audit |
-| A21-3 | mineur, 6 | `journal/coeur` | trois phrases trop absolues sur les tableaux ; surtout, des cases collées partent ensemble (`INFO\|serial\|port ouvert\|COM3`) | corrigé selon nous, dans le commit qui inscrit cet audit (`docs/SECURITE.md`, `docs/DECISIONS.md` n° 32) et 301f3e6 (le commentaire de l'essai) |
-| A21-4 | mineur, 6 | `journal/coeur` | une cause de recul n'est pas écrite : `["SN:",\|zorglub` et `["SN:",;zorglub` se lisent, `main` les cachait | corrigé selon nous, commit 301f3e6 : la première se cache (`une_liste_dont_le_nom_porte_son_signe_cache_sa_valeur`), la seconde est une limite figée (`ce_qui_se_lit_encore_dans_un_tableau_ou_une_liste`) ; les causes sont dans `docs/MUTATIONS.md` |
-| A21-5 | mineur, 5b | `journal/coeur` | deux conditions qu'aucun essai ne tient (`Serial *zorglub`, `\| clé \| usb \| 4C53… \|`) | corrigé selon nous, commit 301f3e6 : `un_mot_entre_deux_signes_annonce_sa_valeur` et `ce_qui_n_annonce_rien_se_lit`, vus échouer sans elles |
+| A21-1 | mineur, 1 | `journal/coeur` | quatre commentaires de `numeros.rs` que le code neuf a rendus faux (`S.N.\|zorglub`, `numéro* 4C53…` se cachent) | fermé (suivi n° 22) ; correction : commit 301f3e6 |
+| A21-2 | mineur, 6 | `journal/coeur` | la garantie de `docs/SECURITE.md` et `docs/ORGANIGRAMME-JOURNAL.md` ignorent `}`, `*`, le tableau, `["SN:", …]` et les fichiers neufs | fermé (suivi n° 22) ; correction : dans le commit qui inscrit cet audit |
+| A21-3 | mineur, 6 | `journal/coeur` | trois phrases trop absolues sur les tableaux ; surtout, des cases collées partent ensemble (`INFO\|serial\|port ouvert\|COM3`) | fermé (suivi n° 22) ; correction : dans le commit qui inscrit cet audit (`docs/SECURITE.md`, `docs/DECISIONS.md` n° 32) et 301f3e6 (le commentaire de l'essai) |
+| A21-4 | mineur, 6 | `journal/coeur` | une cause de recul n'est pas écrite : `["SN:",\|zorglub` et `["SN:",;zorglub` se lisent, `main` les cachait | corrigé selon nous, commit 301f3e6 : la première se cache (`une_liste_dont_le_nom_porte_son_signe_cache_sa_valeur`), la seconde est une limite figée (`ce_qui_se_lit_encore_dans_un_tableau_ou_une_liste`) ; les causes sont dans `docs/MUTATIONS.md` ; en partie (suivi n° 22), la suite est au n° 22 |
+| A21-5 | mineur, 5b | `journal/coeur` | deux conditions qu'aucun essai ne tient (`Serial *zorglub`, `\| clé \| usb \| 4C53… \|`) | fermé (suivi n° 22), par l'exécution ; correction : commit 301f3e6 : `un_mot_entre_deux_signes_annonce_sa_valeur` et `ce_qui_n_annonce_rien_se_lit`, vus échouer sans elles |
 
 Décisions de l'Atelier Master (28 déc.) :
 
@@ -687,3 +687,34 @@ Décisions de l'Atelier Master (28 déc.) :
 Remarques, non notées : R21-1 (« la seule exception » au second nettoyage : corrigé, 301f3e6), R21-2 (l'essai au hasard
 ne voit pas l'excuse ôtée : laissé tel quel, l'essai fixe `seul_un_groupe_derriere_une_virgule_est_excuse` la tient),
 R21-3 (le temps sur une ligne hostile) et R21-4 (le prix de `}` et de `*`) : écrits dans `docs/SECURITE.md`.
+
+## Vingt-deuxième audit de suivi (28 déc., sur la branche `marque-collee` cea7969, diff 7435980..cea7969)
+
+Rapport : `docs/audits/2026-12-28-suivi-22.md`. Il ferme A21-1, A21-2, A21-3 et A21-5, laisse A21-4 en partie, et trouve
+deux défauts, mineurs. **Pas à la hauteur**, pour une seule note : les essais (5b) de `journal/coeur`, 9,5 contre 10 au
+n° 20, à cause d'A22-2 seul. Sa lisibilité remonte à 10, sa fidélité (critère 6) à 9,5 ; les trois autres paquets restent
+à 10. La branche n'est pas intégrée ; `main` et la permission de version publique sur aa69836 ne changent pas.
+
+- **E1** : passée, par le relevé de `verifier-branche`, qui cite le commit et le verdict.
+- **E3** : passée ; cet audit est inscrit dans « Relectures » de `docs/SECURITE.md`.
+- **E4** : passée, avec la réserve du n° 21, maintenant écrite dans `docs/SECURITE.md`.
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A21-4 (reste) | mineur, 6 | `journal/coeur` | derrière une flèche, la case d'une liste se lit encore (`["SN->",\|zorglub`, `["SN=>",\|zorglub`) ; d'un groupe ouvert devant un `\|`, seule la première case se cache (`"serial", (\|zorglub\| 4C530001234`), et cette cause n'est pas écrite | corrigé selon nous, commit b92bf2a : les deux se cachent (`une_liste_dont_le_nom_porte_son_signe_cache_sa_valeur`, `un_groupe_ouvert_devant_une_case_part_en_entier`) ; les causes sont dans `docs/MUTATIONS.md` |
+| A22-1 | mineur, 6 | `journal/coeur` | deux phrases trop absolues : un mot ordinaire « avec son signe » ne cache pas toujours la case (`\| **Clé** : \| absente \|`), et la valeur d'une liste ne finit à son guillemet que si c'est celui du nom | corrigé selon nous, dans le commit qui inscrit cet audit (`docs/SECURITE.md`, `docs/DECISIONS.md` n° 32) ; la première limite est tenue par un essai (`ce_qui_se_lit_encore_dans_un_tableau_ou_une_liste`) |
+| A22-2 | mineur, 5b | `journal/coeur` | dans `case_suivante`, `;`, `<`, `\` et la fin de la ligne n'ont aucun essai | corrigé selon nous, commit b92bf2a : `ce_qui_coupe_le_mot_de_la_case_ne_l_annonce_pas`, quatre lignes, chacune vue échouer sans son morceau |
+
+Décisions de l'Atelier Master (28 déc.) :
+
+- **on compare les notes au dernier audit à la hauteur et intégré**, ici le n° 20, et non au précédent : sinon un audit
+  raté abaisserait le niveau exigé au suivant, et `main` y perdrait. L'écart avec l'audit précédent se donne aussi, pour
+  information. Ici, face au n° 21 : lisibilité +2, essais 0, fidélité +0,5 ; face au n° 20 : essais −0,5, le reste 0 ;
+- A21-4 devient bloquant s'il est encore « en partie » au n° 23 ;
+- A19-4, A21-5 et A22-2 sont la même faute, un morceau de condition que rien ne tient : chaque signe et chaque
+  condition d'`entourage.rs` et de `numeros/derriere.rs` est ôté un par un avant de rendre
+  (résultats : `docs/MUTATIONS.md`) ;
+- aucune forme neuve dans ce passage : l'audit n° 23 porte sur ces points et sur le diff depuis cea7969.
+
+Remarques, non notées : R22-1 (les douze propriétés n'étaient pas nommées : elles le sont, `docs/MUTATIONS.md`), R22-2
+(le commentaire de `finit_par_un_point` a deux exceptions très improbables : il les dit, sans changer le code).

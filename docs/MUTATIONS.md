@@ -787,8 +787,12 @@ l'audit de suivi n° 21 (sa section 6) :
   `Mirabelle|zorglub`) ;
 - la règle d'un chemin prenait la suite (`%NOM%/clé…`, `Numéro série|C:\Outils\a.txt|zorglub`) ;
 - la virgule d'une liste dont le nom porte son signe compte maintenant, et un `|` ou un `;` finissait aussitôt le
-  champ (`["SN:",|zorglub`, `["SN:",;zorglub`). Derrière `|`, corrigé en 301f3e6 ; derrière `;`, c'est une limite
-  écrite (`docs/SECURITE.md`).
+  champ (`["SN:",|zorglub`, `["SN:",;zorglub`). Derrière `|`, corrigé en 301f3e6 pour un signe sans flèche ;
+  derrière une flèche (`["SN->",|zorglub`), en b92bf2a ; derrière `;`, c'est une limite écrite
+  (`docs/SECURITE.md`) ;
+- la case derrière la virgule d'une liste se cachait seule, même quand un groupe s'ouvrait devant elle : la suite du
+  groupe se lisait (`"serial", (|zorglub| 4C530001234`, trouvé par l'audit de suivi n° 22). a66359f cachait tout le
+  champ. Corrigé en b92bf2a.
 
 Sur 301f3e6, avec les mêmes graines : 218 747 mieux cachées, **143 moins bien** ; avec les formes des essais,
 16 015 mieux, **2 moins bien** ; aucune ne change au second nettoyage.
@@ -808,11 +812,50 @@ rien :
   ordinaires, celle que les appels prennent déjà quand il n'y en a pas.
 
 Propriétés du journal, sur 083e059 : dix, 5 000 000 de cas chacune, toutes vertes.
-Sur 301f3e6 : douze, 5 000 000 de cas chacune, toutes vertes.
+Sur 301f3e6 : douze, 5 000 000 de cas chacune, toutes vertes. Les voici (R22-1) :
+
+- `groupes::un_groupe_au_hasard_ne_survit_pas` ;
+- `nettoyage::essais::options::une_option_ne_cache_jamais_moins_que_le_mot` ;
+- `nettoyage::essais::tout_ce_qu_une_regle_reconnait_est_cache_au_hasard` ;
+- `proprietes::nettoyer_deux_fois_ne_change_rien`, `un_champ_annonce_ne_survit_pas`,
+  `un_mot_ordinaire_laisse_la_phrase`, `un_numero_de_serie_ne_survit_pas`,
+  `un_numero_coupe_par_un_signe_ne_survit_pas`, `le_sel_ne_change_que_les_codes`, `un_chemin_ne_survit_pas`,
+  `un_chemin_d_unix_aux_noms_libres_ne_survit_pas`, `un_nom_ne_survit_pas`.
 
 Mutations des lignes changées depuis 7435980, sur 301f3e6 : 4 essayées, 1 ne compile pas, 3 vues. Les deux
 conditions qu'aucun essai ne tenait (A21-5) ont chacune le leur, vu échouer sans elle ; de même la condition neuve
 de `Derriere::case`.
+
+Après le vingt-deuxième audit de suivi (A19-4, A21-5 et A22-2 : trois fois un morceau de condition que rien ne
+tenait ; les mutations ne touchent pas aux signes écrits dans une chaîne, 28 décembre 2026), **retrait un par un**, sur
+b92bf2a : chaque signe et chaque condition de `entourage.rs` et de `numeros/derriere.rs` ôté seul, puis toute la
+suite de `journal-commun-coeur`. 76 morceaux : 74 vus, 2 non vus. Les essais ajoutés pour cela sont dans
+`tests/essais/entourage.rs` ; les quatre lignes d'A22-2 (`;`, `<`, `\` et la fin de la ligne dans `case_suivante`)
+sont dans `ce_qui_coupe_le_mot_de_la_case_ne_l_annonce_pas`. Les deux morceaux non vus sont dans
+`ferme_par_une_paire`, et ne changent rien :
+
+- **`paire &&`** : sans paire, la réponse devient la fin des fermants ordinaires, celle que les appels prennent déjà
+  quand il n'y en a pas (la même raison que pour `>` en `>=`, plus haut). La condition reste : elle évite de chercher
+  la case suivante derrière chaque mot ;
+- **les fermants ordinaires ôtés du compte (`tant_que(…FERMANTS…)`)** : la même chose, un fermant ordinaire compte
+  alors pour une paire, et la réponse est la même fin.
+
+Deux autres morceaux, dans `derriere` et dans `Derriere::case`, ne servaient à rien : ils sont ôtés. Sans eux, rien ne
+change sur 20 000 000 de lignes, graines 9011 à 9014, ni sur 2 000 000 de lignes avec les formes des essais, graines
+21001 à 21004.
+
+Le nettoyage de b92bf2a, avec les mêmes graines :
+
+- face à a66359f : 218 996 mieux cachées, **143 moins bien** ; avec les formes des essais, 16 015 mieux, **2 moins
+  bien** ;
+- face à cea7969 : 249 mieux cachées, aucune moins bien ; avec les formes des essais, aucune ne change ;
+- aucune ligne ne change au second nettoyage ;
+- sur 199 920 listes et groupes écrits de toutes les façons (le mot, son signe, son guillemet, sa virgule, ce qui
+  précède la valeur) : face à a66359f, 88 855 mieux cachés et 3 600 moins bien, tous derrière un `;` (la limite
+  écrite) ; face à cea7969, 26 700 mieux, aucun moins bien.
+
+Mutations des lignes changées depuis cea7969, sur b92bf2a : 11 essayées, 2 ne compilent pas, 9 vues. Propriétés du
+journal : les douze nommées plus haut, 5 000 000 de cas chacune, toutes vertes.
 
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 

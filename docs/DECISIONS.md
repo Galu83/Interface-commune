@@ -565,12 +565,13 @@ par `verifier-branche`.
     - *Le tableau* (`| Serial | 4C53… |`) : la valeur est la case à droite ; les suivantes restent si un blanc les en
       sépare. Des cases collées partent ensemble (`INFO|serial|port ouvert|COM3` perd toute la fin de sa ligne) : un
       signe collé entre deux lettres ou chiffres ne coupe jamais une valeur. Derrière un mot ordinaire nu
-      (`| clé | … |`), la case se cache si elle ressemble à un numéro ; avec son signe ou en option (`| Clé : | … |`,
-      `| --key | … |`), toujours. Lire la colonne sous son titre demanderait de retenir les titres d'une ligne à
-      l'autre : c'est une limite écrite.
+      (`| clé | … |`), ou que `}` ou `*` ferme avant son signe (`| **Clé** : | … |`), la case se cache si elle ressemble
+      à un numéro ; suivi aussitôt de son signe ou en option (`| Clé : | … |`, `| --key | … |`), toujours. Lire la
+      colonne sous son titre demanderait de retenir les titres d'une ligne à l'autre : c'est une limite écrite.
     - *La liste dont le nom porte son signe* (`["SN:", "…"]`) : la virgule compte derrière le signe, et la valeur
-      finit à son guillemet. Cette virgule n'est pas une valeur : la case qui la suit se cache (`["SN:",|4C53…`).
-      Un `;` finit le champ, là comme ailleurs (`["SN:",;4C53…` se lit).
+      finit à son guillemet si c'est celui du nom ; sinon (`["SN:", '4C53…', "vu"]`), tout part jusqu'à la fin du
+      champ. Cette virgule n'est pas une valeur : la case qui la suit se cache, quel que soit le signe du nom
+      (`["SN:",|4C53…`, `["SN->",|4C53…`). Un `;` finit le champ, là comme ailleurs (`["SN:",;4C53…` se lit).
     - *Les guillemets typographiques vides* (`SN: «» …`) se passent, comme les droits.
     - **L'ouvrant n'est jamais cherché devant le mot**, ni `{`, ni `*`, ni le `|` de sa case. La marque du champ d'avant
       peut l'avoir pris : le mot n'annoncerait plus au second nettoyage. Avec un `|` exigé devant, 2 lignes sur
