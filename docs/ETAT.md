@@ -16,13 +16,10 @@
 
 ## Points ouverts
 
-- **Audits de suivi : « pas à la hauteur » sur 437d348** (n° 16, 27 déc., note 8,5 ; `docs/audits/SUIVI.md`) :
-  A15-1 est fermé ; cinq défauts d'avant ce diff, A16-1 à A16-5, corrigés selon nous (d36e904, cc26fb4) ; l'audit
-  n° 17 en juge. Le dernier « à la
-  hauteur » : 61c50d4 (n° 15). **Versions publiques d'un logiciel Windows seul** : permises sur 61c50d4, e0b8119,
-  0496eb5, b79493d, 9c259c4, 4ea380e, 6cbda06 et e77f8cb ; pas sur 437d348, fe61251, 9a349be, 922ff10 ni 539feb9.
-  **Pour un logiciel qui tourne sous Linux ou sur un Mac : sur aucun commit** avant l'audit n° 17. Une version
-  d'essai pour le propriétaire peut prendre 437d348.
+- **Audits de suivi : « à la hauteur » sur 3a4870d** (n° 17, 28 déc., note 10 ; `docs/audits/SUIVI.md`) : A16-1 à
+  A16-5 sont fermés, aucun défaut ouvert. **Versions publiques** permises sur 3a4870d, Linux et Mac compris.
+  Pour un logiciel **Windows seul**, aussi sur 61c50d4, e0b8119, 0496eb5, b79493d, 9c259c4, 4ea380e, 6cbda06 et
+  e77f8cb. Pas sur 437d348, fe61251, 9a349be, 922ff10 ni 539feb9.
 - **Le volet qui ne s'ouvrait plus au clic gauche** (C-146, signalé par KVMSoft sur 9c259c4, 18 déc.) :
   corrigé en b79493d, complété en 61c50d4, puis en c134f8f pour l'ouverture par le logiciel ; A14-1, A14-2 et
   A15-1 sont fermés. KVMSoft relit le journal de sa première version avec la correction (« réduit en pleine mise

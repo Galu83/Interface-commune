@@ -749,18 +749,34 @@ Les racines `/run`, `/tmp`, `/srv`, `/opt`, `/var` et `/private`, et les racines
   (`/tmp//…`) se lisaient. Corrigés en 437d348, un essai chacun.
 - **Trouvé par l'audit**, tout d'avant ce changement :
   1. *Moyen* (A16-1). Un signe permis dans un nom d'Unix (`:` devant un chiffre, `"`, `<`, `>`, `|`, `»`)
-     arrête le chemin, et sa suite se lit. *Corrigé selon nous* (`d36e904`) : un chemin d'Unix a sa propre fin,
+     arrête le chemin, et sa suite se lit. *Corrigé* (`d36e904`), fermé par l'audit n° 17 : un chemin d'Unix a sa propre fin,
      `fin_d_unix`. Essais `un_chemin_d_unix_aux_signes_dans_un_nom_disparait` et
      `une_racine_ecrite_a_l_envers_garde_les_regles_de_windows`.
   2. *Moyen* (A16-2). Un dossier au nom inhabituel (`/tmp/[Zorglub]/x`, `/home/_zorglub/x`) laisse lire le
      chemin entier ; d'autres écritures (`~zorglub/x`, `$HOME/…`, un chemin relatif à `/`, `file://localhost/…`
-     à espace) se lisent sans que ce soit écrit. *Corrigé selon nous* (`d36e904`) : le chemin entier part.
+     à espace) se lisent sans que ce soit écrit. *Corrigé* (`d36e904`), fermé par l'audit n° 17 : le chemin entier part.
      Essais `un_chemin_d_unix_au_nom_qui_commence_par_un_signe_disparait` et
      `un_profil_d_unix_connu_disparait_entier`. Les autres écritures sont dites forme par forme dans « Ce que le
      nettoyage du journal laisse lire », et figées par `ce_qui_se_lit_encore_d_un_chemin_d_unix`.
   3. *Mineurs* (A16-3, A16-4). `/dev/disk/by-…` et `/etc/NetworkManager/…` nomment un disque, un numéro de série
-     ou un réseau ; `a\b` suivi de `/` sans fin coûte comme le carré de la ligne. *Corrigés selon nous*
-     (`d36e904`), essais `les_noms_des_disques_et_des_reseaux_d_unix_disparaissent` et
+     ou un réseau ; `a\b` suivi de `/` sans fin coûte comme le carré de la ligne. *Corrigés*
+     (`d36e904`), fermés par l'audit n° 17, essais `les_noms_des_disques_et_des_reseaux_d_unix_disparaissent` et
      `un_chemin_sans_fin_ne_traine_pas`.
 - **Verdict de cette relecture** : pas à la hauteur. Aucune panique, et aucune fuite née de ce changement.
 - **Pas vu** : rien n'a tourné sous Linux ni sur un Mac ; les chemins y ont été donnés comme du texte.
+
+### Relecture du 28 déc. 2026 : la fin des chemins d'Unix, corrigée
+
+Les corrections d'A16-1 à A16-5 (fe9b77c..3a4870d), écrites par la session de l'Atelier (Outils communs) ; relues
+sur `main` 3a4870d par l'audit de suivi n° 17.
+
+- **Par** : Claude, dans la session de l'audit, qui n'en a rien écrit.
+- **Rapport** : `docs/audits/2026-12-28-suivi-17.md` (ce qui est lu ou exécuté : sa section 1 ; les entrées
+  essayées, avant et après : sa section 4 ; les fautes posées : sa section 5).
+- **Exécuté** : la suite de `journal-commun-coeur`, 38 fautes posées, 800 000 lignes tirées au hasard : aucune
+  panique, aucun changement au second nettoyage.
+- **Trouvé** : aucun défaut. Une remarque touche la sécurité (R-1) : au-delà de 1 024 lettres, aucun essai ne tient
+  la fin d'un chemin d'Unix pris dans un chemin sans lecteur.
+- **Verdict de cette relecture** : à la hauteur.
+- **Pas vu** : le volet n'a pas tourné, sa correction (A16-5) est seulement lue ; rien n'a tourné sous Linux ni sur
+  un Mac dans cet audit.

@@ -501,11 +501,11 @@ cinq défauts nouveaux, tous dans des chemins d'avant ce diff, aucun créé par 
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A16-1 | moyen, 5a | `journal/coeur` | la fin d'un chemin d'Unix est cherchée avec les règles de Windows : `"`, `<`, `>`, `\|`, `»`, et `:` devant un chiffre l'arrêtent, et la suite se lit ; non écrit | corrigé selon nous : d36e904, `fin_d_unix` ; essais `un_chemin_d_unix_aux_signes_dans_un_nom_disparait`, `une_racine_ecrite_a_l_envers_garde_les_regles_de_windows` ; complété en 5c51ed0 pour un chemin écrit `\/` et pour `file:///…` ; essais `un_chemin_d_unix_aux_barres_echappees_disparait`, `l_adresse_d_un_fichier_d_unix_disparait` ; complété encore après une relecture : derrière `/media/x/Clé : …`, l'erreur part, comme avant, car un vrai numéro peut s'y trouver (`derriere_un_chemin_d_unix_un_annonceur_cache_ce_qui_le_suit`), un secret derrière `file:///data/x --api-key:` part aussi, et `file:\/\/\/…` part ; ce qui reste est écrit et figé (`ce_qui_se_lit_encore_d_un_chemin_d_unix`, `la_fin_qui_se_lit_encore_d_un_chemin_d_unix`, `ce_qui_se_lit_encore_derriere_une_lettre_et_deux_points`) |
-| A16-2 | moyen, 5a | `journal/coeur` | un dossier au nom inhabituel sous une racine d'Unix ou `/home` (`[Zorglub]`, `@zorglub`, `_zorglub`) laisse lire le chemin entier ; `~nom/`, `$HOME/…`, un chemin relatif à `/`, `file://localhost/…` à espace : non écrits | corrigé selon nous : d36e904 ; essais `un_chemin_d_unix_au_nom_qui_commence_par_un_signe_disparait`, `un_profil_d_unix_connu_disparait_entier` ; les autres formes écrites dans `docs/SECURITE.md` et `journal/LISEZ-MOI.md` |
-| A16-3 | mineur, 1 | `journal/coeur` | le commentaire de `RACINES` dit `/dev` et `/etc` pareils chez tout le monde : faux pour `/dev/disk/by-…` et `/etc/NetworkManager/…` | corrigé selon nous : d36e904, ces dossiers sont dans `RACINES` ; essai `les_noms_des_disques_et_des_reseaux_d_unix_disparaissent` |
-| A16-4 | mineur, 5a | `journal/coeur` | `a\b` suivi d'une longue suite de `/` : le temps croît comme le carré (0,4 s au plus par ligne livrée) | corrigé selon nous : d36e904 ; essai `un_chemin_sans_fin_ne_traine_pas` (11 s avant, 70 ms après, à 48 000 signes) ; même défaut trouvé et corrigé pour les mots annonceurs collés (`n°n°n°…` : 8 s avant, moins de 0,25 s après, à 64 Kio ; même essai, et `un_mot_ou_un_nom_sans_fin_se_cache`) |
-| A16-5 | mineur, 5a | racine | une ouverture demandée par le logiciel pendant le fondu de fermeture du volet (83 ms) est perdue, sans trace | corrigé selon nous : cc26fb4, complété en 5c51ed0 (un clic venu après la demande ferme) ; essais `le_volet_redemande_pendant_sa_fermeture_se_rouvre`, `un_clic_pendant_la_fermeture_ne_rouvre_pas`, `le_volet_redemande_avant_sa_fermeture_reste`, `un_clic_venu_apres_la_demande_du_logiciel_ferme`, `un_clic_pendant_la_lecture_de_la_demande_ferme` (les deux fils au même moment) |
+| A16-1 | moyen, 5a | `journal/coeur` | la fin d'un chemin d'Unix est cherchée avec les règles de Windows : `"`, `<`, `>`, `\|`, `»`, et `:` devant un chiffre l'arrêtent, et la suite se lit ; non écrit | fermé (suivi n° 17), par l'exécution ; correction : d36e904, `fin_d_unix` ; essais `un_chemin_d_unix_aux_signes_dans_un_nom_disparait`, `une_racine_ecrite_a_l_envers_garde_les_regles_de_windows` ; complété en 5c51ed0 pour un chemin écrit `\/` et pour `file:///…` ; essais `un_chemin_d_unix_aux_barres_echappees_disparait`, `l_adresse_d_un_fichier_d_unix_disparait` ; complété encore après une relecture : derrière `/media/x/Clé : …`, l'erreur part, comme avant, car un vrai numéro peut s'y trouver (`derriere_un_chemin_d_unix_un_annonceur_cache_ce_qui_le_suit`), un secret derrière `file:///data/x --api-key:` part aussi, et `file:\/\/\/…` part ; ce qui reste est écrit et figé (`ce_qui_se_lit_encore_d_un_chemin_d_unix`, `la_fin_qui_se_lit_encore_d_un_chemin_d_unix`, `ce_qui_se_lit_encore_derriere_une_lettre_et_deux_points`) |
+| A16-2 | moyen, 5a | `journal/coeur` | un dossier au nom inhabituel sous une racine d'Unix ou `/home` (`[Zorglub]`, `@zorglub`, `_zorglub`) laisse lire le chemin entier ; `~nom/`, `$HOME/…`, un chemin relatif à `/`, `file://localhost/…` à espace : non écrits | fermé (suivi n° 17), par l'exécution ; correction : d36e904 ; essais `un_chemin_d_unix_au_nom_qui_commence_par_un_signe_disparait`, `un_profil_d_unix_connu_disparait_entier` ; les autres formes écrites dans `docs/SECURITE.md` et `journal/LISEZ-MOI.md` |
+| A16-3 | mineur, 1 | `journal/coeur` | le commentaire de `RACINES` dit `/dev` et `/etc` pareils chez tout le monde : faux pour `/dev/disk/by-…` et `/etc/NetworkManager/…` | fermé (suivi n° 17), par l'exécution ; correction : d36e904, ces dossiers sont dans `RACINES` ; essai `les_noms_des_disques_et_des_reseaux_d_unix_disparaissent` |
+| A16-4 | mineur, 5a | `journal/coeur` | `a\b` suivi d'une longue suite de `/` : le temps croît comme le carré (0,4 s au plus par ligne livrée) | fermé (suivi n° 17), par l'exécution ; correction : d36e904 ; essai `un_chemin_sans_fin_ne_traine_pas` (11 s avant, 70 ms après, à 48 000 signes) ; même défaut trouvé et corrigé pour les mots annonceurs collés (`n°n°n°…` : 8 s avant, moins de 0,25 s après, à 64 Kio ; même essai, et `un_mot_ou_un_nom_sans_fin_se_cache`) |
+| A16-5 | mineur, 5a | racine | une ouverture demandée par le logiciel pendant le fondu de fermeture du volet (83 ms) est perdue, sans trace | fermé (suivi n° 17), par la lecture seule (le volet n'a pas tourné) ; correction : cc26fb4, complété en 5c51ed0 (un clic venu après la demande ferme) ; essais `le_volet_redemande_pendant_sa_fermeture_se_rouvre`, `un_clic_pendant_la_fermeture_ne_rouvre_pas`, `le_volet_redemande_avant_sa_fermeture_reste`, `un_clic_venu_apres_la_demande_du_logiciel_ferme`, `un_clic_pendant_la_lecture_de_la_demande_ferme` (les deux fils au même moment) |
 
 Décisions de l'Atelier Master (27 déc.) :
 
@@ -524,3 +524,26 @@ chemin, à dire dans `journal/LISEZ-MOI.md`), R-3 (deux essais de plus, et des r
 hasard), R-4 (`docs/COMPORTEMENTS.md` ne cite pas le nouvel essai de l'alerte ; des lignes de `docs/MUTATIONS.md` à
 rafraîchir), R-5 (l'`assert!` de `sourde.rs` ne peut pas faire échouer l'essai). R-2 à R-5 sont faites avec les corrections, sur
 demande de l'Atelier Master : R-3 et ses tirages en d36e904, R-5 en cc26fb4, R-2 et R-4 dans les documents.
+
+## Dix-septième audit de suivi (28 déc., sur `main` 3a4870d, diff fe9b77c..3a4870d)
+
+Rapport : `docs/audits/2026-12-28-suivi-17.md`. Il juge les corrections d'A16-1 à A16-5. **À la hauteur** : les cinq
+sont fermés, A16-1 à A16-4 par l'exécution, A16-5 par la lecture seule ; aucun défaut nouveau. Note du projet : 10,
+partout.
+
+- **E1** : `verifier-branche` LIVRABLE, 1 242 essais ; le relevé ne cite ni le dépôt, ni le commit, ni le verdict
+  (R-5). Vérifications GitHub : n° 52197713440, réussies.
+- **E3** : ce changement et cet audit sont inscrits dans « Relectures » de `docs/SECURITE.md`.
+- **E4** : tenue. Sobriété n° 52197725214, 17 budgets sur 17 ; banc n° 52197728188, réussi.
+
+Décisions de l'Atelier Master (28 déc.) :
+
+- **versions publiques permises sur 3a4870d**, aussi pour un logiciel qui tourne sous Linux ou sur un Mac. Sur
+  437d348, elles restent interdites ;
+- R-1 d'abord, avant tout autre changement du nettoyage : une relecture suffit, pas d'audit.
+
+Remarques, non notées : R-1 (`bout.max(fin_d_unix(c, i))`, `journal/coeur/src/nettoyage/chemins.rs`, est juste, mais
+aucun essai ne le tient ; `docs/SECURITE.md` annonce deux exceptions à la garantie, il en manque une), R-2 (`VIDAGE_MAX`
+est un seuil, pas un maximum ; mesurer deux fois avant de refuser), R-3 (rien ne compare les deux listes de limites,
+`docs/SECURITE.md` et `journal/LISEZ-MOI.md`), R-4 (la R-1 du n° 16 demeure, très rare), R-5 (le relevé de
+`verifier-branche` : à faire dans les outils communs).
