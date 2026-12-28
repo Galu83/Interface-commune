@@ -101,6 +101,10 @@ const PIEGES: &[&str] = &[
     "sn ",
     "sn:",
     "sn=\"",
+    "\"sn\",(",
+    "\"sn\",(a)",
+    "\"sn\",(a) : x ",
+    "\"sn\",('\\",
     "série",
     "série ",
     "serial number ",
@@ -254,6 +258,14 @@ fn chemins_sans_fin(taille: usize) -> Vec<(String, String)> {
         ("", "--token "),
         ("-", "token-"),
         ("", barres.as_str()),
+        // Un groupe jamais refermé, un guillemet cité sans fin, un groupe refermé puis sa suite.
+        ("\"SN\", (", "("),
+        ("\"SN\", (", "[a], "),
+        ("\"SN\", (\"", "\\"),
+        ("\"SN\", (", "\\\""),
+        ("", "\"SN\", ("),
+        ("", "\"SN\", (a) : b "),
+        ("", "x\"SN\", (a.b "),
     ]
     .map(|(debut, motif)| {
         let texte = format!("{debut}{}", repete(motif, taille - debut.len()));

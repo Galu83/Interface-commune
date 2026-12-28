@@ -8,7 +8,7 @@
 //! (`--token`), dans [`SECRETS`]. Les numéros que rien n'annonce (un compte, une
 //! longue suite hexadécimale) se reconnaissent à leur forme.
 
-use super::{Sel, chemins::vide, marques};
+use super::{Sel, chemins::vide, groupes, groupes::ENVELOPPES, marques};
 use crate::texte::{
     JOINTURE, Morceau, RELUES, a, avant, blanc_de_ligne, entre, lettre, plier, suit, suit_mot, tant_que,
 };
@@ -104,9 +104,6 @@ const SECRETS: [&str; 6] = ["token", "password", "passwd", "passphrase", "pwd", 
 
 /// Ce qui peut précéder le nom d'une option, en plus d'un blanc et du début du texte.
 const DEVANT_UNE_OPTION: &str = "\"'`([{,;=|";
-
-/// Ce que Rust écrit autour d'une valeur.
-const ENVELOPPES: [&str; 3] = ["some(", "ok(", "err("];
 
 /// Ce qui peut suivre un mot annonceur, juste derrière lui, en plus d'un blanc ou d'une fin de
 /// ligne : un signe qui annonce, un point, un tiret ou un souligné, `>`, `\`, un guillemet, une
@@ -227,6 +224,8 @@ pub(super) struct Valeur {
     debut: usize,
     /// Ce qui la fermera, si elle s'ouvre par un guillemet ou une parenthèse.
     ferme: Option<char>,
+    /// Derrière la virgule d'une liste, `ferme` referme tout un groupe ([`groupes`]).
+    groupe: bool,
     /// L'annonceur était seul au bout de sa ligne : la valeur est toute la ligne qui suit.
     ligne_suivante: bool,
     /// Le mot est dans le nom d'une option : aucun mot annonceur de la ligne ne coupe la valeur.
@@ -298,14 +297,16 @@ fn valeur_d_un_annonceur(c: &[char], i: usize) -> Option<Valeur> {
         return annonce.then_some(Valeur {
             debut,
             ferme: None,
+            groupe: false,
             ligne_suivante: false,
             d_une_option: false,
         });
     }
-    let (debut, ferme) = valeur(c, virgule.unwrap_or(debut));
+    let (debut, ferme, groupe) = valeur_ou_groupe(c, debut, virgule);
     Some(Valeur {
         debut,
-        ferme: ce_qui_ferme(ferme, virgule),
+        ferme,
+        groupe,
         ligne_suivante: false,
         d_une_option: false,
     })
@@ -337,11 +338,16 @@ fn virgule_d_une_liste(c: &[char], debut: usize, ferme: usize) -> Option<usize> 
     (ferme > debut && a(c, derriere) == ',').then_some(derriere + 1)
 }
 
-/// Ce qui ferme une valeur ; derrière la virgule d'une liste, seulement un guillemet. Une parenthèse ou
-/// un crochet n'y ferme souvent qu'un morceau du numéro (`"serial", [[52, 67], [83, 91]]`,
-/// `"serial", (usb) …`) : le champ va alors jusqu'au bout de la ligne.
-fn ce_qui_ferme(ferme: Option<char>, virgule: Option<usize>) -> Option<char> {
-    ferme.filter(|x| virgule.is_none() || !matches!(x, ')' | ']'))
+/// Où commence la valeur écrite à `debut`, ou derrière la `virgule` d'une liste, ce qui la ferme, et si
+/// c'est tout un groupe (`('4C53', '0001')`) : seule la virgule en annonce un ([`groupes`]). Une
+/// parenthèse passée derrière elle, sans en ouvrir un (`"serial", : (usb) …`), ne ferme rien.
+fn valeur_ou_groupe(c: &[char], debut: usize, virgule: Option<usize>) -> (usize, Option<char>, bool) {
+    if let Some((debut, ferme)) = virgule.and_then(|v| groupes::ouvert(c, v)) {
+        return (debut, Some(ferme), true);
+    }
+    let (debut, ferme) = valeur(c, virgule.unwrap_or(debut));
+    let ferme = ferme.filter(|x| virgule.is_none() || !matches!(x, ')' | ']'));
+    (debut, ferme, false)
 }
 
 /// La valeur d'une option dont le nom finit d'annoncer à `cle` : tout ce qui suit, avec ou sans
@@ -362,12 +368,13 @@ fn valeur_d_une_option(c: &[char], cle: usize) -> Option<Valeur> {
         return ligne_suivante(c, apres, signe.is_none());
     }
     // Pas derrière le signe : `#` en est un, et il commence aussi une marque déjà posée.
-    let (debut, ferme) = valeur(c, virgule.unwrap_or(debut));
+    let (debut, ferme, groupe) = valeur_ou_groupe(c, debut, virgule);
     // Rien avant `;`, `|` ou ce qui ferme (`-key()…`) : le mot se lit comme sans tiret.
-    let vide = matches!(a(c, debut), ';' | '|') || Some(a(c, debut)) == ferme;
+    let vide = (!groupe && matches!(a(c, debut), ';' | '|')) || Some(a(c, debut)) == ferme;
     (!vide).then_some(Valeur {
         debut,
-        ferme: ce_qui_ferme(ferme, virgule),
+        ferme,
+        groupe,
         ligne_suivante: false,
         d_une_option: false,
     })
@@ -385,6 +392,7 @@ fn ligne_suivante(c: &[char], apres: usize, sans_signe: bool) -> Option<Valeur> 
     annonce.then_some(Valeur {
         debut: ligne,
         ferme: None,
+        groupe: false,
         ligne_suivante: true,
         d_une_option: false,
     })
@@ -555,8 +563,8 @@ fn valeur(c: &[char], i: usize) -> (usize, Option<char>) {
 }
 
 /// La fin du champ d'une valeur : la fin de la ligne ; `;` ou `|` ; ce qui la ferme si elle s'est
-/// ouverte (`"…"`, `(…)`) ; ou le mot annonceur suivant, derrière un blanc, sauf dans la balise qui
-/// ferme (`<serial>7XYZ1234</serial>` part en entier). Un mot annonceur collé à la valeur par un signe
+/// ouverte (`"…"`, `(…)`, ou un groupe entier : [`groupes::bout`]) ; ou le mot annonceur suivant,
+/// derrière un blanc, sauf dans la balise qui ferme (`<serial>7XYZ1234</serial>` part en entier). Un mot annonceur collé à la valeur par un signe
 /// (`clé "serial", "…"`) ne la finit pas : la marque se collerait à lui, et sa valeur se lirait. Un
 /// signe collé entre deux lettres ou chiffres (`AB12;34`, `"AB12"34`) ne la finit pas : sans cela, la
 /// fin de la valeur resterait lisible. Une valeur sur la ligne suivante va jusqu'au bout de cette ligne, quoi qu'elle contienne. Celle d'une
@@ -581,6 +589,14 @@ fn fin_du_champ(c: &[char], valeur: Valeur) -> usize {
 
 /// Le bout du champ, blancs de la fin compris ; la lecture s'arrête à `max`.
 fn bout_du_champ(c: &[char], valeur: Valeur, max: usize) -> usize {
+    if let (true, Some(ferme)) = (valeur.groupe, valeur.ferme) {
+        // Le mot qui annonce la ligne d'après garde sa valeur : il arrête le groupe.
+        let arrete = |j| {
+            let autre = || valeur_annoncee(c, j).is_some_and(|autre| autre.ligne_suivante);
+            !lettre(avant(c, j)) && autre()
+        };
+        return groupes::bout(c, (valeur.debut, ferme), max, arrete, ressemble_a_un_numero);
+    }
     let (mut fin, mut ferme) = (valeur.debut, valeur.ferme);
     while fin < max
         && let Some(&x) = c.get(fin)

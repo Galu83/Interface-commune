@@ -511,17 +511,22 @@ par `verifier-branche`.
       garder le signe laissait lire la valeur derrière la virgule. Le prix : ce mot part avec la valeur. S'il
       annonce la ligne d'après, il coupe encore, et le signe reste.
     - Derrière un nom entre guillemets, la virgule d'une liste vaut un signe pour tout mot qui annonce toujours,
-      en option ou non (`"--serial", "…"`, `"SN", "…"`). Sans guillemet, elle sépare une énumération. Seul un
-      guillemet y ferme la valeur : derrière une parenthèse ou un crochet, tout part jusqu'au bout de la ligne
-      (`"serial", [[52, 67], [83, 91]]`), sauf devant un `;` ou un `|`, devant un autre mot annonceur derrière
-      un blanc, ou si la valeur est entre guillemets dans la parenthèse. Trois prix :
+      en option ou non (`"--serial", "…"`, `"SN", "…"`). Sans guillemet, elle sépare une énumération. Une
+      valeur entre guillemets finit à son guillemet. Un groupe (`(…)`, `[…]`, `{…}`, `Some(…)`) part en
+      entier, jusqu'à ce qui le referme, morceaux entre guillemets et groupes imbriqués compris
+      (`"SN", ('4C53', '0001')`, `"serial", [[52, 67], [83, 91]]`) : `groupes::bout`. Un signe fermant écrit
+      entre guillemets ne le ferme pas ; ni `;`, ni `|`, ni un autre mot annonceur ne le coupent, sauf celui
+      qui annonce la ligne d'après. Un groupe jamais refermé part jusqu'au bout de la ligne.
+    - Ce qui suit un groupe refermé se lit si quelque chose l'en sépare : la fin de la ligne, `;`, `|`, une
+      virgule qui n'ouvre pas un autre groupe, un signe ou ce qui referme la liste, puis un texte qui ne
+      ressemble pas à un numéro (`: disque plein`). Sinon (`(usb) 4C53…`, `(usb) : 4C53…`, `[] …`), tout
+      part jusqu'au bout de la ligne : c'est peut-être la suite du numéro. Prix de la virgule et du groupe :
       - un mot ordinaire de la même ligne, ou de la ligne d'avant, n'annonce plus par hasard au second
         passage : sa valeur sans chiffre, ou de trois signes au plus, se lit comme elle se lisait déjà seule
         (`[("x-api-key", "zorglub"), ("SN", "…")]` : seul le numéro est caché) ;
-      - un numéro donné en morceaux entre guillemets ne perd que le premier
-        (`"SN", ('4C53', '0001', '234')`) ; avant ce chantier, cette ligne se cachait en entier, mais
-        `"SN", ["4C53", "0001"]` laissait lire sa fin ;
-      - l'erreur écrite derrière une liste sans guillemet part avec elle
-        (`("serial", Some(4C53…)) : accès refusé`) ; derrière `("serial", "…")`, elle se lit.
-    - Essais : `journal/coeur/tests/essais/options.rs`, et six motifs de plus dans `chemins_sans_fin`
+      - un numéro donné en morceaux sans groupe ne perd que le premier (`"SN", "4C53…", "4C54…"`) ;
+      - l'erreur écrite derrière un groupe, sans signe entre les deux, part avec lui
+        (`"SN", ('4C53') disque plein`) ;
+      - un mot sans chiffre, derrière un groupe et un signe, se lit (`"serial", (usb) : zorglub`).
+    - Essais : `journal/coeur/tests/essais/options.rs` et `groupes.rs`, et d'autres motifs de plus dans `chemins_sans_fin`
       (`journal/coeur/tests/essais/bornes.rs`). Ni état global, ni dérogation neuve.

@@ -19,6 +19,7 @@ mod coupees;
 mod declaration;
 mod forme;
 mod formes;
+mod groupes;
 mod intact;
 mod lecteur_kvmsoft;
 mod limites;
