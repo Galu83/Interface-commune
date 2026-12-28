@@ -124,12 +124,13 @@ nettoyage du journal laisse lire ») :
 | `run-media-nom-Disque.mount`, `dev-disk-by\x2dlabel-Disque.device`, `Macintosh HD:Users:nom:x`, `mtp:host=Telephone_de_nom` (aucun `/`) | tout |
 | `/usr/home/nom`, `/System/Volumes/Data/Users/nom` (un profil sous un autre dossier) | tout |
 | `mot/home/x`, `mot//tmp/x`, `-I/home/x`, `-L/tmp/x`, `[32m/home/x` (collé à une lettre ou à un chiffre) | tout |
-| `%2Fhome%2Fnom` (des `/` codés) ; `/tmp/ x/y` (un nom qui commence par un blanc) | tout |
-| `file://localhost/media/nom/Mon Disque/x` | ce qui suit le premier blanc |
+| `%2Fhome%2Fnom` (des `/` codés) ; `/tmp/ x/y`, `/home/ x/y` (un nom qui commence par un blanc) | tout |
+| `file://localhost/media/nom/Mon Disque/x`, `file:///D%3a/Mon Disque/x`, `file:////nas/Mon Disque/x`, `file:///%TEMP%x/Mon Disque/x` | ce qui suit le premier blanc |
 | `/tmp/Projet: x/y` ; une tabulation, un retour à la ligne ou ` (os error` dans un nom | ce qui suit |
 | `/tmp/Disque "x"` (`"`, `<`, `>`, `\|` ou `»` dans le dernier nom) | ce qui suit le signe |
-| `\tmp\x:12 y` (écrit avec des `\`), `//usr/share/x:12 y`, `a\b/tmp/x:12 y`, `%TEMP%/var/x:12 y` | ce qui suit le `:` et son chiffre, ou un `"`, `<`, `>`, `\|`, `»` |
-| `a:/tmp/x:12 y`, `-v /data/a:/home/nom/x:12 y` (une lettre seule et `:` devant : lue comme un lecteur) | la même chose |
+| `\tmp\x:12 y` (écrit avec des `\`), `//usr/share/x 10:30:00 y`, `a\b/tmp/x 10:30:00 y`, `%TEMP%/var/x 10:30:00 y` | ce qui suit le `:` et son chiffre, ou un `"`, `<`, `>`, `\|`, `»` |
+| `a:/tmp/x <Nom>/y`, `-v /data/a:/home/nom/x 10:30:00 y` (une lettre seule et `:` devant : lue comme un lecteur) | la même chose |
+| `/home/nom \| n°/x.txt\/Mon Disque: numéro` (« n° » collé à un dossier) | ce qui suit le `:` et son blanc |
 
 Un logiciel note donc le chemin complet que le système lui donne, jamais un chemin relatif ni une variable.
 

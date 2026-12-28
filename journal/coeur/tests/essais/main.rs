@@ -21,6 +21,7 @@ mod forme;
 mod formes;
 mod intact;
 mod lecteur_kvmsoft;
+mod limites;
 mod noms;
 mod numeros;
 mod plantage;
