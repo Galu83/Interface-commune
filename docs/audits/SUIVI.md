@@ -596,10 +596,10 @@ et les textes ; le code livré est jugé juste. **Pas à la hauteur** : les essa
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A19-1 | mineur, 6 | `journal/coeur` | deux phrases de `docs/SECURITE.md` promettent trop : `SN: () 4C53…` et `(SN), 4C53…` se lisent | corrigé selon nous : phrases refaites, exemples figés (`ce_qui_se_lit_encore_derriere_un_signe_colle`) |
-| A19-2 | mineur, 6 | `journal/coeur` | un message coupé à 16 000 signes au milieu d'une marque change d'empreinte au second nettoyage ; non écrit | corrigé selon nous : écrit, et figé (`ce_qui_change_encore_au_second_nettoyage`) |
-| A19-3 | moyen, 5b | `journal/coeur` | `une_option_ne_cache_jamais_moins_que_le_mot` échoue parfois sur le code bon ; la promesse a une exception | corrigé selon nous : l'exception est écrite (`docs/DECISIONS.md`, n° 31) et figée (`une_option_a_deja_sa_valeur_quand_une_marque_fait_annoncer_le_mot`) ; l'essai au hasard, qui n'écarte qu'elle, est maintenant dans `journal/coeur/src/nettoyage/essais/options.rs` |
-| A19-4 | mineur, 5b | `journal/coeur` | aucun essai ne tient un filtre de `numeros.rs` (`"SN", :[]4C530001234`) | corrigé selon nous : `une_parenthese_derriere_une_virgule_et_un_signe_ne_ferme_rien`, vu échouer sans le filtre |
+| A19-1 | mineur, 6 | `journal/coeur` | deux phrases de `docs/SECURITE.md` promettent trop : `SN: () 4C53…` et `(SN), 4C53…` se lisent | corrigé selon nous, commit 9028a69 : phrases refaites, exemples figés (`ce_qui_se_lit_encore_derriere_un_signe_colle`) |
+| A19-2 | mineur, 6 | `journal/coeur` | un message coupé à 16 000 signes au milieu d'une marque change d'empreinte au second nettoyage ; non écrit | corrigé selon nous, commit 9028a69 : écrit, et figé (`ce_qui_change_encore_au_second_nettoyage`) |
+| A19-3 | moyen, 5b | `journal/coeur` | `une_option_ne_cache_jamais_moins_que_le_mot` échoue parfois sur le code bon ; la promesse a une exception | corrigé selon nous, commit 9028a69 : l'exception est écrite (`docs/DECISIONS.md`, n° 31) et figée (`une_option_a_deja_sa_valeur_quand_une_marque_fait_annoncer_le_mot`) ; l'essai au hasard, qui n'écarte qu'elle, est maintenant dans `journal/coeur/src/nettoyage/essais/options.rs` |
+| A19-4 | mineur, 5b | `journal/coeur` | aucun essai ne tient un filtre de `numeros.rs` (`"SN", :[]4C530001234`) | corrigé selon nous, commit 9028a69 : `une_parenthese_derriere_une_virgule_et_un_signe_ne_ferme_rien`, vu échouer sans le filtre |
 
 Décisions de l'Atelier Master (28 déc.) :
 
