@@ -192,18 +192,16 @@ fn une_ligne_piege_ne_fait_pas_trainer() {
 
 /// Un vidage d'octets sans lettre (`00 00 00 …`) sur toute la longueur permise : chaque paire
 /// n'est plus le départ d'une relecture de toute la suite. Le compte des paires lues, qui prouve
-/// que le travail croît comme la ligne, est dans `src/nettoyage/adresses.rs` ; cette borne, plus
-/// serrée que celle des autres pièges, n'est qu'un filet.
+/// que le travail croît comme la ligne, est dans `src/nettoyage/adresses.rs` ; ceci n'est qu'un
+/// filet.
 #[test]
 fn un_vidage_d_octets_ne_traine_pas() {
     for motif in ["00 ", "00\t", "12  "] {
-        let texte = motif.repeat(ENTREE_MAX / motif.len());
-        let depart = Instant::now();
-        let lu = propre(&texte);
-        let duree = depart.elapsed();
+        let texte = |taille: usize| motif.repeat(taille / motif.len());
         // Rien n'y est caché : ce n'est pas une adresse.
+        let lu = propre(&texte(ENTREE_MAX));
         assert!(!lu.contains(['<', '#']), "{motif:?}");
-        assert!(duree < Duration::from_secs(VIDAGE_MAX), "{motif:?} : {duree:?}");
+        croit_comme_la_ligne(motif, &texte(ENTREE_MAX), &texte(ENTREE_MAX / 4));
     }
 }
 
@@ -212,12 +210,20 @@ fn un_vidage_d_octets_ne_traine_pas() {
 /// annonceurs collés : aucun ne fait relire toute la ligne.
 #[test]
 fn un_chemin_sans_fin_ne_traine_pas() {
+    let entiers = chemins_sans_fin(ENTREE_MAX);
+    for (entier, quart) in entiers.iter().zip(chemins_sans_fin(ENTREE_MAX / 4)) {
+        croit_comme_la_ligne(&entier.0, &entier.1, &quart.1);
+    }
+}
+
+/// Les pièges de [`un_chemin_sans_fin_ne_traine_pas`], longs de `taille` : le nom, puis le texte.
+fn chemins_sans_fin(taille: usize) -> Vec<(String, String)> {
     let repete = |motif: &str, taille: usize| motif.repeat(taille / motif.len());
-    let moitie = repete("/tmp/a", ENTREE_MAX / 2);
-    let separateurs = format!(r"a\b{}", repete(r"/\", ENTREE_MAX / 2));
+    let moitie = repete("/tmp/a", taille / 2);
+    let separateurs = format!(r"a\b{}", repete(r"/\", taille / 2));
     let crochet = format!("{separateurs}[");
     let barres = format!("//nas/a{}{} : ", "/".repeat(700), "'n°".repeat(100));
-    for (debut, motif) in [
+    [
         (r"a\b", "/"),
         (r"a\b", "/\\"),
         (r"a\b/tmp/x", "/"),
@@ -240,22 +246,38 @@ fn un_chemin_sans_fin_ne_traine_pas() {
         ("nas-", "numéro-"),
         ("", "n°"),
         ("", barres.as_str()),
-    ] {
-        let texte = format!("{debut}{}", repete(motif, ENTREE_MAX - debut.len()));
-        let depart = Instant::now();
-        let _ = propre(&texte);
-        let duree = depart.elapsed();
+    ]
+    .map(|(debut, motif)| {
+        let texte = format!("{debut}{}", repete(motif, taille - debut.len()));
         let debut: String = debut.chars().take(12).collect();
-        assert!(
-            duree < Duration::from_secs(VIDAGE_MAX),
-            "{debut}…{motif:?} : {duree:?}"
-        );
+        (format!("{debut}…{motif:?}"), texte)
+    })
+    .to_vec()
+}
+
+/// Le temps de `entier` croît comme sa longueur, face à `quart`, le même piège quatre fois plus
+/// court. Une durée seule jugerait la machine : une ligne lue en 1,3 s ici en prend 2,3 ailleurs. On
+/// ne compare donc qu'au-delà de [`VIDAGE_MAX`] : quatre fois plus de temps, c'est la ligne ; seize
+/// fois, c'est son carré.
+fn croit_comme_la_ligne(nom: &str, entier: &str, quart: &str) {
+    let mesure = |texte: &str| {
+        let depart = Instant::now();
+        let _ = propre(texte);
+        depart.elapsed()
+    };
+    let duree = mesure(entier);
+    assert!(duree < DUREE_MAX, "{nom} : {duree:?}");
+    if duree >= VIDAGE_MAX {
+        let courte = mesure(quart);
+        assert!(duree < courte * 8, "{nom} : {duree:?}, le quart {courte:?}");
     }
 }
 
-/// La borne de [`un_vidage_d_octets_ne_traine_pas`] et de [`un_chemin_sans_fin_ne_traine_pas`], en
-/// secondes.
-const VIDAGE_MAX: u64 = 2;
+/// En dessous, la durée ne se compare pas : trop courte pour être un piège.
+const VIDAGE_MAX: Duration = Duration::from_secs(2);
+
+/// Le plafond, sur n'importe quelle machine.
+const DUREE_MAX: Duration = Duration::from_secs(10);
 
 #[test]
 fn un_plantage_au_texte_sans_fin_ne_traine_pas() {

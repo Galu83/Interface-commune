@@ -269,9 +269,13 @@ par `verifier-branche`.
       `un_vidage_d_octets_n_est_lu_que_deux_fois` (`src/nettoyage/adresses.rs`) compte les
       paires lues sur une ligne de 4 000 paires (deux fois la ligne, au lieu de huit millions).
       La borne de temps reste, en filet : le motif `00 ` dans `PIEGES` (sous le seuil commun de
-      20 s) et `un_vidage_d_octets_ne_traine_pas` (`tests/essais/bornes.rs`), plus serrée
-      (`VIDAGE_MAX`, 2 s, pour environ 0,4 s mesurées en mise au point), qui ne peut échouer que
-      sur un PC des dizaines de fois plus lent.
+      20 s) et `un_vidage_d_octets_ne_traine_pas` (`tests/essais/bornes.rs`), plus serrée.
+      **Depuis le 28 déc.**, cette borne juge la croissance, plus la machine : une ligne de `n°`
+      lue en 1,3 s sur un PC en prenait 2,3 sur une machine de GitHub, et l'essai échouait. Au-delà
+      de 2 s (`VIDAGE_MAX`), la ligne est comparée au même piège quatre fois plus court : plus de
+      huit fois son temps est refusé (la ligne en demande quatre, son carré seize) ; 10 s
+      (`DUREE_MAX`) le sont toujours. Vu échouer avec un travail au carré (18 fois) et avec la
+      borne de relecture retirée (`RELUES`, 14 fois).
     - **Un module d'essais dans `adresses.rs`** : le compte des paires lues a besoin des
       fonctions privées `depart_de_paires` et `suite_de_paires` ; comme pour `caches.rs`, ces
       essais sont dans le fichier, sous `#[cfg(test)]`.
