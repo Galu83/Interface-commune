@@ -159,6 +159,12 @@ fn ce_qui_suit_un_groupe_referme_se_lit() {
         (r#"«"SN", (usb)»; reste"#, r##"«"SN", (#*)»; reste"##),
         (r#"“"SN", (usb)”; reste"#, r##"“"SN", (#*)”; reste"##),
         ("\"SN\", (usb) :\nerreur 1234", "\"SN\", (#*) :\nerreur 1234"),
+        ("\"SN\", (usb)\nerreur 1234", "\"SN\", (#*)\nerreur 1234"),
+        // Le `f` qui finit un mot n'est pas celui de Python (`f'…'`) : cette apostrophe n'ouvre rien.
+        (
+            r#""SN", (neuf'x) : disque plein"#,
+            r##""SN", (#*) : disque plein"##,
+        ),
     ]);
 }
 
@@ -282,6 +288,10 @@ fn ce_qui_se_lit_encore_pres_d_un_groupe() {
         let lu = propre(forme);
         assert!(lu.contains("zorglub"), "{forme:?} se cache : {lu:?}");
     }
+    // Une soixantaine de signes entre le groupe et le numéro : la lecture s'arrête avant lui.
+    let loin = |n: usize| propre(&format!("\"SN\", (usb) : {}4C53zorglub", "*".repeat(n)));
+    assert!(!loin(50).contains("zorglub"));
+    assert!(loin(64).contains("zorglub"));
 }
 
 /// Un groupe équilibré tiré au hasard : des secrets, des groupes imbriqués, des fermants cités.

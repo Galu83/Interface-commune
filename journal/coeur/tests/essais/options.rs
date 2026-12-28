@@ -173,6 +173,19 @@ fn une_erreur_trop_longue_pour_etre_relue_se_cache() {
     rien_ne_reste(&ligne(200), &["plein"]);
 }
 
+/// De ce côté-ci de la limite, l'erreur se lit : 1 024 signes pile ; ou plus, mais au-delà du `;` qui la
+/// finit ; ou un signe et un nombre au-delà de ce `;`.
+#[test]
+fn une_erreur_assez_courte_pour_etre_relue_se_lit() {
+    let ligne = |n: usize| format!(r"D:\Clé : {}", "plein ".repeat(300).get(..n).unwrap_or_default());
+    assert!(propre(&ligne(1_024)).contains("plein"));
+    assert!(!propre(&ligne(1_025)).contains("plein"));
+    let suivie = format!(r"D:\Clé : disque zorglub; {}", "plein ".repeat(300));
+    assert!(propre(&suivie).contains("zorglub"));
+    let suivie = r"D:\Clé : la copie du disque zorglub est pleine;: 1920";
+    assert!(propre(suivie).contains("zorglub"), "{}", propre(suivie));
+}
+
 /// Un mot annonceur collé par un signe à la valeur d'un autre en fait partie : la marque se collerait à
 /// lui, il n'annoncerait plus rien, et sa valeur se lirait. S'il annonce la ligne d'après, il reste.
 #[test]

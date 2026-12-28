@@ -753,6 +753,24 @@ changent rien :
 Propriétés du journal, sur f4233b6 : 60 000 cas pour chacune, graines 15013, 70289 et 48611, toutes
 vertes.
 
+Après le dix-huitième audit de suivi (le secret d'une option et le numéro donné en groupe, 28 décembre 2026),
+mutations de `groupes.rs` et des lignes changées depuis 852a269, sur 7971a67 : 259 essayées, 8 ne compilent pas,
+233 vues (dont 6 trop lentes), 18 non vues. Neuf changeaient un résultat ; chacune a maintenant un essai, et les
+lignes relancées avec lui les voient : une apostrophe derrière un mot qui finit par `f` (`groupes.rs:104`), un groupe
+suivi d'une fin de ligne (`groupes.rs:135`), les 64 signes lus derrière un groupe (`groupes.rs:175`), le signe écrit
+au-delà de la valeur et la limite de 1 024 signes (`numeros.rs:174` et `175`, trois fois), un annonceur au milieu de
+la ligne suivante (`numeros.rs:622`, deux fois) ou collé au signe d'un autre (`numeros.rs:628`). Les neuf autres ne
+changent rien :
+
+- **`groupes.rs:58` et `numeros.rs:606`, `<` en `<=` dans `bout` et `bout_du_champ`** : le seul appel qui s'arrête
+  avant la fin du texte demande seulement si la lecture atteint `max` ; un signe de plus n'y change rien.
+- **`groupes.rs:150`, `<` en `<=` dans `referme`** : au bout du texte, il n'y a plus de signe à passer.
+- **`groupes.rs:183`, `<` en `<=` dans `suivi_d_un_numero`** : un texte vide n'est pas un numéro.
+- **`numeros.rs:174`, `+` en `*` dans `annonce_un_numero`** : il faudrait que la valeur finisse juste devant un `:`,
+  `=`, `#` ou `→`, et aucun de ces signes ne la finit.
+- **`numeros.rs:583` et `588` (trois fois) dans `fin_du_champ`** : seule une valeur vide change, et `champ` l'écarte
+  dans les deux cas.
+
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 
 Premier passage : 12 décembre 2026 (nuit), sur f336c78, 490 mutations (dont 41 dans

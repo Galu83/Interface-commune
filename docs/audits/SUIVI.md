@@ -549,3 +549,33 @@ est un seuil, pas un maximum ; mesurer deux fois avant de refuser), R-3 (rien ne
 `verifier-branche` : à faire dans les outils communs). R-1 à R-3 sont faites : 151ab70 (l'essai
 `un_chemin_d_unix_trop_long_pour_etre_relu_garde_sa_fin`), 714d29d (`COMPARE_DES`, et un refus se mesure deux fois)
 et d698ff3 (`journal/coeur/tests/essais/limites.rs`).
+
+## Dix-huitième audit de suivi (28 déc., sur la branche `secret-option` e71a14d, diff 852a269..e71a14d)
+
+Rapport : `docs/audits/2026-12-28-suivi-18.md`. Il juge, avant leur intégration, le secret d'une option et le numéro
+donné en groupe. **Pas à la hauteur** : trois défauts nouveaux ; `journal/coeur` passe de 10 à 9 en fidélité
+(critère 6) et de 10 à 9,5 pour ses essais (5b). Aucun défaut ancien n'était ouvert.
+
+- **E1** : passée avec une réserve, le relevé de `verifier-branche` ne cite ni le commit ni le verdict (R-5).
+- **E3** : passée avec une réserve, levée en inscrivant ce changement et cet audit dans « Relectures » de
+  `docs/SECURITE.md`.
+- **E4** : passée ; les budgets n'ont pas été remesurés, rien qui tourne au repos n'est touché.
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A18-1 | moyen, 6 | `journal/coeur` | la limite « une ligne sur un million environ change encore au second nettoyage » a été retirée, mais elle est encore vraie (`S/N:\4C53" série"`) ; rien ne se lit | corrigé selon nous, commit 7971a67 : la phrase est remise dans `docs/SECURITE.md`, et les trois promesses sans réserve y renvoient ; essai `ce_qui_change_encore_au_second_nettoyage` |
+| A18-2 | mineur, 6 | `journal/coeur` | `"SN", «» 4C530001234` (et `“”`) se lit en entier, `main` le cachait ; non écrit | corrigé selon nous, commit 7971a67 : écrit comme limite et figé (`ce_qui_se_lit_encore_pres_d_un_groupe`), le code au chantier suivant |
+| A18-3 | mineur, 5b | `journal/coeur` | aucun essai ne tient l'accent grave de `DEVANT_UNE_OPTION`, ni le blanc devant un guillemet dans `groupes.rs` | corrigé selon nous, commit 7971a67 : `une_option_se_reconnait_derriere_chaque_signe_annonce`, `la_suite_d_un_groupe_part_avec_lui`, vus échouer avec la faute |
+
+Décisions de l'Atelier Master (28 déc.) :
+
+- ne pas intégrer la branche avant un audit n° 19, limité au diff depuis e71a14d ;
+- A18-2 s'écrit comme limite dans cette branche ; `«»` et `“”` vides se comporteront comme `""` dans le chantier
+  suivant, avec `["SN:", "…"]` et les noms entre guillemets typographiques ;
+- les autres points jugés par l'audit (a2, a3, b à g) sont acceptés comme limites.
+
+Remarques, non notées : R-1 (aucune mesure de mutation de `groupes.rs` ni des lignes changées), R-2 (sept fautes non
+vues, surtout « cache trop »), R-3 (citer deux exemples dans `docs/SECURITE.md`), R-4 (`["SN:", "…"]` en premier
+après la branche), R-5 (le relevé pour E1). R-1 à R-3 sont faites avec les corrections (7971a67). La mesure
+de R-1 est dans `docs/MUTATIONS.md` : 259 mutations, 18 non vues, dont neuf changeaient un résultat ; un essai
+voit maintenant chacune.

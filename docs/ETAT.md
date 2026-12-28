@@ -19,7 +19,8 @@
 - **Audits de suivi : « à la hauteur » sur 3a4870d** (n° 17, 28 déc., note 10 ; `docs/audits/SUIVI.md`) : A16-1 à
   A16-5 sont fermés, aucun défaut ouvert. **Versions publiques** permises sur 3a4870d, Linux et Mac compris.
   Pour un logiciel **Windows seul**, aussi sur 61c50d4, e0b8119, 0496eb5, b79493d, 9c259c4, 4ea380e, 6cbda06 et
-  e77f8cb. Pas sur 437d348, fe61251, 9a349be, 922ff10 ni 539feb9.
+  e77f8cb. Pas sur 437d348, fe61251, 9a349be, 922ff10 ni 539feb9. L'audit n° 18 juge la branche
+  `secret-option` (e71a14d) « pas à la hauteur » : A18-1 à A18-3 sont corrigés selon nous, l'audit n° 19 dira.
 - **Le volet qui ne s'ouvrait plus au clic gauche** (C-146, signalé par KVMSoft sur 9c259c4, 18 déc.) :
   corrigé en b79493d, complété en 61c50d4, puis en c134f8f pour l'ouverture par le logiciel ; A14-1, A14-2 et
   A15-1 sont fermés. KVMSoft relit le journal de sa première version avec la correction (« réduit en pleine mise

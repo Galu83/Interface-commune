@@ -344,6 +344,10 @@ fn un_annonceur_seul_sur_sa_ligne_annonce_la_suivante() {
         ("série AB12\nCD34", "série #*\nCD34"),
         // La ligne suivante commence par un annonceur : elle est à lui.
         ("série\nS/N : AB12", "série\nS/N : #*"),
+        // Un annonceur au milieu de la ligne suivante ne la coupe pas.
+        ("S/N:\nAB12 serial CD34", "S/N:\n#*"),
+        // Un annonceur collé au signe d'un autre garde sa valeur, et reste lisible.
+        ("S/N:serial 4C53", "S/N:serial #*"),
     ]);
     for reste in [
         "la clé\nUSB 3.0",

@@ -243,7 +243,8 @@ Dit franchement :
     texte (`"SN", "['4C53', '0001']"`), ou vient derrière un signe et non une virgule
     (`"SN": ('4C53', '0001')`) ; et, derrière un groupe refermé et un signe, un texte dont les trois
     premiers mots ne ressemblent pas à un numéro (`"serial", (usb) : zorglub`,
-    `("serial", (usb)) zorglub`, `"serial", (usb) : a b c 4C53…`) ;
+    `("serial", (usb)) zorglub`, `"serial", (usb) : a b c 4C53…`), ou un numéro derrière une soixantaine de signes
+    (`"SN", (usb) : ****…4C53…`) ;
   - derrière un nom déjà caché qui contient, collé à lui ou derrière un simple blanc, le mot qui annonce un
     numéro : une valeur dont les trois premiers mots ne ressemblent pas à un numéro. Sans cela, l'erreur
     écrite là ne se lirait plus. Les noms concernés : un chemin à lecteur (`D:\Série : ABC`,
@@ -830,3 +831,27 @@ sur `main` 3a4870d par l'audit de suivi n° 17.
 - **Verdict de cette relecture** : à la hauteur.
 - **Pas vu** : le volet n'a pas tourné, sa correction (A16-5) est seulement lue ; rien n'a tourné sous Linux ni sur
   un Mac dans cet audit.
+
+### Relecture du 28 déc. 2026 : le secret d'une option, et le numéro donné en groupe
+
+Le secret derrière une option (`--token secret`) et le numéro donné en liste ou en groupe (`"SN", ("4C53…")`),
+852a269..e71a14d, écrits par la session de l'Atelier (Outils communs) ; relus sur la branche `secret-option`
+e71a14d, avant leur intégration, par l'audit de suivi n° 18.
+
+- **Par** : Claude, dans la session de l'audit, qui n'en a rien écrit.
+- **Rapport** : `docs/audits/2026-12-28-suivi-18.md` (ce qui est lu ou exécuté : sa section 1 ; les lignes
+  essayées, avant et après : sa section 4 ; les fautes posées : sa section 5).
+- **Exécuté** : la suite de `journal-commun-coeur` ; 58 fautes posées, 46 vues ; 1 600 000 lignes tirées au
+  hasard, face à `main` : aucune panique, 4 qui changent au second nettoyage (`main` : 224).
+- **Trouvé** :
+  1. *Moyen* (A18-1). La limite du second nettoyage avait été retirée d'ici, alors qu'elle est encore vraie. *Corrigé
+     selon nous* (7971a67) : elle est remise ; le code n'a pas changé.
+  2. *Mineur* (A18-2). `"SN", «» 4C53…` et `“”` se lisent, alors que `main` les cachait. *Corrigé selon nous* (7971a67) :
+     écrit comme limite, sur décision de l'Atelier Master ; le code se corrige dans le chantier suivant, avec
+     `["SN:", "…"]`.
+  3. *Mineur* (A18-3). Aucun essai ne tenait `` `--token` secret `` ni `"SN", (usb) "; 4C53…`. *Corrigé selon
+     nous* (7971a67), essais `une_option_se_reconnait_derriere_chaque_signe_annonce` et
+     `la_suite_d_un_groupe_part_avec_lui`, vus échouer avec la faute.
+- **Verdict de cette relecture** : pas à la hauteur, pour ces trois défauts.
+- **Pas vu** : la suite de tout le dépôt, les mutations par l'outil du projet, les budgets de sobriété de
+  l'application, l'épreuve du nouveau venu (sa section 14).
