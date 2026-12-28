@@ -4,7 +4,8 @@
 //! Un numéro annoncé (« série », « S/N », « clé : »…) est caché avec **tout le champ** qui suit
 //! le mot annonceur, quoi qu'il contienne : on ne cherche plus où finit le numéro, on cache trop
 //! plutôt que pas assez. Les mots annonceurs et leur forme sont tous dans [`ANNONCEURS`], que les
-//! essais lisent pour en tirer leurs formes. Les numéros que rien n'annonce (un compte, une
+//! essais lisent pour en tirer leurs formes ; ceux qui n'annoncent que dans le nom d'une option
+//! (`--token`), dans [`SECRETS`]. Les numéros que rien n'annonce (un compte, une
 //! longue suite hexadécimale) se reconnaissent à leur forme.
 
 use super::{Sel, chemins::vide, marques};
@@ -228,20 +229,26 @@ pub(super) struct Valeur {
     ferme: Option<char>,
     /// L'annonceur était seul au bout de sa ligne : la valeur est toute la ligne qui suit.
     ligne_suivante: bool,
+    /// Le mot est dans le nom d'une option : aucun mot annonceur de la ligne ne coupe la valeur.
+    d_une_option: bool,
 }
 
 /// La valeur qu'annonce le mot écrit à `i`, s'il en annonce une.
 fn valeur_annoncee(c: &[char], i: usize) -> Option<Valeur> {
-    if marques::mot_d_une_marque(c, i) {
-        return None;
-    }
-    // Une option ne cache jamais moins que le même mot sans tiret (`-Série`, seul au bout de sa ligne).
-    let d_une_option = option(c, i).and_then(|cle| valeur_d_une_option(c, cle));
-    d_une_option.or_else(|| valeur_d_un_annonceur(c, i))
+    // Le mot se lit d'abord comme sans tiret : une option ne cache jamais moins que lui.
+    let option = option(c, i);
+    let valeur = valeur_d_un_annonceur(c, i).or_else(|| valeur_d_une_option(c, option?))?;
+    Some(Valeur {
+        d_une_option: option.is_some(),
+        ..valeur
+    })
 }
 
 /// La valeur qu'annonce le mot d'[`ANNONCEURS`] écrit à `i`, s'il en annonce une.
 fn valeur_d_un_annonceur(c: &[char], i: usize) -> Option<Valeur> {
+    if marques::mot_d_une_marque(c, i) {
+        return None;
+    }
     let (cle, annonceur) = cle_valable(c, i)?;
     let mut debut = entre_deux(c, cle);
     if !annonceur.signe
@@ -289,6 +296,7 @@ fn valeur_d_un_annonceur(c: &[char], i: usize) -> Option<Valeur> {
             debut,
             ferme: None,
             ligne_suivante: false,
+            d_une_option: false,
         });
     }
     let (debut, ferme) = valeur(c, debut);
@@ -296,6 +304,7 @@ fn valeur_d_un_annonceur(c: &[char], i: usize) -> Option<Valeur> {
         debut,
         ferme,
         ligne_suivante: false,
+        d_une_option: false,
     })
 }
 
@@ -318,30 +327,31 @@ pub(super) fn option(c: &[char], i: usize) -> Option<usize> {
 }
 
 /// La valeur d'une option dont le nom finit d'annoncer à `cle` : tout ce qui suit, avec ou sans
-/// chiffre, derrière un signe ou un blanc. Une liste d'arguments (`"--api-key", "…"`) a une virgule
-/// derrière le guillemet qui ferme.
+/// chiffre, derrière un signe ou un blanc. Derrière le guillemet qui ferme le nom, la virgule d'une
+/// liste d'arguments (`"--api-key", "…"`) vaut un signe.
 fn valeur_d_une_option(c: &[char], cle: usize) -> Option<Valeur> {
     if !derriere_le_mot(a(c, cle)) && !lettre(a(c, cle)) {
         return None;
     }
     // Ce qui ferme, collé au nom (`(--api-key) …`) : le nom finit derrière lui.
-    let mut debut = entre_deux(c, tant_que(c, cle, |x| FERMANTS.contains(x)));
+    let debut = entre_deux(c, tant_que(c, cle, |x| FERMANTS.contains(x)));
     let ferme = tant_que(c, debut, |x| GUILLEMETS.contains(x));
-    if ferme > debut && a(c, ferme) == ',' {
-        debut = ferme + 1;
-    }
-    let signe = signe(c, debut);
+    let derriere = entre_deux(c, ferme);
+    let virgule = (ferme > debut && a(c, derriere) == ',').then_some(derriere + 1);
+    let signe = signe(c, debut).or_else(|| signe(c, derriere)).or(virgule);
     let apres = tant_que(c, signe.unwrap_or(debut), blanc_de_ligne);
     if fin_de_ligne(a(c, apres)) {
         return ligne_suivante(c, apres, signe.is_none());
     }
-    let (debut, ferme) = valeur(c, debut);
+    // Pas derrière le signe : `#` en est un, et il commence aussi une marque déjà posée.
+    let (debut, ferme) = valeur(c, virgule.unwrap_or(debut));
     // Rien avant `;`, `|` ou ce qui ferme (`-key()…`) : le mot se lit comme sans tiret.
     let vide = matches!(a(c, debut), ';' | '|') || Some(a(c, debut)) == ferme;
     (!vide).then_some(Valeur {
         debut,
         ferme,
         ligne_suivante: false,
+        d_une_option: false,
     })
 }
 
@@ -358,6 +368,7 @@ fn ligne_suivante(c: &[char], apres: usize, sans_signe: bool) -> Option<Valeur> 
         debut: ligne,
         ferme: None,
         ligne_suivante: true,
+        d_une_option: false,
     })
 }
 
@@ -529,9 +540,11 @@ fn valeur(c: &[char], i: usize) -> (usize, Option<char>) {
 /// ouverte (`"…"`, `(…)`) ; ou le mot annonceur suivant, sauf dans la balise qui ferme
 /// (`<serial>7XYZ1234</serial>` part en entier). Un signe collé entre deux lettres ou chiffres
 /// (`AB12;34`, `"AB12"34`) ne la finit pas : sans cela, la fin de la valeur resterait lisible. Une
-/// valeur sur la ligne suivante va jusqu'au bout de cette ligne, quoi qu'elle contienne. Une marque
-/// déjà posée (`#numéro-1a2b3c`) se passe en entier : le mot qu'elle contient n'annonce rien. Les
-/// blancs juste avant la fin restent.
+/// valeur sur la ligne suivante va jusqu'au bout de cette ligne, quoi qu'elle contienne. Celle d'une
+/// option passe les mots annonceurs : `morceau_d_un_nom` peut les écarter (`D:\x --password: D:\Clé : …`),
+/// et leur valeur se lirait. Seul l'arrête celui qui annonce la ligne d'après. Une marque déjà posée
+/// (`#numéro-1a2b3c`) se passe en entier : le mot qu'elle contient n'annonce rien. Les blancs juste
+/// avant la fin restent.
 fn fin_du_champ(c: &[char], valeur: Valeur) -> usize {
     let bout = bout_du_champ(c, valeur, c.len());
     let mut fin = bout;
@@ -549,7 +562,7 @@ fn fin_du_champ(c: &[char], valeur: Valeur) -> usize {
 
 /// Le bout du champ, blancs de la fin compris ; la lecture s'arrête à `max`.
 fn bout_du_champ(c: &[char], valeur: Valeur, max: usize) -> usize {
-    let mut fin = valeur.debut;
+    let (mut fin, mut ferme) = (valeur.debut, valeur.ferme);
     while fin < max
         && let Some(&x) = c.get(fin)
     {
@@ -561,11 +574,23 @@ fn bout_du_champ(c: &[char], valeur: Valeur, max: usize) -> usize {
             continue;
         }
         let colle = lettre(avant(c, fin)) && lettre(a(c, fin + 1));
-        let coupe = (matches!(x, ';' | '|') || Some(x) == valeur.ferme) && !colle;
-        let balise = entre(c, fin.saturating_sub(2), fin) == ['<', '/'];
-        let annonceur = || !lettre(avant(c, fin)) && !balise && valeur_annoncee(c, fin).is_some();
-        if !valeur.ligne_suivante && (coupe || annonceur()) {
+        let coupe = (matches!(x, ';' | '|') || Some(x) == ferme) && !colle;
+        if coupe && !valeur.ligne_suivante {
             break;
+        }
+        let balise = entre(c, fin.saturating_sub(2), fin) == ['<', '/'];
+        if !valeur.ligne_suivante && !balise && !lettre(avant(c, fin)) {
+            let lire = if valeur.d_une_option {
+                valeur_annoncee
+            } else {
+                valeur_d_un_annonceur
+            };
+            match lire(c, fin) {
+                // Le guillemet qui suit ce mot peut ouvrir sa valeur : il ne ferme plus celle-ci.
+                Some(autre) if valeur.d_une_option && !autre.ligne_suivante => ferme = None,
+                Some(_) => break,
+                None => {}
+            }
         }
         fin += 1;
     }

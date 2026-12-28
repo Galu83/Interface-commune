@@ -1,6 +1,9 @@
 //! Un secret donné à une option (`--api-key`, `--token`, `--password`) se cache toujours : avec ou
 //! sans chiffre, avec `:`, `=` ou un blanc, même derrière un nom déjà caché.
 
+use journal_commun_coeur::nettoyage::ANNONCEURS;
+use proptest::prelude::*;
+
 use super::{propre, rien_ne_reste, verifier};
 
 /// Les noms, déjà cachés, derrière lesquels un mot annonceur collé n'annonce d'ordinaire rien.
@@ -66,16 +69,15 @@ fn ce_qui_reste_autour_du_secret_d_une_option() {
         // Un mot qui annonce toujours le fait aussi en option.
         ("app --serial\nzorglub", "app --serial\n#*"),
         ("app -key()4C530001234", "app -key#*"),
-        // Deux options : chacune garde son nom.
-        (
-            "app --password zorglub --api-key vouivre",
-            "app --password #*-key #*",
-        ),
+        // Une seconde option part avec le secret de la première.
+        ("app --password zorglub --api-key vouivre", "app --password #*"),
         // Une liste d'arguments, comme Rust l'écrit.
         (
-            r#"["--api-key", "zorglub", "--verbose"]"#,
-            r##"["--api-key", "#*", "--verbose"]"##,
+            r#"["--token", "zorglub", "--verbose"]"#,
+            r##"["--token", "#*", "--verbose"]"##,
         ),
+        // « key » annonce déjà sans tiret, et prend la fin de la ligne : l'option n'en rend rien.
+        (r#"["--api-key", "zorglub", "--verbose"]"#, r##"["--api-key#*"##),
         (r#"["--password","zorglub"]"#, r##"["--password","#*"]"##),
         // Derrière un dossier d'Unix que le nom d'avant (un chemin de Windows, un appareil, une adresse
         // IPv6) a pris avec lui.
@@ -88,10 +90,9 @@ fn ce_qui_reste_autour_du_secret_d_une_option() {
             r"2001:db8::77)~\/@zorglub\/plan.txt --api-key: vouivre",
             "<adresse>: #*",
         ),
-        // Deux secrets, chacun derrière son nom.
         (
             r"/tmp/x --api-key: zorgvouivresecret C:\y.txt --api-key: zorgvouautre",
-            "<chemin>: #*: #*",
+            "<chemin>: #*",
         ),
     ]);
 }
@@ -156,4 +157,151 @@ fn une_marque_ne_se_colle_pas_au_mot_annonceur_suivant() {
         ),
         ("serial: AB12\"serial CD34", "serial: #*\"serial #*"),
     ]);
+}
+
+/// Le signe, la virgule ou le bout de ligne derrière un nom entre guillemets, un mot de suite
+/// (« number », « id ») au bout de sa ligne, une valeur qui s'ouvre et se referme avant la fin.
+#[test]
+fn une_option_annonce_comme_le_mot_sans_tiret() {
+    verifier(&[
+        ("\"--api-key\":\nzorglub", "\"--api-key\":\n#*"),
+        ("\"--api-key\": \n\"zorglub\"", "\"--api-key\": \n#*"),
+        ("'--serial' :\nzorglub", "'--serial' :\n#*"),
+        ("\"--token\":\nzorglub", "\"--token\":\n#*"),
+        ("\"--token\" : zorglub", "\"--token\" : #*"),
+        ("--serial-number\nABCDEF", "--serial-number\n#*"),
+        ("--serial id:\nzorglub", "--serial id:\n#*"),
+        ("--secret-key:\nzorglub", "--secret-key:\n#*"),
+        ("--numero (555) 000-0000", "--numero #*"),
+        ("--api-key [usb] 4C530001234", "--api-key #*"),
+        ("--key \"ab 12\" 4C530001234", "--key #*"),
+        (r#"["--api-key" , "7XYZ1234"]"#, r##"["--api-key#*"##),
+        (r#"["--token" , "zorglub"]"#, r##"["--token" , "#*"]"##),
+        (
+            "[\n    \"--token\",\n    \"zorglub\",\n]",
+            "[\n    \"--token\",\n    #*\n]",
+        ),
+    ]);
+}
+
+/// Un mot annonceur dans la valeur ne la coupe pas : derrière un chemin, il serait pris pour un
+/// morceau de nom, et la fin du secret se lirait.
+#[test]
+fn un_mot_annonceur_ne_coupe_pas_le_secret_d_une_option() {
+    for devant in NOMS.iter().chain(&["app"]) {
+        for option in ["--token", "--password", "--api-key", "--serial"] {
+            for valeur in [
+                ": https://example.com/x?key: vouivre",
+                r": D:\Clé : vouivre",
+                r#": "D:\Clé : vouivre""#,
+                " zorg-key: vouivre",
+                ": nas-serial.example.com : vouivre",
+                ": \"zorg serial\" vouivre",
+                ": zorg --token:\nvouivre",
+            ] {
+                rien_ne_reste(&format!("{devant} {option}{valeur}"), &["vouivre"]);
+            }
+        }
+    }
+}
+
+/// Les limites que `docs/SECURITE.md` annonce : chacune laisse bien lire le secret. Une forme cachée
+/// un jour se retire des deux.
+#[test]
+fn ce_qui_se_lit_encore_pres_d_une_option() {
+    for forme in [
+        "-p zorglub",
+        "-k zorglub",
+        "--tokens zorglub",
+        "--bearer zorglub",
+        "--credential zorglub",
+        "--passwordzorglub",
+        "–token zorglub",
+        "/token zorglub",
+        "args:--token=zorglub",
+        "<--token zorglub>",
+        "--pass-word zorglub",
+        "--api key zorglub",
+        "--user:token zorglub",
+        "--token/zorglub",
+        "--x-token[0]=zorglub",
+        "--token,zorglub",
+        "[--token, zorglub]",
+        "--token\nzorglub",
+        "--token \\\nzorglub",
+        "--password=ab|$zorglub",
+        r#"--password "ab\" zorglub""#,
+        "--password=;zorglub",
+        "--password=()zorglub",
+    ] {
+        let lu = propre(&format!("app {forme}"));
+        assert!(lu.contains("zorglub"), "{forme:?} se cache : {lu:?}");
+    }
+}
+
+/// Ce qui peut suivre le mot d'une option, tiré au hasard ; les trois secrets se comptent.
+const SECRETS_TIRES: [&str; 3] = ["zorglub", "vouivre", "4c530001234"];
+const DERRIERE: [&str; 40] = [
+    "zorglub",
+    "vouivre",
+    "4c530001234",
+    "zorglub",
+    "vouivre",
+    "4c530001234",
+    " ",
+    " ",
+    " ",
+    " ",
+    ":",
+    ":",
+    "=",
+    "\n",
+    "\n",
+    "\"",
+    "\"",
+    "'",
+    ",",
+    ";",
+    "|",
+    "(",
+    ")",
+    "[",
+    "]",
+    "-",
+    "--",
+    "_",
+    ".",
+    "\t",
+    "id",
+    "number",
+    "n°",
+    "key",
+    "serial",
+    "clé",
+    "--token",
+    "--api-key",
+    "ab",
+    "12",
+];
+
+proptest! {
+    #![proptest_config(super::proprietes::tirages())]
+
+    /// Une option ne laisse jamais lire plus que le même mot sans tiret.
+    #[test]
+    fn une_option_ne_cache_jamais_moins_que_le_mot(
+        mot in prop::sample::select(ANNONCEURS.map(|a| a.mot).to_vec()),
+        guillemet in prop::sample::select(vec!["", "", "\"", "'"]),
+        suite in prop::collection::vec(prop::sample::select(DERRIERE.to_vec()), 0..9),
+    ) {
+        let suite = suite.concat();
+        let lire = |tiret: &str| propre(&format!("app {guillemet}{tiret}{mot}{suite}")).to_lowercase();
+        let (mot_seul, option) = (lire(""), lire("--"));
+        for secret in SECRETS_TIRES {
+            prop_assert!(
+                option.matches(secret).count() <= mot_seul.matches(secret).count(),
+                "{secret} : {guillemet}--{mot}{suite:?}\n{mot_seul:?}\n{option:?}"
+            );
+        }
+    }
 }

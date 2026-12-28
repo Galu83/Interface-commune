@@ -500,8 +500,12 @@ par `verifier-branche`.
     - L'exception du nom caché (`morceau_d_un_nom`) se demande avant de lire la valeur jusqu'au bout, et ne
       regarde que `RELUES` signes : le temps croissait comme le carré d'une ligne faite de noms courts à
       mot annonceur. Le prix : une erreur de plus de 1 024 signes sans `:` ni `=`, derrière un tel nom, part.
-    - Une option sans valeur à elle (`-Série;`, `-key()…`) se lit comme le même mot sans tiret : une option
-      ne cache pas moins que lui.
+    - Une option ne cache jamais moins que le même mot sans tiret : il se lit d'abord comme lui, et
+      `valeur_d_une_option` ne fait qu'ajouter. Dans l'ordre inverse, `--numero (555) 000-0000` laissait
+      lire la fin. Un essai compare les deux au hasard (`une_option_ne_cache_jamais_moins_que_le_mot`).
+    - Un mot annonceur écrit dans le secret d'une option ne le coupe pas : derrière un chemin,
+      `morceau_d_un_nom` pourrait l'écarter, et la fin du secret se lirait
+      (`D:\x --password: D:\Clé : secret`). Le prix : l'option suivante part avec le secret.
     - Une valeur qui finit contre le mot annonceur suivant garde le signe qui les sépare : la marque
       collée à ce mot, la ligne changeait encore au second nettoyage.
     - Essais : `journal/coeur/tests/essais/options.rs`, et six motifs de plus dans `chemins_sans_fin`

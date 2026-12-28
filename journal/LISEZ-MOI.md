@@ -149,8 +149,8 @@ est pris pour un morceau de ce nom. Se lisent alors un secret sans chiffre ou de
 
 **Une option, elle, cache toujours son secret** : `--api-key secret`, `--token=secret`, `--password: secret`, même
 derrière un chemin (`D:\x --api-key: secret`). L'erreur écrite derrière elle part aussi (`--token : absent`). Se
-lisent encore `-p secret`, `--tokens secret`, `--passwordsecret`, `/token secret` (le détail :
-`docs/SECURITE.md`).
+lisent encore `-p secret`, `--tokens secret`, `--passwordsecret`, `/token secret`, et la fin d'un secret coupé
+par `;` ou `|` (le détail : `docs/SECURITE.md`).
 
 **Écrire le numéro juste derrière son mot** (`S/N : 4C53…`). Dans `S/N (usb) : 4C53…`, « usb » est pris pour
 le numéro et `4C53…` se lit.
