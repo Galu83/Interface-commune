@@ -5,6 +5,17 @@ use proptest::prelude::*;
 
 use super::{propre, rien_ne_reste, verifier};
 
+/// Derrière la virgule d'une liste et un signe, une parenthèse passée n'ouvre pas un groupe et ne ferme
+/// rien : tout ce qui la suit part avec elle.
+#[test]
+fn une_parenthese_derriere_une_virgule_et_un_signe_ne_ferme_rien() {
+    verifier(&[
+        (r#""SN", :[]4C530001234"#, r##""SN", :[#*"##),
+        (r#""serial", : (usb) 4C530001234 fin"#, r##""serial", : (#*"##),
+        (r#""serial", : [usb] 4C530001234"#, r##""serial", : [#*"##),
+    ]);
+}
+
 /// Parenthèses, crochets, accolades, groupes imbriqués, enveloppes de Rust : tout part, et ce qui suit
 /// le groupe se lit.
 #[test]
@@ -67,7 +78,8 @@ fn un_numero_en_groupe_part_en_entier() {
     ]);
 }
 
-/// Un signe fermant écrit entre guillemets ne ferme pas le groupe ; une apostrophe n'en ouvre pas.
+/// Un signe fermant écrit entre guillemets ne ferme pas le groupe ; une apostrophe entre deux lettres
+/// n'en ouvre pas.
 #[test]
 fn un_signe_fermant_entre_guillemets_ne_ferme_pas_le_groupe() {
     verifier(&[
@@ -146,8 +158,8 @@ fn un_groupe_jamais_referme_part_jusqu_au_bout() {
     ]);
 }
 
-/// Un `|`, un tiret long, une flèche, ce qui referme la liste ou une fin de ligne finit la valeur : ce qui
-/// suit se lit, même un nombre.
+/// Derrière un groupe non vide, un `|`, un tiret long, une flèche, ce qui referme la liste ou une fin de
+/// ligne finit la valeur : ce qui suit se lit, même un nombre.
 #[test]
 fn ce_qui_suit_un_groupe_referme_se_lit() {
     verifier(&[
@@ -325,7 +337,8 @@ fn groupe() -> impl Strategy<Value = String> {
 proptest! {
     #![proptest_config(super::proprietes::tirages())]
 
-    /// Rien d'un groupe ne se lit, et ce qui suit se lit toujours ; le second nettoyage ne change rien.
+    /// Rien d'un groupe ne se lit, et ce qui suit, tiré ici sans numéro, se lit ; le second nettoyage ne
+    /// change rien.
     #[test]
     fn un_groupe_au_hasard_ne_survit_pas(
         nom in prop::sample::select(vec![

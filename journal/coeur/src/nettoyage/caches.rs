@@ -80,7 +80,7 @@ impl Sel {
     }
 }
 
-/// Le sel ne s'écrit nulle part, pas même dans un essai raté.
+/// Le sel ne s'affiche jamais, pas même dans un essai raté. Il n'est écrit que dans son fichier.
 impl fmt::Debug for Sel {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Sel(…)")

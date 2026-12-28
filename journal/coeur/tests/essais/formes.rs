@@ -1,5 +1,5 @@
 //! Les formes d'une donnée privée collée derrière autre chose, et la règle qu'elles gardent : une
-//! donnée cachée seule l'est encore derrière n'importe quel début.
+//! donnée cachée seule l'est encore derrière n'importe quel début (hors de `exception`, `coupees.rs`).
 //!
 //! C'est aussi la liste de la comparaison avec une autre version du nettoyage : [`formes`] n'a
 //! besoin que de la bibliothèque standard (voir `docs/MUTATIONS.md`, « Comparer deux versions »).

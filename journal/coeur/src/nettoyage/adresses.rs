@@ -1,5 +1,5 @@
-//! Les adresses : Web, courriel, IPv4, IPv6, matérielles (réseau et Bluetooth). Toutes
-//! deviennent `<adresse>`.
+//! Les adresses : Web, courriel, IPv4, IPv6, matérielles (réseau et Bluetooth). Celles qui sont
+//! reconnues deviennent `<adresse>`.
 
 use super::DossierDuProfil;
 use super::chemins::{fin_d_unix, lecteur, vide};
@@ -197,7 +197,7 @@ fn site(c: &[char], i: usize) -> Option<usize> {
 // ---------------------------------------------------------------------------------------------
 // Adresses matérielles
 
-/// `AA:BB:CC:DD:EE:FF` et toutes ses écritures.
+/// `AA:BB:CC:DD:EE:FF` et ses écritures courantes ([`paires`], [`groupes`]).
 fn materielle(c: &[char], i: usize) -> Option<usize> {
     if !hexa(a(c, i)) {
         return None;
@@ -206,8 +206,8 @@ fn materielle(c: &[char], i: usize) -> Option<usize> {
 }
 
 /// Au moins six paires hexadécimales et le même signe entre elles. `:` et `-` : même collées à un
-/// mot ; les autres signes, seulement en mot entier (et avec une lettre, pour des nombres qui se
-/// suivent). Des blancs de la ligne, de toutes sortes et autant qu'il y en a, comptent pour un
+/// mot ; les autres signes, seulement en mot entier (et avec une lettre si ce signe est un blanc, pour
+/// des nombres qui se suivent). Des blancs de la ligne, de toutes sortes et autant qu'il y en a, comptent pour un
 /// même signe : `AA BB`, `AA\tBB`, `AA  BB`.
 fn paires(c: &[char], i: usize) -> Option<usize> {
     let signe = depart_de_paires(c, i)?;

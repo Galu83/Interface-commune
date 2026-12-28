@@ -4,7 +4,8 @@
 //! « S/N »… ; « clé », « key », « numéro », « number »… suivis d'un signe, de mots puis d'un signe,
 //! ou d'un blanc et de morceaux qui ressemblent à un numéro) cache tout le champ qui le suit :
 //! jusqu'à la fin de la ligne, `;`, `|`, ce qui ferme la valeur si elle s'est ouverte (`"…"`,
-//! `(…)`), ou le mot annonceur suivant. Seul au bout de sa ligne, il cache la ligne qui suit.
+//! `(…)`), ou le mot annonceur suivant. Seul au bout de sa ligne, il cache la ligne qui suit (un mot
+//! ordinaire sans signe, seulement si elle ressemble à un numéro).
 
 use journal_commun_coeur::{Sel, nettoyer};
 
@@ -187,7 +188,7 @@ fn une_phrase_derriere_un_annonceur_est_cachee() {
 }
 
 /// Ce qui n'annonce rien reste : un mot collé à un autre, une ponctuation juste derrière,
-/// « clé » ou « numéro » sans signe, un annonceur sans rien derrière.
+/// « clé » ou « numéro » sans signe ni numéro, un annonceur sans rien derrière.
 #[test]
 fn ce_qui_n_est_pas_vraiment_annonce_reste() {
     for dit in [
@@ -319,8 +320,9 @@ fn trois_morceaux_sont_regardes() {
     }
 }
 
-/// Un annonceur seul au bout de sa ligne (des blancs et un signe permis derrière lui) cache la
-/// première ligne non vide qui suit, en entier, et rien de plus.
+/// Un annonceur seul au bout de sa ligne (des blancs, puis au plus un signe permis derrière lui) cache
+/// la première ligne non vide qui suit, en entier, et rien de plus ; un mot ordinaire sans signe,
+/// seulement si elle ressemble à un numéro.
 #[test]
 fn un_annonceur_seul_sur_sa_ligne_annonce_la_suivante() {
     verifier(&[
@@ -361,7 +363,7 @@ fn un_annonceur_seul_sur_sa_ligne_annonce_la_suivante() {
     }
 }
 
-/// Un annonceur collé derrière un mot compte quand un signe le suit.
+/// Un annonceur qui peut se coller (`Colle`), collé derrière un mot, compte quand un signe le suit.
 #[test]
 fn un_annonceur_colle_suivi_d_un_signe_compte() {
     verifier(&[
@@ -435,7 +437,8 @@ fn les_autres_annonceurs() {
     }
 }
 
-/// Un annonceur échappé ou mal lu se reconnaît, comme un nom.
+/// Un annonceur échappé ou mal lu se reconnaît, comme un nom (sauf un mot de moins de `MAL_LU_MIN`
+/// lettres).
 #[test]
 fn un_annonceur_echappe_ou_mal_lu_annonce() {
     verifier(&[
@@ -452,7 +455,7 @@ fn un_annonceur_echappe_ou_mal_lu_annonce() {
     }
 }
 
-/// Un chiffre collé derrière un annonceur, quel qu'il soit, se pèse comme derrière un blanc : les
+/// Un chiffre collé derrière un annonceur se pèse comme derrière un mot ordinaire et un blanc : les
 /// `MORCEAUX` premiers morceaux qui commencent à lui doivent ressembler à un numéro (l'un a un
 /// chiffre et `MORCEAU_MIN` signes, ou ils ont ensemble `CHIFFRES_MIN` chiffres). Alors tout le
 /// champ part.
@@ -571,7 +574,8 @@ fn une_balise_ou_une_accolade_vaut_un_blanc() {
 }
 
 /// Le point final d'un mot de la table (« S.N. », « Ser. No. ») vaut un point juste derrière
-/// l'annonceur : ce qui le suit, collé ou non, est caché.
+/// l'annonceur : ce qui le suit, collé ou non, est caché (sauf derrière `;` ou `|`, qui finissent le
+/// champ).
 #[test]
 fn le_point_final_d_un_annonceur_vaut_un_point_derriere_lui() {
     verifier(&[
@@ -720,6 +724,7 @@ fn ce_qui_change_encore_au_second_nettoyage() {
         r#"S/N:\4C53" série""#,
         r#"S/N:\n4C53" série""#,
         r#"S/N:\zorglub" série""#,
+        r"S/N://-<adresse>;<adresse>",
     ] {
         let une = propre(ligne);
         let deux = propre(&une);
@@ -727,6 +732,14 @@ fn ce_qui_change_encore_au_second_nettoyage() {
         assert_eq!(sans_codes(&une), r"S/N:\#*");
         assert_eq!(sans_codes(&deux), r"S/N:\#*");
         assert_eq!(propre(&deux), deux);
+    }
+    // Un message coupé à `MESSAGE_MAX` au milieu d'une marque : au second, ce début de marque est caché.
+    let coupe = format!("{}SN: 4C530001234 fin", "mot ".repeat(3_996));
+    let une = propre(&coupe);
+    let deux = propre(&une);
+    assert_ne!(une, deux, "corrigé : à retirer d'ici et du document");
+    for lu in [&une, &deux] {
+        assert!(lu.contains("SN: #numéro-") && !lu.contains("4C53"));
     }
 }
 
@@ -764,6 +777,32 @@ fn ce_qui_se_lit_encore_derriere_un_signe_colle() {
         "S/N: | 4C53zorglub",
         "S/N: ; 4C53zorglub",
         "--token | zorglub",
+        // Un signe de plus derrière celui qui ferme le mot : il n'annonce rien non plus.
+        "(SN), 4C53zorglub",
+        "[serial]}: 4C53zorglub",
+        "**[Serial]**: 4C53zorglub",
+        // Un signe derrière le `:` d'une option.
+        "**--token:** zorglub",
+        // Un groupe vide derrière un signe ou un blanc, et non la virgule d'une liste.
+        "SN: () 4C53zorglub",
+        "SN: [] 4C53zorglub",
+        r#""SN" () 4C53zorglub"#,
+        "SN: «» 4C53zorglub",
+        // Derrière une parenthèse refermée, quel que soit le mot.
+        "numéro: (usb) : 4C53zorglub",
+        "clé: (usb) : 4C53zorglub",
+        r#""serial",|4C53zorglub"#,
+        // La valeur à la ligne suivante, derrière un mot entre guillemets ou un signe de trop.
+        "\"SN\"\n4C53zorglub",
+        "S/N (\n4C53zorglub",
+        "S/N: \"\n4C53zorglub",
+        "S/N = :\n4C53zorglub",
+        "S/N;\n4C53zorglub",
+        // Des écritures que la table n'a pas.
+        "№: 4C53zorglub",
+        "ＳＮ: 4C53zorglub",
+        "SN：4C53zorglub",
+        "num&eacute;ro: 4C53zorglub",
     ] {
         let lu = propre(forme);
         assert!(lu.contains("zorglub"), "{forme:?} se cache : {lu:?}");
@@ -774,6 +813,16 @@ fn ce_qui_se_lit_encore_derriere_un_signe_colle() {
         "(serial): 4C53zorglub",
         "<serial> 4C53zorglub",
         "**Serial:** 4C53zorglub",
+        r#""SN", () 4C53zorglub"#,
+        r#"SN: "" 4C53zorglub"#,
+        r#""SN", "" 4C53zorglub"#,
+        "(SN) 4C53zorglub",
+        "(SN)\n4C53zorglub",
+        "S.N.,4C53zorglub",
+        r#"["SN:","4C53zorglub"]"#,
+        "clé «» 4C53zorglub",
+        "numéro () 4C53zorglub",
+        "serial number (usb) : 4C53zorglub",
     ] {
         rien_ne_reste(forme, &["zorglub"]);
     }

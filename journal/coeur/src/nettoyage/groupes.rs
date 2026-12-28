@@ -1,6 +1,7 @@
 //! Un numéro donné en groupe derrière la virgule d'une liste : `"SN", ('4C53', '0001')`,
 //! `"serial", [[52, 67], [83, 91]]`, `"serial", Some("…")`. Il part en entier, jusqu'à ce qui referme
-//! le groupe. Dans le doute (jamais refermé, suivi d'autre chose), jusqu'au bout de la ligne.
+//! le groupe. Dans le doute (jamais refermé, suivi d'autre chose), jusqu'au bout de la ligne, ou
+//! jusqu'au mot qui annonce la ligne d'après.
 
 use super::marques;
 use crate::texte::{a, avant, blanc_de_ligne, debut_de_mot, lettre, suit_mot, tant_que};
@@ -124,7 +125,7 @@ fn antislashs(c: &[char], i: usize) -> usize {
 }
 
 /// Ce qui est écrit à `i`, derrière la fermeture du groupe, est-il autre chose que la suite du
-/// numéro ? Il l'est derrière une fin de ligne, `;`, `|`, ou une virgule qui n'ouvre pas un autre
+/// numéro ? Derrière un groupe non vide, il l'est derrière une fin de ligne, `;`, `|`, ou une virgule qui n'ouvre pas un autre
 /// groupe (`Some(52), Some(67)`). Derrière un signe (` : disque plein`), ou ce qui referme la liste
 /// elle-même, il l'est s'il ne ressemble pas à un numéro. Sans rien pour les séparer
 /// (`(usb) 4C530001234`), c'en est la suite.

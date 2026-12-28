@@ -936,6 +936,19 @@ fn ce_qui_se_lit_encore_derriere_une_lettre_et_deux_points() {
     ]);
 }
 
+/// Ce qui se lit encore d'un chemin de Windows (`docs/SECURITE.md`, « Ce qui n'est pas couvert »).
+#[test]
+fn ce_qui_se_lit_encore_d_un_chemin_de_windows() {
+    verifier(&[
+        (r"zorglub\x absent", r"zorglub\x absent"),
+        (r"zorglub\notes\travail absent", r"zorglub\notes\travail absent"),
+        (r"Documents\x\Mon zorglub.txt", "<chemin> zorglub.txt"),
+        (r"Documents\x\Plan,zorglub.txt", "<chemin>,zorglub.txt"),
+        (r"HKCU\Software\Zorg,lub", r"HKCU\<chemin>,lub"),
+        ("D:\\Zorg\tlub\\x absent", "D:\\…\tlub\\x absent"),
+    ]);
+}
+
 /// Ce qui se lit encore d'un chemin d'Unix, forme par forme : la liste de `docs/SECURITE.md` (« Ce qui
 /// n'est pas couvert ») et de `journal/LISEZ-MOI.md`. Une forme qui change ici se change là-bas.
 #[test]

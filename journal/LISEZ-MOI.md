@@ -1,7 +1,7 @@
 # Le journal commun
 
 Le fichier où chaque logiciel note ce qui lui arrive, tenu pour tous de la même façon : taille
-bornée, rien de privé dedans, jamais de ralentissement ; et le texte de « Signaler un problème ».
+bornée, rien de privé que le nettoyage reconnaisse, jamais de ralentissement ; et le texte de « Signaler un problème ».
 La conception : [`docs/ORGANIGRAMME-JOURNAL.md`](../docs/ORGANIGRAMME-JOURNAL.md).
 
 ## Où on en est
@@ -51,7 +51,8 @@ journal-commun = { git = "…", rev = "…" }
    Le nettoyage ne dispense pas de la discipline : jamais un titre de fenêtre, un texte de
    l'utilisateur, un mot de passe (« Ce que le nettoyage ne voit pas », plus bas).
 4. **Les noms propres au logiciel** (appareils, réseaux, PC associés) : `journal.cacher(nom)`, avant
-   d'en parler. Le nom de session, celui du compte, celui du PC et celui de son domaine le sont déjà,
+   d'en parler. Le nom de session, celui du compte, celui du PC et celui de son domaine le sont déjà
+   (sauf s'ils ont moins de trois lettres ou sont trop courants : `NomRefuse`, plus bas),
    et gardent leur place même si le logiciel en donne trop (256) ; le nom de trop n'est pas caché,
    et le journal le note.
 5. **Le mode détaillé** : `allumer_detaille(heure)` et `eteindre_detaille()` ; le logiciel garde
@@ -111,8 +112,8 @@ un texte de l'utilisateur, un mot de passe ou un jeton, sauf derrière une optio
 un numéro ou un secret dont le mot est collé à un signe qui n'annonce rien (`{serial}: …`, `**Serial**: …`), ou séparé de
 lui par un `|` ou un `;` (`| Serial | … |` ; le détail : `docs/SECURITE.md`). Un chemin relatif dont
 chaque dossier, après le premier, commence par `n`, `r`, `t` ou `0` (`prive\notes\travail`) passe aussi : il ressemble à une erreur sur
-plusieurs lignes. D'un chemin sans lecteur, le dernier nom s'arrête à son premier blanc :
-`Documents\x\Mon plan.txt` devient `<chemin> plan.txt`.
+plusieurs lignes. D'un chemin sans lecteur, le dernier nom s'arrête à son premier blanc, ou à un signe comme
+`,` ou `(` : `Documents\x\Mon plan.txt` devient `<chemin> plan.txt`.
 
 **D'un chemin d'Unix**, se lisent encore (la même liste, avec le détail : `docs/SECURITE.md`, « Ce que le
 nettoyage du journal laisse lire ») :
@@ -137,19 +138,22 @@ nettoyage du journal laisse lire ») :
 Un logiciel note donc le chemin complet que le système lui donne, jamais un chemin relatif ni une variable.
 
 **Écrire ` : ` juste derrière un chemin** (`ouverture de /tmp/x : accès refusé`). Un nom de dossier peut
-contenir des blancs et presque tous les signes : sans ce ` : `, la phrase qui suit part avec le chemin.
+contenir des blancs et presque tous les signes : sans ce ` : `, la phrase qui suit part presque toujours avec
+le chemin.
 Derrière lui, l'erreur se lit, sauf si le chemin contient un mot qui annonce un numéro (« Clé », « key »,
 « Série »…) et devient `<chemin>` (`/media/x/Clé : disque plein` devient `<chemin> : #numéro-…`,
-`Documents\x\Clé : …` aussi), ou si ce mot suit un blanc (`D:\Ma Clé : …`), ou si un chemin d'Unix
+`Documents\x\Clé : …` aussi), ou si ce mot suit un blanc, `,`, `;`, `(` ou le tiret d'une option
+(`D:\Ma Clé : …`), ou si un chemin d'Unix
 a un blanc (`/home/nom/Mon Dossier/Clé : …`) ou un signe dans son dernier nom (`/home/nom/api+key : …`),
-ou si l'erreur a un code (`D:\key : erreur 1920`).
+ou si l'erreur a un code de quatre chiffres dans ses trois premiers mots (`D:\key : erreur 1920`).
 
 **Ne jamais écrire un secret derrière un chemin ou une adresse.** Un mot annonceur dans un nom à
 lecteur, à variable (`%ZORG%\…`), du réseau, d'un appareil, sous le profil ou dans une adresse
-est pris pour un morceau de ce nom. Se lisent alors un secret sans chiffre ou de trois signes au plus (`D:\x\api-key: secret`, `/home/nom/x/api-key: secret`,
-`https://…/x?key: secret`) et un numéro après trois mots (`D:\Clé : valeur lue pour ce disque 4C53…`).
+est pris pour un morceau de ce nom. Se lisent alors un secret sans chiffre, ou fait de morceaux de trois signes
+au plus avec moins de quatre chiffres (`D:\x\api-key: secret`, `/home/nom/x/api-key: secret`,
+`https://…/x?key: secret`), et un numéro après trois mots (`D:\Clé : valeur lue pour ce disque 4C53…`).
 
-**Une option, elle, cache toujours son secret** : `--api-key secret`, `--token=secret`, `--password: secret`, même
+**Une option, elle, cache son secret**, sauf les formes écrites dans `docs/SECURITE.md` : `--api-key secret`, `--token=secret`, `--password: secret`, même
 derrière un chemin (`D:\x --api-key: secret`). L'erreur écrite derrière elle part aussi (`--token : absent`). Se
 lisent encore `-p secret`, `--tokens secret`, `--passwordsecret`, `/token secret`, et la fin d'un secret coupé
 par `;` ou `|` (le détail : `docs/SECURITE.md`).
@@ -178,8 +182,7 @@ l'erreur avant le chemin, ou sur sa propre ligne.
 ## Vérifier
 
 `cargo test -p journal-commun-coeur -p journal-commun` ; `cargo clippy --all-targets -- -D
-warnings`. Les essais écrivent dans le dossier de compilation (son `tmp/journal`), jamais dans le
-profil ni dans le dépôt.
+warnings`. Les essais n'écrivent que dans le dossier de compilation (son `tmp/journal`).
 
 Une règle de nettoyage de plus : son fichier dans `coeur/src/nettoyage/` et sa place dans `REGLES`
 (`coeur/src/nettoyage.rs`), une marque neuve dans `MARQUES` (`nettoyage/marques.rs`) ; son tableau

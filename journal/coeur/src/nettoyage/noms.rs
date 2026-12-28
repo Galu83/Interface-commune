@@ -28,7 +28,8 @@ fn apres_un_signe_code(c: &[char], i: usize) -> bool {
 
 /// Où finit ce nom s'il est écrit à `i`, en mot entier, ou en nom court (`EXEMPL~1`).
 fn ou_finit(c: &[char], i: usize, nom: &Nom) -> Option<usize> {
-    // Un chemin, une adresse ou un numéro collés derrière lui n'en font pas un mot plus long.
+    // Un chemin, une adresse ou une longue suite hexadécimale collés derrière lui n'en font pas un mot
+    // plus long.
     let finit = |fin: &usize| {
         !lettre(a(c, *fin))
             || chemins::ecrit_un_lecteur(c, *fin)

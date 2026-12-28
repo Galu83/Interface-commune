@@ -1,5 +1,5 @@
-//! Une donnée cachée seule l'est encore collée derrière autre chose : jamais une règle n'en retire
-//! la moitié en laissant l'autre. La liste écrite est dans `formes.rs` ; ici, elle est vérifiée, et
+//! Une donnée cachée seule l'est encore collée derrière autre chose : aucune règle n'en retire
+//! la moitié en laissant l'autre (hors de `exception`, plus bas). La liste écrite est dans `formes.rs` ; ici, elle est vérifiée, et
 //! la même règle tirée au hasard.
 
 use proptest::prelude::*;
@@ -122,7 +122,7 @@ fn donnee() -> impl Strategy<Value = (String, Vec<String>)> {
 proptest! {
     #![proptest_config(super::proprietes::tirages())]
 
-    /// La règle elle-même : quel que soit ce qui est collé devant, aucune moitié ne reste.
+    /// La règle elle-même : quel que soit le début tiré ici, aucune moitié ne reste (hors de `exception`).
     #[test]
     fn une_donnee_collee_n_est_jamais_coupee(
         debut in debut(),

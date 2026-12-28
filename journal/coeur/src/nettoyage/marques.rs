@@ -1,5 +1,6 @@
-//! Les marques que pose le nettoyage : reconnues, elles passent telles quelles. Sans cela,
-//! nettoyer deux fois changerait encore le message (un nom à cacher peut s'appeler « adresse »).
+//! Les marques que pose le nettoyage : reconnues, elles passent telles quelles, sauf mêlées à autre
+//! chose dans un champ annoncé, qui part en entier. Sans cela, nettoyer deux fois changerait encore le
+//! message (un nom à cacher peut s'appeler « adresse »).
 
 use super::DossierDuProfil;
 use crate::texte::{a, avant, ecrit, lettre, separe};

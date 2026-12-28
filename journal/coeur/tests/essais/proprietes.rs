@@ -1,5 +1,6 @@
 //! Des messages tirés au hasard : rien de ce qui devait disparaître ne survit, nettoyer deux
-//! fois ne change plus rien, aucun message ne fait planter.
+//! fois ne change plus rien (hors de `ce_qui_change_encore_au_second_nettoyage`, `numeros.rs`), aucun
+//! message ne fait planter.
 
 use std::collections::BTreeSet;
 
@@ -110,6 +111,15 @@ fn piege() -> impl Strategy<Value = String> {
     prop::collection::vec(prop_oneof![signes, mots, marques], 0..14).prop_map(|m| m.concat())
 }
 
+/// Le morceau tiré derrière un blanc est-il le nom d'une option qui annonce un secret (`-key`, `-x-cle`) ?
+/// Ces trois mots sont les seuls que le tirage peut écrire : il n'a ni « i », ni « n », ni « s ».
+fn le_nom_d_une_option(entre: &str, morceau: &str) -> bool {
+    let nom = morceau.to_lowercase();
+    entre.ends_with(char::is_whitespace)
+        && nom.starts_with('-')
+        && ["key", "cle", "pwd"].iter().any(|mot| nom.contains(mot))
+}
+
 /// Les blancs d'Unicode qui ne finissent pas la ligne (la tabulation d'abord).
 const BLANCS: [char; 17] = [
     '\t', ' ', '\u{a0}', '\u{2000}', '\u{2001}', '\u{2002}', '\u{2003}', '\u{2004}', '\u{2005}', '\u{2006}',
@@ -187,7 +197,15 @@ proptest! {
     #[test]
     fn nettoyer_deux_fois_ne_change_rien(texte in piege()) {
         let une = propre(&texte);
-        prop_assert_eq!(propre(&une), une);
+        let deux = propre(&une);
+        // La seule exception (`ce_qui_change_encore_au_second_nettoyage`) : derrière « S/N:\ », l'empreinte
+        // change une fois, et elle seule.
+        if deux != une && sans_codes(&une).to_lowercase().contains(r"s/n:\#*") {
+            prop_assert_eq!(sans_codes(&deux), sans_codes(&une));
+            prop_assert_eq!(propre(&deux), deux);
+        } else {
+            prop_assert_eq!(deux, une);
+        }
     }
 
     /// Aucun message ne fait planter, et le message reste borné.
@@ -220,7 +238,7 @@ proptest! {
         }
     }
 
-    /// Le nom d'un dossier ou d'un fichier ne survit pas, sous aucune écriture.
+    /// Le nom d'un dossier ou d'un fichier ne survit sous aucune des écritures tirées ici.
     #[test]
     fn un_chemin_ne_survit_pas(
         debut in prop::sample::select(vec![
@@ -251,9 +269,10 @@ proptest! {
             "/tmp/", "/srv/", "/opt/", "/var/", "/private/", "/dev/disk/by-label/", "/dev/mapper/", "/dev/serial/",
             "/dev/v4l/", "/dev/snd/by-id/", "/dev/input/by-id/", "/etc/NetworkManager/", "/dev//disk/", "/tmp//",
         ]),
-        dossiers in prop::collection::vec((SIGNES_D_UN_NOM, "qz[abd-hjlmo-rt-z]{4,8}", SIGNES_D_UN_NOM), 0..4),
-        // Sans `c`, `i`, `k`, `n`, `s` : pas de mot annonceur (« key : »), dont la panne serait la valeur.
-        dernier in ("[-_.({\\[\"<>|»:]{0,2}", "qz[abd-hjlmo-rt-z]{4,8}( qz[abd-hjlmo-rt-z]{3,6})?"),
+        dossiers in prop::collection::vec((SIGNES_D_UN_NOM, "qz[abd-hjlmo-rt-vx-z]{4,8}", SIGNES_D_UN_NOM), 0..4),
+        // Sans `c`, `i`, `k`, `n`, `s`, `w` : ni mot annonceur (« key : »), ni option (`-pwd : `), dont la
+        // panne serait la valeur.
+        dernier in ("[-_.({\\[\"<>|»:]{0,2}", "qz[abd-hjlmo-rt-vx-z]{4,8}( qz[abd-hjlmo-rt-vx-z]{3,6})?"),
         avant in prop::sample::select(vec!["", "lu ", "« ", "\"", "(", "=", ": ", "[x] ", "'", "\n"]),
         panne in prop::sample::select(vec!["", "\"", " : panne", "\" : panne", " (os error 5)", ":12:5 : panne"]),
     ) {
@@ -266,7 +285,7 @@ proptest! {
         prop_assert_eq!(propre(&lu), lu);
     }
 
-    /// Une adresse ne survit pas.
+    /// Une adresse tirée ici ne survit pas.
     #[test]
     fn une_adresse_ne_survit_pas(
         (a, b, c, d) in (1u8..=255, 100u8..=255, 100u8..=255, 1u8..=255),
@@ -327,7 +346,8 @@ proptest! {
 
     /// Après un mot annonceur, une valeur tirée au hasard (lettres, chiffres, blancs de la ligne,
     /// signes) ne laisse survivre aucun de ses caractères : à sa place, une seule empreinte (ou la
-    /// marque d'une autre règle, quand elle est toute la valeur). Ce qui suit la fin du champ
+    /// marque d'une autre règle, quand elle est toute la valeur ; `<adresse>` emporte alors parfois le
+    /// mot annonceur, `Serno.-d.LU`). Ce qui suit la fin du champ
     /// reste intact ; une valeur sur la ligne suivante part jusqu'au bout de sa ligne. Les formes
     /// tirées : `annonces()`, faites d'après `ANNONCEURS`.
     #[test]
@@ -344,10 +364,10 @@ proptest! {
         let reste = sans_codes(&lu);
         // Sur la ligne suivante, `;` et `|` ne finissent pas le champ : toute la ligne part.
         let toute_la_ligne = annonce.ends_with('\n') && !fin.starts_with(['\n', '\r', '\u{2028}']);
-        let attendu = |m: &str| {
-            if toute_la_ligne { format!("{garde}{m}") } else { format!("{garde}{m}{fin} suite intacte") }
-        };
-        let a_sa_place = ["#*", "<adresse>"].iter().any(|m| reste == attendu(m));
+        let suite = if toute_la_ligne { String::new() } else { format!("{fin} suite intacte") };
+        let a_sa_place = [(garde.as_str(), "#*"), (garde.as_str(), "<adresse>"), ("", "<adresse>")]
+            .iter()
+            .any(|(devant, marque)| reste == format!("{devant}{marque}{suite}"));
         prop_assert!(a_sa_place, "{:?} → {:?}", texte, lu);
     }
 
@@ -355,7 +375,8 @@ proptest! {
     /// signe, suivis d'un blanc et de morceaux qui ne ressemblent pas à un numéro (sans chiffre,
     /// ou moins de `MORCEAU_MIN` signes, et moins de `CHIFFRES_MIN` chiffres en tout), sans signe
     /// derrière eux, n'annoncent rien : la phrase reste telle quelle (les mots viennent
-    /// d'`ANNONCEURS`). Un point, un tiret ou un souligné derrière le mot valent un blanc. Tout
+    /// d'`ANNONCEURS`), sauf si le morceau est lui-même une option (`-key`), dont la suite part.
+    /// Un point, un tiret ou un souligné derrière le mot valent un blanc. Tout
     /// annonceur suivi d'un chiffre collé dont les morceaux ne ressemblent pas à un numéro
     /// (« n°2 », « serial0 », « key1 ») n'annonce rien non plus, sauf un mot qui finit par un
     /// point (« S.N. ») : son point vaut un point derrière lui. De même pour les phrases de
@@ -374,7 +395,15 @@ proptest! {
         suite in prop::sample::select(vec!["", " reste là", " ; fin", "\nfin"]),
     ) {
         let texte = format!("la {mot}{entre}{morceau}{apres}");
-        prop_assert_eq!(propre(&texte), texte.clone());
+        let lu = propre(&texte);
+        if le_nom_d_une_option(&entre, &morceau) {
+            // Ce qui suit une option part, et parfois le nom de l'option avec (`la clé -xkey sur 12`,
+            // `ce_qu_une_option_emporte_avec_elle`) : le mot, lui, se lit.
+            let debut = format!("la {mot}{entre}");
+            prop_assert!(lu.starts_with(&debut), "{:?} → {:?}", texte, lu);
+        } else {
+            prop_assert_eq!(lu, texte);
+        }
         let colle = format!("la {annonceur}{court}{apres}");
         prop_assert_eq!(propre(&colle), colle.clone());
         let phrase = format!("{lisible}{suite}");

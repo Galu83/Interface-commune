@@ -1,5 +1,5 @@
 //! Les dossiers du profil et tout ce qui les suit, puis tout autre chemin : ni dossier, ni nom de
-//! fichier ne reste.
+//! fichier ne reste, hors des formes de `docs/SECURITE.md`, « Ce qui n'est pas couvert ».
 
 use super::Caches;
 use super::DossierDuProfil;

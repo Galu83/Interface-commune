@@ -23,7 +23,7 @@ pub(super) fn lieu(fichier: &str, ligne: u32) -> String {
         .filter(|x| x.is_ascii_alphanumeric() || matches!(x, '_' | '-' | '.'))
         .take(FICHIER_MAX)
         .collect();
-    // Un fichier du code, ou rien : ce nom n'est pas passé par les règles.
+    // Un fichier du code, ou rien : ce nom peut n'être passé que par les règles sans noms à cacher.
     let nom = if nom.ends_with(".rs") {
         nom
     } else {

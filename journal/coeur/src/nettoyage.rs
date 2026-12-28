@@ -1,9 +1,9 @@
 //! Le nettoyage : retirer d'un message tout ce qui mènerait à l'utilisateur ou à son matériel.
 //!
 //! Repérer d'abord, remplacer ensuite : chaque règle de `REGLES` lit seule le texte d'origine ; les
-//! morceaux qui se chevauchent sont réunis, puis remplacés d'un coup. Tout ce qu'une règle reconnaît
-//! est donc caché, quoi que trouvent les autres. Puis seulement le message trop long est coupé. Dans
-//! le doute, on remplace.
+//! morceaux qui se chevauchent sont réunis, puis remplacés d'un coup. Ce qu'une règle reconnaît est
+//! donc caché, quoi que trouvent les autres, à trois exceptions près (`morceau_d_un_nom`). Puis
+//! seulement le message trop long est coupé. Dans le doute, on remplace.
 //!
 //! [`Nettoye`] ne se fabrique qu'ici, et [`crate::composer`] n'accepte que lui : écrire une ligne
 //! qui n'est pas nettoyée ne se compile pas.
@@ -35,12 +35,14 @@ pub const MESSAGE_MAX: usize = crate::forme::LIGNE_MAX;
 pub const ENTREE_MAX: usize = 64 * 1024;
 
 /// Les passages au plus. Le premier trouve tout ce que les règles reconnaissent dans le texte
-/// d'origine ; les suivants, ce qui ne se reconnaît qu'à côté d'une marque. Ils ne peuvent que
-/// cacher davantage, et presque toujours le deuxième ne trouve rien.
+/// d'origine ; les suivants, ce qui ne se reconnaît qu'à côté d'une marque. Ils ne rendent rien
+/// lisible : ils cachent davantage, ou changent une empreinte. Presque toujours, le deuxième ne
+/// trouve rien.
 const PASSAGES: usize = 4;
 
 /// Un message nettoyé. Seul ce module sait en fabriquer un : le compilateur empêche d'écrire au
-/// journal une ligne qui n'est pas passée par lui.
+/// journal un texte reçu qui n'est pas passé par lui. Les comptes (répétitions, plantages, lignes
+/// perdues), dont le texte est écrit ici, n'ont pas besoin des règles.
 ///
 /// ```compile_fail
 /// let n = journal_commun_coeur::Nettoye("pas nettoyé".to_string()); // refusé : champ privé
@@ -97,7 +99,8 @@ pub fn borner(texte: &str) -> &str {
 
 /// La ligne qui remplace un message de plantage quand les noms à cacher manquent : le fichier du
 /// code (sans son dossier) et la ligne, rien de ce que dit le message. Elle passe, comme toute
-/// autre, par les règles (sans noms à cacher) : rien ne fabrique un [`Nettoye`] sans elles.
+/// autre, par les règles (sans noms à cacher) : aucun texte reçu ne devient un [`Nettoye`] sans
+/// elles.
 pub fn plantage_seul(fichier: &str, ligne: u32) -> Nettoye {
     nettoyer(
         &plantage::lieu(fichier, ligne),
@@ -108,7 +111,8 @@ pub fn plantage_seul(fichier: &str, ligne: u32) -> Nettoye {
 
 /// Le message nettoyé : `caches` dit les dossiers et les noms de ce PC à remplacer, `sel` entre
 /// dans les empreintes. Nettoyer un message déjà nettoyé ne change plus rien, sauf de rares lignes
-/// (`docs/SECURITE.md`, « Ce qui n'est pas couvert ») : une empreinte y change, rien ne se lit.
+/// (`docs/SECURITE.md`, « Ce qui n'est pas couvert ») : une empreinte y change, ou davantage est caché ; rien ne
+/// s'y lit de plus.
 pub fn nettoyer(texte: &str, caches: &Caches, sel: &Sel) -> Nettoye {
     let mut propre = visibles(texte);
     for _ in 0..PASSAGES {
@@ -172,8 +176,10 @@ fn tout_reperer(c: &[char], caches: &Caches, sel: &Sel) -> Vec<Morceau> {
 /// passe une marque que le texte d'origine écrivait déjà, et ne relit que les `RELUES` dernières
 /// lettres d'un morceau). Un mot qui annonce un numéro n'en annonce pas s'il
 /// n'est qu'un morceau d'un nom déjà repéré, le dossier d'un chemin complet (`D:\Série : accès
-/// refusé`), une adresse (`nas-serial.example.com : absent`) ou un identifiant d'appareil, et que rien
-/// derrière ce nom ne ressemble à un numéro. Sans elle, l'erreur ne se lirait plus. Le nom d'une option
+/// refusé`), une adresse (`nas-serial.example.com : absent`) ou un identifiant d'appareil, et que ni
+/// les trois premiers mots derrière ce nom, ni ce qui suit leur signe, ne ressemblent à un numéro
+/// (`D:\Série : accès refusé par le lecteur 7XYZ1234` se lit donc en entier derrière le chemin). Sans
+/// elle, l'erreur ne se lirait plus. Le nom d'une option
 /// (`D:\x --api-key: …`) n'est pas un morceau du dossier : ce qui la suit est caché. `trouves` : ce que
 /// les règles d'avant ont repéré.
 fn morceau_d_un_nom(c: &[char], i: usize, valeur: Valeur, trouves: &[Morceau]) -> bool {

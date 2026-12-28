@@ -66,7 +66,8 @@ fn un_signe_invisible_ne_coupe_pas_un_nom() {
     }
 }
 
-/// Un accent mal lu ou écrit autrement ne fait pas passer le nom.
+/// Un accent mal lu (UTF-8 lu de travers, `?`, `�`) ou écrit autrement (`\u…`, `%…`) ne fait pas passer
+/// le nom.
 #[test]
 fn un_nom_accentue_mal_lu_est_cache() {
     verifier(&[

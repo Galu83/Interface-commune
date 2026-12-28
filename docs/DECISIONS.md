@@ -137,7 +137,8 @@ par `verifier-branche`.
 
 15. **Le journal, après l'audit de suivi** (A12b-21 à A12b-33, A12-35, 12 déc.) : aucun
     `#[allow]` neuf, aucun état global neuf, aucun essai retiré.
-    - **Une seule attente réelle reste dans les essais du journal** :
+    - **Une seule attente réelle reste dans les essais du journal** (hors l'attente d'un autre
+      programme, qu'aucune horloge imitée ne commande) :
       `un_fichier_tenu_seul_un_instant_s_attend` (`journal/src/essais/vrai_disque.rs`) garde le
       vrai fichier, sans partage, 30 ms, pour que l'écriture d'à côté le trouve tenu et attende.
       C'est le vrai disque de Windows : aucun signal ne dit que l'autre a essayé et attend. Sans la
@@ -148,8 +149,8 @@ par `verifier-branche`.
     - Des noms deviennent visibles dans le paquet (`pub(crate)`), pour les essais seulement :
       `Fil` et `ce_fil` (`plantage.rs`), `ARRET` et `RELECTURE` (`journal.rs`), `calme` et
       `savoir` (`partage.rs`).
-    - `nettoyage::plantage_seul` reste publique, mais passe par les règles : plus aucune porte ne
-      fabrique un `Nettoye` sans elles.
+    - `nettoyage::plantage_seul` reste publique, mais passe par les règles : aucun texte reçu ne
+      devient un `Nettoye` sans elles (les comptes, écrits par le code, à part).
 
 16. **Les nombres du dessin** (12 déc.) : une mesure du dessin qui revient (dans deux fonctions
     ou plus) ou qui recopie une valeur déjà nommée est une constante du cœur, à côté des autres
@@ -253,7 +254,7 @@ par `verifier-branche`.
     - **Les essais ne comptent plus les lectures de l'horloge** : « au moins » tant de lectures,
       puis la conséquence ; pour attendre une fin, `BordImpose::avancer_jusqu_a` avance le temps
       arrêté d'une lecture de l'heure à l'autre, au plus mille fois (une borne, jamais un délai).
-    - **Restent liés au vrai temps, voulus** : l'attente de 30 ms de `vrai_disque.rs` (n° 14) ;
+    - **Restent liés au vrai temps, voulus** : l'attente de 30 ms de `vrai_disque.rs` (n° 15) ;
       la borne de `essais/plantage.rs` (le secours a fini bien avant `LONGTEMPS`, deux minutes :
       une borne large contre un blocage, pas une mesure) ; les bornes de vitesse du cœur
       (`tests/essais/bornes.rs`, `tests/essais/noms.rs`), dont la vitesse est l'objet même ; la
@@ -296,7 +297,7 @@ par `verifier-branche`.
       n'est pas couvert ».
     - **Ce choix est remplacé** (quatrième audit de suivi, décision de l'Atelier Master) : un
       chiffre collé derrière **tout** annonceur, mot entier ou abréviation, se pèse exactement
-      comme derrière un blanc, par la seule règle des morceaux (`ressemble_a_un_numero` :
+      comme derrière un mot ordinaire et un blanc, par la seule règle des morceaux (`ressemble_a_un_numero` :
       `MORCEAUX`, `MORCEAU_MIN`, `CHIFFRES_MIN`) ; la colonne `chiffre` disparaît. `n°2`,
       `serial0`, `key1` restent lisibles ; `key2048`, `serial8250` sont cachés (le prix). Un point,
       un tiret ou un souligné juste derrière l'annonceur valent un blanc (`SEPARE_LA_VALEUR`) ;
@@ -394,7 +395,8 @@ par `verifier-branche`.
       champ (`fin_du_champ`) : sans cela, le mot de la balise qui ferme, un annonceur, finissait le
       champ, et un morceau de la balise restait collé derrière l'empreinte.
     - **Le point final d'un mot de la table vaut un point derrière l'annonceur** (A12g-2) :
-      « S.N. », « Ser. No. » (et « SN. ») annoncent quoi qui les suive (`finit_par_un_point`) ;
+      « S.N. », « Ser. No. » (et « SN. ») annoncent quoi qui les suive, sauf `;` ou `|`, qui finissent
+      le champ (`finit_par_un_point`) ;
       `S.N.ABCDEFGH`, `S.N.123`, `Ser.No.ABCDEFGH` sont cachés, comme `S.N. ABCDEFGH`.
       `annonceurs_ecrits` ne tire plus ces mots avec un collé court jugé lisible.
     - Ni état global neuf, ni dérogation neuve ; aucun essai retiré : deux essais exacts
@@ -493,17 +495,28 @@ par `verifier-branche`.
     arrêté par l'Atelier Master) :
     - `D:\x --api-key: secret` laissait lire le secret : le mot, pris pour un morceau du chemin, n'annonçait
       qu'une valeur qui ressemble à un numéro. `numeros::option` reconnaît un nom qui commence par `-`
-      derrière un blanc ou un signe de `DEVANT_UNE_OPTION` (`"`, `(`, `,`, `=`…) ; ce qui le suit se
-      cache alors toujours. L'erreur derrière `D:\Clé : disque plein` ou `D:\x-key : introuvable` se lit comme avant.
+      derrière un blanc ou un signe de `DEVANT_UNE_OPTION` (`"`, `(`, `,`, `=`…) ; ce qui le suit,
+      derrière un blanc ou un signe permis (`DERRIERE_LA_CLE`), se cache alors avec ou sans chiffre,
+      hors des formes de `docs/SECURITE.md`. L'erreur derrière `D:\Clé : disque plein` ou
+      `D:\x-key : introuvable` se lit comme avant.
     - `token`, `password`, `passwd`, `passphrase`, `pwd`, `secret` (`SECRETS`) n'annoncent que là. Dans
       `ANNONCEURS`, ils cacheraient « token : expiré » et « password incorrect ».
     - L'exception du nom caché (`morceau_d_un_nom`) se demande avant de lire la valeur jusqu'au bout, et ne
       regarde que `RELUES` signes : le temps croissait comme le carré d'une ligne faite de noms courts à
       mot annonceur. Le prix : une erreur de plus de 1 024 signes sans `:` ni `=`, derrière un tel nom, part.
-    - Une option ne cache jamais moins que le même mot sans tiret : il se lit d'abord comme lui, et
-      `valeur_d_une_option` ne fait qu'ajouter. Dans l'ordre inverse, `--numero (555) 000-0000` laissait
-      lire la fin. Un essai compare les deux au hasard (`une_option_ne_cache_jamais_moins_que_le_mot`).
-    - Un mot annonceur écrit dans le secret d'une option ne le coupe pas : derrière un chemin,
+    - À chaque passage, une option ne cache pas moins que le même mot sans tiret : il se lit d'abord comme
+      lui, et `valeur_d_une_option` ne fait qu'ajouter. Dans l'ordre inverse, `--numero (555) 000-0000` laissait
+      lire la fin. **Une exception, sur le résultat entier** (28 déc., audit n° 19, A19-3) : le mot sans tiret
+      n'annonce rien au premier passage, et la marque d'un autre mot de la ligne le fait annoncer au suivant ;
+      l'option, elle, a déjà pris une valeur au premier. `app cle number`, puis `zorglub --serial x` à la
+      ligne : la seconde ligne part en entier ; derrière `--cle`, `zorglub` se lit. De même sur une seule ligne :
+      `--cle "ab" zorglubserial--token`. Seul se lit ce qui vient après la valeur de l'option, jamais la
+      valeur. Le nettoyage ne change pas : sans l'autre mot, `zorglub` se lit des deux côtés, et c'est une
+      limite écrite. Un essai compare les deux au hasard, hors de cette exception
+      (`une_option_ne_cache_jamais_moins_que_le_mot`) ; un essai fixe la montre
+      (`une_option_a_deja_sa_valeur_quand_une_marque_fait_annoncer_le_mot`).
+    - Un mot annonceur écrit dans le secret d'une option ne le coupe pas, sauf s'il annonce la ligne
+      d'après : derrière un chemin,
       `morceau_d_un_nom` pourrait l'écarter, et la fin du secret se lirait
       (`D:\x --password: D:\Clé : secret`). Le prix : l'option suivante part avec le secret.
     - Un mot annonceur collé par un signe à la valeur d'un autre ne la coupe plus, option ou non

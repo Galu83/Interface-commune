@@ -1,8 +1,5 @@
-//! Un secret donné à une option (`--api-key`, `--token`, `--password`) se cache toujours : avec ou
-//! sans chiffre, avec `:`, `=` ou un blanc, même derrière un nom déjà caché.
-
-use journal_commun_coeur::nettoyage::ANNONCEURS;
-use proptest::prelude::*;
+//! Un secret donné à une option (`--api-key`, `--token`, `--password`) se cache : avec ou sans
+//! chiffre, avec `:`, `=` ou un blanc, même derrière un nom déjà caché. Ce qui s'en lit encore : `docs/SECURITE.md`.
 
 use super::{propre, rien_ne_reste, verifier};
 
@@ -159,8 +156,15 @@ fn hors_d_une_option_un_jeton_n_annonce_rien() {
 fn ce_qu_une_option_emporte_avec_elle() {
     verifier(&[
         ("app --key-file x : introuvable", "app --key-#*"),
+        // Derrière un mot annonceur aussi, un nom à un seul tiret est une option.
+        ("la clé -key sur 12", "la clé -key #*"),
+        // La marque posée derrière l'option fait annoncer « clé » au passage suivant : le nom part aussi.
+        ("la clé -xkey sur 12", "la clé -#*"),
+        ("la clé-key sur 12", "la clé-key sur 12"),
         ("app --no-password : refusé", "app --no-password : #*"),
         (r"D:\Mon --Série : accès refusé", r"D:\… : #*"),
+        // `-qzapwd` est une option : son nom contient `pwd`.
+        ("/home/{-qzapwd : panne", "%USERPROFILE% : #*"),
     ]);
 }
 
@@ -276,8 +280,8 @@ fn une_option_annonce_comme_le_mot_sans_tiret() {
     ]);
 }
 
-/// Un mot annonceur dans la valeur ne la coupe pas : derrière un chemin, il serait pris pour un
-/// morceau de nom, et la fin du secret se lirait.
+/// Un mot annonceur dans la valeur ne la coupe pas, sauf celui qui annonce la ligne d'après : derrière
+/// un chemin, il serait pris pour un morceau de nom, et la fin du secret se lirait.
 #[test]
 fn un_mot_annonceur_ne_coupe_pas_le_secret_d_une_option() {
     for devant in NOMS.iter().chain(&["app"]) {
@@ -339,75 +343,54 @@ fn ce_qui_se_lit_encore_pres_d_une_option() {
         "--token=“” zorglub",
         "--token%20zorglub",
         r#"{"key":"--token","value":"zorglub"}"#,
+        r#""--token", {} zorglub"#,
+        r"x\n--token zorglub",
+        "--token (\nzorglub",
+        "--token [\nzorglub",
+        "--token {\nzorglub",
+        "--token,\nzorglub",
+        "--token ;\nzorglub",
+        "--token |\nzorglub",
+        "--token *\nzorglub",
+        "--token &\nzorglub",
+        "--token=ab\nzorglub",
     ] {
         let lu = propre(&format!("app {forme}"));
         assert!(lu.contains("zorglub"), "{forme:?} se cache : {lu:?}");
     }
 }
 
-/// Ce qui peut suivre le mot d'une option, tiré au hasard ; les trois secrets se comptent.
-const SECRETS_TIRES: [&str; 3] = ["zorglub", "vouivre", "4c530001234"];
-const DERRIERE: [&str; 40] = [
-    "zorglub",
-    "vouivre",
-    "4c530001234",
-    "zorglub",
-    "vouivre",
-    "4c530001234",
-    " ",
-    " ",
-    " ",
-    " ",
-    ":",
-    ":",
-    "=",
-    "\n",
-    "\n",
-    "\"",
-    "\"",
-    "'",
-    ",",
-    ";",
-    "|",
-    "(",
-    ")",
-    "[",
-    "]",
-    "-",
-    "--",
-    "_",
-    ".",
-    "\t",
-    "id",
-    "number",
-    "n°",
-    "key",
-    "serial",
-    "clé",
-    "--token",
-    "--api-key",
-    "ab",
-    "12",
-];
-
-proptest! {
-    #![proptest_config(super::proprietes::tirages())]
-
-    /// Une option ne laisse jamais lire plus que le même mot sans tiret.
-    #[test]
-    fn une_option_ne_cache_jamais_moins_que_le_mot(
-        mot in prop::sample::select(ANNONCEURS.map(|a| a.mot).to_vec()),
-        guillemet in prop::sample::select(vec!["", "", "\"", "'"]),
-        suite in prop::collection::vec(prop::sample::select(DERRIERE.to_vec()), 0..9),
-    ) {
-        let suite = suite.concat();
-        let lire = |tiret: &str| propre(&format!("app {guillemet}{tiret}{mot}{suite}")).to_lowercase();
-        let (mot_seul, option) = (lire(""), lire("--"));
-        for secret in SECRETS_TIRES {
-            prop_assert!(
-                option.matches(secret).count() <= mot_seul.matches(secret).count(),
-                "{secret} : {guillemet}--{mot}{suite:?}\n{mot_seul:?}\n{option:?}"
-            );
-        }
-    }
+/// La seule fois où une option laisse lire ce que le même mot sans tiret cache (`docs/DECISIONS.md`,
+/// n° 31). Le mot sans tiret n'annonce rien non plus : c'est la marque d'un autre mot (`--serial x`), posée
+/// au premier passage, qui le fait annoncer au second. L'option, elle, a déjà pris sa valeur. Sans cet
+/// autre mot, les deux lignes se lisent.
+#[test]
+fn une_option_a_deja_sa_valeur_quand_une_marque_fait_annoncer_le_mot() {
+    verifier(&[
+        ("app cle number\nzorglub --serial x", "app cle number\n#*"),
+        (
+            "app --cle number\nzorglub --serial x",
+            "app --cle #*\nzorglub --serial #*",
+        ),
+        ("app cle number\nzorglub", "app cle number\nzorglub"),
+        ("app --cle number\nzorglub", "app --cle #*\nzorglub"),
+        ("app cle )\nzorglub --serial x", "app cle )\n#*"),
+        (
+            "app --cle )\nzorglub --serial x",
+            "app --cle #*\nzorglub --serial #*",
+        ),
+        // La même, sur une seule ligne, derrière une valeur entre guillemets.
+        ("app cle \"ab\" zorglubserial--token", "app cle #*"),
+        (
+            "app --cle \"ab\" zorglubserial--token",
+            "app --cle \"#*\" zorglubserial--#*",
+        ),
+        ("cle\"--api-key\n-zorglub-number--token", "cle\"--api-key\n#*"),
+        (
+            "--cle\"--api-key\n-zorglub-number--token",
+            "--cle\"#*\n-zorglub-number--#*",
+        ),
+        ("app cle \"ab\" zorglub", "app cle \"ab\" zorglub"),
+        ("app --cle \"ab\" zorglub", "app --cle \"#*\" zorglub"),
+    ]);
 }

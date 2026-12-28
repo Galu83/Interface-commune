@@ -1,5 +1,5 @@
 //! Les identifiants d'appareils de Windows (`\\?\hid#vid_…`, `BTHENUM\…`) : le fabricant et le
-//! modèle restent, l'exemplaire devient une empreinte.
+//! modèle restent s'ils sont écrits `VID` et `PID`, le reste devient une empreinte.
 
 use super::{Sel, chemins, marques};
 use crate::texte::{a, avant, debut_de_mot, entre, fin_de_valeur, lettre, separe, suit_mot, tant_que};

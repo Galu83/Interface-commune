@@ -1,5 +1,6 @@
-//! La garantie du nettoyage : tout ce qu'une règle reconnaît, seule, dans le texte d'origine est
-//! caché dans le résultat. Aucune ne peut découvrir ce qu'une autre cachait.
+//! La garantie du nettoyage : ce qu'une règle reconnaît, seule, dans le texte d'origine est caché
+//! dans le résultat, à trois exceptions près (`morceau_d_un_nom`). Aucune ne peut découvrir ce qu'une
+//! autre cachait.
 
 #![allow(
     clippy::unwrap_used,
@@ -10,6 +11,7 @@
 #[path = "../../tests/essais/formes.rs"]
 #[allow(dead_code, reason = "la liste commune ; tout ne sert pas ici")]
 mod formes;
+mod options;
 
 use formes::{COLLES, DEBUTS, RESEAU, SEULES, TROUVEES};
 use proptest::prelude::*;
@@ -286,8 +288,17 @@ fn collees() -> impl Strategy<Value = String> {
         .prop_map(|m| m.concat())
 }
 
+/// Les tirages par propriété : `PROPTEST_CASES` en demande davantage, jamais moins de 4 096.
+fn tirages() -> ProptestConfig {
+    let defaut = ProptestConfig::default();
+    ProptestConfig {
+        cases: defaut.cases.max(4096),
+        ..defaut
+    }
+}
+
 proptest! {
-    #![proptest_config(ProptestConfig { cases: ProptestConfig::default().cases.max(4096), ..ProptestConfig::default() })]
+    #![proptest_config(tirages())]
 
     #[test]
     fn tout_ce_qu_une_regle_reconnait_est_cache_au_hasard(texte in collees()) {

@@ -207,7 +207,7 @@ pub(crate) fn couper(texte: &str, max: usize) -> String {
 }
 
 /// Une lettre pliée : minuscule et sans accent (une ou deux lettres ; aucune pour un accent
-/// écrit à part). Deux écritures d'un même nom se plient pareil.
+/// écrit à part). Deux écritures d'un même nom, par la casse ou l'accent, se plient pareil.
 pub(crate) fn plier(x: char) -> impl Iterator<Item = char> {
     let x = x.to_lowercase().next().unwrap_or(x);
     let (un, deux) = match x {
@@ -245,7 +245,7 @@ fn jointure(x: char) -> bool {
 }
 
 /// Le modèle plié d'un dossier : les séparateurs, seuls ou doublés, deviennent [`SEPARATEUR`] ;
-/// les blancs, tirets, points et soulignés, seuls ou plusieurs, [`JOINTURE`].
+/// les blancs et les signes de [`jointure`], seuls ou plusieurs, [`JOINTURE`].
 pub(crate) fn modele_de_dossier(dossier: &str) -> Vec<char> {
     let mut modele: Vec<char> = Vec::new();
     for x in dossier.trim().chars() {
@@ -267,7 +267,7 @@ pub(crate) fn modele_de_dossier(dossier: &str) -> Vec<char> {
     modele
 }
 
-/// Le modèle plié d'un nom : ses blancs, tirets, points et soulignés, seuls ou plusieurs,
+/// Le modèle plié d'un nom : ses blancs et ses signes de [`jointure`], seuls ou plusieurs,
 /// deviennent une [`JOINTURE`].
 pub(crate) fn modele_de_nom(nom: &str) -> Vec<char> {
     let nom = nom.trim_matches(|x: char| !lettre(x));

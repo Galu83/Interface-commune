@@ -563,9 +563,9 @@ donné en groupe. **Pas à la hauteur** : trois défauts nouveaux ; `journal/coe
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A18-1 | moyen, 6 | `journal/coeur` | la limite « une ligne sur un million environ change encore au second nettoyage » a été retirée, mais elle est encore vraie (`S/N:\4C53" série"`) ; rien ne se lit | corrigé selon nous, commit 7971a67 : la phrase est remise dans `docs/SECURITE.md`, et les trois promesses sans réserve y renvoient ; essai `ce_qui_change_encore_au_second_nettoyage` |
-| A18-2 | mineur, 6 | `journal/coeur` | `"SN", «» 4C530001234` (et `“”`) se lit en entier, `main` le cachait ; non écrit | corrigé selon nous, commit 7971a67 : écrit comme limite et figé (`ce_qui_se_lit_encore_pres_d_un_groupe`), le code au chantier suivant |
-| A18-3 | mineur, 5b | `journal/coeur` | aucun essai ne tient l'accent grave de `DEVANT_UNE_OPTION`, ni le blanc devant un guillemet dans `groupes.rs` | corrigé selon nous, commit 7971a67 : `une_option_se_reconnait_derriere_chaque_signe_annonce`, `la_suite_d_un_groupe_part_avec_lui`, vus échouer avec la faute |
+| A18-1 | moyen, 6 | `journal/coeur` | la limite « une ligne sur un million environ change encore au second nettoyage » a été retirée, mais elle est encore vraie (`S/N:\4C53" série"`) ; rien ne se lit | fermé (suivi n° 19), par l'exécution ; correction : 7971a67 : la phrase est remise dans `docs/SECURITE.md`, et les trois promesses sans réserve y renvoient ; essai `ce_qui_change_encore_au_second_nettoyage` |
+| A18-2 | mineur, 6 | `journal/coeur` | `"SN", «» 4C530001234` (et `“”`) se lit en entier, `main` le cachait ; non écrit | fermé (suivi n° 19), par l'exécution ; correction : 7971a67 : écrit comme limite et figé (`ce_qui_se_lit_encore_pres_d_un_groupe`), le code au chantier suivant |
+| A18-3 | mineur, 5b | `journal/coeur` | aucun essai ne tient l'accent grave de `DEVANT_UNE_OPTION`, ni le blanc devant un guillemet dans `groupes.rs` | fermé (suivi n° 19), par l'exécution ; correction : 7971a67 : `une_option_se_reconnait_derriere_chaque_signe_annonce`, `la_suite_d_un_groupe_part_avec_lui`, vus échouer avec la faute |
 
 Décisions de l'Atelier Master (28 déc.) :
 
@@ -579,6 +579,50 @@ Décisions de l'Atelier Master (28 déc.) :
 
 Remarques, non notées : R-1 (aucune mesure de mutation de `groupes.rs` ni des lignes changées), R-2 (sept fautes non
 vues, surtout « cache trop »), R-3 (citer deux exemples dans `docs/SECURITE.md`), R-4 (`["SN:", "…"]` en premier
-après la branche), R-5 (le relevé pour E1). R-1 à R-3 sont faites avec les corrections (7971a67). La mesure
-de R-1 est dans `docs/MUTATIONS.md` : 259 mutations, 18 non vues, dont neuf changeaient un résultat ; un essai
+après la branche), R-5 (le relevé pour E1). R-2 et R-3 sont faites avec les corrections (7971a67) ; R-1
+est inscrite par 528688d. La mesure est dans `docs/MUTATIONS.md` : 259 mutations, 18 non vues, dont neuf changeaient un résultat ; un essai
 voit maintenant chacune.
+
+## Dix-neuvième audit de suivi (28 déc., sur la branche `secret-option` c3b1fd1, diff e71a14d..c3b1fd1)
+
+Rapport : `docs/audits/2026-12-28-suivi-19.md`. Il ferme A18-1, A18-2 et A18-3, et trouve quatre défauts dans les essais
+et les textes ; le code livré est jugé juste. **Pas à la hauteur** : les essais de `journal/coeur` (5b) passent de 9,5
+à 9 ; la fidélité (critère 6) reste à 9.
+
+- **E1** : passée avec une réserve, le relevé de `verifier-branche` ne cite ni le commit ni le verdict (déjà dit aux
+  n° 17 et 18).
+- **E3** : passée ; cet audit est inscrit dans « Relectures » de `docs/SECURITE.md`.
+- **E4** : passée, aucun code changé.
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A19-1 | mineur, 6 | `journal/coeur` | deux phrases de `docs/SECURITE.md` promettent trop : `SN: () 4C53…` et `(SN), 4C53…` se lisent | corrigé selon nous : phrases refaites, exemples figés (`ce_qui_se_lit_encore_derriere_un_signe_colle`) |
+| A19-2 | mineur, 6 | `journal/coeur` | un message coupé à 16 000 signes au milieu d'une marque change d'empreinte au second nettoyage ; non écrit | corrigé selon nous : écrit, et figé (`ce_qui_change_encore_au_second_nettoyage`) |
+| A19-3 | moyen, 5b | `journal/coeur` | `une_option_ne_cache_jamais_moins_que_le_mot` échoue parfois sur le code bon ; la promesse a une exception | corrigé selon nous : l'exception est écrite (`docs/DECISIONS.md`, n° 31) et figée (`une_option_a_deja_sa_valeur_quand_une_marque_fait_annoncer_le_mot`) ; l'essai au hasard, qui n'écarte qu'elle, est maintenant dans `journal/coeur/src/nettoyage/essais/options.rs` |
+| A19-4 | mineur, 5b | `journal/coeur` | aucun essai ne tient un filtre de `numeros.rs` (`"SN", :[]4C530001234`) | corrigé selon nous : `une_parenthese_derriere_une_virgule_et_un_signe_ne_ferme_rien`, vu échouer sans le filtre |
+
+Décisions de l'Atelier Master (28 déc.) :
+
+- le nettoyage ne change pas pour A19-3 : l'exception s'écrit, et l'essai au hasard écarte cette seule forme ;
+- avant l'audit n° 20, chaque essai au hasard du paquet passe 5 000 000 de tirages sans échec, et chaque phrase absolue
+  sur le journal est essayée contre un exemple contraire, puis gardée ou corrigée.
+
+L'exception d'A19-3 existe aussi sur une seule ligne (`--cle "ab" zorglubserial--token`), ce que l'audit n'avait pas
+vu : elle a la même cause et s'écrit avec l'autre (accord de l'Atelier Master). Seul s'y lit ce qui vient après la
+valeur de l'option ; l'essai au hasard vérifie aussi que la valeur elle-même ne se lit pas. Il échoue 5 fois sur 5
+avec l'ordre inverse, avec une option rendue muette, et avec une valeur prise trop loin (sans fichier de rejeu).
+
+Même famille : `un_champ_annonce_ne_survit_pas` refusait à tort une valeur prise en entier avec son mot pour une adresse
+(`Serno.-d.LU`) ; il accepte maintenant `<adresse>` seul. Les 5 000 000 de tirages en montrent trois autres, sans fuite :
+
+- `un_mot_ordinaire_laisse_la_phrase` tirait `clé -KeY sur 12`, où `-KeY` est une option, dont la suite part comme
+  `docs/SECURITE.md` le dit : il ne demande plus alors que le mot (`la clé -key #*`, `la clé -#*` pour `-xkey`,
+  exemples figés) ;
+- `nettoyer_deux_fois_ne_change_rien` tirait `s/n://-<adresse>;<adresse>`, dont l'empreinte change au second nettoyage,
+  sur `main` aussi : la limite d'A18-1, sous une autre forme, ajoutée aux exemples figés et à `docs/SECURITE.md` ;
+- `un_chemin_d_unix_aux_noms_libres_ne_survit_pas` tirait `/home/{-qzapwd : panne`, dont le nom finit comme une
+  option (`pwd`) : la panne part, comme `docs/SECURITE.md` le dit. Le tirage n'a plus de « w », l'exemple est figé
+  (`ce_qu_une_option_emporte_avec_elle`).
+
+Remarques, non notées : l'inscription de R-1 du n° 18 (corrigée plus haut), trois exemples ou précisions à ajouter dans
+`docs/SECURITE.md` (faits), le relevé pour E1.
