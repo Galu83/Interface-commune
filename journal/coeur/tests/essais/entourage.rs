@@ -17,6 +17,8 @@ fn un_mot_entre_deux_signes_annonce_sa_valeur() {
         // Un signe qui n'a pas d'annonce derrière lui ne ferme pas le mot : il part avec la valeur.
         ("Serial *zorglub", "Serial #*"),
         ("SN.*zorglub", "SN.#*"),
+        // De même devant une case vide au bout de sa ligne : la ligne d'après n'est pas la case.
+        ("SN ** |\nport ouvert", "SN #* |\nport ouvert"),
         ("serial }zorglub", "serial #*"),
         ("**[Serial]**: 4C53zorglub", "**[Serial]**: #*"),
         ("**--token**: zorglub", "**--token**: #*"),
@@ -46,6 +48,7 @@ fn la_case_qui_suit_le_mot_se_cache() {
         ("| **Serial** | 4C53zorglub |", "| **Serial** | #* |"),
         ("| **Serial** | `4C53zorglub` |", "| **Serial** | `#* |"),
         ("| Serial: | zorglub |", "| Serial: | #* |"),
+        ("| **Serial** : | zorglub |", "| **Serial** : | #* |"),
         ("| clé | 4C53zorglub |", "| clé | #* |"),
         (
             "| Serial | Zorglub |\n| 12 | usb |",
@@ -57,6 +60,10 @@ fn la_case_qui_suit_le_mot_se_cache() {
         ("Serial | 4C53zorglub", "Serial | #*"),
         ("S.N.|zorglub", "S.N.|#*"),
         ("clé|4C530001234", "clé|#*"),
+        // Collé à d'autres lettres, le mot n'annonce qu'avec son signe : la paire le lui laisse.
+        ("vunumber**: | 4C530001234", "vunumber**: | #*"),
+        // Un mot ordinaire pèse sa case, même derrière la virgule d'une liste et un groupe ouvert.
+        (r#""clé", (|4C530001234| vu"#, r##""clé", (|#*| vu"##),
         ("S/N: | 4C53zorglub", "S/N: | #*"),
         ("--token | zorglub", "--token | #*"),
         (r#""serial",|4C53zorglub"#, r#""serial",|#*"#),
@@ -65,6 +72,14 @@ fn la_case_qui_suit_le_mot_se_cache() {
         // Un mot ordinaire avec son signe, ou son tiret, ne se pèse pas.
         ("| Clé : | absente |", "| Clé : | #* |"),
         ("| --key | usb |", "| --key | #* |"),
+        // Une flèche est un signe, pas une balise.
+        ("| Clé -> | zorglub |", "| Clé -> | #* |"),
+        ("SN => | 4C53zorglub", "SN => | #*"),
+        ("--token -> | zorglub", "--token -> | #*"),
+        // Plusieurs `|` collés ; un signe ou un ouvrant seul devant le `|`.
+        ("| Serial || zorglub |", "| Serial || #* |"),
+        ("SN: - | zorglub", "SN: - | #*"),
+        ("SN: (|zorglub| vu", "SN: (|#*| vu"),
         // Un autre mot annonceur dans la case garde son nom.
         ("| Serial | Clé: x |", "| Serial | Clé: #* |"),
     ]);
@@ -93,8 +108,65 @@ fn une_liste_dont_le_nom_porte_son_signe_cache_sa_valeur() {
         (r#"["SN:",|zorglub"#, r#"["SN:",|#*"#),
         (r#""SN:",|4C530001234|"#, r#""SN:",|#*|"#),
         (r#""clé:", | 4C530001234"#, r#""clé:", | #*"#),
+        // Même derrière une flèche.
+        (r#"["SN->",|zorglub"#, r#"["SN->",|#*"#),
+        (r#"["SN=>",|zorglub"#, r#"["SN=>",|#*"#),
+        (r#"["clé->",|4C530001234"#, r#"["clé->",|#*"#),
+        (r#"["--token->",|4C530001234"#, r#"["--token->",|#*"#),
+        (r#"["SN:=>",|zorglub"#, r#"["SN:=>",|#*"#),
         // Un groupe part jusqu'au bout du champ.
         (r#"["serial=", ("4C53", "zorglub")]"#, r##"["serial=", ("#*"##),
+    ]);
+}
+
+/// Ce qui peut s'écrire entre le signe du nom et sa valeur, dans une liste : chaque ligne tient un morceau de
+/// `liste_derriere_un_signe` ou de `Derriere` (`docs/MUTATIONS.md`).
+#[test]
+fn chaque_signe_entre_le_nom_d_une_liste_et_sa_valeur_compte() {
+    verifier(&[
+        // Un second signe.
+        (r#"["SN::", "zorglub"], vu"#, r##"["SN::", "#*"], vu"##),
+        (r#"["SN:=", "zorglub"], vu"#, r##"["SN:=", "#*"], vu"##),
+        (r#"["SN:→", "zorglub"], vu"#, r##"["SN:→", "#*"], vu"##),
+        // Derrière `#`, tout le champ part, le guillemet et la virgule aussi.
+        (r#"["SN#", "zorglub"], vu"#, r#"["SN#*"#),
+        // Un blanc devant la virgule, un guillemet échappé derrière elle.
+        (r#"["SN:" , "zorglub"], vu"#, r##"["SN:" , "#*"], vu"##),
+        (r#""SN:", \"zorglub\", vu"#, r##""SN:", \"#*", vu"##),
+        // Sans guillemet derrière le signe, ce n'est pas une liste : la virgule part avec la valeur.
+        ("SN: , zorglub", "SN: #*"),
+        // La valeur à la ligne d'après.
+        ("[\"SN:\",\nzorglub", "[\"SN:\",\n#*"),
+        // Un nom entre deux signes : rien ne ferme la valeur.
+        (r#"["**SN**:", "zorglub", vu"#, r##"["**SN**:", "#*"##),
+        (r#""**SN**", "zorglub""#, r##""**SN**", "#*"##),
+    ]);
+}
+
+/// Un groupe ouvert derrière la virgule d'une liste prend toute la suite, `|` compris : la case qui suit
+/// n'est pas toute la valeur.
+#[test]
+fn un_groupe_ouvert_devant_une_case_part_en_entier() {
+    verifier(&[
+        (r#""serial", (|zorglub| 4C530001234"#, r##""serial", (#*"##),
+        (r#""serial", [|4C53|zorglub], vu"#, r##""serial", [#*], vu"##),
+        (r#""--token", (|zorglub| 4C530001234"#, r##""--token", (#*"##),
+        // Sans groupe, la case seule.
+        (
+            r#""serial", |zorglub| 4C530001234"#,
+            r##""serial", |#*| 4C530001234"##,
+        ),
+    ]);
+}
+
+/// Un `;`, un `<`, un `\` ou la fin de la ligne entre le mot et le `|` : ce n'est pas la case suivante.
+#[test]
+fn ce_qui_coupe_le_mot_de_la_case_ne_l_annonce_pas() {
+    verifier(&[
+        ("serial\n| usb | port ouvert", "serial\n#*"),
+        ("a;SN;|port ouvert", "a;SN;|port ouvert"),
+        ("serial<|port ouvert", "serial#*"),
+        (r"serial\|port ouvert", r"serial\|port ouvert"),
     ]);
 }
 
@@ -136,6 +208,8 @@ fn ce_qui_n_annonce_rien_se_lit() {
     for (forme, lisible) in [
         ("| clé | usb branchée |", "usb branchée"),
         ("| clé | usb | 4C530001234 |", "usb"),
+        // La case finit à son `;` : ce qui le suit ne la fait pas ressembler à un numéro.
+        ("clé | usb;4C530001234", "usb;4C530001234"),
         ("{clé} usb absente", "usb absente"),
         ("**clé** usb absente", "usb absente"),
         ("<SERIENNUMMER>T</SERIENNUMMER> | suite intacte", "suite intacte"),
@@ -166,6 +240,16 @@ fn ce_qui_se_lit_encore_dans_un_tableau_ou_une_liste() {
         "| Serial | 4C53 | zorglub |",
         "| Serial | | 4C53zorglub |",
         "| Serial / Nom | 4C53zorglub |",
+        // Un mot ordinaire fermé par `}` ou `*` avant son signe pèse la case.
+        "| **Clé** : | zorglub |",
+        "{key}: | zorglub",
+        "vunumber**: | zorglub",
+        // Un mot fermé par `}` ou `*` n'annonce pas la case derrière une flèche.
+        "{SN}->|zorglub",
+        "| **Serial** => | zorglub |",
+        // Un groupe ouvert devant un `|` : la première case seule.
+        r#""clé", (|4C530001234| zorglub"#,
+        r#"["SN:", (|4C530001234| zorglub"#,
     ] {
         let lu = propre(forme);
         assert!(lu.contains("zorglub"), "{forme:?} se cache : {lu:?}");

@@ -449,7 +449,8 @@ fn cle_valable(c: &[char], i: usize) -> Option<(usize, Annonceur)> {
 /// Le mot de l'annonceur finit-il par un point (« S.N. », « Ser. No. », donc aussi « SN. ») ? Ce
 /// point vaut un point juste derrière un annonceur qui annonce toujours : ce qui le suit, collé
 /// ou non, est caché (`S.N.ABCDEFGH`, `S.N.123`, comme `S.N. ABCDEFGH`), sauf derrière `;`, qui finit le
-/// champ. Derrière `|`, c'est la case suivante qui se cache (`S.N.|ABCDEFGH`, `entourage.rs`).
+/// champ. Derrière `|`, c'est la case suivante qui se cache (`S.N.|ABCDEFGH`, `entourage.rs`),
+/// sauf si un `>` ou un `/` les sépare (`S.N.>|ABCDEFGH`).
 fn finit_par_un_point(annonceur: &Annonceur) -> bool {
     annonceur.mot.ends_with('.')
 }

@@ -35,7 +35,7 @@ pub(super) fn liste_derriere_un_signe(
     signe: usize,
     guillemets: &str,
 ) -> Option<(usize, Option<char>)> {
-    // `#` commence aussi une marque déjà posée.
+    // `#` commence aussi une marque : derrière lui, tout le champ part (`["SN#", "4C53…"]`).
     if avant(c, signe) == '#' {
         return None;
     }

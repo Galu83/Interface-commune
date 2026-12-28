@@ -3,8 +3,8 @@
 
 use super::super::entourage::{case_suivante, ferme_le_mot, fin_de_ligne, liste_derriere_un_signe};
 use super::{
-    FERMANTS, GUILLEMETS, Valeur, entre_deux, ressemble_a_un_numero, signe, valeur, valeur_ou_groupe,
-    virgule_d_une_liste,
+    FERMANTS, GUILLEMETS, Valeur, entre_deux, groupes, ressemble_a_un_numero, signe, valeur,
+    valeur_ou_groupe, virgule_d_une_liste,
 };
 use crate::texte::{a, avant, blanc_de_ligne, tant_que};
 
@@ -25,11 +25,10 @@ pub(super) fn derriere(c: &[char], debut: usize) -> Derriere {
     // Le signe, ou derrière un guillemet qui ferme le mot (`"key":"…"`) ; sans guillemet, `ferme` est
     // `debut`, et c'est le même signe.
     let ferme = tant_que(c, debut, |x| GUILLEMETS.contains(x));
-    let dans_le_nom = signe(c, debut);
     Derriere {
-        signe: dans_le_nom.or_else(|| signe(c, entre_deux(c, ferme))),
+        signe: signe(c, entre_deux(c, ferme)),
         virgule: virgule_d_une_liste(c, debut, ferme),
-        signe_et_virgule: dans_le_nom.and_then(|s| liste_derriere_un_signe(c, s, GUILLEMETS)),
+        signe_et_virgule: signe(c, debut).and_then(|s| liste_derriere_un_signe(c, s, GUILLEMETS)),
     }
 }
 
@@ -45,11 +44,18 @@ impl Derriere {
 
     /// La valeur écrite dans la case suivante ([`valeur_d_une_case`]), sauf si une valeur la précède et
     /// la prend avec elle : `S/N: -|4C53…` est une seule valeur, le `|` y est collé. La virgule d'une liste
-    /// n'en est pas une (`["SN:",|4C53…`).
+    /// n'en est pas une (`["SN:",|4C53…`). La case se cherche derrière le signe : le `>` d'une flèche (`->`,
+    /// `=>`) n'est pas celui d'une balise (`["SN->",|4C53…`). Un groupe ouvert derrière la virgule prend
+    /// toute la suite (`"serial", (|4C53| 0001`).
     pub(super) fn case(&self, c: &[char], debut: usize, pese: bool) -> Option<Valeur> {
-        let deja = self.signe_et_virgule.is_none()
-            && self.signe.is_some_and(|s| !";|".contains(a(c, valeur(c, s).0)));
-        valeur_d_une_case(c, debut, pese).filter(|case| !deja || avant(c, case.debut) != '|')
+        if !pese && self.virgule.is_some_and(|v| groupes::ouvert(c, v).is_some()) {
+            return None;
+        }
+        let virgule = self.signe_et_virgule.map(|(virgule, _)| virgule);
+        let deja = virgule.is_none() && self.signe.is_some_and(|s| a(c, valeur(c, s).0) != '|');
+        let signe = || self.signe.map(|s| tant_que(c, s, |x| x == '>'));
+        valeur_d_une_case(c, virgule.or_else(signe).unwrap_or(debut), pese)
+            .filter(|case| !deja || avant(c, case.debut) != '|')
     }
 
     /// Où commence la valeur, ce qui la ferme, et si c'est un groupe. Derrière une `paire` de signes, rien
