@@ -17,6 +17,7 @@ mod chemins;
 mod compiles;
 mod coupees;
 mod declaration;
+mod entourage;
 mod forme;
 mod formes;
 mod groupes;

@@ -748,7 +748,7 @@ fn ce_qui_change_encore_au_second_nettoyage() {
 /// retire des deux.
 #[test]
 fn ce_qui_se_lit_encore_derriere_un_signe_colle() {
-    const AU_CLAVIER: &str = "!$%&*+,/;?@^|}~";
+    const AU_CLAVIER: &str = "!$%&+,/;?@^~";
     let clavier = ('!'..='~').filter(char::is_ascii_punctuation);
     for signe in clavier.chain("…•·–—™".chars()) {
         let se_lit = !signe.is_ascii() || AU_CLAVIER.contains(signe);
@@ -765,33 +765,17 @@ fn ce_qui_se_lit_encore_derriere_un_signe_colle() {
         }
     }
     for forme in [
-        "{serial} 4C53zorglub",
-        "{serial}: 4C53zorglub",
-        "{numéro}: 4C53zorglub",
-        "${SN}=4C53zorglub",
-        "**Serial**: 4C53zorglub",
-        "|serial|4C53zorglub|",
-        "**--token**: zorglub",
-        // `;` et `|` finissent un champ, même sans être collés.
-        "| Serial | 4C53zorglub |",
-        "S/N: | 4C53zorglub",
+        // `;` finit un champ, même sans être collé.
         "S/N: ; 4C53zorglub",
-        "--token | zorglub",
         // Un signe de plus derrière celui qui ferme le mot : il n'annonce rien non plus.
         "(SN), 4C53zorglub",
-        "[serial]}: 4C53zorglub",
-        "**[Serial]**: 4C53zorglub",
-        // Un signe derrière le `:` d'une option.
-        "**--token:** zorglub",
         // Un groupe vide derrière un signe ou un blanc, et non la virgule d'une liste.
         "SN: () 4C53zorglub",
         "SN: [] 4C53zorglub",
         r#""SN" () 4C53zorglub"#,
-        "SN: «» 4C53zorglub",
         // Derrière une parenthèse refermée, quel que soit le mot.
         "numéro: (usb) : 4C53zorglub",
         "clé: (usb) : 4C53zorglub",
-        r#""serial",|4C53zorglub"#,
         // La valeur à la ligne suivante, derrière un mot entre guillemets ou un signe de trop.
         "\"SN\"\n4C53zorglub",
         "S/N (\n4C53zorglub",

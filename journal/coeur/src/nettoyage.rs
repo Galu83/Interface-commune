@@ -12,6 +12,7 @@ mod adresses;
 mod appareils;
 mod caches;
 mod chemins;
+mod entourage;
 mod groupes;
 pub(crate) mod marques;
 mod noms;

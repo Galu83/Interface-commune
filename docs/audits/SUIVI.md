@@ -640,7 +640,7 @@ nouveau, mineur, dans les textes ; aucun code livré n'avait changé. `journal/c
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A20-1 | mineur, 6 | `journal/coeur` | l'exception d'A19-3 est mal décrite : (a) il y en a deux, le groupe derrière une option laisse aussi lire la suite, dès le premier passage (`app "--cle", (4C530001234) : zorglub`) ; (b) dans l'exemple à deux lignes, c'est la valeur `number` qui annonce la ligne suivante, pas `cle` | ouvert : première tâche de la branche suivante |
+| A20-1 | mineur, 6 | `journal/coeur` | l'exception d'A19-3 est mal décrite : (a) il y en a deux, le groupe derrière une option laisse aussi lire la suite, dès le premier passage (`app "--cle", (4C530001234) : zorglub`) ; (b) dans l'exemple à deux lignes, c'est la valeur `number` qui annonce la ligne suivante, pas `cle` | corrigé selon nous, commit a6e697c (textes, et `une_option_laisse_lire_ce_qui_suit_son_groupe`) |
 
 Décisions de l'Atelier Master (28 déc.) :
 
@@ -652,4 +652,5 @@ Décisions de l'Atelier Master (28 déc.) :
   typographiques vides. Un audit de suivi le jugera.
 
 Remarques, non notées : R-1 (aucun essai ne tient le `-` du domaine d'un courriel : `nom@mon-poste` doit devenir
-`<adresse>`), R-2 (le relevé pour E1 devrait porter l'empreinte et le verdict : à faire dans les outils communs).
+`<adresse>` ; essai ajouté, a6e697c), R-2 (le relevé pour E1 devrait porter l'empreinte et le verdict ; fait dans les
+outils communs, 3b3c2e6 : `verifier-branche` garde un relevé qui cite les deux).

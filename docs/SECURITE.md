@@ -238,32 +238,34 @@ Dit franchement :
     (`"SN", "4C53…", "4C54…"`, `"SN", "4C53" 0001`, `"SN", ('4C53'), '0001'`) : la virgule n'y annonce
     qu'une valeur ou qu'un groupe, derrière un mot qui annonce toujours ou une option ; derrière un mot
     ordinaire, seulement ce qui ressemble à un numéro ;
-  - une valeur entre guillemets, **avec ou sans chiffre**, derrière la virgule d'une liste et un blanc, si le
-    nom porte son signe, autre que `#`, dans ses propres guillemets (`["SN:", "4C53…"]`,
-    `["Numéro de série :", "4C53…"]`, `["--token=", "zorglub"]` ; `["SN:","4C53…"]`, sans blanc, se cache) ;
-    et toute valeur derrière un nom entre guillemets typographiques fermés par `»`, `”`, `’` ou `›` et une
-    virgule (`«SN», "4C53…"`, `“serial”, "4C53…"`) ;
+  - toute valeur derrière un nom entre guillemets typographiques fermés par `»`, `”`, `’` ou `›` et une
+    virgule (`«SN», "4C53…"`, `“serial”, "4C53…"`) ; et la seconde valeur d'une liste dont le nom porte son
+    signe dans ses propres guillemets (`["SN:", "4C53", "0001"]` laisse lire `0001` ; la première se cache) ;
   - tout ce qui suit un mot annonceur, ou le nom d'une option, **collé à un signe qui ne le ferme pas et
     n'annonce rien**, même si un `:` ou un `=` vient ensuite (`ce_qui_se_lit_encore_derriere_un_signe_colle`,
     `journal/coeur/tests/essais/numeros.rs`), sauf derrière un mot qui finit par un point (« S.N. », « SN. »,
     « Ser. No. »), et sauf si le tout a une autre forme connue (`SN@4C53…` devient `<adresse>`).
-    Au clavier, ce sont `}` (`{serial} 4C53…`, `{serial}: 4C53…`,
-    `${SN}=4C53…`), `*` (`**Serial**: 4C53…`), `|` (`|serial|4C53…|`), `!`, `$`, `%`, `&`, `+`, `,`, `/`, `;`,
-    `?`, `@`, `^` et `~` ; ailleurs, tout autre signe (`…`, `•`, `·`, `–`, `—`, `™`…). Aucun n'est dans
-    `DERRIERE_LA_CLE` (`journal/coeur/src/nettoyage/numeros.rs`), la liste de ce qui peut suivre le mot ; `)` et `]`
-    y sont, `}` non. Un signe de cette liste ne suffit pas si un autre signe le suit : `(SN), 4C53…`,
-    `[serial]}: 4C53…` et `**[Serial]**: 4C53…` se lisent. Se cachent, eux, `{"serial"}: 4C53…` (le nom entre
-    guillemets droits) et `**Serial:** 4C53…` (le `:` avant le signe) ; mais pas `**--token:** secret`, parce
-    que `*` devant `--token` empêche d'y voir une option ;
-  - ce qui suit un `;` ou un `|` derrière un mot annonceur ou le nom d'une option, même derrière un blanc ou
-    son `:` (`| Serial | 4C53… |`, `S/N: | 4C53…`), ou derrière la
-    virgule d'une liste (`"serial",|4C53…`) : ces deux signes finissent un champ ;
-  - une valeur derrière des guillemets `«»` ou `“”` **vides** (`"SN", «» 4C53…`, `"SN", “” 4C53…`,
-    `SN: «» 4C53…`), alors que des guillemets droits vides la laissent se cacher (`SN: "" 4C53…`,
-    `"SN", "" 4C53…` ; audit n° 18, A18-2) ; et derrière une parenthèse ou un crochet vides (`SN: () 4C53…`,
-    `SN: [] 4C53…`, `"SN" () 4C53…`), sauf derrière la virgule d'une liste (`"SN", () 4C53…` se cache ;
-    audit n° 19, A19-1). Un mot ordinaire sans signe pèse, lui, tout ce qui suit : `clé «» 4C53…` et
-    `numéro () 4C53…` se cachent ;
+    Au clavier, ce sont `!` (`serial!: 4C53…`), `$`, `%`, `&`, `+`, `,`, `/`, `;`, `?`, `@`, `^` et `~` ;
+    ailleurs, tout autre signe (`…`, `•`, `·`, `–`, `—`, `™`…). Aucun n'est dans `DERRIERE_LA_CLE`
+    (`journal/coeur/src/nettoyage/numeros.rs`), la liste de ce qui peut suivre le mot. Un signe de cette liste ne
+    suffit pas si un autre signe le suit : `(SN), 4C53…` se lit. `}` et `*` ferment le mot, comme `)` et `]`
+    (`{serial}: 4C53…`, `**Serial**: 4C53…`, `**--token:** secret` se cachent), et `|` finit sa case (le point
+    suivant) ;
+  - ce qui suit un `;` derrière un mot annonceur ou le nom d'une option, même derrière un blanc ou son `:`
+    (`S/N: ; 4C53…`) : ce signe finit un champ ;
+  - **dans un tableau**, tout ce qui n'est pas la case juste à droite du mot, sur la même ligne
+    (`ce_qui_se_lit_encore_dans_un_tableau_ou_une_liste`, `journal/coeur/tests/essais/entourage.rs`) :
+    `| Serial | 4C53… |` se cache, mais se lisent la case d'après (`| Serial | 4C53 | 0001 |` laisse lire `0001`), même
+    derrière une case vide (`| Serial | | 4C53… |`), celle d'à côté si le mot n'est pas seul dans la sienne
+    (`| Serial / Nom | 4C53… |`), et toute valeur à une autre ligne que le titre de sa colonne (`| Nom | Serial |`, puis
+    `| usb | 4C53… |`) ;
+  - à l'inverse, **la case à droite d'un mot qui annonce toujours part, même si ce n'est pas sa valeur** :
+    le titre voisin (`| Serial | Nom |` cache `Nom`), et ce qui suit un `|` écrit pour autre chose
+    (`app --token | grep x` cache `grep x`). Derrière un mot ordinaire, seulement ce qui ressemble à un numéro
+    (`| clé | usb branchée |` se lit) ;
+  - une valeur derrière une parenthèse ou un crochet vides (`SN: () 4C53…`, `SN: [] 4C53…`, `"SN" () 4C53…`),
+    sauf derrière la virgule d'une liste (`"SN", () 4C53…` se cache ; audit n° 19, A19-1). Un mot ordinaire sans
+    signe pèse, lui, tout ce qui suit : `numéro () 4C53…` se cache ;
   - la fin d'une valeur derrière un nom de chemin qui porte un mot annonceur, si un second mot suit et
     qu'un `;` ou un `|` coupe la valeur (`D:\\Clé ("clé", "n° 4C53; 0001234")` laisse lire `0001234`) ; et
     un numéro derrière deux mots annonceurs dont le second est suivi d'un groupe vide
@@ -329,7 +331,7 @@ Dit franchement :
     (`option`, `journal/coeur/src/nettoyage/numeros.rs`), ce qui suit se cache avec ou sans chiffre, avec
     `:`, `=` ou un blanc, hors des formes de la liste ci-dessous.
     Le nom d'une option commence par `-`, derrière un blanc, le début du
-    texte ou l'un des signes `"`, `'`, `` ` ``, `(`, `[`, `{`, `,`, `;`, `=`, `|`. Un mot annonceur écrit
+    texte ou l'un des signes `"`, `'`, `` ` ``, `(`, `[`, `{`, `,`, `;`, `=`, `|`, `*`. Un mot annonceur écrit
     dans le secret ne le coupe pas (`D:\x --password: D:\Clé : secret`). Se lisent donc encore
     (`ce_qui_se_lit_encore_pres_d_une_option`, `journal/coeur/tests/essais/options.rs`) :
     - une option d'une lettre (`-p secret`, `-k secret`), au pluriel ou d'un autre nom (`--tokens secret`,
@@ -337,7 +339,7 @@ Dit franchement :
     - un secret collé au nom de l'option (`--passwordsecret`) ;
     - une option écrite avec un tiret long (`–token secret`) ou à la façon de Windows (`/token secret`),
       collée à un autre signe (`args:--token=secret`, `<--token secret>`), collée devant un signe qui ne la
-      ferme pas (`{--token} secret`, `**--token**: secret` ; le point plus haut), coupée (`--pass-word secret`,
+      ferme pas (`--token!: secret` ; le point plus haut), coupée (`--pass-word secret`,
       `--api key secret`), ou dont le mot n'est pas le dernier du nom (`--user:token secret`,
       `--token/secret`, `--x-token[0]=secret`) ; un nom d'option de plus de 1 024 signes ; une option derrière
       un `\n` écrit en toutes lettres (`x\n--token secret`) ;
@@ -352,9 +354,9 @@ Dit franchement :
     - un secret derrière un signe qui n'annonce rien (`--token&secret`, `--token%20secret`), ou
       dont une liste JSON sépare le nom (`{"key":"--token","value":"secret"}`) ;
     - la fin d'un secret qu'un `;`, un `|` ou son propre guillemet coupe (`--password=zorg|$secret`,
-      `--password "zorg\" secret"`), et tout un secret qui commence par l'un d'eux
-      (`--password=;secret`) ou par ce qui se referme aussitôt (`--password=()secret`, `--password=“” secret`, et
-      derrière la virgule d'une liste, `"--token", () secret`, `"--token", {} secret`, `"--token", «» secret`) ;
+      `--password "zorg\" secret"`), et tout un secret qui commence par un `;`
+      (`--password=;secret`) ou par ce qui se referme aussitôt (`--password=()secret`, et derrière la virgule d'une
+      liste, `"--token", () secret`, `"--token", {} secret`) ;
       de même la suite d'une
       parenthèse, d'un crochet ou d'un guillemet refermé (`--password=(ab) secret`, `--serial (usb) : secret`) ;
     - dans trois de ces cas, parfois plus que derrière le même mot sans tiret. Seul se lit ce qui vient
@@ -421,7 +423,8 @@ Dit franchement :
   messages sont écrits par le logiciel et par Windows, pas par un adversaire, et un message
   traduit dans une autre écriture n'emploie de toute façon aucun mot de la table (relecture du
   nettoyage, plus bas, constat 7). Les chiffres d'une autre écriture, eux, comptent
-  (`CHIFFRES_MIN`). Un numéro que rien n'annonce n'est caché que s'il a la forme d'un compte,
+  (`CHIFFRES_MIN`). De même, une adresse e-mail écrite avec l'arobase en pleine chasse (`nom＠domaine`) se lit : seul
+  `@` fait une adresse (`journal/coeur/src/nettoyage/adresses.rs`). Un numéro que rien n'annonce n'est caché que s'il a la forme d'un compte,
   d'une longue suite hexadécimale ou d'un identifiant unique. Restent aussi, volontairement : une
   lettre collée derrière un annonceur fait de lettres seules (`SNABC123`, `SerialABC123`,
   `numéroABC123`) : elle le prolonge en un autre mot (« SNMP », « serialize », « numérotation »),
@@ -948,6 +951,6 @@ Les corrections d'A19-1 à A19-4 (c3b1fd1..aa69836), des textes et des essais, �
 - **Exécuté** : la suite de `journal-commun-coeur` ; 660 000 lignes tirées au hasard, comparées à 852a269 ; 300 000
   lignes avec une valeur connue derrière une option : elle ne se lit jamais ; 21 fautes remises, 20 vues.
 - **Trouvé** : aucun défaut dans le code livré. Un *mineur* dans les textes (A20-1) : deux exceptions, pas une, et la
-  cause de l'exemple à deux lignes est mal dite. *Ouvert*, à corriger dans la branche suivante.
+  cause de l'exemple à deux lignes est mal dite. *Corrigé* (a6e697c), avec un essai pour la seconde.
 - **Verdict de cette relecture** : à la hauteur.
 - **Pas vu** : la liste est dans la section 13 du rapport.

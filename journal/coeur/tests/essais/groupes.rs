@@ -281,17 +281,7 @@ fn ce_qui_se_lit_encore_pres_d_un_groupe() {
         r#""serial", (usb) : zorglub"#,
         r#""--token", () zorglub"#,
         r#"("x-api-key", "zorglub")"#,
-        r#"["SN:", "zorglub"]"#,
-        r#"["serial=", ("4C53", "zorglub")]"#,
-        r#"["--token=", "zorglub"]"#,
-        r#"["Numéro de série :", "4C53zorglub"]"#,
         r#""SN", (usb) : voir le zorglub"#,
-        // Derrière un guillemet typographique vide, avec ou sans virgule.
-        r#""SN", «» 4C53zorglub"#,
-        r#""SN", “” 4C53zorglub"#,
-        r#""--token", «» zorglub"#,
-        "SN: «» 4C53zorglub",
-        "SN “” 4C53zorglub",
         // Coupé par un `;` : un chemin a pris le premier mot annonceur, et le second s'arrête là.
         r#"D:\\Clé ("clé", "n° 4C53; zorglub")"#,
         // Un second mot annonceur, suivi d'un groupe vide.

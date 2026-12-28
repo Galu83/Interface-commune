@@ -554,3 +554,27 @@ par `verifier-branche`.
       - un mot sans chiffre, derrière un groupe et un signe, se lit (`"serial", (usb) : zorglub`).
     - Essais : `journal/coeur/tests/essais/options.rs` et `groupes.rs`, et d'autres motifs de plus dans `chemins_sans_fin`
       (`journal/coeur/tests/essais/bornes.rs`). Ni état global, ni dérogation neuve.
+
+## Ce qui entoure un mot annonceur
+
+32. **Une paire de signes ferme le mot, et un `|` le sépare de sa valeur** (28 déc., chantier accordé par
+    l'Atelier Master ; `journal/coeur/src/nettoyage/entourage.rs` et `numeros/derriere.rs`) :
+    - *La paire* (`**Serial**: …`, `{serial}: …`, `**--token:** …`) : `}` et `*` ferment le mot, comme `)` et `]`,
+      **seulement si ce qui suit annonce**. Sans cette condition, un signe qui commence la valeur (`SN **;4C53…`) la
+      laissait lire.
+    - *Le tableau* (`| Serial | 4C53… |`) : la valeur est la case à droite, elle seule. Derrière un mot ordinaire
+      (`| clé | … |`), elle se cache si elle ressemble à un numéro. Lire la colonne sous son titre demanderait de
+      retenir les titres d'une ligne à l'autre : c'est une limite écrite.
+    - *La liste dont le nom porte son signe* (`["SN:", "…"]`) : la virgule compte derrière le signe, et la valeur
+      finit à son guillemet.
+    - *Les guillemets typographiques vides* (`SN: «» …`) se passent, comme les droits.
+    - **L'ouvrant n'est jamais cherché devant le mot**, ni `{`, ni `*`, ni le `|` de sa case. La marque du champ d'avant
+      peut l'avoir pris : le mot n'annoncerait plus au second nettoyage. Avec un `|` exigé devant, 2 lignes sur
+      20 000 000 changeaient au second nettoyage ; sans lui, aucune. Le prix : le titre voisin part
+      (`| Serial | Nom |`), et ce qui suit un `|` écrit pour autre chose (`app --token | grep x`). Cacher un mot de trop
+      vaut mieux qu'un secret lu.
+    - Entre le mot et le `|`, `<`, `>`, `/` et `\` ne passent pas pour de simples signes : une balise
+      (`</SERIENNUMMER> | …`) ou un chemin (`/dev/serial/|…`) perdait la phrase qui le suit.
+    - Un `|` collé dans une valeur commencée lui appartient (`S/N: -|4C53…`) : elle part en entier.
+    - Essais : `journal/coeur/tests/essais/entourage.rs`, et neuf motifs de plus dans `chemins_sans_fin`
+      (`journal/coeur/tests/essais/bornes.rs`). Ni état global, ni dérogation neuve.

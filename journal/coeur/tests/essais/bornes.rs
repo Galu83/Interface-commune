@@ -266,6 +266,16 @@ fn chemins_sans_fin(taille: usize) -> Vec<(String, String)> {
         ("", "\"SN\", ("),
         ("", "\"SN\", (a) : b "),
         ("", "x\"SN\", (a.b "),
+        // Une paire de signes, des cases, une liste dont le nom porte son signe.
+        ("serial", "*"),
+        ("clé", "}* "),
+        ("", "clé*"),
+        ("", "serial|"),
+        ("clé |", "a "),
+        ("", "clé | a "),
+        ("SN: -|", "a|"),
+        ("", "\"SN:\", "),
+        ("SN:", "«»"),
     ]
     .map(|(debut, motif)| {
         let texte = format!("{debut}{}", repete(motif, taille - debut.len()));

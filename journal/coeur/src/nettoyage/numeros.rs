@@ -8,6 +8,10 @@
 //! (`--token`), dans [`SECRETS`]. Les numéros que rien n'annonce (un compte, une
 //! longue suite hexadécimale) se reconnaissent à leur forme.
 
+mod derriere;
+
+use self::derriere::{derriere, ferme_par_une_paire, valeur_d_une_case};
+use super::entourage::fin_de_ligne;
 use super::{Sel, chemins::vide, groupes, groupes::ENVELOPPES, marques};
 use crate::texte::{
     JOINTURE, Morceau, RELUES, a, avant, blanc_de_ligne, entre, lettre, plier, suit, suit_mot, tant_que,
@@ -106,7 +110,7 @@ const MOTS_MAX: usize = 3;
 const SECRETS: [&str; 6] = ["token", "password", "passwd", "passphrase", "pwd", "secret"];
 
 /// Ce qui peut précéder le nom d'une option, en plus d'un blanc et du début du texte.
-const DEVANT_UNE_OPTION: &str = "\"'`([{,;=|";
+const DEVANT_UNE_OPTION: &str = "\"'`([{,;=|*";
 
 /// Ce qui peut suivre un mot annonceur, juste derrière lui, en plus d'un blanc ou d'une fin de
 /// ligne : un signe qui annonce, un point, un tiret ou un souligné, `>`, `\`, un guillemet, une
@@ -273,28 +277,31 @@ fn valeur_d_un_annonceur(c: &[char], i: usize) -> Option<Valeur> {
     // être collé, chiffre ou lettre, et ressembler à un numéro (`[SN]7XYZ1234`, et aussi
     // `[SN]ABC123`, quand `SNABC123` reste : la lettre y prolonge « SN »).
     let mut mot_fini = cle;
-    let fermant = tant_que(c, debut, |x| FERMANTS.contains(x));
+    let seul = tant_que(c, debut, |x| FERMANTS.contains(x));
+    // Une paire de signes (`**Série**: …`, `{serial} …`) ferme aussi le mot, si ce qui la suit annonce.
+    let fermant = ferme_par_une_paire(c, debut, annonceur.signe)
+        .filter(|j| annonce_derriere(c, *j, annonceur.signe))
+        .unwrap_or(seul);
+    let paire = fermant > seul;
     if fermant > debut {
-        if !annonce_derriere(c, fermant) {
+        if !annonce_derriere(c, fermant, annonceur.signe) {
             return None;
         }
         (debut, mot_fini) = (entre_deux(c, fermant), fermant);
     }
-    // Le signe, ou derrière un guillemet qui ferme le mot (`"key":"…"`) ; sans guillemet,
-    // `ferme_le_mot` est `debut`, et c'est le même signe.
-    let ferme_le_mot = tant_que(c, debut, |x| GUILLEMETS.contains(x));
-    let virgule = virgule_d_une_liste(c, debut, ferme_le_mot);
-    let signe = signe(c, debut).or_else(|| signe(c, entre_deux(c, ferme_le_mot)));
+    let derriere = derriere(c, debut);
+    let signe = derriere.signe;
     if annonceur.colle == Colle::AvecUnSigne && lettre(avant(c, i)) && signe.is_none() {
         return None;
     }
-    let apres = signe
-        .or(virgule)
-        .map_or(debut, |s| tant_que(c, s, blanc_de_ligne));
     // Seul un mot ordinaire sans signe pèse sa valeur ; un annonceur qui annonce toujours cache
     // tout, derrière un blanc comme derrière un point (`S/N. ABCDEFGH`). Ce qui est collé au mot est
     // pesé avant, par `cle_valable`.
     let pese = signe.is_none() && annonceur.signe;
+    if let Some(valeur) = derriere.case(c, debut, pese) {
+        return Some(valeur);
+    }
+    let apres = derriere.apres(c, debut);
     if fin_de_ligne(a(c, apres)) {
         return ligne_suivante(c, apres, pese);
     }
@@ -315,7 +322,7 @@ fn valeur_d_un_annonceur(c: &[char], i: usize) -> Option<Valeur> {
             d_une_option: false,
         });
     }
-    let (debut, ferme, groupe) = valeur_ou_groupe(c, debut, virgule);
+    let (debut, ferme, groupe) = derriere.valeur(c, debut, paire);
     Some(Valeur {
         debut,
         ferme,
@@ -367,22 +374,25 @@ fn valeur_ou_groupe(c: &[char], debut: usize, virgule: Option<usize>) -> (usize,
 /// La valeur d'une option dont le nom finit d'annoncer à `cle` : tout ce qui suit, avec ou sans
 /// chiffre, derrière un signe, un blanc ou la virgule d'une liste ([`virgule_d_une_liste`]).
 fn valeur_d_une_option(c: &[char], cle: usize) -> Option<Valeur> {
-    if !derriere_le_mot(a(c, cle)) && !lettre(a(c, cle)) {
+    // Ce qui ferme, collé au nom (`(--api-key) …`, `{--token} …`) : le nom finit derrière lui.
+    let seul = tant_que(c, cle, |x| FERMANTS.contains(x));
+    let fermant = ferme_par_une_paire(c, cle, false).unwrap_or(seul);
+    let paire = fermant > seul;
+    let debut = entre_deux(c, fermant);
+    let derriere = derriere(c, debut);
+    if let Some(valeur) = derriere.case(c, debut, false) {
+        return Some(valeur);
+    }
+    if !derriere_le_mot(a(c, cle)) && !lettre(a(c, cle)) && !paire {
         return None;
     }
-    // Ce qui ferme, collé au nom (`(--api-key) …`) : le nom finit derrière lui.
-    let debut = entre_deux(c, tant_que(c, cle, |x| FERMANTS.contains(x)));
-    let ferme = tant_que(c, debut, |x| GUILLEMETS.contains(x));
-    let virgule = virgule_d_une_liste(c, debut, ferme);
-    let signe = signe(c, debut)
-        .or_else(|| signe(c, entre_deux(c, ferme)))
-        .or(virgule);
-    let apres = tant_que(c, signe.unwrap_or(debut), blanc_de_ligne);
+    let apres = derriere.apres(c, debut);
     if fin_de_ligne(a(c, apres)) {
-        return ligne_suivante(c, apres, signe.is_none());
+        let sans_signe = derriere.signe.or(derriere.virgule).is_none();
+        return ligne_suivante(c, apres, sans_signe);
     }
     // Pas derrière le signe : `#` en est un, et il commence aussi une marque déjà posée.
-    let (debut, ferme, groupe) = valeur_ou_groupe(c, debut, virgule);
+    let (debut, ferme, groupe) = derriere.valeur(c, debut, paire);
     // Rien avant `;`, `|` ou ce qui ferme (`-key()…`) : le mot se lit comme sans tiret.
     let vide = (!groupe && matches!(a(c, debut), ';' | '|')) || Some(a(c, debut)) == ferme;
     (!vide).then_some(Valeur {
@@ -424,7 +434,12 @@ fn ligne_suivante(c: &[char], apres: usize, sans_signe: bool) -> Option<Valeur> 
 /// un point juste derrière l'annonceur ([`finit_par_un_point`]). Quand plusieurs mots de la
 /// table sont écrits à `i`, le premier qui annonce l'emporte.
 fn cle_valable(c: &[char], i: usize) -> Option<(usize, Annonceur)> {
-    apres_la_cle(c, i).find(|(cle, annonceur)| finit_par_un_point(annonceur) || annonce_derriere(c, *cle))
+    apres_la_cle(c, i).find(|(cle, annonceur)| {
+        finit_par_un_point(annonceur)
+            || annonce_derriere(c, *cle, annonceur.signe)
+            || ferme_par_une_paire(c, *cle, annonceur.signe)
+                .is_some_and(|j| annonce_derriere(c, j, annonceur.signe))
+    })
 }
 
 /// Le mot de l'annonceur finit-il par un point (« S.N. », « Ser. No. », donc aussi « SN. ») ? Ce
@@ -437,9 +452,12 @@ fn finit_par_un_point(annonceur: &Annonceur) -> bool {
 
 /// Ce qui est écrit à `j`, juste derrière un mot annonceur (ou le guillemet qui le ferme), le
 /// fait-il annoncer ? Ce qui peut suivre le mot ([`derriere_le_mot`]), ou une lettre ou un
-/// chiffre collés dont les morceaux ressemblent à un numéro.
-fn annonce_derriere(c: &[char], j: usize) -> bool {
-    derriere_le_mot(a(c, j)) || (lettre(a(c, j)) && ressemble_a_un_numero(c, j))
+/// chiffre collés dont les morceaux ressemblent à un numéro, ou la valeur dans la case qui suit
+/// ([`valeur_d_une_case`]), qui se `pese` derrière un mot ordinaire.
+fn annonce_derriere(c: &[char], j: usize, pese: bool) -> bool {
+    derriere_le_mot(a(c, j))
+        || (lettre(a(c, j)) && ressemble_a_un_numero(c, j))
+        || valeur_d_une_case(c, j, pese).is_some()
 }
 
 /// Ce qui, juste derrière un mot annonceur, le fait annoncer : un blanc, une fin de ligne, ou un
@@ -451,11 +469,6 @@ fn derriere_le_mot(x: char) -> bool {
 /// Ce qui peut séparer un annonceur de sa valeur, ou de son signe.
 fn entre_deux(c: &[char], j: usize) -> usize {
     tant_que(c, j, |x| blanc_de_ligne(x) || "_-°.".contains(x))
-}
-
-/// Une fin de ligne.
-fn fin_de_ligne(x: char) -> bool {
-    x.is_whitespace() && !blanc_de_ligne(x)
 }
 
 /// Où finit, à `j`, une des [`SUITES`], si aucune lettre ne la prolonge ; un chiffre collé, si
@@ -558,14 +571,18 @@ fn annonce_toujours(c: &[char], j: usize) -> bool {
     })
 }
 
-/// Où commence vraiment la valeur : derrière ses blancs, ses signes, ses guillemets et ses
-/// enveloppes ; et ce qui la fermera, si le dernier signe passé l'ouvre.
+/// Où commence vraiment la valeur : derrière ses blancs, ses signes, ses guillemets, même vides (`«»`),
+/// et ses enveloppes ; et ce qui la fermera, si le dernier signe passé l'ouvre.
 fn valeur(c: &[char], i: usize) -> (usize, Option<char>) {
     let mut debut = i;
     let mut ferme = None;
     loop {
-        while blanc_de_ligne(a(c, debut)) || DEVANT_LA_VALEUR.contains(a(c, debut)) {
+        loop {
             let x = a(c, debut);
+            let vide = Some(x) == ferme && "»”".contains(x);
+            if !vide && !blanc_de_ligne(x) && !DEVANT_LA_VALEUR.contains(x) {
+                break;
+            }
             if !blanc_de_ligne(x) {
                 ferme = OUVRANTS.iter().find(|(o, _)| *o == x).map(|(_, f)| *f);
             }

@@ -339,8 +339,6 @@ fn ce_qui_se_lit_encore_pres_d_une_option() {
         "--password=[ab] zorglub",
         "--serial (usb) : zorglub",
         "--token&zorglub",
-        "{--token} zorglub",
-        "--token=“” zorglub",
         "--token%20zorglub",
         r#"{"key":"--token","value":"zorglub"}"#,
         r#""--token", {} zorglub"#,
