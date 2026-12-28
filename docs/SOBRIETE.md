@@ -61,8 +61,8 @@ versions passent sur le même serveur, dans le même passage ; un chiffre seul n
 
 ## Les chiffres
 
-**Dernière mesure** (27 déc. 2026) : passage n° 52156752961 du workflow « Sobriété », sur 437d348 (`main`), le
-commit jugé par le suivi n° 16 : **les 17 budgets tenus**. L'ancienne version est toujours c33849c. Le tableau
+**Dernière mesure** (28 déc. 2026) : passage n° 52197725214 du workflow « Sobriété », sur 3a4870d (`main`), le
+commit jugé par le suivi n° 17 : **les 17 budgets tenus**. L'ancienne version est toujours c33849c. Le tableau
 ci-dessous est celui de ce passage.
 
 **Mesurés avant**, les 17 budgets tenus à chaque fois. GitHub ne donne pas toujours le même processeur : les
@@ -70,6 +70,7 @@ temps changent alors pour les **deux** versions à la fois. Seul l'écart entre 
 
 | Passage | Commit | Processeur (AMD EPYC) | Volet à froid, montré : refonte, ancienne |
 |---|---|---|---|
+| 52197725214 (28 déc.) | 3a4870d | 9V74 | 3,3 ms ; 3,3 ms |
 | 52156752961 (27 déc.) | 437d348 | 9V74 | 4,0 ms ; 4,0 ms |
 | 51277896150 (23 déc.) | 61c50d4 | 7763 | 4,3 ms ; 4,1 ms |
 | 49741526287 (16 déc.) | 949303c | 7763 | 4,2 ms ; 4,1 ms |
@@ -88,24 +89,24 @@ Serveur : AMD EPYC 9V74, 4 processeurs logiques, 16 Go de mémoire, Windows Serv
 
 | mesure | refonte | ancienne | budget |
 |---|---|---|---|
-| `preparation_ms` | 276.7 (272.8–282.7) | 275.9 (273.5–286.0) | tenu (≤ 289.7) |
-| `memoire_prete_mo` | 56.9 (56.4–58.9) | 57.8 (56.8–59.0) | tenu (≤ 60.7) |
-| `volet_froid_montre_ms` | 4.0 (3.9–4.3) | 4.0 (3.8–4.1) | tenu (≤ 6.0) |
-| `volet_froid_fini_ms` | 5.3 (5.2–5.7) | 5.3 (5.1–5.4) | tenu (≤ 7.3) |
+| `preparation_ms` | 214.9 (203.9–306.3) | 211.0 (205.2–239.4) | tenu (≤ 245.2) |
+| `memoire_prete_mo` | 58.1 (55.9–59.4) | 57.2 (55.5–59.3) | tenu (≤ 61.0) |
+| `volet_froid_montre_ms` | 3.3 (3.2–3.5) | 3.3 (3.1–3.4) | tenu (≤ 5.3) |
+| `volet_froid_fini_ms` | 4.3 (4.2–4.6) | 4.2 (4.1–4.6) | tenu (≤ 6.2) |
 | `images_volet_ouvert_par_s` | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | tenu (≤ 0.2) |
 | `volet_reste_ouvert` | 1.0 (1.0–1.0) | 1.0 (1.0–1.0) | — |
-| `memoire_volet_ouvert_mo` | 56.9 (56.4–58.9) | 57.8 (56.8–59.0) | tenu (≤ 60.7) |
-| `menu_froid_montre_ms` | 13.4 (12.8–13.9) | 13.2 (12.8–14.3) | tenu (≤ 15.2) |
-| `menu_froid_fini_ms` | 14.1 (13.6–14.5) | 13.9 (13.6–15.2) | tenu (≤ 15.9) |
-| `volet_chaud_montre_ms` | 2.4 (2.4–2.8) | 2.5 (2.3–3.1) | tenu (≤ 4.5) |
-| `volet_chaud_fini_ms` | 3.6 (3.5–3.9) | 3.5 (3.5–4.3) | tenu (≤ 5.5) |
-| `menu_chaud_montre_ms` | 2.5 (2.4–2.9) | 2.6 (2.5–2.7) | tenu (≤ 4.6) |
-| `menu_chaud_fini_ms` | 3.7 (3.6–4.4) | 3.7 (3.6–3.8) | tenu (≤ 5.7) |
-| `memoire_parametres_mo` | 64.2 (63.1–66.2) | 64.5 (63.4–65.7) | tenu (≤ 67.7) |
+| `memoire_volet_ouvert_mo` | 58.1 (55.9–59.4) | 57.2 (55.5–59.3) | tenu (≤ 61.0) |
+| `menu_froid_montre_ms` | 12.3 (11.8–12.9) | 12.4 (11.9–12.5) | tenu (≤ 14.4) |
+| `menu_froid_fini_ms` | 12.9 (12.5–13.7) | 13.0 (12.4–13.2) | tenu (≤ 15.0) |
+| `volet_chaud_montre_ms` | 2.0 (1.9–2.2) | 2.0 (1.9–2.1) | tenu (≤ 4.0) |
+| `volet_chaud_fini_ms` | 2.8 (2.7–3.2) | 2.9 (2.8–3.0) | tenu (≤ 4.9) |
+| `menu_chaud_montre_ms` | 2.1 (2.1–2.3) | 2.1 (2.0–2.2) | tenu (≤ 4.1) |
+| `menu_chaud_fini_ms` | 3.0 (3.0–3.3) | 3.0 (2.9–3.1) | tenu (≤ 5.0) |
+| `memoire_parametres_mo` | 66.0 (63.4–66.9) | 64.6 (63.3–66.0) | tenu (≤ 67.8) |
 | `images_repos_par_s` | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | tenu (≤ 0.0) |
 | `reveils_repos_par_s` | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | tenu (≤ 0.0) |
-| `memoire_repos_mo` | 64.1 (63.1–66.2) | 64.5 (63.4–65.7) | tenu (≤ 67.7) |
-| `memoire_pointe_mo` | 66.2 (64.2–68.0) | 65.7 (64.7–68.2) | tenu (≤ 69.2) |
+| `memoire_repos_mo` | 66.0 (63.3–66.8) | 64.5 (63.3–65.9) | tenu (≤ 67.7) |
+| `memoire_pointe_mo` | 66.2 (64.3–66.9) | 65.9 (64.0–68.0) | tenu (≤ 70.0) |
 
 Chaque case : médiane (plus petit–plus grand), sur 7 essais.
 
