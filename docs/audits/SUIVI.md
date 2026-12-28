@@ -596,10 +596,10 @@ et les textes ; le code livré est jugé juste. **Pas à la hauteur** : les essa
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A19-1 | mineur, 6 | `journal/coeur` | deux phrases de `docs/SECURITE.md` promettent trop : `SN: () 4C53…` et `(SN), 4C53…` se lisent | corrigé selon nous, commit 9028a69 : phrases refaites, exemples figés (`ce_qui_se_lit_encore_derriere_un_signe_colle`) |
-| A19-2 | mineur, 6 | `journal/coeur` | un message coupé à 16 000 signes au milieu d'une marque change d'empreinte au second nettoyage ; non écrit | corrigé selon nous, commit 9028a69 : écrit, et figé (`ce_qui_change_encore_au_second_nettoyage`) |
-| A19-3 | moyen, 5b | `journal/coeur` | `une_option_ne_cache_jamais_moins_que_le_mot` échoue parfois sur le code bon ; la promesse a une exception | corrigé selon nous, commit 9028a69 : l'exception est écrite (`docs/DECISIONS.md`, n° 31) et figée (`une_option_a_deja_sa_valeur_quand_une_marque_fait_annoncer_le_mot`) ; l'essai au hasard, qui n'écarte qu'elle, est maintenant dans `journal/coeur/src/nettoyage/essais/options.rs` |
-| A19-4 | mineur, 5b | `journal/coeur` | aucun essai ne tient un filtre de `numeros.rs` (`"SN", :[]4C530001234`) | corrigé selon nous, commit 9028a69 : `une_parenthese_derriere_une_virgule_et_un_signe_ne_ferme_rien`, vu échouer sans le filtre |
+| A19-1 | mineur, 6 | `journal/coeur` | deux phrases de `docs/SECURITE.md` promettent trop : `SN: () 4C53…` et `(SN), 4C53…` se lisent | fermé (suivi n° 20), par l'exécution ; correction : 9028a69 : phrases refaites, exemples figés (`ce_qui_se_lit_encore_derriere_un_signe_colle`) |
+| A19-2 | mineur, 6 | `journal/coeur` | un message coupé à 16 000 signes au milieu d'une marque change d'empreinte au second nettoyage ; non écrit | fermé (suivi n° 20), par l'exécution ; correction : 9028a69 : écrit, et figé (`ce_qui_change_encore_au_second_nettoyage`) |
+| A19-3 | moyen, 5b | `journal/coeur` | `une_option_ne_cache_jamais_moins_que_le_mot` échoue parfois sur le code bon ; la promesse a une exception | fermé (suivi n° 20), par l'exécution ; correction : 9028a69 : l'exception est écrite (`docs/DECISIONS.md`, n° 31) et figée (`une_option_a_deja_sa_valeur_quand_une_marque_fait_annoncer_le_mot`) ; l'essai au hasard, qui n'écarte qu'elle, est maintenant dans `journal/coeur/src/nettoyage/essais/options.rs` |
+| A19-4 | mineur, 5b | `journal/coeur` | aucun essai ne tient un filtre de `numeros.rs` (`"SN", :[]4C530001234`) | fermé (suivi n° 20), par l'exécution ; correction : 9028a69 : `une_parenthese_derriere_une_virgule_et_un_signe_ne_ferme_rien`, vu échouer sans le filtre |
 
 Décisions de l'Atelier Master (28 déc.) :
 
@@ -627,3 +627,29 @@ du mot. Les 5 000 000 de tirages en montrent trois autres, sans fuite :
 
 Remarques, non notées : l'inscription de R-1 du n° 18 (corrigée plus haut), trois exemples ou précisions à ajouter dans
 `docs/SECURITE.md` (faits), le relevé pour E1.
+
+## Vingtième audit de suivi (28 déc., sur la branche `secret-option` aa69836, diff c3b1fd1..aa69836)
+
+Rapport : `docs/audits/2026-12-28-suivi-20.md`. **À la hauteur** : A19-1 à A19-4 sont fermés, par l'exécution. Un défaut
+nouveau, mineur, dans les textes ; aucun code livré n'avait changé. `journal/coeur` : 10 partout, 9,5 en fidélité
+(critère 6). La branche est intégrée telle quelle dans `main` (aa69836).
+
+- **E1** : passée avec une réserve, le relevé de `verifier-branche` ne cite ni le commit ni le verdict (R-2).
+- **E3** : passée ; cet audit est inscrit dans « Relectures » de `docs/SECURITE.md`.
+- **E4** : passée, aucun code changé.
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A20-1 | mineur, 6 | `journal/coeur` | l'exception d'A19-3 est mal décrite : (a) il y en a deux, le groupe derrière une option laisse aussi lire la suite, dès le premier passage (`app "--cle", (4C530001234) : zorglub`) ; (b) dans l'exemple à deux lignes, c'est la valeur `number` qui annonce la ligne suivante, pas `cle` | ouvert : première tâche de la branche suivante |
+
+Décisions de l'Atelier Master (28 déc.) :
+
+- aa69836 s'intègre tel quel ; A20-1 et R-1 se corrigent en premier dans la branche suivante, sans changer le code du
+  nettoyage pour eux ;
+- la lisibilité n'est pas plafonnée à 8 : aucun changement du code n'a rendu faux les commentaires d'A20-1, ils étaient
+  inexacts dès leur écriture (même lecture qu'au n° 16 pour A16-3) ;
+- ordre du chantier suivant : `**Serial**: …` et `| Serial | … |`, puis `{serial}…`, `["SN:", "…"]` et les guillemets
+  typographiques vides. Un audit de suivi le jugera.
+
+Remarques, non notées : R-1 (aucun essai ne tient le `-` du domaine d'un courriel : `nom@mon-poste` doit devenir
+`<adresse>`), R-2 (le relevé pour E1 devrait porter l'empreinte et le verdict : à faire dans les outils communs).

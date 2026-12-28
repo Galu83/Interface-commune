@@ -925,9 +925,24 @@ Les corrections d'A18-1 à A18-3 (e71a14d..c3b1fd1), des textes et des essais, �
   lignes tirées au hasard : aucune panique.
 - **Trouvé** : aucun défaut dans le code livré ; quatre dans les essais et les textes.
   1. *Moyen* (A19-3). « Une option ne cache jamais moins que le mot » a une exception, et son essai au hasard échouait
-     parfois. *Corrigé selon nous* : l'exception est écrite plus haut et figée par un essai.
-  2. *Mineur* (A19-1). Deux limites étaient décrites trop étroites. *Corrigé selon nous*.
-  3. *Mineur* (A19-2). Le message coupé au milieu d'une marque n'était pas écrit. *Corrigé selon nous*.
-  4. *Mineur* (A19-4). Un filtre n'était tenu par aucun essai. *Corrigé selon nous*.
-- **Verdict de cette relecture** : pas à la hauteur, pour les essais.
+     parfois. *Corrigé* (9028a69) : l'exception est écrite plus haut et figée par un essai.
+  2. *Mineur* (A19-1). Deux limites étaient décrites trop étroites. *Corrigé* (9028a69).
+  3. *Mineur* (A19-2). Le message coupé au milieu d'une marque n'était pas écrit. *Corrigé* (9028a69).
+  4. *Mineur* (A19-4). Un filtre n'était tenu par aucun essai. *Corrigé* (9028a69).
+- **Verdict de cette relecture** : pas à la hauteur, pour les essais ; les quatre défauts sont fermés par l'audit de suivi n° 20.
+- **Pas vu** : la liste est dans la section 13 du rapport.
+
+### Relecture du 28 déc. 2026 : les exceptions des options, et leurs essais au hasard
+
+Les corrections d'A19-1 à A19-4 (c3b1fd1..aa69836), des textes et des essais, écrites par la session de l'Atelier
+(Outils communs) ; relues sur la branche `secret-option` aa69836, avant leur intégration, par l'audit de suivi n° 20.
+
+- **Par** : Claude, dans la session de l'audit, qui n'en a rien écrit.
+- **Rapport** : `docs/audits/2026-12-28-suivi-20.md` (ce qui est lu : sa section 2 ; ce qui est exécuté : sa section 3 ;
+  les fautes remises : sa section 6).
+- **Exécuté** : la suite de `journal-commun-coeur` ; 660 000 lignes tirées au hasard, comparées à 852a269 ; 300 000
+  lignes avec une valeur connue derrière une option : elle ne se lit jamais ; 21 fautes remises, 20 vues.
+- **Trouvé** : aucun défaut dans le code livré. Un *mineur* dans les textes (A20-1) : deux exceptions, pas une, et la
+  cause de l'exemple à deux lignes est mal dite. *Ouvert*, à corriger dans la branche suivante.
+- **Verdict de cette relecture** : à la hauteur.
 - **Pas vu** : la liste est dans la section 13 du rapport.
