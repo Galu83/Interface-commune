@@ -217,6 +217,26 @@ fn une_liste_imbriquee_derriere_la_virgule_part_en_entier() {
             r#"("serial", Some("4C530001234"), 3)"#,
             r##"("serial", Some("#*"), 3)"##,
         ),
+        // Le reste d'un numéro en morceaux se lit : une limite écrite dans `docs/SECURITE.md`.
+        ("\"SN\", ('4C53', '0001', '234')", "\"SN\", ('#*', '0001', '234')"),
+        // `;`, `|` et un autre mot annonceur derrière un blanc finissent aussi le champ.
+        (
+            r#"("serial", [52, 67]; [83, 91])"#,
+            r##"("serial", [#*; [83, 91])"##,
+        ),
+        (
+            r#"("serial", (usb), S/N (a) zorglub)"#,
+            r##"("serial", (#* S/N (#*) zorglub)"##,
+        ),
+        // Le prix : l'erreur derrière une liste sans guillemet part.
+        (
+            r#"("serial", Some(4C530001234)) : accès refusé"#,
+            r##"("serial", Some(#*"##,
+        ),
+        (
+            r#"("serial", "4C530001234") : accès refusé"#,
+            r##"("serial", "#*") : accès refusé"##,
+        ),
     ]);
 }
 
@@ -303,6 +323,8 @@ fn ce_qui_se_lit_encore_pres_d_une_option() {
         r#"--password "ab\" zorglub""#,
         "--password=;zorglub",
         "--password=()zorglub",
+        r#""--token", () zorglub"#,
+        r#""--token", []zorglub"#,
         "--token \\\nzorg4lub zorglub",
         "--token=\\\nzorglub",
         "--token \"\nzorglub",

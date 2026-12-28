@@ -513,8 +513,15 @@ par `verifier-branche`.
     - Derrière un nom entre guillemets, la virgule d'une liste vaut un signe pour tout mot qui annonce toujours,
       en option ou non (`"--serial", "…"`, `"SN", "…"`). Sans guillemet, elle sépare une énumération. Seul un
       guillemet y ferme la valeur : derrière une parenthèse ou un crochet, tout part jusqu'au bout de la ligne
-      (`"serial", [[52, 67], [83, 91]]`). Le prix : un mot ordinaire plus haut dans la ligne n'annonce plus
-      par hasard au second passage, et sa valeur sans chiffre se lit comme elle se lisait déjà seule
-      (`[("x-api-key", "zorglub"), ("SN", "…")]` : seul le numéro est caché).
+      (`"serial", [[52, 67], [83, 91]]`), sauf devant un `;` ou un `|`, devant un autre mot annonceur derrière
+      un blanc, ou si la valeur est entre guillemets dans la parenthèse. Trois prix :
+      - un mot ordinaire de la même ligne, ou de la ligne d'avant, n'annonce plus par hasard au second
+        passage : sa valeur sans chiffre, ou de trois signes au plus, se lit comme elle se lisait déjà seule
+        (`[("x-api-key", "zorglub"), ("SN", "…")]` : seul le numéro est caché) ;
+      - un numéro donné en morceaux entre guillemets ne perd que le premier
+        (`"SN", ('4C53', '0001', '234')`) ; avant ce chantier, cette ligne se cachait en entier, mais
+        `"SN", ["4C53", "0001"]` laissait lire sa fin ;
+      - l'erreur écrite derrière une liste sans guillemet part avec elle
+        (`("serial", Some(4C53…)) : accès refusé`) ; derrière `("serial", "…")`, elle se lit.
     - Essais : `journal/coeur/tests/essais/options.rs`, et six motifs de plus dans `chemins_sans_fin`
       (`journal/coeur/tests/essais/bornes.rs`). Ni état global, ni dérogation neuve.
