@@ -1057,9 +1057,10 @@ fn la_fin_qui_se_lit_encore_d_un_chemin_d_unix() {
         // Derrière « S/N » ou « série », seul ce qui est entre parenthèses ou crochets est le numéro.
         ("S/N (usb) : ZORGLUB4C53", "S/N (#*) : ZORGLUB4C53"),
         ("/tmp/x api-key S/N (usb) : ZORGLUB4C53", "<chemin> : ZORGLUB4C53"),
+        // Collé à un signe derrière un autre mot annonceur, « S/N » ne coupe pas : tout part.
         (
             "/home/_zorglub \"api-key\" (S/N [usb]) : ZORGLUB4C53",
-            r"%USERPROFILE%\… : ZORGLUB4C53",
+            r"%USERPROFILE%\…",
         ),
         // « n° » collé à un dossier n'annonce rien.
         (

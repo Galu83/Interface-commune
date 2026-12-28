@@ -146,16 +146,65 @@ fn une_erreur_trop_longue_pour_etre_relue_se_cache() {
     rien_ne_reste(&ligne(200), &["plein"]);
 }
 
-/// Une valeur qui finit contre le mot annonceur suivant garde le signe qui les sépare : la marque
-/// collée à ce mot, il n'annonçait plus rien, et la ligne changeait encore au second nettoyage.
+/// Un mot annonceur collé par un signe à la valeur d'un autre en fait partie : la marque se collerait à
+/// lui, il n'annoncerait plus rien, et sa valeur se lirait. S'il annonce la ligne d'après, il reste.
 #[test]
 fn une_marque_ne_se_colle_pas_au_mot_annonceur_suivant() {
     verifier(&[
+        ("n°<serial'S/N \"serial de zorglub fin", "n°#*"),
+        ("serial: AB12\"serial CD34", "serial: #*"),
+        ("serial: AB12\"serial\nzorglub", "serial: #*\"serial\n#*"),
+    ]);
+    for mot in ["clé", "clé de produit", "key", "numéro", "n°"] {
+        for suite in [
+            r#""serial", "SECRET""#,
+            r#""SN", "SECRET""#,
+            "'serial', 'SECRET'",
+            r#"("serial", "SECRET")"#,
+            r#"["serial", "SECRET"]"#,
+            r#""serial": "", "SECRET""#,
+            r#""--serial", "SECRET""#,
+            r#"{"key":"--token","value":"SECRET"}"#,
+        ] {
+            let ligne = format!("erreur {mot} {}", suite.replace("SECRET", "4C530001234"));
+            rien_ne_reste(&ligne, &["4C530001234"]);
+        }
+    }
+    rien_ne_reste("erreur clé \"serial\" (usb) 4C530001234", &["4C530001234"]);
+}
+
+/// Derrière un nom entre guillemets, la virgule d'une liste vaut un signe, pour tout mot qui annonce
+/// toujours, en option ou non. Sans guillemet, elle sépare une énumération.
+#[test]
+fn la_virgule_d_une_liste_annonce_la_valeur_qui_suit() {
+    for tiret in ["", "-", "--"] {
+        for mot in ["serial", "sn", "ser-no.", "serial-number", "série"] {
+            for guillemet in ["\"", "'", "`"] {
+                for virgule in [",", ", ", " , ", ",\n    ", ", None, "] {
+                    for secret in ["zorglub", "4C53001"] {
+                        let nom = format!("{guillemet}{tiret}{mot}{guillemet}");
+                        let ligne = format!("app [{nom}{virgule}{guillemet}{secret}{guillemet}]");
+                        rien_ne_reste(&ligne, &[secret]);
+                    }
+                }
+            }
+        }
+    }
+    verifier(&[
         (
-            "n°<serial'S/N \"serial de zorglub fin",
-            "n°<serial'S/N \"serial #*",
+            r#"["--serial", "zorglub", "--verbose"]"#,
+            r##"["--serial", "#*", "--verbose"]"##,
         ),
-        ("serial: AB12\"serial CD34", "serial: #*\"serial #*"),
+        ("SN, port 4", "SN, port 4"),
+    ]);
+}
+
+/// Un chiffre collé au mot, un guillemet qui ouvre la valeur d'un second mot : rien ne s'en lit.
+#[test]
+fn le_secret_colle_ou_derriere_un_second_mot_se_cache() {
+    verifier(&[
+        ("app --pwd7xyzw12", "app --pwd#*"),
+        ("app --token \"ab key:\"vouivre\" fin", "app --token \"#*"),
     ]);
 }
 
@@ -233,6 +282,16 @@ fn ce_qui_se_lit_encore_pres_d_une_option() {
         r#"--password "ab\" zorglub""#,
         "--password=;zorglub",
         "--password=()zorglub",
+        "--token \\\nzorg4lub zorglub",
+        "--token=\\\nzorglub",
+        "--token \"\nzorglub",
+        "--token `\nzorglub",
+        "--password=(ab) zorglub",
+        "--password=[ab] zorglub",
+        "--serial (usb) : zorglub",
+        "--token&zorglub",
+        "--token%20zorglub",
+        r#"{"key":"--token","value":"zorglub"}"#,
     ] {
         let lu = propre(&format!("app {forme}"));
         assert!(lu.contains("zorglub"), "{forme:?} se cache : {lu:?}");

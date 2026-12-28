@@ -272,11 +272,14 @@ fn valeur_d_un_annonceur(c: &[char], i: usize) -> Option<Valeur> {
     // Le signe, ou derrière un guillemet qui ferme le mot (`"key":"…"`) ; sans guillemet,
     // `ferme_le_mot` est `debut`, et c'est le même signe.
     let ferme_le_mot = tant_que(c, debut, |x| GUILLEMETS.contains(x));
+    let virgule = virgule_d_une_liste(c, debut, ferme_le_mot);
     let signe = signe(c, debut).or_else(|| signe(c, entre_deux(c, ferme_le_mot)));
     if annonceur.colle == Colle::AvecUnSigne && lettre(avant(c, i)) && signe.is_none() {
         return None;
     }
-    let apres = signe.map_or(debut, |s| tant_que(c, s, blanc_de_ligne));
+    let apres = signe
+        .or(virgule)
+        .map_or(debut, |s| tant_que(c, s, blanc_de_ligne));
     // Seul un mot ordinaire sans signe pèse sa valeur ; un annonceur qui annonce toujours cache
     // tout, derrière un blanc comme derrière un point (`S/N. ABCDEFGH`).
     let pese = signe.is_none() && annonceur.signe;
@@ -299,7 +302,7 @@ fn valeur_d_un_annonceur(c: &[char], i: usize) -> Option<Valeur> {
             d_une_option: false,
         });
     }
-    let (debut, ferme) = valeur(c, debut);
+    let (debut, ferme) = valeur(c, virgule.unwrap_or(debut));
     Some(Valeur {
         debut,
         ferme,
@@ -326,9 +329,16 @@ pub(super) fn option(c: &[char], i: usize) -> Option<usize> {
     (a(c, nom) == '-' && (vide(devant) || DEVANT_UNE_OPTION.contains(devant))).then_some(cle)
 }
 
+/// Où commence la valeur derrière la virgule d'une liste (`"serial", "…"`, comme Rust écrit des
+/// arguments), si un guillemet ferme le mot entre `debut` et `ferme` : la virgule y vaut un signe. Sans
+/// guillemet, elle sépare une énumération (`SN, n° 4`).
+fn virgule_d_une_liste(c: &[char], debut: usize, ferme: usize) -> Option<usize> {
+    let derriere = entre_deux(c, ferme);
+    (ferme > debut && a(c, derriere) == ',').then_some(derriere + 1)
+}
+
 /// La valeur d'une option dont le nom finit d'annoncer à `cle` : tout ce qui suit, avec ou sans
-/// chiffre, derrière un signe ou un blanc. Derrière le guillemet qui ferme le nom, la virgule d'une
-/// liste d'arguments (`"--api-key", "…"`) vaut un signe.
+/// chiffre, derrière un signe, un blanc ou la virgule d'une liste ([`virgule_d_une_liste`]).
 fn valeur_d_une_option(c: &[char], cle: usize) -> Option<Valeur> {
     if !derriere_le_mot(a(c, cle)) && !lettre(a(c, cle)) {
         return None;
@@ -336,9 +346,10 @@ fn valeur_d_une_option(c: &[char], cle: usize) -> Option<Valeur> {
     // Ce qui ferme, collé au nom (`(--api-key) …`) : le nom finit derrière lui.
     let debut = entre_deux(c, tant_que(c, cle, |x| FERMANTS.contains(x)));
     let ferme = tant_que(c, debut, |x| GUILLEMETS.contains(x));
-    let derriere = entre_deux(c, ferme);
-    let virgule = (ferme > debut && a(c, derriere) == ',').then_some(derriere + 1);
-    let signe = signe(c, debut).or_else(|| signe(c, derriere)).or(virgule);
+    let virgule = virgule_d_une_liste(c, debut, ferme);
+    let signe = signe(c, debut)
+        .or_else(|| signe(c, entre_deux(c, ferme)))
+        .or(virgule);
     let apres = tant_que(c, signe.unwrap_or(debut), blanc_de_ligne);
     if fin_de_ligne(a(c, apres)) {
         return ligne_suivante(c, apres, signe.is_none());
@@ -537,10 +548,11 @@ fn valeur(c: &[char], i: usize) -> (usize, Option<char>) {
 }
 
 /// La fin du champ d'une valeur : la fin de la ligne ; `;` ou `|` ; ce qui la ferme si elle s'est
-/// ouverte (`"…"`, `(…)`) ; ou le mot annonceur suivant, sauf dans la balise qui ferme
-/// (`<serial>7XYZ1234</serial>` part en entier). Un signe collé entre deux lettres ou chiffres
-/// (`AB12;34`, `"AB12"34`) ne la finit pas : sans cela, la fin de la valeur resterait lisible. Une
-/// valeur sur la ligne suivante va jusqu'au bout de cette ligne, quoi qu'elle contienne. Celle d'une
+/// ouverte (`"…"`, `(…)`) ; ou le mot annonceur suivant, derrière un blanc, sauf dans la balise qui
+/// ferme (`<serial>7XYZ1234</serial>` part en entier). Un mot annonceur collé à la valeur par un signe
+/// (`clé "serial", "…"`) ne la finit pas : la marque se collerait à lui, et sa valeur se lirait. Un
+/// signe collé entre deux lettres ou chiffres (`AB12;34`, `"AB12"34`) ne la finit pas : sans cela, la
+/// fin de la valeur resterait lisible. Une valeur sur la ligne suivante va jusqu'au bout de cette ligne, quoi qu'elle contienne. Celle d'une
 /// option passe les mots annonceurs : `morceau_d_un_nom` peut les écarter (`D:\x --password: D:\Clé : …`),
 /// et leur valeur se lirait. Seul l'arrête celui qui annonce la ligne d'après. Une marque déjà posée
 /// (`#numéro-1a2b3c`) se passe en entier : le mot qu'elle contient n'annonce rien. Les blancs juste
@@ -551,8 +563,8 @@ fn fin_du_champ(c: &[char], valeur: Valeur) -> usize {
     while fin > valeur.debut && blanc_de_ligne(avant(c, fin)) {
         fin -= 1;
     }
-    // Le signe collé au mot annonceur suivant (`AB12"serial …`) reste : la marque, qui finit par une
-    // lettre ou un chiffre, se collerait à ce mot, et il n'annoncerait plus rien au second nettoyage.
+    // Le signe collé au mot qui annonce la ligne d'après (`AB12"serial`) reste : la marque, qui finit par
+    // une lettre ou un chiffre, se collerait à lui, et il n'annoncerait plus rien au second nettoyage.
     let colle_au_suivant = fin == bout && fin > valeur.debut && !lettre(avant(c, fin));
     if colle_au_suivant && lettre(a(c, fin)) {
         fin -= 1;
@@ -585,9 +597,12 @@ fn bout_du_champ(c: &[char], valeur: Valeur, max: usize) -> usize {
             } else {
                 valeur_d_un_annonceur
             };
+            let colle_au_champ = fin > valeur.debut && !blanc_de_ligne(avant(c, fin));
             match lire(c, fin) {
                 // Le guillemet qui suit ce mot peut ouvrir sa valeur : il ne ferme plus celle-ci.
-                Some(autre) if valeur.d_une_option && !autre.ligne_suivante => ferme = None,
+                Some(autre) if (valeur.d_une_option || colle_au_champ) && !autre.ligne_suivante => {
+                    ferme = None
+                }
                 Some(_) => break,
                 None => {}
             }

@@ -493,8 +493,8 @@ par `verifier-branche`.
     arrêté par l'Atelier Master) :
     - `D:\x --api-key: secret` laissait lire le secret : le mot, pris pour un morceau du chemin, n'annonçait
       qu'une valeur qui ressemble à un numéro. `numeros::option` reconnaît un nom qui commence par `-`
-      derrière un blanc ou ce qui ouvre une valeur ; ce qui le suit se cache alors toujours. L'erreur
-      derrière `D:\Clé : disque plein` ou `D:\x-key : introuvable` se lit comme avant.
+      derrière un blanc ou un signe de `DEVANT_UNE_OPTION` (`"`, `(`, `,`, `=`…) ; ce qui le suit se
+      cache alors toujours. L'erreur derrière `D:\Clé : disque plein` ou `D:\x-key : introuvable` se lit comme avant.
     - `token`, `password`, `passwd`, `passphrase`, `pwd`, `secret` (`SECRETS`) n'annoncent que là. Dans
       `ANNONCEURS`, ils cacheraient « token : expiré » et « password incorrect ».
     - L'exception du nom caché (`morceau_d_un_nom`) se demande avant de lire la valeur jusqu'au bout, et ne
@@ -506,7 +506,11 @@ par `verifier-branche`.
     - Un mot annonceur écrit dans le secret d'une option ne le coupe pas : derrière un chemin,
       `morceau_d_un_nom` pourrait l'écarter, et la fin du secret se lirait
       (`D:\x --password: D:\Clé : secret`). Le prix : l'option suivante part avec le secret.
-    - Une valeur qui finit contre le mot annonceur suivant garde le signe qui les sépare : la marque
-      collée à ce mot, la ligne changeait encore au second nettoyage.
+    - Un mot annonceur collé par un signe à la valeur d'un autre ne la coupe plus, option ou non
+      (`clé "serial", "…"`) : la marque se collait à lui, il n'annonçait plus rien au second nettoyage, et
+      garder le signe laissait lire la valeur derrière la virgule. Le prix : ce mot part avec la valeur. S'il
+      annonce la ligne d'après, il coupe encore, et le signe reste.
+    - Derrière un nom entre guillemets, la virgule d'une liste vaut un signe pour tout mot qui annonce toujours,
+      en option ou non (`"--serial", "…"`, `"SN", "…"`). Sans guillemet, elle sépare une énumération.
     - Essais : `journal/coeur/tests/essais/options.rs`, et six motifs de plus dans `chemins_sans_fin`
       (`journal/coeur/tests/essais/bornes.rs`). Ni état global, ni dérogation neuve.
