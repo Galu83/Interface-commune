@@ -59,6 +59,7 @@ fn un_courriel_disparait() {
         ("nom@poste", "<adresse>"),
         // Un nom qui a l'air d'un serveur, et un mot annonceur dedans : l'adresse emporte tout.
         (r"Serno.-d.LU\to", "<adresse>"),
+        ("s n.-à.eU D", "s <adresse>"),
         ("\"nom caché\"@example.com", "\"nom caché\"<adresse>"),
         ("a@example.com;b@example.org", "<adresse>;<adresse>"),
         // La ponctuation de la phrase reste ; un `@` sans rien derrière, ou sans point, n'en est pas.

@@ -613,7 +613,8 @@ valeur de l'option ; l'essai au hasard vérifie aussi que la valeur elle-même n
 avec l'ordre inverse, avec une option rendue muette, et avec une valeur prise trop loin (sans fichier de rejeu).
 
 Même famille : `un_champ_annonce_ne_survit_pas` refusait à tort une valeur prise en entier avec son mot pour une adresse
-(`Serno.-d.LU`) ; il accepte maintenant `<adresse>` seul. Les 5 000 000 de tirages en montrent trois autres, sans fuite :
+(`Serno.-d.LU`), ou avec la fin de son mot (`s n.-à.eU D`) ; il accepte maintenant `<adresse>` derrière ce qui reste
+du mot. Les 5 000 000 de tirages en montrent trois autres, sans fuite :
 
 - `un_mot_ordinaire_laisse_la_phrase` tirait `clé -KeY sur 12`, où `-KeY` est une option, dont la suite part comme
   `docs/SECURITE.md` le dit : il ne demande plus alors que le mot (`la clé -key #*`, `la clé -#*` pour `-xkey`,

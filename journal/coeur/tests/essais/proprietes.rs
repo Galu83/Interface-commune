@@ -347,7 +347,7 @@ proptest! {
     /// Après un mot annonceur, une valeur tirée au hasard (lettres, chiffres, blancs de la ligne,
     /// signes) ne laisse survivre aucun de ses caractères : à sa place, une seule empreinte (ou la
     /// marque d'une autre règle, quand elle est toute la valeur ; `<adresse>` emporte alors parfois le
-    /// mot annonceur, `Serno.-d.LU`). Ce qui suit la fin du champ
+    /// mot annonceur, `Serno.-d.LU`, ou sa fin, `s n.-à.eU D`). Ce qui suit la fin du champ
     /// reste intact ; une valeur sur la ligne suivante part jusqu'au bout de sa ligne. Les formes
     /// tirées : `annonces()`, faites d'après `ANNONCEURS`.
     #[test]
@@ -365,10 +365,16 @@ proptest! {
         // Sur la ligne suivante, `;` et `|` ne finissent pas le champ : toute la ligne part.
         let toute_la_ligne = annonce.ends_with('\n') && !fin.starts_with(['\n', '\r', '\u{2028}']);
         let suite = if toute_la_ligne { String::new() } else { format!("{fin} suite intacte") };
-        let a_sa_place = [(garde.as_str(), "#*"), (garde.as_str(), "<adresse>"), ("", "<adresse>")]
-            .iter()
-            .any(|(devant, marque)| reste == format!("{devant}{marque}{suite}"));
-        prop_assert!(a_sa_place, "{:?} → {:?}", texte, lu);
+        // Devant `<adresse>`, le mot annonceur ou son début : rien d'autre ne se lit.
+        let une_adresse = reste
+            .strip_suffix(&format!("<adresse>{suite}"))
+            .is_some_and(|devant| garde.starts_with(devant));
+        prop_assert!(
+            une_adresse || reste == format!("{garde}#*{suite}"),
+            "{:?} → {:?}",
+            texte,
+            lu
+        );
     }
 
     /// « clé », « key », « numéro », « number » et les autres mots qui n'annoncent qu'avec un
