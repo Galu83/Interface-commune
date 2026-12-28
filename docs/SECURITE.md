@@ -776,7 +776,8 @@ sur `main` 3a4870d par l'audit de suivi n° 17.
 - **Exécuté** : la suite de `journal-commun-coeur`, 38 fautes posées, 800 000 lignes tirées au hasard : aucune
   panique, aucun changement au second nettoyage.
 - **Trouvé** : aucun défaut. Une remarque touche la sécurité (R-1) : au-delà de 1 024 lettres, aucun essai ne tient
-  la fin d'un chemin d'Unix pris dans un chemin sans lecteur.
+  la fin d'un chemin d'Unix pris dans un chemin sans lecteur. *Faite* (151ab70), essai
+  `un_chemin_d_unix_trop_long_pour_etre_relu_garde_sa_fin`.
 - **Verdict de cette relecture** : à la hauteur.
 - **Pas vu** : le volet n'a pas tourné, sa correction (A16-5) est seulement lue ; rien n'a tourné sous Linux ni sur
   un Mac dans cet audit.

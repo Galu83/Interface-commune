@@ -546,4 +546,6 @@ Remarques, non notées : R-1 (`bout.max(fin_d_unix(c, i))`, `journal/coeur/src/n
 aucun essai ne le tient ; `docs/SECURITE.md` annonce deux exceptions à la garantie, il en manque une), R-2 (`VIDAGE_MAX`
 est un seuil, pas un maximum ; mesurer deux fois avant de refuser), R-3 (rien ne compare les deux listes de limites,
 `docs/SECURITE.md` et `journal/LISEZ-MOI.md`), R-4 (la R-1 du n° 16 demeure, très rare), R-5 (le relevé de
-`verifier-branche` : à faire dans les outils communs).
+`verifier-branche` : à faire dans les outils communs). R-1 à R-3 sont faites : 151ab70 (l'essai
+`un_chemin_d_unix_trop_long_pour_etre_relu_garde_sa_fin`), 714d29d (`COMPARE_DES`, et un refus se mesure deux fois)
+et d698ff3 (`journal/coeur/tests/essais/limites.rs`).
