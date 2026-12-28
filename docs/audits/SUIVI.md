@@ -640,7 +640,7 @@ nouveau, mineur, dans les textes ; aucun code livré n'avait changé. `journal/c
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A20-1 | mineur, 6 | `journal/coeur` | l'exception d'A19-3 est mal décrite : (a) il y en a deux, le groupe derrière une option laisse aussi lire la suite, dès le premier passage (`app "--cle", (4C530001234) : zorglub`) ; (b) dans l'exemple à deux lignes, c'est la valeur `number` qui annonce la ligne suivante, pas `cle` | corrigé selon nous, commit a6e697c (textes, et `une_option_laisse_lire_ce_qui_suit_son_groupe`) |
+| A20-1 | mineur, 6 | `journal/coeur` | l'exception d'A19-3 est mal décrite : (a) il y en a deux, le groupe derrière une option laisse aussi lire la suite, dès le premier passage (`app "--cle", (4C530001234) : zorglub`) ; (b) dans l'exemple à deux lignes, c'est la valeur `number` qui annonce la ligne suivante, pas `cle` | fermé (suivi n° 21), par l'exécution ; correction : a6e697c (textes, et `une_option_laisse_lire_ce_qui_suit_son_groupe`) |
 
 Décisions de l'Atelier Master (28 déc.) :
 
@@ -653,4 +653,37 @@ Décisions de l'Atelier Master (28 déc.) :
 
 Remarques, non notées : R-1 (aucun essai ne tient le `-` du domaine d'un courriel : `nom@mon-poste` doit devenir
 `<adresse>` ; essai ajouté, a6e697c), R-2 (le relevé pour E1 devrait porter l'empreinte et le verdict ; fait dans les
-outils communs, 3b3c2e6 : `verifier-branche` garde un relevé qui cite les deux).
+outils communs, 3b3c2e6 : `verifier-branche` garde un relevé qui cite les deux). Corrigées toutes deux (suivi n° 21).
+
+**Version publique** : permise sur aa69836, pour Windows, Linux et Mac (décision de l'Atelier Master, 28 déc.). Depuis
+3a4870d, seul le nettoyage et des documents changent : la sobriété et le banc de 3a4870d valent encore. Les conditions
+propres à chaque logiciel restent.
+
+## Vingt et unième audit de suivi (28 déc., sur la branche `marque-collee` 7435980, diff aa69836..7435980)
+
+Rapport : `docs/audits/2026-12-28-suivi-21.md`. Il ferme A20-1 et trouve cinq défauts, tous mineurs, dans les textes
+et les essais ; le code livré est jugé bon : les cinq formes se cachent, sans recul sur une ligne plausible. **Pas à la
+hauteur** : dans `journal/coeur`, la lisibilité passe de 10 à 8, les essais (5b) de 10 à 9,5, la fidélité (critère 6)
+de 9,5 à 9. Les trois autres paquets restent à 10. La branche n'est pas intégrée ; `main` et la permission de version
+publique sur aa69836 ne changent pas.
+
+- **E1** : passée, par le relevé de `verifier-branche`, qui cite le commit et le verdict.
+- **E3** : passée ; cet audit est inscrit dans « Relectures » de `docs/SECURITE.md`.
+- **E4** : passée avec une réserve, aucun budget écrit ne vise le temps du nettoyage sur une ligne hostile (R21-3).
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A21-1 | mineur, 1 | `journal/coeur` | quatre commentaires de `numeros.rs` que le code neuf a rendus faux (`S.N.\|zorglub`, `numéro* 4C53…` se cachent) | corrigé selon nous, commit 301f3e6 |
+| A21-2 | mineur, 6 | `journal/coeur` | la garantie de `docs/SECURITE.md` et `docs/ORGANIGRAMME-JOURNAL.md` ignorent `}`, `*`, le tableau, `["SN:", …]` et les fichiers neufs | corrigé selon nous, dans le commit qui inscrit cet audit |
+| A21-3 | mineur, 6 | `journal/coeur` | trois phrases trop absolues sur les tableaux ; surtout, des cases collées partent ensemble (`INFO\|serial\|port ouvert\|COM3`) | corrigé selon nous, dans le commit qui inscrit cet audit (`docs/SECURITE.md`, `docs/DECISIONS.md` n° 32) et 301f3e6 (le commentaire de l'essai) |
+| A21-4 | mineur, 6 | `journal/coeur` | une cause de recul n'est pas écrite : `["SN:",\|zorglub` et `["SN:",;zorglub` se lisent, `main` les cachait | corrigé selon nous, commit 301f3e6 : la première se cache (`une_liste_dont_le_nom_porte_son_signe_cache_sa_valeur`), la seconde est une limite figée (`ce_qui_se_lit_encore_dans_un_tableau_ou_une_liste`) ; les causes sont dans `docs/MUTATIONS.md` |
+| A21-5 | mineur, 5b | `journal/coeur` | deux conditions qu'aucun essai ne tient (`Serial *zorglub`, `\| clé \| usb \| 4C53… \|`) | corrigé selon nous, commit 301f3e6 : `un_mot_entre_deux_signes_annonce_sa_valeur` et `ce_qui_n_annonce_rien_se_lit`, vus échouer sans elles |
+
+Décisions de l'Atelier Master (28 déc.) :
+
+- pour A21-4, la case derrière la virgule se cache ; le `;` finit un champ, là comme ailleurs : une limite écrite ;
+- aucune forme neuve dans ce passage : l'audit n° 22 porte sur ces défauts et sur le diff depuis 7435980.
+
+Remarques, non notées : R21-1 (« la seule exception » au second nettoyage : corrigé, 301f3e6), R21-2 (l'essai au hasard
+ne voit pas l'excuse ôtée : laissé tel quel, l'essai fixe `seul_un_groupe_derriere_une_virgule_est_excuse` la tient),
+R21-3 (le temps sur une ligne hostile) et R21-4 (le prix de `}` et de `*`) : écrits dans `docs/SECURITE.md`.

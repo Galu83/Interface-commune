@@ -20,8 +20,10 @@
   A16-5 sont fermés, aucun défaut ouvert. **Versions publiques** permises sur 3a4870d, Linux et Mac compris.
   Pour un logiciel **Windows seul**, aussi sur 61c50d4, e0b8119, 0496eb5, b79493d, 9c259c4, 4ea380e, 6cbda06 et
   e77f8cb. Pas sur 437d348, fe61251, 9a349be, 922ff10 ni 539feb9. L'audit
-  n° 20 juge **aa69836 « à la hauteur »** (intégré le 28 déc. : le secret d'une option, le numéro en groupe) ; pour une
-  version publique dessus, le mot de l'Atelier Master est attendu. Un défaut ouvert, mineur, dans les textes : A20-1.
+  n° 20 juge **aa69836 « à la hauteur »** (intégré le 28 déc. : le secret d'une option, le numéro en groupe) ; **version
+  publique permise dessus**, Windows, Linux et Mac (Atelier Master, 28 déc.). L'audit n° 21 juge la branche
+  `marque-collee` 7435980 « pas à la hauteur » (A21-1 à A21-5, mineurs : textes et essais) : corrigé selon nous, l'audit
+  n° 22 est attendu avant de l'intégrer.
 - **Le volet qui ne s'ouvrait plus au clic gauche** (C-146, signalé par KVMSoft sur 9c259c4, 18 déc.) :
   corrigé en b79493d, complété en 61c50d4, puis en c134f8f pour l'ouverture par le logiciel ; A14-1, A14-2 et
   A15-1 sont fermés. KVMSoft relit le journal de sa première version avec la correction (« réduit en pleine mise

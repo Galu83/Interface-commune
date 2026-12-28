@@ -775,12 +775,23 @@ Après le vingtième audit de suivi (ce qui entoure un mot : `**Serial**`, `| Se
 28 décembre 2026), le nettoyage de 083e059 face à celui de a66359f, graines 9011 à 9014, 20 000 000 de lignes
 d'essai : 218 744 mieux cachées, **144 moins bien**, aucune qui change au second nettoyage. Avec les formes des
 essais, graines 21001 à 21004, 2 000 000 de lignes : 16 015 mieux, **2 moins bien**, aucune qui change au second
-nettoyage. Les lignes moins bien cachées sont des assemblages au hasard, de deux sortes :
+nettoyage. Les lignes moins bien cachées sont des assemblages au hasard ; leurs causes, rangées par nous et par
+l'audit de suivi n° 21 (sa section 6) :
 
+- a66359f ne cachait un mot privé que par chance, à un passage suivant : les chiffres de la marque posée à côté
+  faisaient passer la suite d'un mot ordinaire pour un numéro (`n° zorglub --serial * 4C53`). C'est la cause la
+  plus fréquente ;
 - un mot annonceur neuf (il a sa paire de signes ou son `|`) coupe le champ d'un mot d'avant : ce qui se trouve
   entre les deux se lit, comme derrière un annonceur avec un signe ;
-- a66359f ne cachait un mot privé que par chance, avec la marque d'un mot voisin ou la règle d'un chemin
-  (`%NOM%/clé…`).
+- un mot qui annonçait la ligne d'après est maintenant la valeur de la case (`serial|numéro`, puis une ligne
+  `Mirabelle|zorglub`) ;
+- la règle d'un chemin prenait la suite (`%NOM%/clé…`, `Numéro série|C:\Outils\a.txt|zorglub`) ;
+- la virgule d'une liste dont le nom porte son signe compte maintenant, et un `|` ou un `;` finissait aussitôt le
+  champ (`["SN:",|zorglub`, `["SN:",;zorglub`). Derrière `|`, corrigé en 301f3e6 ; derrière `;`, c'est une limite
+  écrite (`docs/SECURITE.md`).
+
+Sur 301f3e6, avec les mêmes graines : 218 747 mieux cachées, **143 moins bien** ; avec les formes des essais,
+16 015 mieux, **2 moins bien** ; aucune ne change au second nettoyage.
 
 Sur 1 000 000 de phrases ordinaires pleines de mots annonceurs, graines 22001 à 22004, environ 9,8 % s'écrivent
 autrement : un excès de masquage voulu (`série* 2 - fini` se cache comme `série) 2 - fini`).
@@ -797,6 +808,11 @@ rien :
   ordinaires, celle que les appels prennent déjà quand il n'y en a pas.
 
 Propriétés du journal, sur 083e059 : dix, 5 000 000 de cas chacune, toutes vertes.
+Sur 301f3e6 : douze, 5 000 000 de cas chacune, toutes vertes.
+
+Mutations des lignes changées depuis 7435980, sur 301f3e6 : 4 essayées, 1 ne compile pas, 3 vues. Les deux
+conditions qu'aucun essai ne tenait (A21-5) ont chacune le leur, vu échouer sans elle ; de même la condition neuve
+de `Derriere::case`.
 
 ## `journal-commun` (le fil d'écriture, le disque, le vrai PC)
 
