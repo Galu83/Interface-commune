@@ -199,6 +199,27 @@ fn la_virgule_d_une_liste_annonce_la_valeur_qui_suit() {
     ]);
 }
 
+/// Derrière la virgule d'une liste, seul un guillemet ferme la valeur : une parenthèse ou un crochet
+/// refermé laisserait lire la fin du numéro.
+#[test]
+fn une_liste_imbriquee_derriere_la_virgule_part_en_entier() {
+    verifier(&[
+        (r#"("serial", [[52, 67], [83, 91]])"#, r##"("serial", [[#*"##),
+        (
+            r#"("serial", [Some(52), Some(67), Some(83)])"#,
+            r##"("serial", [Some(#*"##,
+        ),
+        ("('serial', [(1, 52), (2, 67)])", "('serial', [(#*"),
+        (r#""serial", (usb) 4C530001234"#, r##""serial", (#*"##),
+        (r#""--token", [[52, 67], [83, 91]]"#, r##""--token", [[#*"##),
+        // Un guillemet ferme : la suite de la ligne reste lisible.
+        (
+            r#"("serial", Some("4C530001234"), 3)"#,
+            r##"("serial", Some("#*"), 3)"##,
+        ),
+    ]);
+}
+
 /// Un chiffre collé au mot, un guillemet qui ouvre la valeur d'un second mot : rien ne s'en lit.
 #[test]
 fn le_secret_colle_ou_derriere_un_second_mot_se_cache() {

@@ -511,6 +511,10 @@ par `verifier-branche`.
       garder le signe laissait lire la valeur derrière la virgule. Le prix : ce mot part avec la valeur. S'il
       annonce la ligne d'après, il coupe encore, et le signe reste.
     - Derrière un nom entre guillemets, la virgule d'une liste vaut un signe pour tout mot qui annonce toujours,
-      en option ou non (`"--serial", "…"`, `"SN", "…"`). Sans guillemet, elle sépare une énumération.
+      en option ou non (`"--serial", "…"`, `"SN", "…"`). Sans guillemet, elle sépare une énumération. Seul un
+      guillemet y ferme la valeur : derrière une parenthèse ou un crochet, tout part jusqu'au bout de la ligne
+      (`"serial", [[52, 67], [83, 91]]`). Le prix : un mot ordinaire plus haut dans la ligne n'annonce plus
+      par hasard au second passage, et sa valeur sans chiffre se lit comme elle se lisait déjà seule
+      (`[("x-api-key", "zorglub"), ("SN", "…")]` : seul le numéro est caché).
     - Essais : `journal/coeur/tests/essais/options.rs`, et six motifs de plus dans `chemins_sans_fin`
       (`journal/coeur/tests/essais/bornes.rs`). Ni état global, ni dérogation neuve.

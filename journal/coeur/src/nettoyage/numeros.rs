@@ -305,7 +305,7 @@ fn valeur_d_un_annonceur(c: &[char], i: usize) -> Option<Valeur> {
     let (debut, ferme) = valeur(c, virgule.unwrap_or(debut));
     Some(Valeur {
         debut,
-        ferme,
+        ferme: ce_qui_ferme(ferme, virgule),
         ligne_suivante: false,
         d_une_option: false,
     })
@@ -337,6 +337,13 @@ fn virgule_d_une_liste(c: &[char], debut: usize, ferme: usize) -> Option<usize> 
     (ferme > debut && a(c, derriere) == ',').then_some(derriere + 1)
 }
 
+/// Ce qui ferme une valeur ; derrière la virgule d'une liste, seulement un guillemet. Une parenthèse ou
+/// un crochet n'y ferme souvent qu'un morceau du numéro (`"serial", [[52, 67], [83, 91]]`,
+/// `"serial", (usb) …`) : le champ va alors jusqu'au bout de la ligne.
+fn ce_qui_ferme(ferme: Option<char>, virgule: Option<usize>) -> Option<char> {
+    ferme.filter(|x| virgule.is_none() || !matches!(x, ')' | ']'))
+}
+
 /// La valeur d'une option dont le nom finit d'annoncer à `cle` : tout ce qui suit, avec ou sans
 /// chiffre, derrière un signe, un blanc ou la virgule d'une liste ([`virgule_d_une_liste`]).
 fn valeur_d_une_option(c: &[char], cle: usize) -> Option<Valeur> {
@@ -360,7 +367,7 @@ fn valeur_d_une_option(c: &[char], cle: usize) -> Option<Valeur> {
     let vide = matches!(a(c, debut), ';' | '|') || Some(a(c, debut)) == ferme;
     (!vide).then_some(Valeur {
         debut,
-        ferme,
+        ferme: ce_qui_ferme(ferme, virgule),
         ligne_suivante: false,
         d_une_option: false,
     })
