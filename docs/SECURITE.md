@@ -228,8 +228,10 @@ Dit franchement :
     (`("x-api-key", "zorglub")`), et la seconde valeur d'une liste, avec ou sans virgule
     (`"SN", "4C53…", "4C54…"`, `"SN", "4C53" 0001`, `"SN", ('4C53'), '0001'`) : la virgule n'y annonce
     qu'une valeur ou qu'un groupe, et seulement derrière un mot qui annonce toujours ou une option ;
-  - une valeur sans chiffre derrière la virgule d'une liste, si le nom porte son signe **dans** ses
-    guillemets (`["SN:", "zorglub"]`, `["--token=", "zorglub"]`) ;
+  - une valeur entre guillemets, **avec ou sans chiffre**, derrière la virgule d'une liste, si le nom porte
+    son signe dans ses propres guillemets (`["SN:", "4C53…"]`, `["Numéro de série :", "4C53…"]`,
+    `["--token=", "zorglub"]`) ; et toute valeur derrière un nom entre guillemets typographiques et une
+    virgule (`«SN», "4C53…"`, `“serial”, "4C53…"`) ;
   - la suite d'**un numéro donné en groupe** (`ce_qui_se_lit_encore_pres_d_un_groupe`,
     `journal/coeur/tests/essais/groupes.rs`) si le groupe est écrit sur plusieurs lignes, est cité dans un
     texte (`"SN", "['4C53', '0001']"`), ou vient derrière un signe et non une virgule
@@ -311,7 +313,7 @@ Dit franchement :
   - à l'inverse, l'erreur derrière un groupe part si aucun signe ne l'en sépare
     (`"SN", ('4C53') disque plein`), si elle ressemble à un numéro (`: erreur 1234`), si le groupe n'est
     jamais refermé, s'il n'a ni lettre ni chiffre (`"serial", ['***'] : accès refusé`), ou s'il contient
-    un autre mot annonceur ou un chemin (`"SN", ("série 4C53", 1) : disque plein`) ;
+    un autre mot annonceur, ou parfois un chemin (`"SN", ("série 4C53", 1) : disque plein`) ;
   - de même, **l'erreur derrière une option part** (`--token : absent`, `--key-file x : introuvable`,
     `--no-password : refusé`), comme celle d'un nom où le mot suit un tiret, lui-même derrière un blanc
     ou l'un des signes ci-dessus (`D:\Mon --Série : accès refusé`, `D:\a,-clé : absent`,

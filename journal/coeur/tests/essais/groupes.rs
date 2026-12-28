@@ -105,6 +105,15 @@ fn un_signe_fermant_entre_guillemets_ne_ferme_pas_le_groupe() {
             r#""SN", (\n'4C53), 1',\n'0001') : disque plein"#,
             r##""SN", (#*) : disque plein"##,
         ),
+        (
+            r#""SN", (\nb'4C53), 1', '0001', 'a\n'b), 0001') : disque plein"#,
+            r##""SN", (#*) : disque plein"##,
+        ),
+        // Un guillemet plus échappé que celui du nom.
+        (
+            r#""SN", (\"b\\\"), 4C53\", 0001) : disque plein"#,
+            r##""SN", (#*) : disque plein"##,
+        ),
         // Dans un texte cité, l'antislash de Rust (`'\''`) est doublé, pas l'apostrophe.
         (
             r#"\"SN\", ['4', '\\'', ']', '0001'] : disque plein"#,
@@ -171,6 +180,26 @@ fn la_suite_d_un_groupe_part_avec_lui() {
     verifier(&[(r#""SN", ('4C53') disque plein"#, r##""SN", (#*"##)]);
 }
 
+/// Une fin de ligne écrite `\n` sépare le groupe de l'erreur qui la suit.
+#[test]
+fn l_erreur_derriere_une_fin_de_ligne_ecrite_se_lit() {
+    verifier(&[
+        (
+            r#""SN", Some("4C53")\nError: os error 5"#,
+            r##""SN", Some(#*)\nError: os error 5"##,
+        ),
+        (
+            r#""SN", ('4C53', 1)\t: disque plein"#,
+            r##""SN", (#*)\t: disque plein"##,
+        ),
+        (
+            r#""error: \"SN\", (4C53)\nErreur : disque plein""#,
+            r##""error: \"SN\", (#*)\nErreur : disque plein""##,
+        ),
+    ]);
+    rien_ne_reste(r#""SN", (usb)\n4C530001234"#, &["4C530001234"]);
+}
+
 /// Une marque déjà posée derrière un groupe n'est pas la suite du numéro, et un guillemet cité referme la
 /// liste citée.
 #[test]
@@ -218,6 +247,7 @@ fn ce_qui_se_lit_encore_pres_d_un_groupe() {
         r#"["SN:", "zorglub"]"#,
         r#"["serial=", ("4C53", "zorglub")]"#,
         r#"["--token=", "zorglub"]"#,
+        r#"["Numéro de série :", "4C53zorglub"]"#,
         r#""SN", (usb) : voir le zorglub"#,
     ] {
         let lu = propre(forme);

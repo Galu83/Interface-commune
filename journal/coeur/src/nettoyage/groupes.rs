@@ -3,7 +3,7 @@
 //! le groupe. Dans le doute (jamais refermé, suivi d'autre chose), jusqu'au bout de la ligne.
 
 use super::marques;
-use crate::texte::{a, avant, blanc_de_ligne, lettre, suit_mot, tant_que};
+use crate::texte::{a, avant, blanc_de_ligne, debut_de_mot, lettre, suit_mot, tant_que};
 
 /// Ce qui ouvre un groupe, et ce qui le ferme.
 const GROUPES: [(char, char); 3] = [('(', ')'), ('[', ']'), ('{', '}')];
@@ -101,14 +101,13 @@ fn unite(c: &[char], debut: usize) -> usize {
 fn guillemet_ouvert(c: &[char], i: usize) -> Option<(char, usize)> {
     let (_, ferme) = GUILLEMETS.iter().find(|(ouvre, _)| *ouvre == a(c, i))?;
     let prefixe =
-        |n: usize| i >= n && !lettre(avant(c, i - n)) && (i - n..i).all(|j| "bBrRuUfF".contains(a(c, j)));
-    (!apostrophe(c, i) || prefixe(1) || prefixe(2)).then(|| (*ferme, antislashs(c, i)))
+        |n: usize| i >= n && debut_de_mot(c, i - n) && (i - n..i).all(|j| "bBrRuUfF".contains(a(c, j)));
+    (!apostrophe(c, i) || (0..=2).any(prefixe)).then(|| (*ferme, antislashs(c, i)))
 }
 
-/// Une apostrophe entre deux lettres. Le `n` d'une fin de ligne écrite `\n` n'en est pas une.
+/// Une apostrophe entre deux lettres.
 fn apostrophe(c: &[char], i: usize) -> bool {
-    let echappee = "nrt".contains(avant(c, i)) && i > 0 && avant(c, i - 1) == '\\';
-    "'’".contains(a(c, i)) && lettre(avant(c, i)) && !echappee && lettre(a(c, i + 1))
+    "'’".contains(a(c, i)) && lettre(avant(c, i)) && lettre(a(c, i + 1))
 }
 
 /// Le signe écrit à `i` ferme-t-il ce guillemet ? Un guillemet cité (`\"` dans `"…"`, `\\\"` dans
@@ -145,12 +144,16 @@ fn finit_la_valeur(c: &[char], i: usize, numero: &impl Fn(&[char], usize) -> boo
 
 /// Où finit ce qui, écrit à `i`, referme la liste et ce qui l'entoure. Un guillemet n'en est que collé à
 /// ce qui le précède et loin de ce qui le suit : sinon, il ouvre un texte (`(usb) "4C53"`). Des
-/// antislashs n'en sont que devant un tel guillemet (`\"`).
+/// antislashs n'en sont que devant un tel guillemet (`\"`), ou dans une fin de ligne écrite `\n`.
 fn referme(c: &[char], i: usize) -> usize {
     let mut fin = i;
     while fin < c.len() {
         let signe = tant_que(c, fin, |x| x == '\\');
         let x = a(c, signe);
+        if signe > fin && "nrt".contains(x) {
+            fin = signe + 1;
+            continue;
+        }
         let droit = "\"'`".contains(x);
         let ouvre = droit && (blanc_de_ligne(avant(c, fin)) || lettre(a(c, signe + 1)));
         if !(blanc_de_ligne(x) || DEHORS.contains(x)) || ouvre || (signe > fin && !droit) {
