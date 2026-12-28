@@ -22,6 +22,8 @@ pub use caches::{Caches, DossierDuProfil, NOMS_MAX, NomRefuse, Sel};
 pub use numeros::{ANNONCEURS, Annonceur, Colle};
 pub use plantage::{plantage, sans_citations};
 
+use numeros::Valeur;
+
 use crate::texte::{Morceau, RELUES, avant, couper, depuis, entre, poser, reperer, reunir, separe, visibles};
 
 /// Le message le plus long gardé, en caractères (coupé **après** le nettoyage) : la ligne la plus
@@ -118,8 +120,9 @@ pub fn nettoyer(texte: &str, caches: &Caches, sel: &Sel) -> Nettoye {
 }
 
 /// Une règle : à la lettre `i` du message, ce qu'elle reconnaît (d'où à où) et par quoi elle le
-/// remplace ; elle reçoit les noms à cacher et le sel, qu'elle s'en serve ou non.
-type Regle = fn(&[char], usize, &Caches, &Sel) -> Option<Morceau>;
+/// remplace ; elle reçoit les noms à cacher, le sel, et ce que les règles d'avant ont repéré, qu'elle
+/// s'en serve ou non.
+type Regle = fn(&[char], usize, &Caches, &Sel, &[Morceau]) -> Option<Morceau>;
 
 /// Les règles (celles de l'organigramme, §2). Chacune lit le texte d'origine. Leur ordre compte :
 /// - quand deux commencent à la même lettre, la première donne la marque ;
@@ -132,9 +135,9 @@ type Regle = fn(&[char], usize, &Caches, &Sel) -> Option<Morceau>;
 /// compilateur dit qu'elle ne sert à rien. Une marque neuve qu'elle pose va dans
 /// `marques::MARQUES`, et une donnée qu'elle reconnaît dans `SEULES` (`tests/essais/formes.rs`).
 const REGLES: [Regle; 6] = [
-    |c, i, _, sel| depuis(i, appareils::ici(c, i, sel)),
-    |c, i, _, _| depuis(i, reseau::ici(c, i)),
-    |c, i, caches, sel| {
+    |c, i, _, sel, _| depuis(i, appareils::ici(c, i, sel)),
+    |c, i, _, _, _| depuis(i, reseau::ici(c, i)),
+    |c, i, caches, sel, _| {
         // Un identifiant d'appareil a des `\`, mais n'est pas un chemin : il garde sa marque.
         depuis(
             i,
@@ -142,9 +145,9 @@ const REGLES: [Regle; 6] = [
         )
         .or_else(|| chemins::ici(c, i))
     },
-    |c, i, _, _| depuis(i, adresses::ici(c, i)),
-    |c, i, _, sel| numeros::ici(c, i, sel),
-    |c, i, caches, sel| depuis(i, noms::ici(c, i, caches, sel)),
+    |c, i, _, _, _| depuis(i, adresses::ici(c, i)),
+    |c, i, _, sel, trouves| numeros::ici(c, i, sel, |valeur| morceau_d_un_nom(c, i, valeur, trouves)),
+    |c, i, caches, sel, _| depuis(i, noms::ici(c, i, caches, sel)),
 ];
 
 /// Toutes les règles, une fois : repérer d'abord tout ce qu'elles reconnaissent, puis remplacer
@@ -157,9 +160,7 @@ fn un_passage(texte: &str, caches: &Caches, sel: &Sel) -> String {
 /// Les morceaux du texte à cacher, en ordre, et disjoints.
 fn tout_reperer(c: &[char], caches: &Caches, sel: &Sel) -> Vec<Morceau> {
     REGLES.iter().fold(Vec::new(), |mut trouves, regle| {
-        let neufs = reperer(c, |c, i| {
-            regle(c, i, caches, sel).filter(|m| !morceau_d_un_nom(c, i, m, &trouves))
-        });
+        let neufs = reperer(c, |c, i| regle(c, i, caches, sel, &trouves));
         trouves.extend(neufs);
         reunir(trouves)
     })
@@ -170,12 +171,12 @@ fn tout_reperer(c: &[char], caches: &Caches, sel: &Sel) -> Vec<Morceau> {
 /// lettres d'un morceau). Un mot qui annonce un numéro n'en annonce pas s'il
 /// n'est qu'un morceau d'un nom déjà repéré, le dossier d'un chemin complet (`D:\Série : accès
 /// refusé`), une adresse (`nas-serial.example.com : absent`) ou un identifiant d'appareil, et que rien
-/// derrière ce nom ne ressemble à un numéro. Sans elle, l'erreur ne se lirait plus. `trouves` : ce que
+/// derrière ce nom ne ressemble à un numéro. Sans elle, l'erreur ne se lirait plus. Le nom d'une option
+/// (`D:\x --api-key: …`) n'est pas un morceau du dossier : ce qui la suit est caché. `trouves` : ce que
 /// les règles d'avant ont repéré.
-fn morceau_d_un_nom(c: &[char], i: usize, numero: &Morceau, trouves: &[Morceau]) -> bool {
+fn morceau_d_un_nom(c: &[char], i: usize, valeur: Valeur, trouves: &[Morceau]) -> bool {
     let x = avant(c, i);
-    let annonce = numero.debut > i && numero.neuf.starts_with('#');
-    if !annonce || x.is_whitespace() || ",;(".contains(x) {
+    if x.is_whitespace() || ",;(".contains(x) || numeros::option(c, i).is_some() {
         return false;
     }
     let devant = trouves.partition_point(|m| m.debut < i);
@@ -201,7 +202,7 @@ fn morceau_d_un_nom(c: &[char], i: usize, numero: &Morceau, trouves: &[Morceau])
             || adresse.is_some_and(|fin| fin <= i)
             || (!chemins::dans_un_nom(devant) && (adresse.is_some() || unix()));
         let fin = adresse.map_or(m.fin, |fin| fin.min(m.fin));
-        !(serveur || sans_lecteur || phrase || numeros::annonce_un_numero(c, numero, fin))
+        !(serveur || sans_lecteur || phrase || numeros::annonce_un_numero(c, valeur, fin))
     })
 }
 

@@ -24,6 +24,7 @@ mod lecteur_kvmsoft;
 mod limites;
 mod noms;
 mod numeros;
+mod options;
 mod plantage;
 mod proprietes;
 mod rapport;

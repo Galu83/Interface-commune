@@ -7,7 +7,7 @@
 //! essais lisent pour en tirer leurs formes. Les numéros que rien n'annonce (un compte, une
 //! longue suite hexadécimale) se reconnaissent à leur forme.
 
-use super::{Sel, marques};
+use super::{Sel, chemins::vide, marques};
 use crate::texte::{
     JOINTURE, Morceau, RELUES, a, avant, blanc_de_ligne, entre, lettre, plier, suit, suit_mot, tant_que,
 };
@@ -97,6 +97,13 @@ const CHIFFRES_MIN: usize = 4;
 /// Combien de mots peuvent séparer un annonceur de son signe (`clé de produit : …`).
 const MOTS_MAX: usize = 3;
 
+/// Les mots qui annoncent un secret dans le nom d'une option, et là seulement : ailleurs (« token :
+/// expiré », « password incorrect »), ils cacheraient l'erreur.
+const SECRETS: [&str; 6] = ["token", "password", "passwd", "passphrase", "pwd", "secret"];
+
+/// Ce qui peut précéder le nom d'une option, en plus d'un blanc et du début du texte.
+const DEVANT_UNE_OPTION: &str = "\"'`([{,;=|";
+
 /// Ce que Rust écrit autour d'une valeur.
 const ENVELOPPES: [&str; 3] = ["some(", "ok(", "err("];
 
@@ -141,20 +148,34 @@ const OUVRANTS: [(char, char); 7] = [
 ];
 
 /// Le numéro écrit ou annoncé à `i` : le morceau ne contient que sa valeur, pas le mot qui
-/// l'annonce.
-pub(super) fn ici(c: &[char], i: usize, sel: &Sel) -> Option<Morceau> {
-    let (debut, fin) = annonce(c, i).or_else(|| Some((i, compte(c, i).or_else(|| hexadecimal(c, i))?)))?;
+/// l'annonce. `ecarte` dit si le mot écrit là n'annonce rien (`super::morceau_d_un_nom`) ; il se
+/// demande avant de lire la valeur jusqu'au bout : la lire pour chaque mot écarté prendrait un temps
+/// qui croît comme le carré de la ligne (`xserial.com xserial.com …`).
+pub(super) fn ici(c: &[char], i: usize, sel: &Sel, ecarte: impl Fn(Valeur) -> bool) -> Option<Morceau> {
+    let annoncee = match valeur_annoncee(c, i) {
+        Some(valeur) if ecarte(valeur) => return None,
+        Some(valeur) => champ(c, valeur),
+        None => None,
+    };
+    let (debut, fin) = annoncee.or_else(|| Some((i, compte(c, i).or_else(|| hexadecimal(c, i))?)))?;
     let neuf = marques::numero(&sel.empreinte(entre(c, debut, fin).iter().copied()));
     Some(Morceau { debut, fin, neuf })
 }
 
-/// La valeur `annoncee` ressemble-t-elle, au-delà de `apres`, à un numéro : tout de suite, ou
-/// derrière un signe (`clé de produit : …`) ?
-pub(super) fn annonce_un_numero(c: &[char], annoncee: &Morceau, apres: usize) -> bool {
+/// La `valeur` annoncée ressemble-t-elle, au-delà de `apres`, à un numéro : tout de suite, ou
+/// derrière son premier signe (`clé de produit : …`) ? Sans signe ni fin dans les [`RELUES`] lettres
+/// qui suivent, elle passe pour un numéro : chercher plus loin relirait la ligne à chaque annonceur.
+pub(super) fn annonce_un_numero(c: &[char], valeur: Valeur, apres: usize) -> bool {
     let numero = |j| ressemble_a_un_numero(c, tant_que(c, j, |x| !lettre(x)));
-    let debut = annoncee.debut.max(apres);
-    let signe = (debut..annoncee.fin).find(|j| signe_seul(a(c, *j)));
-    numero(debut) || signe.is_some_and(numero)
+    let debut = valeur.debut.max(apres);
+    let borne = debut + RELUES;
+    let signe = (debut..borne.min(c.len())).find(|j| signe_seul(a(c, *j)));
+    let dans_le_champ = |j| bout_du_champ(c, valeur, j) >= j;
+    numero(debut)
+        || match signe {
+            Some(j) => dans_le_champ(j + 1) && numero(j),
+            None => borne < c.len() && dans_le_champ(borne),
+        }
 }
 
 /// Une longue suite de chiffres hexadécimaux commence-t-elle à `i`, même collée à un mot ?
@@ -187,12 +208,11 @@ fn compte(c: &[char], i: usize) -> Option<usize> {
     (fin > debut).then_some(fin)
 }
 
-/// Où commence et finit la valeur annoncée à `i` : tout ce qui suit le mot annonceur, jusqu'à la
+/// Où commence et finit la valeur annoncée : tout ce qui suit le mot annonceur, jusqu'à la
 /// fin du champ, quoi qu'elle contienne (lettres, chiffres, blancs, signes). Le prix : une phrase
 /// ordinaire après un mot annonceur est cachée aussi (« une série de 3 essais » perd « de 3
 /// essais »).
-fn annonce(c: &[char], i: usize) -> Option<(usize, usize)> {
-    let valeur = valeur_annoncee(c, i)?;
+fn champ(c: &[char], valeur: Valeur) -> Option<(usize, usize)> {
     let debut = valeur.debut;
     let fin = fin_du_champ(c, valeur);
     // Rien, ou une marque déjà posée et rien d'autre : rien à cacher.
@@ -201,7 +221,7 @@ fn annonce(c: &[char], i: usize) -> Option<(usize, usize)> {
 
 /// La valeur qu'annonce un mot.
 #[derive(Clone, Copy)]
-struct Valeur {
+pub(super) struct Valeur {
     /// Où elle commence.
     debut: usize,
     /// Ce qui la fermera, si elle s'ouvre par un guillemet ou une parenthèse.
@@ -215,6 +235,13 @@ fn valeur_annoncee(c: &[char], i: usize) -> Option<Valeur> {
     if marques::mot_d_une_marque(c, i) {
         return None;
     }
+    // Une option ne cache jamais moins que le même mot sans tiret (`-Série`, seul au bout de sa ligne).
+    let d_une_option = option(c, i).and_then(|cle| valeur_d_une_option(c, cle));
+    d_une_option.or_else(|| valeur_d_un_annonceur(c, i))
+}
+
+/// La valeur qu'annonce le mot d'[`ANNONCEURS`] écrit à `i`, s'il en annonce une.
+fn valeur_d_un_annonceur(c: &[char], i: usize) -> Option<Valeur> {
     let (cle, annonceur) = cle_valable(c, i)?;
     let mut debut = entre_deux(c, cle);
     if !annonceur.signe
@@ -266,6 +293,52 @@ fn valeur_annoncee(c: &[char], i: usize) -> Option<Valeur> {
     }
     let (debut, ferme) = valeur(c, debut);
     Some(Valeur {
+        debut,
+        ferme,
+        ligne_suivante: false,
+    })
+}
+
+/// Le mot écrit à `i` annonce-t-il un secret, dans le nom d'une option (`--api-key`, `-token`), et où
+/// finit-il ? Un annonceur, même collé (`--apikey`), ou un de [`SECRETS`]. Le nom commence par `-`,
+/// derrière un blanc ou ce qui ouvre une valeur : ce n'est pas la fin d'un nom de dossier
+/// (`D:\x-key`).
+pub(super) fn option(c: &[char], i: usize) -> Option<usize> {
+    let secret = || {
+        let fin = SECRETS.iter().find_map(|mot| suit_mot(c, i, mot))?;
+        (!lettre(a(c, fin)) || a(c, fin).is_numeric()).then_some(fin)
+    };
+    let cle = apres_la_cle(c, i).map(|(fin, _)| fin).next().or_else(secret)?;
+    let nom = (i.saturating_sub(RELUES)..i)
+        .rev()
+        .take_while(|j| lettre(a(c, *j)) || "-_.".contains(a(c, *j)))
+        .last()?;
+    let devant = avant(c, nom);
+    (a(c, nom) == '-' && (vide(devant) || DEVANT_UNE_OPTION.contains(devant))).then_some(cle)
+}
+
+/// La valeur d'une option dont le nom finit d'annoncer à `cle` : tout ce qui suit, avec ou sans
+/// chiffre, derrière un signe ou un blanc. Une liste d'arguments (`"--api-key", "…"`) a une virgule
+/// derrière le guillemet qui ferme.
+fn valeur_d_une_option(c: &[char], cle: usize) -> Option<Valeur> {
+    if !derriere_le_mot(a(c, cle)) && !lettre(a(c, cle)) {
+        return None;
+    }
+    // Ce qui ferme, collé au nom (`(--api-key) …`) : le nom finit derrière lui.
+    let mut debut = entre_deux(c, tant_que(c, cle, |x| FERMANTS.contains(x)));
+    let ferme = tant_que(c, debut, |x| GUILLEMETS.contains(x));
+    if ferme > debut && a(c, ferme) == ',' {
+        debut = ferme + 1;
+    }
+    let signe = signe(c, debut);
+    let apres = tant_que(c, signe.unwrap_or(debut), blanc_de_ligne);
+    if fin_de_ligne(a(c, apres)) {
+        return ligne_suivante(c, apres, signe.is_none());
+    }
+    let (debut, ferme) = valeur(c, debut);
+    // Rien avant `;`, `|` ou ce qui ferme (`-key()…`) : le mot se lit comme sans tiret.
+    let vide = matches!(a(c, debut), ';' | '|') || Some(a(c, debut)) == ferme;
+    (!vide).then_some(Valeur {
         debut,
         ferme,
         ligne_suivante: false,
@@ -460,8 +533,26 @@ fn valeur(c: &[char], i: usize) -> (usize, Option<char>) {
 /// déjà posée (`#numéro-1a2b3c`) se passe en entier : le mot qu'elle contient n'annonce rien. Les
 /// blancs juste avant la fin restent.
 fn fin_du_champ(c: &[char], valeur: Valeur) -> usize {
+    let bout = bout_du_champ(c, valeur, c.len());
+    let mut fin = bout;
+    while fin > valeur.debut && blanc_de_ligne(avant(c, fin)) {
+        fin -= 1;
+    }
+    // Le signe collé au mot annonceur suivant (`AB12"serial …`) reste : la marque, qui finit par une
+    // lettre ou un chiffre, se collerait à ce mot, et il n'annoncerait plus rien au second nettoyage.
+    let colle_au_suivant = fin == bout && fin > valeur.debut && !lettre(avant(c, fin));
+    if colle_au_suivant && lettre(a(c, fin)) {
+        fin -= 1;
+    }
+    fin
+}
+
+/// Le bout du champ, blancs de la fin compris ; la lecture s'arrête à `max`.
+fn bout_du_champ(c: &[char], valeur: Valeur, max: usize) -> usize {
     let mut fin = valeur.debut;
-    while let Some(&x) = c.get(fin) {
+    while fin < max
+        && let Some(&x) = c.get(fin)
+    {
         if fin_de_ligne(x) {
             break;
         }
@@ -477,9 +568,6 @@ fn fin_du_champ(c: &[char], valeur: Valeur) -> usize {
             break;
         }
         fin += 1;
-    }
-    while fin > valeur.debut && blanc_de_ligne(avant(c, fin)) {
-        fin -= 1;
     }
     fin
 }

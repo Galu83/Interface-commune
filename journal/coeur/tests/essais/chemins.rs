@@ -1032,8 +1032,6 @@ fn un_chemin_d_unix_trop_long_pour_etre_relu_garde_sa_fin() {
 #[test]
 fn la_fin_qui_se_lit_encore_d_un_chemin_d_unix() {
     verifier(&[
-        // « token » n'annonce pas un numéro.
-        ("/tmp/x --token: zorglub", "<chemin>: zorglub"),
         // Une adresse s'arrête à un blanc.
         (
             "file://localhost/run/media/zorglub/Mon Disque/x absent",
@@ -1076,26 +1074,6 @@ fn la_fin_qui_se_lit_encore_d_un_chemin_d_unix() {
         (
             "/home/_zorglub/x::module/key: zorgvouivresecret",
             r"%USERPROFILE%\…: zorgvouivresecret",
-        ),
-        // Un nom de Windows fini par un blanc, puis un dossier d'Unix : les règles de Windows prennent tout.
-        (
-            r"C:\x.txt vers /tmp/x --api-key: zorgvouivresecret",
-            r"C:\…: zorgvouivresecret",
-        ),
-        // Un dossier d'Unix collé à un appareil de Windows ou à une adresse IPv6 : le nom d'avant finit
-        // au dernier mot, annonceur compris.
-        (
-            r"\\?\hid#vid_1b1c&pid_0001#7&aa11/dev/disk/by-label/x --key: zorgvouivresecret",
-            "1B1C:0001#*: zorgvouivresecret",
-        ),
-        (
-            r"2001:db8::77)~\/@zorglub\/plan.txt --api-key: zorgvouivresecret",
-            "<adresse>: zorgvouivresecret",
-        ),
-        // Deux secrets : le premier part, le second suit la règle du nom qui le précède.
-        (
-            r"/tmp/x --api-key: zorgvouivresecret C:\y.txt --api-key: zorgvouautre",
-            "<chemin>: #*: zorgvouautre",
         ),
         // Ce que le chemin emporte avec lui.
         (

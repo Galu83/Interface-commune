@@ -107,7 +107,7 @@ journal-commun = { git = "…", rev = "…" }
 C'est à chaque projet de ne jamais le noter : un nom de fichier ou de dossier seul (sans son chemin),
 un titre de fenêtre, le nom d'un réseau Wi-Fi ou d'un appareil qu'on ne lui a pas donné à cacher, un
 numéro de téléphone, une adresse écrite en octets, un nom collé à d'autres lettres (`bonjourzoe`),
-un texte de l'utilisateur, un mot de passe, un jeton (`--token: …`). Un chemin relatif dont
+un texte de l'utilisateur, un mot de passe ou un jeton, sauf derrière une option (`--token …`, `--password=…`). Un chemin relatif dont
 chaque dossier, après le premier, commence par `n`, `r`, `t` ou `0` (`prive\notes\travail`) passe aussi : il ressemble à une erreur sur
 plusieurs lignes. D'un chemin sans lecteur, le dernier nom s'arrête à son premier blanc :
 `Documents\x\Mon plan.txt` devient `<chemin> plan.txt`.
@@ -142,10 +142,15 @@ Derrière lui, l'erreur se lit, sauf si le chemin contient un mot qui annonce un
 a un blanc (`/home/nom/Mon Dossier/Clé : …`) ou un signe dans son dernier nom (`/home/nom/api+key : …`),
 ou si l'erreur a un code (`D:\key : erreur 1920`).
 
-**Ne jamais écrire un secret derrière un chemin ou une adresse.** Un mot annonceur collé à un nom à
-lecteur, à variable (`%ZORG%\…`), du réseau, d'un appareil, sous le profil ou à une adresse
-est pris pour un morceau de ce nom. Se lisent alors un secret sans chiffre ou de trois signes au plus (`D:\x\y.txt --api-key: secret`, `/home/nom/x/api-key: secret`,
+**Ne jamais écrire un secret derrière un chemin ou une adresse.** Un mot annonceur dans un nom à
+lecteur, à variable (`%ZORG%\…`), du réseau, d'un appareil, sous le profil ou dans une adresse
+est pris pour un morceau de ce nom. Se lisent alors un secret sans chiffre ou de trois signes au plus (`D:\x\api-key: secret`, `/home/nom/x/api-key: secret`,
 `https://…/x?key: secret`) et un numéro après trois mots (`D:\Clé : valeur lue pour ce disque 4C53…`).
+
+**Une option, elle, cache toujours son secret** : `--api-key secret`, `--token=secret`, `--password: secret`, même
+derrière un chemin (`D:\x --api-key: secret`). L'erreur écrite derrière elle part aussi (`--token : absent`). Se
+lisent encore `-p secret`, `--tokens secret`, `--passwordsecret`, `/token secret` (le détail :
+`docs/SECURITE.md`).
 
 **Écrire le numéro juste derrière son mot** (`S/N : 4C53…`). Dans `S/N (usb) : 4C53…`, « usb » est pris pour
 le numéro et `4C53…` se lit.

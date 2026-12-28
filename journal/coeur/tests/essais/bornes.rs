@@ -245,6 +245,14 @@ fn chemins_sans_fin(taille: usize) -> Vec<(String, String)> {
         (r#"D:\x/{""#, "n°"),
         ("nas-", "numéro-"),
         ("", "n°"),
+        // Un annonceur dans chaque nom : l'écarter ne lit pas la ligne jusqu'au bout.
+        ("", "xserial.com "),
+        ("", "https://a/xserial "),
+        ("", "hid#xserial "),
+        ("", r"<C:\xserial> "),
+        // Des options, chacune derrière la valeur de l'autre.
+        ("", "--token "),
+        ("-", "token-"),
         ("", barres.as_str()),
     ]
     .map(|(debut, motif)| {

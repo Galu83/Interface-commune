@@ -74,9 +74,7 @@ fn se_lit_encore(texte: &str, sauf_les_marques: bool) -> Vec<String> {
         // que cet essai doit donc pouvoir prendre en faute. `trouves` ne sert qu'à l'exception.
         let seule: Vec<Morceau> = (0..c.len())
             .filter(|i| !(sauf_les_marques && passe[*i]))
-            .filter_map(|i| {
-                regle(&c, i, &caches, &sel).filter(|m| m.fin > i && !morceau_d_un_nom(&c, i, m, &trouves))
-            })
+            .filter_map(|i| regle(&c, i, &caches, &sel, &trouves).filter(|m| m.fin > i))
             .collect();
         for m in &seule {
             pris[m.debut..m.fin].fill(true);
@@ -139,7 +137,7 @@ fn chaque_regle_a_sa_donnee_dans_la_liste() {
         (0..c.len()).find_map(|i| {
             REGLES
                 .iter()
-                .position(|regle| regle(&c, i, &caches, &sel).is_some())
+                .position(|regle| regle(&c, i, &caches, &sel, &[]).is_some())
         })
     };
     let servies: Vec<usize> = SEULES

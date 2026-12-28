@@ -222,23 +222,19 @@ Dit franchement :
   - derrière « S/N », « SN », « serial » ou « série », ce qui suit une parenthèse ou un crochet refermé : seul
     le dedans est pris pour le numéro. `S/N (usb) : 4C53…` devient `S/N (#numéro-…) : 4C53…`, et `/tmp/x api-key S/N (usb) : 4C53…`
     devient `<chemin> : 4C53…`, même si un autre mot annonceur vient avant ;
-  - derrière un nom déjà caché qui contient, collé à lui, le mot qui annonce un numéro : une valeur dont
-    les trois premiers mots ne ressemblent pas à un numéro. Sans cela, l'erreur écrite là ne se lirait
-    plus. Les noms concernés : un chemin à lecteur (`D:\Série : ABC`), du réseau
-    (`\\nas\x --api-key: secret`), sous le profil de Windows (`C:\Users\exemple\x --api-key: secret`), ou une
-    adresse (`nas-serial.example.com : ABC`, `https://…/x?key: secret`), une variable
-    (`%ZORG%\x --api-key: secret`), un appareil de Windows (`\Device\x\y --api-key: secret`) ou un appareil (`hid#zorg-serial: ABC`). Un chemin d'Unix, seulement si le mot
-    est dans le nom lui-même, sans blanc (`/home/nom/x/api-key: secret`, `file:///data/Clé: secret`), même si
-    un dossier d'avant a un `:` (`/home/nom/a.rs:12:5/api-key: secret`) : derrière un blanc ou un signe, la
-    valeur se cache (`/home/nom/x --api-key: secret`). Elle se lit derrière un dossier d'Unix que le chemin de
-    Windows écrit avant lui a pris (`C:\x.txt vers /tmp/x --api-key: secret`) ; elle ne se cache là que si
-    ce chemin s'arrête plus tôt, à un `:` et un chiffre
-    (`C:\x.txt vers /run/user/1000/gvfs/mtp:host=[usb:001,007]/x --api-key: secret`). Elle se lit derrière un
-    dossier d'Unix **collé** à un appareil (`\\?\hid#…/dev/disk/by-label/x --key: secret`) ou à une adresse IPv6
-    (`2001:db8::77)~\/x\/y --api-key: secret`), et derrière un second nom de la ligne, même si un premier
-    secret s'est caché (`/tmp/x --api-key: secret C:\y.txt --api-key: autre`). Se lit donc :
-    - *en entier*, **un secret sans aucun chiffre** (`D:\x\y.txt --api-key: secret`), ou de trois signes au plus
-      (`D:\x --api-key: a1b`) ;
+  - derrière un nom déjà caché qui contient, collé à lui ou derrière un simple blanc, le mot qui annonce un
+    numéro : une valeur dont les trois premiers mots ne ressemblent pas à un numéro. Sans cela, l'erreur
+    écrite là ne se lirait plus. Les noms concernés : un chemin à lecteur (`D:\Série : ABC`,
+    `D:\x api-key: secret`), du réseau (`\\nas\x\api-key: secret`), sous le profil de Windows
+    (`C:\Users\exemple\api-key: secret`), ou une adresse (`nas-serial.example.com : ABC`,
+    `https://…/x?key: secret`), une variable (`%ZORG%\api-key: secret`), un appareil de Windows
+    (`\Device\x\api-key: secret`) ou un appareil (`hid#zorg-serial: ABC`). Un chemin d'Unix, seulement si
+    le mot est dans le nom lui-même, sans blanc (`/home/nom/x/api-key: secret`, `file:///data/Clé: secret`),
+    même si un dossier d'avant a un `:` (`/home/nom/a.rs:12:5/api-key: secret`), ou si un chemin de Windows
+    écrit avant lui l'a pris (`C:\x.txt vers /tmp/x/api-key: secret`). **Le secret d'une option se cache
+    toujours**, derrière ces noms aussi (le point suivant). Se lit donc :
+    - *en entier*, **un secret sans aucun chiffre** (`D:\x\api-key: secret`), ou de trois signes au plus
+      (`D:\x\api-key: a1b`) ;
     - *en entier*, un vrai numéro après trois mots : `D:\Clé : valeur lue pour ce disque 4C530001234` ;
   - à l'inverse, **l'erreur derrière un nom caché qui contient un mot annonceur part**, en `#numéro-…` :
     - derrière un chemin sans lecteur, de Windows ou d'Unix, caché en `<chemin>` : `Documents\x\Clé : disque plein`,
@@ -253,7 +249,8 @@ Dit franchement :
       l'erreur a un code (`D:\key : erreur 1920`), ou si le nom continue plus de 1 024 signes après lui. Sans
       lecteur, un nom de plus de 1 024 signes avant ce mot fait de même ;
     - derrière un mot annonceur, un mot sans blanc de plus de 1 024 signes passe pour un numéro : le lire en
-      entier à chaque annonceur (`n°n°n°…`) prendrait un temps qui croît comme le carré de la ligne ;
+      entier à chaque annonceur (`n°n°n°…`) prendrait un temps qui croît comme le carré de la ligne. De
+      même, derrière un nom caché qui contient ce mot, une erreur de plus de 1 024 signes sans `:` ni `=` ;
   - une donnée derrière une marque que le texte d'origine écrivait déjà : la marque passe telle
     quelle, et rien ne commence dedans. Relire nos propres marques effacerait la phrase derrière un
     chemin déjà caché. Un logiciel n'écrit donc jamais lui-même une de nos marques
@@ -272,21 +269,26 @@ Dit franchement :
   - le nom d'une machine que le logiciel n'a pas donné à cacher, seul ou avec un port
     (`zorglub:8080`, `qarvo.example`) ; le nom d'un dossier, d'un fichier ou d'un appareil seul ; un
     numéro de téléphone que rien n'annonce (aussi dans `journal/LISEZ-MOI.md`) ;
-  - un secret derrière un mot qui n'annonce pas un numéro : `--token: secret`, `--password: secret`, même
-    derrière un chemin (`/tmp/x --token: secret`) ; « key » et « clé » en annoncent un ;
+  - un secret derrière un mot qui n'annonce pas un numéro (`token: secret`, `password: secret`), **sauf dans
+    le nom d'une option** : derrière `--api-key`, `--token`, `--password`, `--passphrase`, `--client-secret`
+    (`option`, `journal/coeur/src/nettoyage/numeros.rs`), ce qui suit se cache toujours, avec ou sans
+    chiffre, avec `:`, `=` ou un blanc. Le nom d'une option commence par `-`, derrière un blanc, le début du
+    texte ou l'un des signes `"`, `'`, `` ` ``, `(`, `[`, `{`, `,`, `;`, `=`, `|`. Se lisent donc encore :
+    - une option d'une lettre (`-p secret`, `-k secret`), au pluriel ou d'un autre nom (`--tokens secret`,
+      `--bearer secret`, `--credential secret`) ;
+    - un secret collé au nom de l'option (`--passwordsecret`) ;
+    - une option écrite avec un tiret long (`–token secret`) ou à la façon de Windows (`/token secret`) ;
+    - un secret sans chiffre à la ligne suivante, si aucun `:` ni `=` ne finit la première ;
+  - à l'inverse, **l'erreur derrière une option part** (`--token : absent`, `--key-file x : introuvable`,
+    `--no-password : refusé`), comme celle d'un dossier dont un blanc et un tiret précèdent le mot
+    (`D:\Mon --Série : accès refusé`). Dans une liste d'arguments, `"--token=secret"` emporte ceux qui le
+    suivent ;
   - un chemin relatif au dossier courant d'un lecteur (`C:Zorglub\plan.txt`) ;
   - derrière un chemin et ` : `, un dossier à un seul `\` (`C:\A : Zorglub\x`) : c'est la phrase
     qui reprend, et ce dossier est celui du cas d'au-dessus, que rien ne dit être un chemin ;
   - la fin d'une donnée qui commence dans une autre de la même sorte, à plus de 1 024 lettres de la
     fin de celle-ci (`RELUES`, `journal/coeur/src/texte.rs`) : tout relire prendrait un temps qui
     croît comme le carré de la ligne.
-  Deux défauts anciens, sans rien laisser lire, encore ouverts (relecture du 27 déc.) :
-  - **le temps croît comme le carré** d'une ligne faite de noms courts qui contiennent chacun un mot
-    annonceur collé à une lettre (`xserial.com xserial.com …`, `https://a/xserial …`, `hid#xserial …`,
-    `<C:\xserial> …`) : de 3 à 8 s à 64 Kio, environ 0,4 s à 16 Kio. Chaque annonceur lit la ligne jusqu'au
-    bout (`fin_du_champ`) avant que `morceau_d_un_nom` ne l'écarte ;
-  - une ligne sur un million environ, faite de mots annonceurs collés et de guillemets
-    (`n°<serial'S/N "serial de zorglub fin`), change encore au second nettoyage.
   Ce que nos tirages montrent, et rien de plus (`docs/MUTATIONS.md`, « Comparer deux versions ») :
   sur 24 810 810 lignes tirées avec trois graines, 2 laissent lire une donnée que 8a7287d (avant la
   refonte) cachait. Dans les deux, un nom collé à un mot, que 8a7287d emportait par hasard avec le
