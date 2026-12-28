@@ -570,8 +570,10 @@ par `verifier-branche`.
       colonne sous son titre demanderait de retenir les titres d'une ligne à l'autre : c'est une limite écrite.
     - *La liste dont le nom porte son signe* (`["SN:", "…"]`) : la virgule compte derrière le signe, et la valeur
       finit à son guillemet si c'est celui du nom ; sinon (`["SN:", '4C53…', "vu"]`), tout part jusqu'à la fin du
-      champ. Cette virgule n'est pas une valeur : la case qui la suit se cache, quel que soit le signe du nom
-      (`["SN:",|4C53…`, `["SN->",|4C53…`). Un `;` finit le champ, là comme ailleurs (`["SN:",;4C53…` se lit).
+      champ. Cette virgule n'est pas une valeur : la case collée derrière elle se cache, quel que soit le signe du nom
+      (`["SN:",|4C53…`, `["SN->",|4C53…`). Un `;` finit le champ, là comme ailleurs (`["SN:",;4C53…` se lit). Un
+      groupe nommé, un `>` ou un `\` entre la virgule et le `|` la laissent lire (`["SN:", Some(|4C53…`,
+      `["SN:",>|4C53…` ; audit n° 23, A23-2).
     - *Les guillemets typographiques vides* (`SN: «» …`) se passent, comme les droits.
     - **L'ouvrant n'est jamais cherché devant le mot**, ni `{`, ni `*`, ni le `|` de sa case. La marque du champ d'avant
       peut l'avoir pris : le mot n'annoncerait plus au second nettoyage. Avec un `|` exigé devant, 2 lignes sur

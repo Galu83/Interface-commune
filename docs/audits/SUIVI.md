@@ -701,9 +701,9 @@ n° 20, à cause d'A22-2 seul. Sa lisibilité remonte à 10, sa fidélité (crit
 
 | Défaut | Classe, critère | Paquet | En bref | État |
 |---|---|---|---|---|
-| A21-4 (reste) | mineur, 6 | `journal/coeur` | derrière une flèche, la case d'une liste se lit encore (`["SN->",\|zorglub`, `["SN=>",\|zorglub`) ; d'un groupe ouvert devant un `\|`, seule la première case se cache (`"serial", (\|zorglub\| 4C530001234`), et cette cause n'est pas écrite | corrigé selon nous, commit b92bf2a : les deux se cachent (`une_liste_dont_le_nom_porte_son_signe_cache_sa_valeur`, `un_groupe_ouvert_devant_une_case_part_en_entier`) ; les causes sont dans `docs/MUTATIONS.md` |
-| A22-1 | mineur, 6 | `journal/coeur` | deux phrases trop absolues : un mot ordinaire « avec son signe » ne cache pas toujours la case (`\| **Clé** : \| absente \|`), et la valeur d'une liste ne finit à son guillemet que si c'est celui du nom | corrigé selon nous, dans le commit qui inscrit cet audit (`docs/SECURITE.md`, `docs/DECISIONS.md` n° 32) ; la première limite est tenue par un essai (`ce_qui_se_lit_encore_dans_un_tableau_ou_une_liste`) |
-| A22-2 | mineur, 5b | `journal/coeur` | dans `case_suivante`, `;`, `<`, `\` et la fin de la ligne n'ont aucun essai | corrigé selon nous, commit b92bf2a : `ce_qui_coupe_le_mot_de_la_case_ne_l_annonce_pas`, quatre lignes, chacune vue échouer sans son morceau |
+| A21-4 (reste) | mineur, 6 | `journal/coeur` | derrière une flèche, la case d'une liste se lit encore (`["SN->",\|zorglub`, `["SN=>",\|zorglub`) ; d'un groupe ouvert devant un `\|`, seule la première case se cache (`"serial", (\|zorglub\| 4C530001234`), et cette cause n'est pas écrite | fermé (suivi n° 23), par l'exécution ; correction : commit b92bf2a : les deux se cachent (`une_liste_dont_le_nom_porte_son_signe_cache_sa_valeur`, `un_groupe_ouvert_devant_une_case_part_en_entier`) ; les causes sont dans `docs/MUTATIONS.md` |
+| A22-1 | mineur, 6 | `journal/coeur` | deux phrases trop absolues : un mot ordinaire « avec son signe » ne cache pas toujours la case (`\| **Clé** : \| absente \|`), et la valeur d'une liste ne finit à son guillemet que si c'est celui du nom | fermé (suivi n° 23), par l'exécution ; correction : dans le commit qui inscrit cet audit (`docs/SECURITE.md`, `docs/DECISIONS.md` n° 32) ; la première limite est tenue par un essai (`ce_qui_se_lit_encore_dans_un_tableau_ou_une_liste`) |
+| A22-2 | mineur, 5b | `journal/coeur` | dans `case_suivante`, `;`, `<`, `\` et la fin de la ligne n'ont aucun essai | fermé (suivi n° 23), par l'exécution ; correction : commit b92bf2a : `ce_qui_coupe_le_mot_de_la_case_ne_l_annonce_pas`, quatre lignes, chacune vue échouer sans son morceau |
 
 Décisions de l'Atelier Master (28 déc.) :
 
@@ -718,3 +718,39 @@ Décisions de l'Atelier Master (28 déc.) :
 
 Remarques, non notées : R22-1 (les douze propriétés n'étaient pas nommées : elles le sont, `docs/MUTATIONS.md`), R22-2
 (le commentaire de `finit_par_un_point` a deux exceptions très improbables : il les dit, sans changer le code).
+
+## Vingt-troisième audit de suivi (28 déc., sur la branche `marque-collee` 8bf8957, diff cea7969..8bf8957)
+
+Rapport : `docs/audits/2026-12-28-suivi-23.md`. **À la hauteur** : A21-4, A22-1 et A22-2 sont fermés, par l'exécution.
+Deux défauts nouveaux, mineurs, restent ouverts. `journal/coeur` : 10 partout, 9,5 en fidélité (critère 6) ; les trois
+autres paquets, 10. Face au n° 20, la référence : aucun écart. Face au n° 22, pour information : essais (5b) +0,5. La
+branche s'intègre dans `main`, sans aucune ligne de code ni d'essai changée après 8bf8957.
+
+- **E1** : passée, par le relevé de `verifier-branche`, qui cite le commit et le verdict.
+- **E2** : passée, aucun défaut resté ouvert depuis deux audits.
+- **E3** : passée ; cet audit est inscrit dans « Relectures » de `docs/SECURITE.md`.
+- **E4** : non remesurée ; le diff n'ajoute ni fil, ni dépendance, ni état.
+
+| Défaut | Classe, critère | Paquet | En bref | État |
+|---|---|---|---|---|
+| A23-1 | mineur, 6 | `journal/coeur` | un groupe ouvert devant un `\|` se lit derrière un nom que `}` ou `*` ferme (`"**serial**", (\|zorglub\| 4C530001234`), alors que `docs/SECURITE.md` et un commentaire le disent caché ; cea7969 cachait la case, a66359f non | **ouvert** ; les documents sont bornés dans le commit qui inscrit cet audit ; restent le code (`numeros/derriere.rs:51-53` et `:67-69`), son commentaire (`:48-49`) et un essai |
+| A23-2 | mineur, 6 | `journal/coeur` | `["SN:", Some(\|zorglub`, `["SN:",>\|zorglub` et `["SN:",\\|zorglub` se lisent, a66359f les cachait ; « tous derrière un `;` » (`docs/MUTATIONS.md`) était donc faux | **ouvert** ; les documents sont bornés dans le même commit ; restent les essais (`ce_qui_se_lit_encore_dans_un_tableau_ou_une_liste`) |
+
+Décisions de l'Atelier Master (28 déc.) :
+
+- le verdict est gardé. L'auditeur signale deux classements discutables, chacun pouvant l'inverser ; tous deux sont
+  gardés :
+  - A23-1 reste en fidélité (critère 6), pas en solidité : même sorte qu'A19-1, A21-4 et A22-1, et `main` laissait déjà
+    lire ces lignes. Rien de ce qui est en service ne recule par lui ;
+  - A23-2 est un défaut à part, pas la suite d'A21-4 : les deux restes d'A21-4 inscrits au registre sont corrigés, et
+    seul l'auditeur ferme un défaut ;
+- le code d'A23-1, le commentaire et les essais attendent la prochaine branche qui touchera le nettoyage ; son audit de
+  suivi les jugera. Pas de branche ni d'audit exprès : ces écritures sont très improbables dans un vrai journal.
+
+Remarques, non notées : R23-1 (`S.N.\|ABCDEFGH` se lit, et un `/` collé part avec la valeur, `S.N./|ABCDEFGH` ; le
+commentaire de `finit_par_un_point` ne cite pas `\`) et R23-2 (`| Clé := > | absente |` et `| Clé ==> | absente |` se
+lisent, comme sur a66359f). Écrites dans `docs/SECURITE.md` ; le commentaire attend la même branche.
+
+**Version publique** : permise sur le code de 8bf8957, pour Windows, Linux et Mac, dès que `main` le contient et que son
+dernier commit est LIVRABLE (décision de l'Atelier Master, 28 déc.). Les conditions propres à chaque logiciel restent. Les
+projets le prennent à leur prochaine version ; aucune n'est à construire exprès.

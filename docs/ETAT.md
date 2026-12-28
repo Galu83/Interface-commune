@@ -21,10 +21,16 @@
   Pour un logiciel **Windows seul**, aussi sur 61c50d4, e0b8119, 0496eb5, b79493d, 9c259c4, 4ea380e, 6cbda06 et
   e77f8cb. Pas sur 437d348, fe61251, 9a349be, 922ff10 ni 539feb9. L'audit
   n° 20 juge **aa69836 « à la hauteur »** (intégré le 28 déc. : le secret d'une option, le numéro en groupe) ; **version
-  publique permise dessus**, Windows, Linux et Mac (Atelier Master, 28 déc.). L'audit n° 21 juge la branche
-  `marque-collee` 7435980 « pas à la hauteur » (A21-1 à A21-5, mineurs : textes et essais), le n° 22 cea7969 aussi, pour une
-  seule note (A22-2, un essai manquant ; A21-4 en partie, A22-1) : corrigé selon nous, l'audit n° 23 est attendu avant
-  de l'intégrer.
+  publique permise dessus**, Windows, Linux et Mac (Atelier Master, 28 déc.). Puis la branche
+  `marque-collee` (ce qui entoure un mot annonceur) : « pas à la hauteur » aux n° 21 et 22, **« à la hauteur » au n° 23 sur
+  8bf8957**, intégrée le 28 déc. avec ce code ; **version publique permise dessus**, Windows, Linux et Mac.
+- **À faire dans la prochaine branche qui touchera le nettoyage** (audit n° 23, deux défauts mineurs ouverts ; pas de
+  branche exprès, Atelier Master, 28 déc.) :
+  - A23-1 : un groupe ouvert devant un `|` se lit derrière un nom que `}` ou `*` ferme : le code
+    (`journal/coeur/src/nettoyage/numeros/derriere.rs:51-53` et `:67-69`), son commentaire (`:48-49`) et un essai ;
+  - A23-2 : `["SN:", Some(|zorglub`, `["SN:",>|zorglub` et `["SN:",\|zorglub`, dans l'essai
+    `ce_qui_se_lit_encore_dans_un_tableau_ou_une_liste` (ou les cacher) ;
+  - R23-1 : le commentaire de `finit_par_un_point` ne cite pas `\`.
 - **Le volet qui ne s'ouvrait plus au clic gauche** (C-146, signalé par KVMSoft sur 9c259c4, 18 déc.) :
   corrigé en b79493d, complété en 61c50d4, puis en c134f8f pour l'ouverture par le logiciel ; A14-1, A14-2 et
   A15-1 sont fermés. KVMSoft relit le journal de sa première version avec la correction (« réduit en pleine mise

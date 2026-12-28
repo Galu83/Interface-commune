@@ -789,10 +789,13 @@ l'audit de suivi n° 21 (sa section 6) :
 - la virgule d'une liste dont le nom porte son signe compte maintenant, et un `|` ou un `;` finissait aussitôt le
   champ (`["SN:",|zorglub`, `["SN:",;zorglub`). Derrière `|`, corrigé en 301f3e6 pour un signe sans flèche ;
   derrière une flèche (`["SN->",|zorglub`), en b92bf2a ; derrière `;`, c'est une limite écrite
-  (`docs/SECURITE.md`) ;
+  (`docs/SECURITE.md`). Cela ne vaut que si rien, ou des signes ordinaires, sépare la virgule du `|` :
+  `["SN:", Some(|zorglub`, `["SN:",>|zorglub` et `["SN:",\|zorglub` se lisent encore, un recul face à a66359f
+  (audit de suivi n° 23, A23-2, ouvert) ;
 - la case derrière la virgule d'une liste se cachait seule, même quand un groupe s'ouvrait devant elle : la suite du
   groupe se lisait (`"serial", (|zorglub| 4C530001234`, trouvé par l'audit de suivi n° 22). a66359f cachait tout le
-  champ. Corrigé en b92bf2a.
+  champ. Corrigé en b92bf2a, sauf derrière un nom que `}` ou `*` ferme (`"**serial**", (|zorglub| 4C530001234`) : b92bf2a
+  y laisse lire toute la ligne, comme a66359f, quand cea7969 cachait la case (audit n° 23, A23-1, ouvert).
 
 Sur 301f3e6, avec les mêmes graines : 218 747 mieux cachées, **143 moins bien** ; avec les formes des essais,
 16 015 mieux, **2 moins bien** ; aucune ne change au second nettoyage.
@@ -850,9 +853,12 @@ Le nettoyage de b92bf2a, avec les mêmes graines :
   bien** ;
 - face à cea7969 : 249 mieux cachées, aucune moins bien ; avec les formes des essais, aucune ne change ;
 - aucune ligne ne change au second nettoyage ;
-- sur 199 920 listes et groupes écrits de toutes les façons (le mot, son signe, son guillemet, sa virgule, ce qui
-  précède la valeur) : face à a66359f, 88 855 mieux cachés et 3 600 moins bien, tous derrière un `;` (la limite
-  écrite) ; face à cea7969, 26 700 mieux, aucun moins bien.
+- sur 199 920 listes et groupes (le mot, son signe, son guillemet, sa virgule, ce qui précède la valeur) : face à
+  a66359f, 88 855 mieux cachés et 3 600 moins bien, tous derrière un `;` (la limite écrite) ; face à cea7969,
+  26 700 mieux, aucun moins bien. **Ces chiffres ne valent que pour ces lignes-là** : aucun nom n'y est fermé par `}` ou
+  `*`, et rien n'y est nommé devant un groupe. Sur 2 200 000 autres listes, groupes et tableaux, l'audit de suivi n° 23
+  en trouve 1 322 moins bien qu'à cea7969 (A23-1, et l'option suivie d'un groupe vide) et 33 702 moins bien qu'à a66359f
+  (`;`, et A23-2).
 
 Mutations des lignes changées depuis cea7969, sur b92bf2a : 11 essayées, 2 ne compilent pas, 9 vues. Propriétés du
 journal : les douze nommées plus haut, 5 000 000 de cas chacune, toutes vertes.
