@@ -1017,6 +1017,17 @@ fn derriere_un_nom_trop_long_pour_etre_relu_la_valeur_part() {
     ]);
 }
 
+/// Un chemin d'Unix pris dans un chemin sans lecteur garde sa propre fin, même quand son début est trop
+/// loin pour être relu (`RELUES`, 1 024 lettres).
+#[test]
+fn un_chemin_d_unix_trop_long_pour_etre_relu_garde_sa_fin() {
+    let ligne = |k| format!(r#"'x\y\z@/tmp/{} "Zorglub"/y : refus"#, "n".repeat(k));
+    verifier(&[
+        (&ligne(10), "<chemin> : refus"),
+        (&ligne(1100), "<chemin> : refus"),
+    ]);
+}
+
 /// La fin qui se lit encore d'un chemin d'Unix ou de son adresse, forme par forme (la même liste).
 #[test]
 fn la_fin_qui_se_lit_encore_d_un_chemin_d_unix() {

@@ -346,6 +346,7 @@ fn dernier_dossier(c: &[char], i: usize, fin_lue: usize) -> usize {
     }
     let bout = fin(c, fin_lue);
     if (i..fin_lue).any(|j| commence_d_unix(c, j)) {
+        // Ne sert qu'au-delà de [`RELUES`] : plus près, la relecture retrouve ce chemin d'Unix.
         bout.max(fin_d_unix(c, i))
     } else if (i..fin_lue).any(|j| racine_d_unix(c, j)) || separateurs(c, fin_lue, bout) > 0 {
         bout
