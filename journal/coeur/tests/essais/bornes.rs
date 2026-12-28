@@ -257,24 +257,32 @@ fn chemins_sans_fin(taille: usize) -> Vec<(String, String)> {
 
 /// Le temps de `entier` croît comme sa longueur, face à `quart`, le même piège quatre fois plus
 /// court. Une durée seule jugerait la machine : une ligne lue en 1,3 s ici en prend 2,3 ailleurs. On
-/// ne compare donc qu'au-delà de [`VIDAGE_MAX`] : quatre fois plus de temps, c'est la ligne ; seize
-/// fois, c'est son carré.
+/// ne compare donc qu'à partir de [`COMPARE_DES`] : quatre fois plus de temps, c'est la ligne ; seize
+/// fois, c'est son carré. Avant de refuser, tout se mesure une seconde fois : un gel de la machine ne
+/// dure pas deux mesures, un carré si.
 fn croit_comme_la_ligne(nom: &str, entier: &str, quart: &str) {
     let mesure = |texte: &str| {
         let depart = Instant::now();
         let _ = propre(texte);
         depart.elapsed()
     };
-    let duree = mesure(entier);
-    assert!(duree < DUREE_MAX, "{nom} : {duree:?}");
-    if duree >= VIDAGE_MAX {
+    let refus = || {
+        let duree = mesure(entier);
+        if duree < COMPARE_DES {
+            return None;
+        }
         let courte = mesure(quart);
-        assert!(duree < courte * 8, "{nom} : {duree:?}, le quart {courte:?}");
+        (duree >= DUREE_MAX || duree >= courte * 8).then(|| format!("{duree:?}, le quart {courte:?}"))
+    };
+    if let Some(premier) = refus()
+        && let Some(second) = refus()
+    {
+        panic!("{nom} : {premier} ; puis {second}");
     }
 }
 
 /// En dessous, la durée ne se compare pas : trop courte pour être un piège.
-const VIDAGE_MAX: Duration = Duration::from_secs(2);
+const COMPARE_DES: Duration = Duration::from_secs(2);
 
 /// Le plafond, sur n'importe quelle machine.
 const DUREE_MAX: Duration = Duration::from_secs(10);

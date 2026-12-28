@@ -272,9 +272,9 @@ par `verifier-branche`.
       20 s) et `un_vidage_d_octets_ne_traine_pas` (`tests/essais/bornes.rs`), plus serrée.
       **Depuis le 28 déc.**, cette borne juge la croissance, plus la machine : une ligne de `n°`
       lue en 1,3 s sur un PC en prenait 2,3 sur une machine de GitHub, et l'essai échouait. Au-delà
-      de 2 s (`VIDAGE_MAX`), la ligne est comparée au même piège quatre fois plus court : plus de
+      de 2 s (`COMPARE_DES`), la ligne est comparée au même piège quatre fois plus court : plus de
       huit fois son temps est refusé (la ligne en demande quatre, son carré seize) ; 10 s
-      (`DUREE_MAX`) le sont toujours. Vu échouer avec un travail au carré (18 fois) et avec la
+      (`DUREE_MAX`) le sont toujours, et un refus se mesure deux fois (un gel ne dure pas). Vu échouer avec un travail au carré (18 fois) et avec la
       borne de relecture retirée (`RELUES`, 14 fois).
     - **Un module d'essais dans `adresses.rs`** : le compte des paires lues a besoin des
       fonctions privées `depart_de_paires` et `suite_de_paires` ; comme pour `caches.rs`, ces
