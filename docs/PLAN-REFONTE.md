@@ -188,7 +188,7 @@ l'Atelier Master.
 ## 6. Les conditions de bascule (méthode, §5, étape 4)
 
 On bascule les logiciels sur la nouvelle version seulement quand **toutes** ces conditions sont
-remplies, chacune vérifiée et notée dans `docs/ETAT.md` :
+remplies, chacune vérifiée et notée dans `docs/ETAT.md` (le relevé d'avant : `docs/HISTORIQUE.md`) :
 
 1. **Chaque comportement passe** dans la nouvelle version : les 144 lignes de `COMPORTEMENTS.md`,
    chacune par son essai (138 automatiques sur le PC sans fenêtre, 4 en vérification GitHub, 2 à
