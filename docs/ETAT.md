@@ -3,8 +3,9 @@
 ## En bref
 
 Bibliothèque commune d'interface. La refonte a basculé sur `main` (15 déc., 95e7116) ; `refonte` ne
-reçoit plus rien. Version publique Windows permise sur 5aebbfc4 (audit de suivi n° 23, à la
-hauteur) ; les conditions propres à chaque logiciel restent. Restent surtout : le passage des logiciels, le lecteur d'écran et le tour des fenêtres.
+reçoit plus rien. Version publique permise sur 5aebbfc4 pour Windows, Linux et Mac (audit de suivi
+n° 23, à la hauteur) ; les conditions propres à chaque logiciel restent. À faire surtout : le passage
+des logiciels, le lecteur d'écran et le tour des fenêtres.
 L'ancien texte : `docs/HISTORIQUE.md`.
 
 ## Points ouverts
@@ -15,8 +16,8 @@ L'ancien texte : `docs/HISTORIQUE.md`.
 - **A23-1** : groupe ouvert devant `|`, derrière un nom fermé par `}` ou `*`
   (`journal/coeur/src/nettoyage/numeros/derriere.rs`, avec un essai). **A23-2** : `["SN:", Some(|zorglub`,
   `["SN:",>|zorglub`, `["SN:",\|zorglub`, à cacher ou à noter comme lisibles. Remarques R23-1
-  (commentaire de `finit_par_un_point`) et R23-2 (`| Clé := > |`, `| Clé ==> |` lisibles), et le **plafond de `bornes.rs`** : à la prochaine branche qui
-  touchera le nettoyage, pas de branche exprès.
+  (commentaire de `finit_par_un_point`) et R23-2 (`| Clé := > |`, `| Clé ==> |` lisibles), et le
+  **plafond de `bornes.rs`** : à la prochaine branche qui touchera le nettoyage, pas de branche exprès.
   Détail : `docs/audits/2026-12-28-suivi-23.md` ; `docs/HISTORIQUE.md`, « A23-1 ».
 - **Volet qui ne s'ouvrait pas** (C-146) : corrigé selon nous et fermé par l'audit ; reste KVMSoft à
   relire le journal de sa première version avec le correctif.
@@ -33,8 +34,9 @@ L'ancien texte : `docs/HISTORIQUE.md`.
 - **Lecteur d'écran** (C8) : activer `accesskit` d'eframe. Étape 1 faite (boutons sensibles, C-145,
   VB-46). Avant la suite : chaque logiciel prend la version jugée et marque ses contrôles
   (`MIGRATION.md`, « Les boutons sensibles »). Puis : activer ici, licences, taille de l'exe, essai
-  d'un vrai lecteur (il doit pouvoir activer un bouton sensible, sinon revoir) ; à l'étape 4, essayer « Annuler » avec lui ; accord écrit de l'Atelier Master en
-  fin d'étape 5 (l'ancien texte n'en comptait que trois : à confirmer).
+  d'un vrai lecteur (étape 4 : il doit pouvoir activer un bouton sensible ; essayer aussi « Annuler »),
+  accord écrit de l'Atelier Master en fin d'étape 5. Le découpage en cinq étapes est celui de la
+  proposition acceptée le 16 déc. ; l'historique, plus ancien, en compte trois.
   Détail : `docs/HISTORIQUE.md`, « le lecteur d'écran ».
 - **Image « Conserver »** (I-4) : la carte dépend de l'heure réelle ; à trancher par l'Atelier Master.
   Détail : `docs/HISTORIQUE.md`, « I-4 ».
@@ -46,8 +48,8 @@ L'ancien texte : `docs/HISTORIQUE.md`.
 ## Limites et interdictions
 
 - `accesskit` reste désactivé et VB-45 en place jusqu'à l'accord écrit de l'Atelier Master.
-- **Linux et Mac : l'interdiction de version publique reste** (consigne de l'Atelier). `SUIVI.md`,
-  n° 23, les dit permises : à faire confirmer avant toute version.
+- **Aucune version publique sur 437d348** ni, sous Linux ou Mac, sur les commits d'avant
+  (`docs/audits/SUIVI.md`, 27 déc.).
 - Un défaut d'audit n'est fermé que par l'auditeur ; ici : « corrigé selon nous, commit X ».
 - `un_chemin_sans_fin_ne_traine_pas` rouge en CI : lire les durées, une seule relance au plus.
 - Une image de référence ne se refait que sur décision écrite (`COMPORTEMENTS.md`, C-115).
