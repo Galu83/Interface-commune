@@ -651,7 +651,7 @@ fn l_erreur_derriere_un_nom_de_windows_aux_barres_d_unix_se_lit() {
             r"%APPDATA%\… : disque plein",
         ),
         (
-            "//nas/C$/Users/zorglub/Mon Dossier/Clé : disque plein",
+            "//nas/C$/Users/exemple/Mon Dossier/Clé : disque plein",
             "<réseau> : disque plein",
         ),
         (

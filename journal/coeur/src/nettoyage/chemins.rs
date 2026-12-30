@@ -151,7 +151,7 @@ fn barres(c: &[char], i: usize) -> usize {
 /// dossier d'Unix y commence, même derrière une adresse (`nom@nas:/home/…`) ou pris par la règle du
 /// réseau (`//run/user/…`). Trop long pour être relu, il l'est. Et derrière la fin d'un nom de Windows
 /// (`C:\x /run/user/1000/…:001/x`), c'est lui qui a pris la suite. Derrière une variable
-/// (`%APPDATA%/x`) ou un partage caché (`//nas/C$/Users/x`), le nom reste de Windows.
+/// (`%APPDATA%/x`) ou un partage caché (`//nas/C$/Users/exemple`), le nom reste de Windows.
 pub(super) fn d_unix(c: &[char], debut: usize, i: usize, adresse: bool) -> bool {
     let commence = |j: usize| {
         // Dans cet ordre : compter une suite de barres à chacune de ses barres serait long.
