@@ -16,8 +16,8 @@ L'ancien texte : `docs/HISTORIQUE.md`.
 - **A23-1** : groupe ouvert devant `|`, derrière un nom fermé par `}` ou `*`
   (`journal/coeur/src/nettoyage/numeros/derriere.rs`, avec un essai). **A23-2** : `["SN:", Some(|zorglub`,
   `["SN:",>|zorglub`, `["SN:",\|zorglub`, à cacher ou à noter comme lisibles. Remarques R23-1
-  (commentaire de `finit_par_un_point`) et R23-2 (`| Clé := > |`, `| Clé ==> |` lisibles), et le
-  **plafond de `bornes.rs`** : à la prochaine branche qui touchera le nettoyage, pas de branche exprès.
+  (commentaire de `finit_par_un_point`) et R23-2 (`| Clé := > |`, `| Clé ==> |` lisibles) : à la
+  prochaine branche qui touchera le nettoyage, pas de branche exprès.
   Détail : `docs/audits/2026-12-28-suivi-23.md` ; `docs/HISTORIQUE.md`, « A23-1 ».
 - **Volet qui ne s'ouvrait pas** (C-146) : corrigé selon nous et fermé par l'audit ; reste KVMSoft à
   relire le journal de sa première version avec le correctif.

@@ -314,8 +314,8 @@ fn croit_comme_la_ligne(nom: &str, entier: &str, quart: &str) {
 /// En dessous, la durée ne se compare pas : trop courte pour être un piège.
 const COMPARE_DES: Duration = Duration::from_secs(2);
 
-/// Le plafond, sur n'importe quelle machine.
-const DUREE_MAX: Duration = Duration::from_secs(10);
+/// Le plafond, sur n'importe quelle machine : la plus lente de GitHub vue ici a mis 13,1 s.
+const DUREE_MAX: Duration = Duration::from_secs(20);
 
 #[test]
 fn un_plantage_au_texte_sans_fin_ne_traine_pas() {

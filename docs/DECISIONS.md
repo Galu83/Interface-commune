@@ -274,9 +274,11 @@ par `verifier-branche`.
       **Depuis le 28 déc.**, cette borne juge la croissance, plus la machine : une ligne de `n°`
       lue en 1,3 s sur un PC en prenait 2,3 sur une machine de GitHub, et l'essai échouait. Au-delà
       de 2 s (`COMPARE_DES`), la ligne est comparée au même piège quatre fois plus court : plus de
-      huit fois son temps est refusé (la ligne en demande quatre, son carré seize) ; 10 s
-      (`DUREE_MAX`) le sont toujours, et un refus se mesure deux fois (un gel ne dure pas). Vu échouer, avant cette seconde mesure, avec un travail au carré (18 fois) et avec la
-      borne de relecture retirée (`RELUES`, 14 fois).
+      huit fois son temps est refusé (la ligne en demande quatre, son carré seize) ; 20 s
+      (`DUREE_MAX`) le sont toujours, et un refus se mesure deux fois (un gel ne dure pas). Le plafond
+      était de 10 s jusqu'au 30 déc. : une machine de GitHub, près de deux fois plus lente pour toutes
+      les suites, a mis 13,1 s, soit 4,5 fois le quart. Vu échouer, avant cette seconde
+      mesure, avec un travail au carré (18 fois) et avec la borne de relecture retirée (`RELUES`, 14 fois).
     - **Un module d'essais dans `adresses.rs`** : le compte des paires lues a besoin des
       fonctions privées `depart_de_paires` et `suite_de_paires` ; comme pour `caches.rs`, ces
       essais sont dans le fichier, sous `#[cfg(test)]`.
