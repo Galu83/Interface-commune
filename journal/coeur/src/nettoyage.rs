@@ -198,7 +198,7 @@ fn morceau_d_un_nom(c: &[char], i: usize, valeur: Valeur, trouves: &[Morceau]) -
         let devant = entre(c, m.debut, i);
         // Le serveur lui-même (`\\S/N AB12`) n'est le dossier de personne ; d'un chemin sans lecteur,
         // rien ne dit où il finit. Un chemin d'Unix avale la phrase qui le suit : l'annonceur peut en
-        // venir (`/home/x/{"key": "…"}`, `/home/x/y --api-key: …`, `file:///data/x --api-key: …`),
+        // venir (`/home/<x>/{"key": "…"}`, `/home/<x>/y --api-key: …`, `file:///data/x --api-key: …`),
         // et la valeur aussi (`file:///data/usb-serial 1000 : …`).
         let serveur = m.neuf == marques::RESEAU && devant.iter().all(|x| separe(*x));
         let sans_lecteur = m.neuf.ends_with(marques::CHEMIN);

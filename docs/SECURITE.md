@@ -189,16 +189,16 @@ Dit franchement :
     - *en entier*, un chemin hors des dossiers de `RACINES` : `/usr/x`, `/etc/x` (sauf
       `/etc/NetworkManager`), `/dev/x` (sauf les dossiers de `RACINES` : `/dev/disk/by-…`,
       `/dev/mapper`…), `/proc/x`, `/sys/x`, et tout dossier posé à la racine du disque (`/donnees/x`), même s'il mène à un profil
-      (`/usr/home/nom`, `/System/Volumes/Data/Users/nom` d'un Mac), et même s'il porte le nom d'un
+      (`/usr/home/<nom>`, `/System/Volumes/Data/Users/<nom>` d'un Mac), et même s'il porte le nom d'un
       disque, d'un appareil ou d'un réseau : `/dev/vg-nom/x`, `/dev/cu.nom`, `/etc/wireguard/nom.conf`,
       `/etc/wpa_supplicant/x`, `/etc/cups/ppd/nom.ppd` ;
     - *en entier*, un chemin écrit sans aucun `/` : une unité de systemd
       (`run-media-nom-Disque.mount`, `dev-disk-by\x2dlabel-Disque.device`), l'écriture à deux-points d'un Mac
       (`Macintosh HD:Users:nom:x`), le nom d'un partage seul (`mtp:host=Telephone_de_nom`) ;
-    - *en entier*, un chemin dont les `/` sont codés (`%2Fhome%2Fnom`), ou dont le premier dossier connu est
+    - *en entier*, un chemin dont les `/` sont codés (`%2Fhome%2F<nom>`), ou dont le premier dossier connu est
       suivi d'un blanc (`/tmp/ x/y`, `/home/ x/y`) : c'est la phrase qui reprend ;
-    - *en entier*, un dossier connu collé à une lettre ou à un chiffre : `mot/home/x`, `mot//tmp/x`,
-      `-I/home/x`, `-L/tmp/x`, ou la couleur d'un terminal (`[32m/home/x`) ;
+    - *en entier*, un dossier connu collé à une lettre ou à un chiffre : `mot/home/<x>`, `mot//tmp/x`,
+      `-I/home/<x>`, `-L/tmp/x`, ou la couleur d'un terminal (`[32m/home/<x>`) ;
     - *la fin*, derrière un blanc, d'une adresse qui n'a pas trois `/` :
       `file://localhost/media/nom/Mon Disque/x` devient `<adresse> Disque/x` (`file:///media/nom/Mon Disque/x`
       part en entier, sous tout dossier) ; et de `file:///D%3a/Mon Disque/x`, `file:////nas/Mon Disque/x` et
@@ -213,16 +213,16 @@ Dit franchement :
       une racine d'Unix collée à un mot dans un chemin de Windows (`a\b/tmp/x 10:30:00 y`) ou derrière une
       variable de Windows (`%TEMP%/var/x 10:30:00 y`) ;
     - à l'inverse, **un chemin d'Unix emporte la phrase qui le suit** jusqu'à un `:` et un blanc, dès qu'un `/`
-      vient plus loin, même derrière un guillemet : `{"chemin":"/home/nom/x","erreur":"lecture/écriture"}`
+      vient plus loin, même derrière un guillemet : `{"chemin":"/home/<nom>/x","erreur":"lecture/écriture"}`
       devient `{"chemin":"%USERPROFILE%\…"}`. Rien ne se lit de trop ; c'est l'erreur qui manque. Un chemin de
       Windows qui contient une racine d'Unix derrière un signe fait de même (`C:\Mes docs (a)/tmp/x:12 panne`
       devient `C:\…`) ;
     - *la fin*, d'après les mêmes règles, d'un dossier d'Unix derrière une lettre seule et `:` :
-      `a:/tmp/x <Nom>/y` se lit comme sur le lecteur `a:` de Windows, et `-v /data/a:/home/nom/x 10:30:00 y`
+      `a:/tmp/x <Nom>/y` se lit comme sur le lecteur `a:` de Windows, et `-v /data/a:/home/<nom>/x 10:30:00 y`
       (un dossier donné à un conteneur) devient `-v /data/%USERPROFILE%\…:30:00 y`. Rien ne dit lequel des
       deux c'est ;
     - *la fin*, derrière `:` et un blanc, de deux assemblages où le mot annonceur n'annonce rien de plus :
-      « n° » collé à un dossier (`/home/nom | n°/x.txt\/Mon Disque: numéro`), et « S/N » ou « série » devant une
+      « n° » collé à un dossier (`/home/<nom> | n°/x.txt\/Mon Disque: numéro`), et « S/N » ou « série » devant une
       parenthèse ou un crochet (le point suivant). Avant que le chemin d'Unix parte en entier, un autre
       mot annonceur de la ligne cachait parfois cette fin, par hasard ;
   - derrière « S/N », « SN », « serial » ou un autre mot qui annonce toujours, derrière une option, et derrière
@@ -307,8 +307,8 @@ Dit franchement :
     (`C:\Users\exemple\api-key: secret`), ou une adresse (`nas-serial.example.com : ABC`,
     `https://…/x?key: secret`), une variable (`%ZORG%\api-key: secret`), un appareil de Windows
     (`\Device\x\api-key: secret`) ou un appareil (`hid#zorg-serial: ABC`). Un chemin d'Unix, seulement si
-    le mot est dans le nom lui-même, sans blanc (`/home/nom/x/api-key: secret`, `file:///data/Clé: secret`),
-    même si un dossier d'avant a un `:` (`/home/nom/a.rs:12:5/api-key: secret`), ou si un chemin de Windows
+    le mot est dans le nom lui-même, sans blanc (`/home/<nom>/x/api-key: secret`, `file:///data/Clé: secret`),
+    même si un dossier d'avant a un `:` (`/home/<nom>/a.rs:12:5/api-key: secret`), ou si un chemin de Windows
     écrit avant lui l'a pris (`C:\x.txt vers /tmp/x/api-key: secret`). **Le secret d'une option se cache**
     derrière ces noms comme ailleurs (le point « un secret derrière un mot qui n'annonce pas un numéro » et ses
     exceptions). Se lit donc :
@@ -319,10 +319,10 @@ Dit franchement :
     - derrière un chemin sans lecteur, de Windows ou d'Unix, caché en `<chemin>` : `Documents\x\Clé : disque plein`,
       `/media/x/Clé : disque plein`, `/var/lib/x/id.key : accès refusé`. Rien ne dit si le mot est un nom ou
       la phrase que le chemin a avalée ;
-    - derrière un chemin d'Unix, s'il a un blanc, où que ce soit (`/home/nom/Mon Dossier/Clé : disque plein`),
-      ou un signe dans son dernier nom (`/home/nom/api+key : refus`). Un nom du réseau dont le serveur
+    - derrière un chemin d'Unix, s'il a un blanc, où que ce soit (`/home/<nom>/Mon Dossier/Clé : disque plein`),
+      ou un signe dans son dernier nom (`/home/<nom>/api+key : refus`). Un nom du réseau dont le serveur
       s'appelle comme un dossier d'Unix en est un (`//media/films/Mon Dossier/Clé : disque plein`), et une
-      adresse où un tel dossier ou un `|` s'écrit aussi (`https://…/home/x?key: refus`,
+      adresse où un tel dossier ou un `|` s'écrit aussi (`https://…/home/<x>?key: refus`,
       `https://…/a|key: refus`) ;
     - derrière tout nom, si un blanc, `,`, `;` ou `(` précède ce mot (`D:\Ma Clé : disque plein`), si
       l'erreur a un code de quatre chiffres dans ses trois premiers mots (`D:\key : erreur 1920` ;
@@ -900,7 +900,7 @@ Les racines `/run`, `/tmp`, `/srv`, `/opt`, `/var` et `/private`, et les racines
      arrête le chemin, et sa suite se lit. *Corrigé* (`d36e904`), fermé par l'audit n° 17 : un chemin d'Unix a sa propre fin,
      `fin_d_unix`. Essais `un_chemin_d_unix_aux_signes_dans_un_nom_disparait` et
      `une_racine_ecrite_a_l_envers_garde_les_regles_de_windows`.
-  2. *Moyen* (A16-2). Un dossier au nom inhabituel (`/tmp/[Zorglub]/x`, `/home/_zorglub/x`) laisse lire le
+  2. *Moyen* (A16-2). Un dossier au nom inhabituel (`/tmp/[Zorglub]/x`, `/home/<_zorglub>/x`) laisse lire le
      chemin entier ; d'autres écritures (`~zorglub/x`, `$HOME/…`, un chemin relatif à `/`, `file://localhost/…`
      à espace) se lisent sans que ce soit écrit. *Corrigé* (`d36e904`), fermé par l'audit n° 17 : le chemin entier part.
      Essais `un_chemin_d_unix_au_nom_qui_commence_par_un_signe_disparait` et

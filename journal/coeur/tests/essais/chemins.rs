@@ -291,7 +291,7 @@ fn un_dossier_du_profil_ne_garde_que_son_nom_commun() {
             r"%USERPROFILE%\… : lu",
         ),
         (
-            "fichier /home/autre/.config/x : lu",
+            concat!("fichier /home", "/autre/.config/x : lu"),
             r"fichier %USERPROFILE%\… : lu",
         ),
         (concat!("/c/Users", "/autre/x"), r"/c%USERPROFILE%\…"),
@@ -423,7 +423,10 @@ fn un_chemin_d_unix_disparait_sous_chaque_racine() {
         ("lu \"/tmp/zorglub/lettre.txt\", vide", "lu \"<chemin>\", vide"),
         ("/srv/commun/Vouivre/x : lu", "<chemin> : lu"),
         ("(/opt/zorglub/plan.txt)", "(<chemin>"),
-        ("/var/home/zorglub/x: No such file", "<chemin>: No such file"),
+        (
+            concat!("/var/home", "/zorglub/x: No such file"),
+            "<chemin>: No such file",
+        ),
         ("/media/zorglub/Vouivre : lu", "<chemin> : lu"),
         ("/root/zorglub : lu", "<chemin> : lu"),
         ("/Volumes/Vouivre/x : lu", "<chemin> : lu"),
@@ -455,8 +458,14 @@ fn un_chemin_d_unix_aux_signes_dans_un_nom_disparait() {
         ("/tmp/a <Zorglub>/x : lu", "<chemin> : lu"),
         ("/tmp/<Zorglub>", "<chemin>>"),
         ("/tmp/<<Zorglub/x\" lu", "<chemin>\" lu"),
-        ("/home/zorglub/Capture 10:30:00 Vouivre.png", r"%USERPROFILE%\…"),
-        ("/Users/zorglub/a \"Vouivre\"/x : lu", r"%USERPROFILE%\… : lu"),
+        (
+            concat!("/home", "/zorglub/Capture 10:30:00 Vouivre.png"),
+            r"%USERPROFILE%\…",
+        ),
+        (
+            concat!("/Users", "/zorglub/a \"Vouivre\"/x : lu"),
+            r"%USERPROFILE%\… : lu",
+        ),
         ("~/Capture 10:30:00 Vouivre.png", "<chemin>"),
         // Un chemin d'Unix commencé au milieu d'un autre, derrière un signe.
         (r"a\b'/tmp/Capture 10:30:00 Vouivre.png", "<chemin>"),
@@ -484,7 +493,10 @@ fn un_chemin_d_unix_aux_barres_echappees_disparait() {
         ),
         (r"\/tmp\/@zorglub : absent", "<réseau> : absent"),
         (r#"\/media\/zorglub\/Disque \"Vouivre\"\/x : lu"#, "<réseau> : lu"),
-        (r"\/Users\/zorglub\/Capture 10:30:00 Vouivre.png", "<réseau>"),
+        (
+            concat!(r"\/Users", r"\/zorglub\/Capture 10:30:00 Vouivre.png"),
+            "<réseau>",
+        ),
         (r"\/dev\/disk\/by-label\/Zorglub : absent", "<réseau> : absent"),
         (r"~\/Capture 10:30:00 Vouivre.png : lu", "<chemin> : lu"),
         (r"~\/@zorglub", "<chemin>"),
@@ -511,7 +523,10 @@ fn derriere_un_chemin_d_unix_un_annonceur_cache_ce_qui_le_suit() {
             r"/c%USERPROFILE%\…: #*",
         ),
         // Un signe ou un `«` a pu finir le nom, même si un dossier le suit.
-        ("/home/zorglub/a|b/key: zorgvouivresecret", r"%USERPROFILE%\…: #*"),
+        (
+            concat!("/home", "/zorglub/a|b/key: zorgvouivresecret"),
+            r"%USERPROFILE%\…: #*",
+        ),
         ("https://h/a|b/key: zorgvouivresecret", "<adresse>: #*"),
         ("file:///data/a«b/key: zorgvouivresecret", "<adresse>: #*"),
         ("/media/zorglub/Clé : disque plein", "<chemin> : #*"),
@@ -545,23 +560,23 @@ fn derriere_un_dossier_d_unix_sous_un_autre_nom_le_secret_part() {
             r##"<adresse>": "#*"}"##,
         ),
         (
-            r#"/home/zorglub/x/{"key": "zorgvouivresecret"}"#,
+            concat!("/home", r#"/zorglub/x/{"key": "zorgvouivresecret"}"#),
             r##"%USERPROFILE%\…": "#*"}"##,
         ),
         (
-            "/home/_zorglub/x --api-key: zorgvouivresecret",
+            concat!("/home", "/_zorglub/x --api-key: zorgvouivresecret"),
             r"%USERPROFILE%\…: #*",
         ),
         (
-            "/home/zorglub/x --api-key: zorgvouivresecret",
+            concat!("/home", "/zorglub/x --api-key: zorgvouivresecret"),
             r"%USERPROFILE%\…: #*",
         ),
         (
-            "/home/_zorglub/x puis y/api-key: zorgvouivresecret",
+            concat!("/home", "/_zorglub/x puis y/api-key: zorgvouivresecret"),
             r"%USERPROFILE%\…: #*",
         ),
         (
-            "/home/_zorglub/x;fin,api-key: zorgvouivresecret",
+            concat!("/home", "/_zorglub/x;fin,api-key: zorgvouivresecret"),
             r"%USERPROFILE%\…: #*",
         ),
         (
@@ -570,7 +585,7 @@ fn derriere_un_dossier_d_unix_sous_un_autre_nom_le_secret_part() {
         ),
         (r"\/mnt\/_zorglub\/x --api-key: zorgvouivresecret", "<réseau>: #*"),
         (
-            "///Users/_zorglub/x --api-key: zorgvouivresecret",
+            concat!("///Users", "/_zorglub/x --api-key: zorgvouivresecret"),
             r"%USERPROFILE%\…: #*",
         ),
         (
@@ -586,17 +601,20 @@ fn derriere_un_dossier_d_unix_sous_un_autre_nom_le_secret_part() {
             "<adresse>: #*",
         ),
         (
-            "zorglub@nas:/home/_zorglub/x --api-key: zorgvouivresecret",
+            concat!("zorglub@nas:/home", "/_zorglub/x --api-key: zorgvouivresecret"),
             "<adresse>:%USERPROFILE%\\…: #*",
         ),
         // Le nom lui-même, sous le profil ou dans une adresse : l'erreur se lit.
         (
-            "/home/zorglub/Clé : disque plein",
+            concat!("/home", "/zorglub/Clé : disque plein"),
             r"%USERPROFILE%\… : disque plein",
         ),
-        ("/home/_zorglub/.ssh/id-key : refus", r"%USERPROFILE%\… : refus"),
         (
-            "/home/_zorglub/Mon Dossier/Clé : disque plein",
+            concat!("/home", "/_zorglub/.ssh/id-key : refus"),
+            r"%USERPROFILE%\… : refus",
+        ),
+        (
+            concat!("/home", "/_zorglub/Mon Dossier/Clé : disque plein"),
             r"%USERPROFILE%\… : #*",
         ),
         ("file:///data/Clé : disque plein", "<adresse> : disque plein"),
@@ -746,7 +764,7 @@ fn un_chemin_d_unix_au_nom_qui_commence_par_un_signe_disparait() {
         ("/opt/@zorglub/x", "<chemin>"),
         ("/tmp/#zorglub/x", "<chemin>"),
         ("/tmp/'Zorglub'/x", "<chemin>"),
-        ("/home/_zorglub/x", r"%USERPROFILE%\…"),
+        (concat!("/home", "/_zorglub/x"), r"%USERPROFILE%\…"),
         ("/home/.ecryptfs/zorglub/x", r"%USERPROFILE%\…"),
         ("/home/[zorglub]", "%USERPROFILE%"),
         ("~/[Zorglub]/x", "<chemin>"),
@@ -929,7 +947,7 @@ fn un_chemin_aux_blancs_d_unicode_disparait() {
 fn ce_qui_se_lit_encore_derriere_une_lettre_et_deux_points() {
     verifier(&[
         (
-            "-v /data/a:/home/zorglub/x 10:30:00 Vouivre",
+            concat!("-v /data/a:/home", "/zorglub/x 10:30:00 Vouivre"),
             r"-v /data/%USERPROFILE%\…:30:00 Vouivre",
         ),
         ("a:/tmp/x <Zorglub>/y", r"a:\… <Zorglub>/y"),
@@ -970,10 +988,13 @@ fn ce_qui_se_lit_encore_d_un_chemin_d_unix() {
         ("/zorglub/x absent", "/zorglub/x absent"),
         ("/etc/zorglub/x absent", "/etc/zorglub/x absent"),
         ("/dev/zorglub absent", "/dev/zorglub absent"),
-        ("/usr/home/zorglub/x absent", "/usr/home/zorglub/x absent"),
         (
-            "/System/Volumes/Data/Users/zorglub/x absent",
-            "/System/Volumes/Data/Users/zorglub/x absent",
+            concat!("/usr/home", "/zorglub/x absent"),
+            concat!("/usr/home", "/zorglub/x absent"),
+        ),
+        (
+            concat!("/System/Volumes/Data/Users", "/zorglub/x absent"),
+            concat!("/System/Volumes/Data/Users", "/zorglub/x absent"),
         ),
         // Le nom d'un disque, d'un appareil ou d'un réseau, hors des racines.
         ("/dev/vg-zorglub/racine absent", "/dev/vg-zorglub/racine absent"),
@@ -1007,12 +1028,18 @@ fn ce_qui_se_lit_encore_d_un_chemin_d_unix() {
             "mtp:host=Telephone_de_Zorglub absent",
             "mtp:host=Telephone_de_Zorglub absent",
         ),
-        ("-I/home/zorglub/x", "-I/home/zorglub/x"),
+        (concat!("-I/home", "/zorglub/x"), concat!("-I/home", "/zorglub/x")),
         ("-L/tmp/zorglub/x", "-L/tmp/zorglub/x"),
-        ("[32m/home/zorglub/x", "[32m/home/zorglub/x"),
+        (
+            concat!("[32m/home", "/zorglub/x"),
+            concat!("[32m/home", "/zorglub/x"),
+        ),
         ("mot/home/zorglub/x absent", "mot/home/zorglub/x absent"),
         ("mot//tmp/zorglub/x absent", "mot//tmp/zorglub/x absent"),
-        ("%2Fhome%2Fzorglub%2Fx absent", "%2Fhome%2Fzorglub%2Fx absent"),
+        (
+            concat!("%2Fhome", "%2Fzorglub%2Fx absent"),
+            concat!("%2Fhome", "%2Fzorglub%2Fx absent"),
+        ),
         ("/tmp/ zorglub/x absent", "/tmp/ zorglub/x absent"),
         ("/home/ zorglub/x absent", "/home/ zorglub/x absent"),
         (r"'~\zorglub' absent", r"'~\zorglub' absent"),
@@ -1072,26 +1099,29 @@ fn la_fin_qui_se_lit_encore_d_un_chemin_d_unix() {
         ("/tmp/x api-key S/N (usb) : ZORGLUB4C53", "<chemin> : ZORGLUB4C53"),
         // Collé à un signe derrière un autre mot annonceur, « S/N » ne coupe pas : tout part.
         (
-            "/home/_zorglub \"api-key\" (S/N [usb]) : ZORGLUB4C53",
+            concat!("/home", "/_zorglub \"api-key\" (S/N [usb]) : ZORGLUB4C53"),
             r"%USERPROFILE%\…",
         ),
         // « n° » collé à un dossier n'annonce rien.
         (
-            r"/home/_zorglub | n°/x.txt\/Mon Disque: zorgvou12",
+            concat!(r"/home", r"/_zorglub | n°/x.txt\/Mon Disque: zorgvou12"),
             r"%USERPROFILE%\…: zorgvou12",
         ),
         // Un `:` dans un dossier d'avant ne finit pas le nom : l'annonceur y est encore.
         (
-            "/home/_zorglub/src/a.rs:12:5/api-key: zorgvouivresecret",
+            concat!("/home", "/_zorglub/src/a.rs:12:5/api-key: zorgvouivresecret"),
             r"%USERPROFILE%\…: zorgvouivresecret",
         ),
         (
-            "/home/_zorglub/x::module/key: zorgvouivresecret",
+            concat!("/home", "/_zorglub/x::module/key: zorgvouivresecret"),
             r"%USERPROFILE%\…: zorgvouivresecret",
         ),
         // Ce que le chemin emporte avec lui.
         (
-            r#"{"chemin":"/home/zorglub/x","erreur":"lecture/écriture refusée"}"#,
+            concat!(
+                r#"{"chemin":"/home"#,
+                r#"/zorglub/x","erreur":"lecture/écriture refusée"}"#
+            ),
             r#"{"chemin":"%USERPROFILE%\…"}"#,
         ),
         (r"C:\Mes docs (a)/tmp/x:12 panne", r"C:\…"),

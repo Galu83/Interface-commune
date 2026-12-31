@@ -125,15 +125,15 @@ nettoyage du journal laisse lire ») :
 | `/usr/x`, `/etc/x`, `/dev/x`, `/proc/x`, `/sys/x`, un dossier posé à la racine (`/donnees/x`) | tout, sauf sous `/dev/disk`, `/dev/mapper`, `/dev/serial`, `/dev/v4l`, `/dev/snd/by-id`, `/dev/input/by-id` et `/etc/NetworkManager` |
 | `/dev/vg-nom/x`, `/dev/cu.nom`, `/etc/wireguard/nom.conf`, `/etc/wpa_supplicant/x`, `/etc/cups/ppd/nom.ppd` | tout, donc le nom du disque, de l'appareil ou du réseau |
 | `run-media-nom-Disque.mount`, `dev-disk-by\x2dlabel-Disque.device`, `Macintosh HD:Users:nom:x`, `mtp:host=Telephone_de_nom` (aucun `/`) | tout |
-| `/usr/home/nom`, `/System/Volumes/Data/Users/nom` (un profil sous un autre dossier) | tout |
-| `mot/home/x`, `mot//tmp/x`, `-I/home/x`, `-L/tmp/x`, `[32m/home/x` (collé à une lettre ou à un chiffre) | tout |
-| `%2Fhome%2Fnom` (des `/` codés) ; `/tmp/ x/y`, `/home/ x/y` (un nom qui commence par un blanc) | tout |
+| `/usr/home/<nom>`, `/System/Volumes/Data/Users/<nom>` (un profil sous un autre dossier) | tout |
+| `mot/home/<x>`, `mot//tmp/x`, `-I/home/<x>`, `-L/tmp/x`, `[32m/home/<x>` (collé à une lettre ou à un chiffre) | tout |
+| `%2Fhome%2F<nom>` (des `/` codés) ; `/tmp/ x/y`, `/home/ x/y` (un nom qui commence par un blanc) | tout |
 | `file://localhost/media/nom/Mon Disque/x`, `file:///D%3a/Mon Disque/x`, `file:////nas/Mon Disque/x`, `file:///%TEMP%x/Mon Disque/x` | ce qui suit le premier blanc |
 | `/tmp/Projet: x/y` ; une tabulation, un retour à la ligne ou ` (os error` dans un nom | ce qui suit |
 | `/tmp/Disque "x"` (`"`, `<`, `>`, `\|` ou `»` dans le dernier nom) | ce qui suit le signe |
 | `\tmp\x:12 y` (écrit avec des `\`), `//usr/share/x 10:30:00 y`, `a\b/tmp/x 10:30:00 y`, `%TEMP%/var/x 10:30:00 y` | ce qui suit le `:` et son chiffre, ou un `"`, `<`, `>`, `\|`, `»` |
-| `a:/tmp/x <Nom>/y`, `-v /data/a:/home/nom/x 10:30:00 y` (une lettre seule et `:` devant : lue comme un lecteur) | la même chose |
-| `/home/nom \| n°/x.txt\/Mon Disque: numéro` (« n° » collé à un dossier) | ce qui suit le `:` et son blanc |
+| `a:/tmp/x <Nom>/y`, `-v /data/a:/home/<nom>/x 10:30:00 y` (une lettre seule et `:` devant : lue comme un lecteur) | la même chose |
+| `/home/<nom> \| n°/x.txt\/Mon Disque: numéro` (« n° » collé à un dossier) | ce qui suit le `:` et son blanc |
 
 Un logiciel note donc le chemin complet que le système lui donne, jamais un chemin relatif ni une variable.
 
@@ -144,13 +144,13 @@ Derrière lui, l'erreur se lit, sauf si le chemin contient un mot qui annonce un
 « Série »…) et devient `<chemin>` (`/media/x/Clé : disque plein` devient `<chemin> : #numéro-…`,
 `Documents\x\Clé : …` aussi), ou si ce mot suit un blanc, `,`, `;`, `(` ou le tiret d'une option
 (`D:\Ma Clé : …`), ou si un chemin d'Unix
-a un blanc (`/home/nom/Mon Dossier/Clé : …`) ou un signe dans son dernier nom (`/home/nom/api+key : …`),
+a un blanc (`/home/<nom>/Mon Dossier/Clé : …`) ou un signe dans son dernier nom (`/home/<nom>/api+key : …`),
 ou si l'erreur a un code de quatre chiffres dans ses trois premiers mots (`D:\key : erreur 1920`).
 
 **Ne jamais écrire un secret derrière un chemin ou une adresse.** Un mot annonceur dans un nom à
 lecteur, à variable (`%ZORG%\…`), du réseau, d'un appareil, sous le profil ou dans une adresse
 est pris pour un morceau de ce nom. Se lisent alors un secret sans chiffre, ou fait de morceaux de trois signes
-au plus avec moins de quatre chiffres (`D:\x\api-key: secret`, `/home/nom/x/api-key: secret`,
+au plus avec moins de quatre chiffres (`D:\x\api-key: secret`, `/home/<nom>/x/api-key: secret`,
 `https://…/x?key: secret`), et un numéro après trois mots (`D:\Clé : valeur lue pour ce disque 4C53…`).
 
 **Une option, elle, cache son secret**, sauf les formes écrites dans `docs/SECURITE.md` : `--api-key secret`, `--token=secret`, `--password: secret`, même
@@ -163,7 +163,7 @@ le numéro et `4C53…` se lit.
 
 `GET /run/status 404` devient `GET <chemin>`, et `/tmp/x.rs:12:5: panne` devient `<chemin>: panne`, sans son
 numéro de ligne. Un guillemet n'y suffit pas : si un `/` vient plus loin, le chemin d'Unix va jusqu'à lui.
-`{"chemin":"/home/nom/x","erreur":"lecture/écriture refusée"}` devient `{"chemin":"%USERPROFILE%\…"}` : note
+`{"chemin":"/home/<nom>/x","erreur":"lecture/écriture refusée"}` devient `{"chemin":"%USERPROFILE%\…"}` : note
 l'erreur avant le chemin, ou sur sa propre ligne.
 
 ## Le cœur en deux mots

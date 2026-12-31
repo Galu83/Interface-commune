@@ -10,7 +10,7 @@ const NOMS: [&str; 11] = [
     r"C:\Users\exemple\x",
     r"\\nas\x",
     "/tmp/x",
-    "/home/nom/x",
+    concat!("/home", "/nom/x"),
     "https://example.com/x",
     r"%ZORG%\x",
     r"\Device\x\y",

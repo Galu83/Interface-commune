@@ -244,8 +244,8 @@ proptest! {
     fn un_chemin_ne_survit_pas(
         debut in prop::sample::select(vec![
             r"C:\", "d:/", r"C:\\", r"\\?\C:\", r"C:\Users\exemple\", "c:/users/EXEMPLE/", concat!(r"D:\Users", r"\autre\"),
-            r"\\serveur\partage\", r"\\?\UNC\serveur\p\", r"%APPDATA%\", "/home/autre/",
-            r"D:\Comptes\Helene Inventee\", "/home/_autre/", "/tmp/", "/srv/[autre]/", "~/", "/run/media/autre/",
+            r"\\serveur\partage\", r"\\?\UNC\serveur\p\", r"%APPDATA%\", concat!("/home", "/autre/"),
+            r"D:\Comptes\Helene Inventee\", concat!("/home", "/_autre/"), "/tmp/", "/srv/[autre]/", "~/", "/run/media/autre/",
             "/dev/disk/by-label/", "/etc/NetworkManager/system-connections/",
         ]),
         secret in "qz[a-z]{4,10}( qz[a-z]{3,6}){0,2}",
