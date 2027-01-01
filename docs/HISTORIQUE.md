@@ -1,5 +1,27 @@
 L'historique sorti de `ETAT.md` ; jamais lu au démarrage. (Sorti le 29 déc. 2026.)
 
+## Branches locales effacées le 1er janv. 2027
+
+Leurs commits sont tous dans `main` (`git cherry main <branche>` ne montre rien). Leurs têtes :
+
+- `carte-info-largeur` : ee6f4a56abd4
+- `claude/conserver-modifs-f9a624` : ffa6891fac70
+- `claude/couleurs-parametres-7681f5` : 91848e27d0de
+- `claude/exciting-spence-50f279` : 978d070342a3
+- `claude/premiere-creation-fenetre` : 7484676ba04a
+- `claude/roue-en-haut-93fa44` : 23487fd58d15
+- `claude/sonde-veille` : 23be5f82dfe2
+- `claude/volet-pour-powerpeek` : bd4b956ca27a
+- `claude/volet-version-60b6f4` : bf476c439897
+- `essai-sendinput` : 0ab083075637
+- `glyphes-menu-choix` : f850d94ee2d1
+- `nuancier-et-mise-a-jour` : 5aea49440f4f
+- `refonte` : add25176725a
+- `section-repliable` : 54a925d09939
+- `volet-pastilles` : cf132390b176
+
+Gardées, pas fusionnées : `claude/volet-grandit-51de9e`, `mesure/fondu`, `mesure/sobriete-main`.
+
 # État
 
 - **Bascule : faite le 15 déc. 2026**, au commit 95e7116 de `main` (une fusion, au contenu exact de

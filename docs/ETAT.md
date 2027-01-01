@@ -50,6 +50,8 @@ L'ancien texte : `docs/HISTORIQUE.md`.
   gardés à chaque fois par le pilote graphique (pas remesuré ici) ; à voir si on touche cette partie.
 - **Suite possible** (M-8) : passer le décodage de l'icône dans `ic-coeur`, retirer les
   `allow(unsafe_code)` devenus inutiles. Détail : `docs/HISTORIQUE.md`, « M-8 ».
+- **Branches locales** : 15 effacées le 1er janv. 2027, toutes fusionnées ; leurs têtes et les trois
+  gardées : `docs/HISTORIQUE.md`, « Branches locales effacées ».
 
 ## Limites et interdictions
 
