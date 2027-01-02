@@ -131,7 +131,7 @@ pub mod systeme;
 pub mod volet;
 pub mod zone;
 
-pub use ic_coeur::contrat::{Instantane, Page, Valeur};
+pub use ic_coeur::contrat::{Instantane, IssueConfirmation, Page, Valeur};
 pub use textes::{Langue, Textes};
 pub use theme::{Palette, Rgb};
 

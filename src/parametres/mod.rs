@@ -24,6 +24,8 @@
 //! il est repris ici, aux mêmes chemins. Ce module garde la fenêtre (`fenetre`), le modèle
 //! (`modele`) et la seule lecture de Windows du dessin : les « effets d'animation ».
 
+#[cfg(test)]
+mod essais_confirmation;
 pub mod fenetre;
 pub mod modele;
 

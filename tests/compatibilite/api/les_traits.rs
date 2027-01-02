@@ -124,7 +124,8 @@ savent!(groupe_10: Copy Debug Eq Send Sync UnwindSafe RefUnwindSafe =>
     ic::theme::Surface,
     ic::horloge::MessageWindows,
     ic::signaler::BoutonSignaler,
-    ic::GenreEtat
+    ic::GenreEtat,
+    ic::IssueConfirmation
 );
 
 savent!(groupe_11: Copy Debug PartialEq Send Sync UnwindSafe RefUnwindSafe =>

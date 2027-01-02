@@ -2,8 +2,8 @@
 //! (en plus, l'icône, le volet et le petit menu). Repris à la racine de la bibliothèque.
 
 use crate::{
-    Communs, Etat, EtatMiseAJour, FenetrePrincipale, Identite, Instantane, Page, Textes, Valeur, bandeau,
-    briques, menu, parametres, place, textes,
+    Communs, Etat, EtatMiseAJour, FenetrePrincipale, Identite, Instantane, IssueConfirmation, Page, Textes,
+    Valeur, bandeau, briques, menu, parametres, place, textes,
 };
 
 /// Ce qu'un logiciel donne aux Paramètres. Toutes les méthodes sont appelées sur le fil des
@@ -96,6 +96,33 @@ pub trait Reglages: Send + Sync + 'static {
     /// « Annuler » après un [`parametres::Contexte::brouillon_modifie`] : le logiciel reprend
     /// ce brouillon (et l'enregistre comme n'importe quel changement).
     fn remettre(&self, _instantane: &Instantane) {}
+
+    /// La question « Conserver ces modifications ? » vient de se fermer, avec cette réponse.
+    /// Rien à faire par défaut.
+    ///
+    /// **Quand** : une fois par question, quel que soit le nombre de changements qu'elle
+    /// réunit.
+    /// - [`IssueConfirmation::Conservee`] : l'utilisateur a cliqué « Conserver ».
+    /// - [`IssueConfirmation::Rendue`] : l'état d'avant est revenu (« Revenir », Entrée, Échap,
+    ///   délai écoulé, Paramètres fermés, ou réglage remis à sa valeur d'avant). L'appel vient
+    ///   **après** les [`Reglages::changer`] et [`Reglages::remettre`] qui remettent cet état,
+    ///   et, quand un nouveau changement à confirmer suit un délai écoulé, **avant** lui.
+    ///
+    /// Aucun appel quand aucune question n'était ouverte, ni quand le logiciel s'arrête, ou
+    /// abandonne les Paramètres sans les fermer, pendant que la question attend, ni quand il
+    /// agit lui-même sur le champ `Parametres::confirmation`.
+    ///
+    /// **Sur quel fil** : celui des fenêtres (celui qui appelle
+    /// [`parametres::Parametres`], pour un logiciel qui les dessine lui-même). L'appel doit
+    /// **rendre la main tout de suite**.
+    ///
+    /// **Comment s'en servir** : le logiciel sait lesquels de ses changements sont à confirmer
+    /// ([`parametres::Contexte::changer_a_confirmer`] et ses voisines). En en recevant un (ou
+    /// en changeant son brouillon), il note « à confirmer », avec de quoi revenir en arrière ;
+    /// à l'appel de cette méthode, il efface la note, quelle que soit l'issue. Arrêté pendant
+    /// la question, il retrouve la note au lancement suivant : le changement n'a pas été
+    /// confirmé.
+    fn confirmation_finie(&self, _issue: IssueConfirmation) {}
 
     /// Les Paramètres vont se fermer : le logiciel enregistre ce qui attend. `false` refuse la
     /// fermeture (l'enregistrement a échoué : la fenêtre reste ouverte, et

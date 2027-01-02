@@ -151,7 +151,7 @@ impl Parametres {
             && !modale.any_popup_open
             && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
         if garder {
-            self.conserver(maintenant);
+            self.conserver(l, maintenant);
         } else if revenir || echap {
             self.revenir(l);
         }

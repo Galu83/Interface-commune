@@ -831,6 +831,7 @@ ont `Reglages::instantane` et `Reglages::remettre`).
   `Reglages::changer(cle, avant)` (ou `Reglages::remettre(&brouillon)`). Le logiciel n'a donc
   rien de nouveau à gérer : il applique et enregistre comme pour tout changement ;
 - « Conserver » : les changements restent, rien n'est rendu ;
+- à la fin de la question, le logiciel l'apprend (`Reglages::confirmation_finie`, ci-dessous) ;
 - **une seule confirmation à la fois** : un nouveau changement à confirmer pendant le compte à
   rebours **garde l'état d'avant le premier**, et le compte à rebours repart de 15 s ; revenu à la
   valeur de départ, il n'y a plus rien à confirmer ;
@@ -846,6 +847,28 @@ chaque seconde) ; à la fermeture, `Parametres::fermer(l)` doit être appelé **
 (la fenêtre des Paramètres de la bibliothèque le fait seule). Limite : le délai n'est vérifié
 qu'à l'image suivante ; une fenêtre réduite et jamais redessinée ne reviendrait qu'à sa
 réouverture ou à sa fermeture.
+
+**Savoir comment la question finit (facultatif).** Un logiciel arrêté pendant que la question
+attend ne reçoit aucun retour : au lancement suivant, le réglage risqué est encore là. Pour le
+défaire, il écrit une méthode de plus sur `Reglages` (vide par défaut) :
+
+```rust
+fn changer(&self, cle: &str, valeur: Valeur) {
+    if cle == "affichage.mode" {
+        // Noter « à confirmer », avec la valeur d'avant ; une note déjà là garde la sienne.
+    }
+    // … appliquer et enregistrer …
+}
+
+fn confirmation_finie(&self, _issue: IssueConfirmation) {
+    // Conservee ou Rendue : la question est finie, effacer la note.
+}
+```
+
+Au lancement, une note encore là veut dire « jamais confirmé » : revenir à la valeur notée. Les
+appels qui remettent l'ancien état arrivent **avant** `Rendue`, qui efface donc aussi ce qu'ils ont
+noté. Pour un brouillon entier, la note s'écrit au moment d'appeler `brouillon_a_confirmer`. La
+méthode est appelée sur le fil des fenêtres : elle rend la main tout de suite.
 
 À quoi s'en servir : un mode d'affichage ou de disposition des écrans, la vitesse ou le bouton
 principal de la souris, un raccourci clavier global, l'adresse ou le port de la liaison entre

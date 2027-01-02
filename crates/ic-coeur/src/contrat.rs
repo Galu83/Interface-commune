@@ -273,6 +273,17 @@ pub enum Valeur {
     Texte(String),
 }
 
+/// La fin de « Conserver ces modifications ? », telle que le logiciel la reçoit
+/// (`Reglages::confirmation_finie`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IssueConfirmation {
+    /// L'utilisateur a cliqué « Conserver » : les changements restent.
+    Conservee,
+    /// L'état d'avant est revenu : « Revenir », délai écoulé, fermeture des Paramètres, ou
+    /// réglage remis à sa valeur d'avant.
+    Rendue,
+}
+
 /// L'état d'un **brouillon entier** de réglages, pris avant un changement et rendu au logiciel
 /// par « Annuler » (`Reglages::instantane`, `Reglages::remettre`). Le logiciel y met ce qu'il
 /// veut (souvent une copie de ses réglages) et le relit par [`Instantane::get`].

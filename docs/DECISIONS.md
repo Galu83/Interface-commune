@@ -587,3 +587,19 @@ par `verifier-branche`.
     - Un `|` collé dans une valeur commencée lui appartient (`S/N: -|4C53…`) : elle part en entier.
     - Essais : `journal/coeur/tests/essais/entourage.rs`, et neuf motifs de plus dans `chemins_sans_fin`
       (`journal/coeur/tests/essais/bornes.rs`). Ni état global, ni dérogation neuve.
+
+## La réponse à « Conserver ces modifications ? »
+
+33. **Le logiciel apprend comment la question finit** : `Reglages::confirmation_finie(issue)`, vide par défaut, avec
+    `IssueConfirmation::Conservee` ou `Rendue` (types repris à la racine). Sans elle, « Conserver » n'annonçait rien et
+    un retour arrivait comme un changement ordinaire : un logiciel arrêté pendant la question ne pouvait pas savoir,
+    au lancement suivant, que le changement n'était pas confirmé. Usage : noter « à confirmer » en recevant le
+    changement, effacer la note à l'issue.
+    - Une seule issue par question, après tout ce qui est remis. Une question remplacée après son délai annonce
+      `Rendue` avant le nouveau changement, pour que sa note ne soit pas effacée.
+    - Un réglage remis à sa valeur d'avant ferme la question sans réponse : `Rendue`.
+    - `Conservee` seulement quand « Conserver » a réellement fermé la question, jamais après le délai.
+    - Restent sans signal, donc avec la note : le logiciel qui s'arrête ou abandonne les Paramètres sans les fermer,
+      une panique pendant qu'il reçoit le retour, et un logiciel qui agit lui-même sur le champ public
+      `Parametres::confirmation`.
+    - Un changement ordinaire (ou « Annuler ») pendant la question ne la ferme pas : rien n'est annoncé.

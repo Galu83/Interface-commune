@@ -77,7 +77,7 @@ que les logiciels n'aient rien à changer.
 | `fenetres.rs`, `volet.rs`, `autres_fenetres.rs`, `toutes_faites.rs` | reprennent `bords::fenetres` (bloc J) : l'aiguillage d'un clic d'icône, la fenêtre unique du volet et du petit menu, la supervision d'une boucle tenue par le logiciel (`superviser_les_fenetres`), les autres fenêtres de la boucle, les fenêtres toutes faites (leur dessin vient de `dessin::toutes_faites`) |
 | `sonde.rs` | reprend `bords::sonde` à `interface_commune::sonde` (bloc O) |
 | `signaler.rs`, `presse_papiers.rs` | « Signaler un problème » (`bords::fenetres::signaler`, sa page `dessin::signaler`) ; le copier-coller des champs (`bords::presse_papiers`) |
-| `parametres/` | un module mince (`mod.rs` reprend `Parametres` et `Contexte` de `dessin::parametres` et lit les « effets d'animation » avant de dessiner) ; `fenetre.rs` reprend `bords::fenetres::parametres` ; `modele.rs` reprend `ic_coeur::parametres` |
+| `parametres/` | un module mince (`mod.rs` reprend `Parametres` et `Contexte` de `dessin::parametres` et lit les « effets d'animation » avant de dessiner) ; `fenetre.rs` reprend `bords::fenetres::parametres` ; `modele.rs` reprend `ic_coeur::parametres` ; `essais_confirmation.rs` essaie `Reglages::confirmation_finie` avec des heures inventées |
 | `capture.rs`, `dessin.rs` | les captures (`dessin::capture`) ; l'entrée du dessin |
 
 ## Le reste

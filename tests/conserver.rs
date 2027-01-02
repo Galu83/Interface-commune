@@ -1,7 +1,8 @@
 //! « Conserver ces modifications ? » dans les Paramètres, mis en page par egui seul, sans
 //! aucune fenêtre (rien ne s'ouvre chez le propriétaire pendant les essais), avec un logiciel
 //! inventé : la carte, ses deux boutons, Entrée et Échap, le délai, la fermeture, un brouillon
-//! entier, deux changements de suite.
+//! entier, deux changements de suite, et ce que le logiciel apprend à la fin de la question
+//! (`Reglages::confirmation_finie`).
 
 #![allow(
     clippy::expect_used,
@@ -14,7 +15,8 @@ use std::time::{Duration, Instant};
 use interface_commune::parametres::modele::DUREE_CONSERVER;
 use interface_commune::parametres::{Contexte, Parametres};
 use interface_commune::{
-    Communs, Identite, Instantane, Page, Palette, Reglages, Textes, Valeur, apparence, polices, textes,
+    Communs, Identite, Instantane, IssueConfirmation, Page, Palette, Reglages, Textes, Valeur, apparence,
+    polices, textes,
 };
 
 fn icone(t: u32, _: bool) -> Vec<u8> {
@@ -28,7 +30,24 @@ enum Demande {
     Mode(&'static str, &'static str),
     /// Un chiffre de plus dans le brouillon (à confirmer).
     Brouillon,
+    /// Deux réglages d'un seul geste (à confirmer) : le mode et le reflet.
+    Groupe,
 }
+
+/// Ce que le logiciel reçoit, dans l'ordre.
+#[derive(Debug, Clone, PartialEq)]
+enum Recu {
+    Change(String, Valeur),
+    Remis,
+    Issue(IssueConfirmation),
+}
+
+fn change(cle: &str, texte: &str) -> Recu {
+    Recu::Change(cle.into(), Valeur::Texte(texte.into()))
+}
+
+const CONSERVEE: Recu = Recu::Issue(IssueConfirmation::Conservee);
+const RENDUE: Recu = Recu::Issue(IssueConfirmation::Rendue);
 
 /// Un logiciel inventé : un mode d'affichage et un brouillon de chiffres, à confirmer.
 struct Ecran {
@@ -38,6 +57,8 @@ struct Ecran {
     brouillon: Mutex<Vec<i32>>,
     /// Tout ce que la bibliothèque a rendu par `changer`.
     changes: Mutex<Vec<(String, Valeur)>>,
+    /// Tout ce qu'il a reçu, issues des questions comprises.
+    recus: Mutex<Vec<Recu>>,
     demande: Mutex<Option<Demande>>,
 }
 
@@ -56,6 +77,7 @@ impl Ecran {
             mode: Mutex::new("étendu".into()),
             brouillon: Mutex::new(vec![1]),
             changes: Mutex::default(),
+            recus: Mutex::default(),
             demande: Mutex::default(),
         }
     }
@@ -66,6 +88,14 @@ impl Ecran {
 
     fn brouillon(&self) -> Vec<i32> {
         self.brouillon.lock().expect("verrou").clone()
+    }
+
+    fn recus(&self) -> Vec<Recu> {
+        self.recus.lock().expect("verrou").clone()
+    }
+
+    fn noter(&self, r: Recu) {
+        self.recus.lock().expect("verrou").push(r);
     }
 
     fn demander(&self, d: Demande) {
@@ -111,6 +141,16 @@ impl Reglages for Ecran {
                 self.brouillon.lock().expect("verrou").push(2);
                 page.brouillon_a_confirmer("Réglages");
             }
+            Some(Demande::Groupe) => {
+                let texte = |t: &str| Valeur::Texte(t.into());
+                page.changer_groupe_a_confirmer(
+                    "Écran",
+                    vec![
+                        ("mode".into(), texte("étendu"), texte("cloné")),
+                        ("reflet".into(), texte("non"), texte("oui")),
+                    ],
+                );
+            }
             None => {}
         }
     }
@@ -123,6 +163,7 @@ impl Reglages for Ecran {
         if let ("mode", Valeur::Texte(t)) = (cle, &valeur) {
             *self.mode.lock().expect("verrou") = t.clone();
         }
+        self.noter(Recu::Change(cle.into(), valeur.clone()));
         self.changes.lock().expect("verrou").push((cle.into(), valeur));
     }
 
@@ -134,6 +175,11 @@ impl Reglages for Ecran {
         if let Some(v) = instantane.get::<Vec<i32>>() {
             *self.brouillon.lock().expect("verrou") = v.clone();
         }
+        self.noter(Recu::Remis);
+    }
+
+    fn confirmation_finie(&self, issue: IssueConfirmation) {
+        self.noter(Recu::Issue(issue));
     }
 }
 
@@ -303,6 +349,10 @@ fn entree_fait_revenir() {
     assert_eq!(l.mode(), "cloné");
     b.touche(&mut s, &l, egui::Key::Enter);
     assert_eq!(l.mode(), "étendu", "Entrée = Revenir");
+    assert_eq!(
+        l.recus(),
+        [change("mode", "cloné"), change("mode", "étendu"), RENDUE]
+    );
     assert!(s.confirmation.en_attente(Instant::now()).is_none());
     let v = b.calme(&mut s, &l);
     assert!(
@@ -325,6 +375,10 @@ fn echap_fait_revenir() {
     b.calme(&mut s, &l);
     b.touche(&mut s, &l, egui::Key::Escape);
     assert_eq!(l.mode(), "étendu", "Échap = Revenir");
+    assert_eq!(
+        l.recus(),
+        [change("mode", "cloné"), change("mode", "étendu"), RENDUE]
+    );
     assert!(s.confirmation.en_attente(Instant::now()).is_none());
 }
 
@@ -347,6 +401,10 @@ fn clic_conserver_et_clic_revenir() {
     assert_eq!(l.mode(), "cloné", "Conserver garde le changement");
     assert!(s.confirmation.en_attente(Instant::now()).is_none());
     assert_eq!(mode_a_rendre(&l).len(), rendus, "rien n'est rendu au logiciel");
+    assert_eq!(l.recus(), [change("mode", "cloné"), CONSERVEE]);
+    // Fermer ensuite n'annonce plus rien.
+    s.fermer(&l);
+    assert_eq!(l.recus(), [change("mode", "cloné"), CONSERVEE]);
     let v = b.calme(&mut s, &l);
     assert!(!a_le_texte(&v, "Conserver ces modifications ?"));
     // Un autre changement, puis « Revenir ».
@@ -356,6 +414,14 @@ fn clic_conserver_et_clic_revenir() {
     let revenir = place_du_texte(&v, "Revenir").expect("bouton Revenir");
     b.clic(&mut s, &l, revenir.center());
     assert_eq!(l.mode(), "cloné", "Revenir rend la valeur d'avant");
+    assert_eq!(
+        l.recus()[2..],
+        [
+            change("mode", "second écran seul"),
+            change("mode", "cloné"),
+            RENDUE
+        ]
+    );
 }
 
 /// Sans réponse, au bout de `DUREE_CONSERVER` : retour automatique, une seule fois.
@@ -374,6 +440,13 @@ fn delai_ecoule_retour_automatique() {
     let rendus = mode_a_rendre(&l).len();
     s.tic_a(&l, debut + DUREE_CONSERVER * 6);
     assert_eq!(mode_a_rendre(&l).len(), rendus, "rendu une seule fois");
+    // L'issue une seule fois, après le retour ; « Revenir » et la fermeture n'ajoutent rien.
+    s.revenir(&l);
+    s.fermer(&l);
+    assert_eq!(
+        l.recus(),
+        [change("mode", "cloné"), change("mode", "étendu"), RENDUE]
+    );
 }
 
 /// Fermer les Paramètres pendant le compte à rebours = « Revenir », avant l'enregistrement du
@@ -387,6 +460,11 @@ fn fermer_les_parametres_fait_revenir() {
     s.fermer(&l);
     assert_eq!(l.mode(), "étendu");
     assert!(s.confirmation.en_attente(Instant::now()).is_none());
+    s.fermer(&l);
+    assert_eq!(
+        l.recus(),
+        [change("mode", "cloné"), change("mode", "étendu"), RENDUE]
+    );
     // La fenêtre des Paramètres appelle `fermer` à sa fermeture ; rien n'attend : elle passe.
     use interface_commune::autres_fenetres::Contenu;
     let l = std::sync::Arc::new(Ecran::new(false));
@@ -416,6 +494,16 @@ fn deux_changements_de_suite() {
     }
     b.touche(&mut s, &l, egui::Key::Enter);
     assert_eq!(l.mode(), "étendu", "l'état d'avant le premier changement");
+    // Une seule question, une seule issue.
+    assert_eq!(
+        l.recus(),
+        [
+            change("mode", "cloné"),
+            change("mode", "second écran seul"),
+            change("mode", "étendu"),
+            RENDUE
+        ]
+    );
 }
 
 /// Un brouillon entier : « Revenir » le remet d'un coup à l'état d'avant, par `remettre`.
@@ -432,4 +520,96 @@ fn brouillon_a_confirmer() {
     s.revenir(&l);
     assert_eq!(l.brouillon(), vec![1], "le brouillon d'avant est remis");
     assert!(s.confirmation.en_attente(Instant::now()).is_none());
+    assert_eq!(l.recus(), [Recu::Remis, RENDUE]);
+}
+
+/// Un brouillon entier gardé d'un clic sur « Conserver » : `Conservee`, sans rien remettre.
+#[test]
+fn brouillon_conserve() {
+    if polices::polices().is_err() {
+        return;
+    }
+    let b = Banc::new();
+    let l = Ecran::new(false);
+    let mut s = Parametres::new(&l, Some("ecran"));
+    b.calme(&mut s, &l);
+    l.demander(Demande::Brouillon);
+    let v = b.calme(&mut s, &l);
+    let conserver = place_du_texte(&v, "Conserver").expect("bouton Conserver");
+    b.clic(&mut s, &l, conserver.center());
+    assert_eq!(l.brouillon(), vec![1, 2]);
+    assert_eq!(l.recus(), [CONSERVEE]);
+}
+
+/// Aucune question ouverte : ni « Revenir », ni la fermeture, ni le délai n'annoncent rien.
+#[test]
+fn rien_sans_question() {
+    let b = Banc::new();
+    let l = Ecran::new(false);
+    let mut s = Parametres::new(&l, Some("ecran"));
+    b.calme(&mut s, &l);
+    s.revenir(&l);
+    s.fermer(&l);
+    assert!(!s.tic_a(&l, Instant::now() + DUREE_CONSERVER * 2));
+    assert_eq!(l.recus(), []);
+}
+
+/// Un groupe de réglages et un brouillon dans la même question : une seule issue, après tout
+/// ce qui est remis.
+#[test]
+fn groupe_et_brouillon_une_seule_issue() {
+    let b = Banc::new();
+    let l = Ecran::new(false);
+    let mut s = Parametres::new(&l, Some("ecran"));
+    b.calme(&mut s, &l);
+    l.demander(Demande::Groupe);
+    b.image(&mut s, &l, Vec::new());
+    l.demander(Demande::Brouillon);
+    b.image(&mut s, &l, Vec::new());
+    s.fermer(&l);
+    assert_eq!(
+        l.recus(),
+        [
+            change("mode", "cloné"),
+            change("reflet", "oui"),
+            Recu::Remis,
+            change("mode", "étendu"),
+            change("reflet", "non"),
+            RENDUE
+        ]
+    );
+}
+
+/// Le réglage remis à sa valeur d'avant pendant la question la ferme sans réponse : le
+/// logiciel apprend `Rendue`, après ce dernier changement ; plus rien ensuite.
+#[test]
+fn retour_a_la_valeur_d_avant() {
+    let b = Banc::new();
+    let l = Ecran::new(false);
+    let mut s = ouvert(&l, &b);
+    l.demander(Demande::Mode("cloné", "étendu"));
+    b.image(&mut s, &l, Vec::new());
+    assert!(s.confirmation.en_attente(Instant::now()).is_none());
+    s.fermer(&l);
+    assert_eq!(
+        l.recus(),
+        [change("mode", "cloné"), change("mode", "étendu"), RENDUE]
+    );
+}
+
+/// Pendant la question, un changement ordinaire du même réglage, puis une autre page : la
+/// question attend toujours, rien n'est annoncé avant sa réponse.
+#[test]
+fn changement_ordinaire_et_autre_page() {
+    let b = Banc::new();
+    let l = Ecran::new(false);
+    let mut s = ouvert(&l, &b);
+    let texte = |t: &str| Valeur::Texte(t.into());
+    s.changer(&l, "mode", "Mode d'affichage", texte("cloné"), texte("étendu"));
+    s.aller_a("a_propos");
+    b.calme(&mut s, &l);
+    assert_eq!(l.recus(), [change("mode", "cloné"), change("mode", "étendu")]);
+    assert!(s.confirmation.en_attente(Instant::now()).is_some());
+    s.revenir(&l);
+    assert_eq!(l.recus()[2..], [change("mode", "étendu"), RENDUE]);
 }

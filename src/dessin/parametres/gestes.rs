@@ -13,8 +13,8 @@ use std::time::Instant;
 #[cfg(doc)]
 use super::Contexte;
 use super::Parametres;
-use crate::Reglages;
 use crate::parametres::modele::{self, Changement, Valeur};
+use crate::{IssueConfirmation, Reglages};
 use ic_coeur::parametres::{Envoi, envois};
 
 impl Parametres {
@@ -82,9 +82,10 @@ impl Parametres {
         apres: Valeur,
         maintenant: Instant,
     ) {
+        self.tic_a(l, maintenant);
         let (an, co) = (&mut self.annulation, &mut self.confirmation);
         let e = envois::changer_a_confirmer(an, co, cle, titre, avant, apres, maintenant);
-        Self::envoyer(l, e);
+        self.envoyer_a_confirmer(l, e, maintenant);
     }
 
     /// Un groupe de changements **à confirmer**, d'un seul coup.
@@ -95,9 +96,10 @@ impl Parametres {
         changements: Vec<Changement>,
         maintenant: Instant,
     ) {
+        self.tic_a(l, maintenant);
         let (an, co) = (&mut self.annulation, &mut self.confirmation);
         let e = envois::changer_groupe_a_confirmer(an, co, titre, changements, maintenant);
-        Self::envoyer(l, e);
+        self.envoyer_a_confirmer(l, e, maintenant);
     }
 
     /// Un brouillon entier **à confirmer** : `avant` est son état avant ce changement (le
@@ -109,21 +111,40 @@ impl Parametres {
         avant: modele::Instantane,
         maintenant: Instant,
     ) {
+        self.tic_a(l, maintenant);
         let (an, co) = (&mut self.annulation, &mut self.confirmation);
         let e = envois::brouillon_a_confirmer(an, co, titre, avant, maintenant);
-        Self::envoyer(l, e);
+        self.envoyer_a_confirmer(l, e, maintenant);
     }
 
-    /// « Conserver » : les changements restent.
-    pub(crate) fn conserver(&mut self, maintenant: Instant) {
-        self.confirmation.conserver(maintenant);
+    /// Passe au logiciel un changement à confirmer. Un réglage remis à sa valeur d'avant peut
+    /// fermer la question sans réponse : l'état d'avant est revenu, le logiciel l'apprend après
+    /// ce changement.
+    fn envoyer_a_confirmer(&self, l: &dyn Reglages, envois: Vec<Envoi>, maintenant: Instant) {
+        let rendue = !envois.is_empty() && self.confirmation.en_attente(maintenant).is_none();
+        Self::envoyer(l, envois);
+        if rendue {
+            l.confirmation_finie(IssueConfirmation::Rendue);
+        }
+    }
+
+    /// « Conserver » : les changements restent, et le logiciel l'apprend.
+    pub(crate) fn conserver(&mut self, l: &dyn Reglages, maintenant: Instant) {
+        if self.confirmation.conserver(maintenant) {
+            l.confirmation_finie(IssueConfirmation::Conservee);
+        }
     }
 
     /// « Revenir » : tout revient comme avant le premier changement à confirmer. Appelé aussi
     /// par la fermeture des Paramètres ([`Parametres::fermer`]).
     pub fn revenir(&mut self, l: &dyn Reglages) {
         let e = envois::revenir(&mut self.annulation, &mut self.confirmation);
+        // Une question ouverte a toujours quelque chose à rendre ; sans elle, rien.
+        let ouverte = !e.is_empty();
         Self::envoyer(l, e);
+        if ouverte {
+            l.confirmation_finie(IssueConfirmation::Rendue);
+        }
     }
 
     /// À chaque image (la bibliothèque le fait, à l'heure de l'image) : le délai de
@@ -133,6 +154,7 @@ impl Parametres {
         match envois::echu(&mut self.annulation, &mut self.confirmation, maintenant) {
             Some(e) => {
                 Self::envoyer(l, e);
+                l.confirmation_finie(IssueConfirmation::Rendue);
                 true
             }
             None => false,

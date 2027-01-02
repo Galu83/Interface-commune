@@ -145,6 +145,12 @@ mod racine {
             };
         }
         {
+            use ic::IssueConfirmation as E;
+            let _ = |e: ic::IssueConfirmation| match e {
+                E::Conservee | E::Rendue => {}
+            };
+        }
+        {
             use ic::Valeur as E;
             let _ = |e: ic::Valeur| match e {
                 E::Booleen(a0) => {
@@ -165,6 +171,7 @@ mod racine {
         let _: fn(ic::Instantane) -> ic::Instantane = |x| x;
         let _: fn(ic::Page) -> ic::Page = |x| x;
         let _: fn(ic::Valeur) -> ic::Valeur = |x| x;
+        let _: fn(ic::IssueConfirmation) -> ic::IssueConfirmation = |x| x;
         let _: fn(ic::Langue) -> ic::Langue = |x| x;
         let _: fn(ic::Textes) -> ic::Textes = |x| x;
         let _: fn(ic::Palette) -> ic::Palette = |x| x;

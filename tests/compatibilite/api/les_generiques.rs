@@ -78,6 +78,7 @@ fn reglages_reste() {
         let _: fn(&T, &str, ic::Valeur) = T::changer;
         let _: fn(&T) -> Option<ic::Instantane> = T::instantane;
         let _: fn(&T, &ic::Instantane) = T::remettre;
+        let _: fn(&T, ic::IssueConfirmation) = T::confirmation_finie;
         let _: fn(&T, bool) -> bool = T::peut_fermer;
         let _: fn(&T) -> Option<ic::place::Place> = T::place_parametres;
         let _: fn(&T, ic::place::Place) = T::retenir_place;
