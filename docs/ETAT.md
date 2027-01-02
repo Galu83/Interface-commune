@@ -42,10 +42,9 @@ L'ancien texte : `docs/HISTORIQUE.md`.
   Détail : `docs/HISTORIQUE.md`, « I-4 ».
 - **Noms publics que personne ne prend** (`fenetres::superviser_les_fenetres` et ses types) : gardés,
   la voie 2 du bloc J les annonce (`docs/REPORT.md` §7).
-- **« Conserver ces modifications ? » : dire la réponse au logiciel** (demandé le 31 déc.) : un clic
-  sur « Conserver » ne lui est pas annoncé, et un retour (clic ou délai) arrive comme un changement
-  ordinaire. Prévu : une méthode de plus sur `Reglages`, vide par défaut, qui dit « confirmé » ou
-  « rendu » ; à la prochaine branche de code, avec un essai par cas (clic, délai, fermeture).
+- **« Conserver ces modifications ? » : la réponse dite au logiciel** (57bd06c, 2 janv. 2027) :
+  `Reglages::confirmation_finie`, `docs/DECISIONS.md` n° 33. Reste un essai en vrai, chez le
+  premier logiciel qui s'en sert : fermer le logiciel pendant que la question est ouverte.
 - **Fenêtre refaite sous la même clé avec une autre forme** : un logiciel mesure environ 0,35 Mo
   gardés à chaque fois par le pilote graphique (pas remesuré ici) ; à voir si on touche cette partie.
 - **Suite possible** (M-8) : passer le décodage de l'icône dans `ic-coeur`, retirer les
